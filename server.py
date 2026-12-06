@@ -10,6 +10,11 @@ HTML_GZIP_ETAG='"'+hashlib.sha256(HTML_GZIP).hexdigest()+'"'
 # The peaceful edition is derived from the same world, without weapon gameplay.
 def peaceful_html(source):
     changes = [
+        (b"heading('Spiel');add('Handy','phonebtn');", b"heading('Spiel');add('Coast Life / Hauptstory',null,ccPeaceOpen);add('Handy','phonebtn');"),
+        (b"add('Ausr\xc3\xbcstung','weapons');", b""),
+        (b"const context=['storyAction','lifebtn','worldAction','airlaunch','outdoorpick','cc7ride','socialbtn','talkbtn','animalbtn','propAction','pushbtn'];", b"const context=['storyAction','lifebtn','worldAction','airlaunch','outdoorpick','cc7ride','socialbtn','talkbtn','animalbtn','propAction'];"),
+        (b"aimButton.textContent=weapon?'ZIELEN':'BOXEN';aimButton.setAttribute('aria-pressed',String(!!aim&&!!weapon));", b"aimButton.textContent=ccPeacePhotoMode?'KAMERA AUS':'KAMERA';aimButton.setAttribute('aria-pressed',String(ccPeacePhotoMode));"),
+        (b"if(window.cc76Compact||dot3D)return;", b"if(window.cc76Compact)return;"),
         (b'coast-city-save-v1', b'coast-city-peaceful-save-v1'),
         (b'function active(){return ', b'function active(){return !window.ccPeaceMenuOpen&&'),
         (b"function clearCar(c,x,z,a,impact=false){", b"function ccPeaceDepth(a,b){let axes=o=>{let h=o.a||0;return [[Math.cos(h),-Math.sin(h)],[Math.sin(h),Math.cos(h)]]},A=axes(a),B=axes(b),d=[b.x-a.x,b.z-a.z],depth=Infinity;for(let q of [...A,...B]){let n=a.w/2*Math.abs(dot(A[0],q))+a.d/2*Math.abs(dot(A[1],q))+b.w/2*Math.abs(dot(B[0],q))+b.d/2*Math.abs(dot(B[1],q))-Math.abs(dot(d,q));if(n<=0)return 0;depth=Math.min(depth,n);}return depth;} function ccPeaceBlocks(c,test,o){if(!overlaps(test,o))return false;if(c===car){let before=ccPeaceDepth(c,o);if(before>0&&ccPeaceDepth(test,o)<before-.00001)return false;}return true;} function clearCar(c,x,z,a,impact=false){"),
@@ -33,7 +38,7 @@ def peaceful_html(source):
     ]
     for old,new in changes:
         source=source.replace(old,new)
-    style=b'<style>#weapons,#wheel,#cross,#punchbtn,#pushbtn{display:none!important}#ccPeaceFinder[hidden],#ccPeaceShutter[hidden]{display:none!important}</style>'
+    style=b'<style>#weapons,#wheel,#cross,#punchbtn,#pushbtn{display:none!important}#ccPeaceFinder[hidden],#ccPeaceShutter[hidden]{display:none!important}#ccPeaceHub,#ccPeaceTourButton,#ccPeaceTask,#ccPeaceStoryBar,#ccPeaceShutter{display:none!important}body.ccPeacePlaying #sideActions,body.ccPeacePlaying #cc7tools,body.ccPeacePlaying #cc5HUD,body.ccPeacePlaying #gameSpeed,body.ccPeacePlaying #lock,body.ccPeacePlaying #recover,body.ccPeacePlaying #camera,body.ccPeacePlaying #phonebtn,body.ccPeacePlaying #ccChatToggle,body.ccPeacePlaying #cc6open,body.ccPeacePlaying #speed,body.ccPeacePlaying #releaseRank{display:none!important}#ccPeacePanel{touch-action:pan-y!important;-webkit-overflow-scrolling:touch}body.ccPeacePlaying #cc76mission{max-width:100%;overflow-wrap:break-word}</style>'
     script=b"""<script>
     document.title='Coast City - Peaceful Edition';
     (function(){
@@ -65,7 +70,7 @@ ccPeaceTourButton.onclick=()=>{
 };
 function ccPeaceTourTick(){
  const t=ccPeaceTour,show=scene==='play'&&!!car&&!race&&!mapOpen&&!phoneOpen&&!roomAt&&!vehicleEntry&&active();
- ccPeaceTourButton.hidden=!show;
+ ccPeaceTourButton.hidden=true;
  if(!t.points.length){ccPeaceTourButton.textContent='ROADTRIP';return;}
  if(t.region!==regionIndex){t.points=[];way=null;return;}
  const target=t.points[t.index],distance=Math.round(D(actor(),target));
@@ -90,7 +95,7 @@ ccPeacePhotoButton.addEventListener('click',e=>{
  e.preventDefault();e.stopImmediatePropagation();
  if(!active()||car)return;
  ccPeacePhotoMode=!ccPeacePhotoMode;aim=ccPeacePhotoMode;input.fire=false;
- if(ccPeacePhotoMode)notice('FOTOMODUS: Motiv anvisieren und FOTO antippen');
+ if(ccPeacePhotoMode)notice('FOTOMODUS: Motiv anvisieren und auf das Bild tippen');
 },true);
 ccPeaceShutter.addEventListener('pointerdown',e=>e.stopPropagation());
 ccPeaceShutter.onclick=e=>{e.stopPropagation();ccPeaceTakePhoto();};
@@ -129,7 +134,7 @@ function ccPeacePhotoTick(){
  aim=show&&ccPeacePhotoMode;
  ccPeacePhotoButton.textContent=ccPeacePhotoMode?'KAMERA AUS':'KAMERA';
  ccPeacePhotoButton.setAttribute('aria-pressed',String(ccPeacePhotoMode));
- ccPeaceFinder.hidden=ccPeaceShutter.hidden=!show||!ccPeacePhotoMode;
+ ccPeaceFinder.hidden=!show||!ccPeacePhotoMode;ccPeaceShutter.hidden=true;
  if(show&&ccPeacePhotoMode&&performance.now()-ccPeaceLastScan>180){
    ccPeaceLastScan=performance.now();const s=ccPeaceSubject();ccPeaceFinder.textContent=s?(ccPeaceSubjects.has(s.key)?s.name+' | fotografiert':s.name+' | neues Motiv +$75'):'Motiv suchen | '+ccPeaceSubjects.size+' entdeckt';
    ccPeaceFinder.style.borderColor=s?'#70efad':'#ffffffb0';
@@ -210,7 +215,7 @@ function ccPeaceBuildHub(){
 let ccPeaceDiscoverAt=0;
 function ccPeaceLifeTick(now){
  const show=active()&&!race&&!vehicleEntry;
- ccPeaceHub.hidden=!show;ccPeaceHub.textContent='COAST LIFE | LV '+ccPeaceLevel();
+ ccPeaceHub.hidden=true;ccPeaceHub.textContent='COAST LIFE | LV '+ccPeaceLevel();
  ccPeaceTask.hidden=true;
  if(window.ccPeaceMenuOpen)return;
  if(!show)return;
@@ -309,8 +314,28 @@ $('start').onclick=function(){
 };
 if(scene==='menu')$('start').textContent='HAUPTSTORY STARTEN';
 
+
+function ccPeaceCompactTick(){
+ const playing=scene==='play'&&!mapOpen&&!phoneOpen&&$('hud').style.display!=='none';
+ document.body.classList.toggle('ccPeacePlaying',playing);
+ if(!playing)return;
+ if($('cc76more')){
+  document.body.classList.add('cc76clean');
+  document.body.classList.toggle('cc76driving',!!car);
+ }
+ const aimButton=$('aim');aimButton.textContent=ccPeacePhotoMode?'KAMERA AUS':'KAMERA';
+ aimButton.setAttribute('aria-pressed',String(ccPeacePhotoMode));
+ const mission=$('cc76mission');
+ if(mission){
+  if(ccPeaceJob.kind)mission.textContent=ccPeaceTask.textContent;
+  else if(ccPeaceTour.points.length)mission.textContent=ccPeaceTourButton.textContent;
+  else if(!ccPeaceProfile.festival)mission.textContent=ccPeaceStoryBar.textContent;
+  else mission.textContent='EHRENBUERGER | LEVEL '+ccPeaceLevel();
+ }
+}
+
 const ccPeaceBaseFrame=gamePolishFrame;
-gamePolishFrame=function(now,dt){ccPeaceBaseFrame(now,dt);ccPeaceTourTick();ccPeacePhotoTick();ccPeaceLifeTick(now);ccPeaceStoryTick(now);};
+gamePolishFrame=function(now,dt){ccPeaceBaseFrame(now,dt);ccPeaceTourTick();ccPeacePhotoTick();ccPeaceLifeTick(now);ccPeaceStoryTick(now);ccPeaceCompactTick();};
 """
     source=source.replace(b'requestAnimationFrame(frame);\n</script>',tour+b'\nrequestAnimationFrame(frame);\n</script>',1)
     return source.replace(b'</body>',style+script+b'</body>',1)
