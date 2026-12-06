@@ -322,6 +322,22 @@ for _old, _new, _count in [
     if HTML.count(_old) != _count: raise RuntimeError('9.8 menu patch mismatch: '+repr(_old[:100]))
     HTML=HTML.replace(_old,_new,_count)
 
+
+# Coast City 9.9 real surface hits and quick settings.
+for _old, _new, _count in [
+    ("return {body:b.upload(),door:door.upload()};}return b.upload();}", "return {body:b.upload(),door:door.upload()};}const model=b.upload();model.cc99Vertices=new Float32Array(b.v);return model;}", 1),
+    ("uniform vec4 scuff;uniform vec3 eye,tint,sky;", "uniform vec4 scuff;uniform vec4 cc99Marks[8];uniform int cc99Count;uniform vec3 eye,tint,sky;", 1),
+    ("col=max(col,vec3(0.));col=mix(col,max(col,C*vec3(.30,.37,.49))", "if(cc99Count>0){for(int i=0;i<8;i++){if(i<cc99Count){vec4 mk=cc99Marks[i];float d=length(localP-mk.xyz);float edge=1.-smoothstep(mk.w*.48,mk.w,d);float core=1.-smoothstep(mk.w*.20,mk.w*.54,d);col=mix(col,col*.53+vec3(.09,.08,.07),edge*.87);col=mix(col,vec3(.025,.023,.021),core*.97);}}}col=max(col,vec3(0.));col=mix(col,max(col,C*vec3(.30,.37,.49))", 1),
+    ("cc97DrawCar(o);if(D(o,actor())>35||!o.cc97Marks||o.cc93Wreck)return;const m=cc97Models();\n for(const h of o.cc97Marks){const side=h.zone===2||h.zone===3,u=side?(h.zone===2?-1.005:1.005):h.u,v=side?h.v:(h.zone===0?2.135:-2.135),p=carLightPoint(o,u,v);\n  draw(m.hole,p.x,h.y,p.z,o.a,[.34,.32,.30],side?[.008,.032,.038]:[.037,.032,.008]);}", "cc99DrawMarks(o,()=>cc97DrawCar(o));", 1),
+    ("function changePace(){if(!playable()||car)return;pace=(pace+1)%4;}", "function changePace(){if((!playable()&&!(window.cc99MenuAction&&isPlay()&&!ride&&!sport))||car)return;pace=(pace+1)%4;$7('cc7pace').textContent='TEMPO: '+['NORMAL','GEHEN','JOGGEN','SPRINTEN'][pace];}", 1),
+    ("menuAction=true;try{const result=fn?fn():source.click();if(result&&typeof result.then==='function')result.then(redrawMenu,redrawMenu);}finally{menuAction=false;}", "menuAction=true;window.cc99MenuAction=true;try{const result=fn?fn():source.click();if(result&&typeof result.then==='function')result.then(redrawMenu,redrawMenu);}finally{menuAction=false;window.cc99MenuAction=false;}", 1),
+    ("Coast City OneWorld 9.8 – 3D-Open-World-Spiel", "Coast City OneWorld 9.9 – 3D-Open-World-Spiel", 1),
+    ("requestAnimationFrame(frame);\n</script>", "\n/* 9.9: actual car-mesh surface marks and stable quick settings. */\nconst cc99MarksUniform=gl.getUniformLocation(prog,'cc99Marks[0]'),cc99CountUniform=gl.getUniformLocation(prog,'cc99Count');\nconst cc99Packed=new Float32Array(32);\nfunction cc99MeshRay(c,origin,dir,max=60){\n const mesh=modelForCar(c),v=mesh.cc99Vertices;if(!v)return null;\n const C=Math.cos(c.a),S=Math.sin(c.a),dx=origin[0]-c.x,dz=origin[2]-c.z;\n const o=[C*dx-S*dz,origin[1]-(c.airY||0),S*dx+C*dz],d=[C*dir[0]-S*dir[2],dir[1],S*dir[0]+C*dir[2]];\n let best=max,hit=null;\n for(let i=0;i<v.length;i+=30){\n  const ax=v[i],ay=v[i+1],az=v[i+2],bx=v[i+10]-ax,by=v[i+11]-ay,bz=v[i+12]-az,cx=v[i+20]-ax,cy=v[i+21]-ay,cz=v[i+22]-az;\n  const px=d[1]*cz-d[2]*cy,py=d[2]*cx-d[0]*cz,pz=d[0]*cy-d[1]*cx,det=bx*px+by*py+bz*pz;\n  if(Math.abs(det)<1e-8)continue;\n  const tx=o[0]-ax,ty=o[1]-ay,tz=o[2]-az,u=(tx*px+ty*py+tz*pz)/det;if(u<0||u>1)continue;\n  const qx=ty*bz-tz*by,qy=tz*bx-tx*bz,qz=tx*by-ty*bx,w=(d[0]*qx+d[1]*qy+d[2]*qz)/det;if(w<0||u+w>1)continue;\n  const t=(cx*qx+cy*qy+cz*qz)/det;if(t<.05||t>=best)continue;\n  const X=o[0]+d[0]*t,Y=o[1]+d[1]*t,Z=o[2]+d[2]*t;\n  const tire=v[i+9]>99&&Y<.71?(X<0?0:2)+(Z>0?1:0):-1;\n  best=t;hit={t,u:X,y:Y,v:Z,tire};\n }\n return hit;\n}\ncc97RayTarget=function(){\n const cam=camera(),f=norm(sub(cam.t,cam.e)),r=norm(cross(f,[0,1,0])),u=cross(r,f),dir=norm(f.map((v,i)=>v+u[i]*cam.off*Math.tan(cam.fov*PI/360)));\n let best=null,dist=55;\n for(const c of cars){if(D(c,player)>60||c.cc93Wreck||!cc97Ray(cam.e,dir,c,[-1.3,-.1,-2.4],[1.3,2.1,2.4]))continue;\n  const hit=cc99MeshRay(c,cam.e,dir,dist);if(hit){best={c,hit};dist=hit.t;}\n }\n for(const o of localProps(player.x,player.z,60)){if(o.kind!=='barrel'||o.fixed)continue;const hit=cc97Ray(cam.e,dir,o,[-.37,o.y||0,-.37],[.37,(o.y||0)+.93,.37]);if(hit&&hit.t<dist){best={o,hit};dist=hit.t;}}\n if(!best)return null;\n for(let k=1;k<dist-.4;k+=.6)if(blocks.some(o=>cam.e[1]+dir[1]*k<o.h&&boxHit(cam.e[0]+dir[0]*k,cam.e[2]+dir[2]*k,.02,o)))return null;\n return best;\n};\nfunction cc99DrawMarks(c,fn){\n const marks=c.cc97Marks?.slice(-8)||[];\n if(!marks.length||D(c,actor())>48||!cc99MarksUniform){fn();return;}\n cc99Packed.fill(0);marks.forEach((h,i)=>{cc99Packed.set([h.u,h.y,h.v,.045],i*4);});\n const original=draw,mesh=modelForCar(c);\n draw=function(m,...args){\n  if(m!==mesh)return original(m,...args);\n  gl.uniform4fv(cc99MarksUniform,cc99Packed);gl.uniform1i(cc99CountUniform,marks.length);\n  try{return original(m,...args);}finally{gl.uniform1i(cc99CountUniform,0);}\n };\n try{fn();}finally{draw=original;}\n}\n\nrequestAnimationFrame(frame);\n</script>", 1),
+]:
+    _old, _new = _old.encode('utf-8'), _new.encode('utf-8')
+    if HTML.count(_old) != _count: raise RuntimeError('9.9 patch mismatch: '+repr(_old[:100]))
+    HTML=HTML.replace(_old,_new,_count)
+
 HTML_GZIP=gzip.compress(HTML,compresslevel=6,mtime=0)
 HTML_ETAG='"'+hashlib.sha256(HTML).hexdigest()+'"'
 HTML_GZIP_ETAG='"'+hashlib.sha256(HTML_GZIP).hexdigest()+'"'
@@ -1032,7 +1048,7 @@ class Handler(BaseHTTPRequestHandler):
         if path in ('/peaceful','/peaceful/'):self.game_html(peaceful=True)
         elif path in ('/','/index.html','/dot','/dot/'):self.game_html()
         elif self.path.split('?')[0] in ('/dot-map','/dot-map/'):self.respond(200,DOT_HTML,'text/html; charset=utf-8')
-        elif path=='/health':self.respond(200,{'ok':True,'version':'9.8','maxPlayers':MAX_PLAYERS,'htmlBytes':len(HTML),'gzipBytes':len(HTML_GZIP)})
+        elif path=='/health':self.respond(200,{'ok':True,'version':'9.9','maxPlayers':MAX_PLAYERS,'htmlBytes':len(HTML),'gzipBytes':len(HTML_GZIP)})
         else:self.respond(404,{'error':'Nicht gefunden.'})
     def do_POST(self):
         if not self.allowed():return
