@@ -159,6 +159,32 @@ for _old, _new, _count in [
     if HTML.count(_old) != _count: raise RuntimeError('9.0 seats patch mismatch: '+repr(_old[:100]))
     HTML=HTML.replace(_old,_new,_count)
 
+# Coast City 9.1 shared pedestrians and expanded stunt park.
+for _old, _new, _count in [
+    ("if(p.hp<=0)return false;p.hp=Math.max(0,p.hp-amount);", "if(p.hp<=0)return false;cc91Hit(p,amount);p.hp=Math.max(0,p.hp-amount);", 1),
+    ("function ccShotPanic(){if(roomAt)return;", "function ccShotPanic(){if(roomAt)return;cc91Shot();", 1),
+    ("if(!roomAt&&!race){ccScanDanger(dt);traffic(dt);streetSocial(dt);for(let p of people){", "if(!roomAt&&!race){traffic(dt);if(cc91Sim()){ccScanDanger(dt);streetSocial(dt);for(let p of people){", 1),
+    ("}}pedestrianMotion(dt,before);pursuit(dt);", "}}}if(cc91Sim())pedestrianMotion(dt,before);pursuit(dt);", 1),
+    ("if(D(p,actor())>130)continue;", "if(!cc91Near(p,130))continue;", 1),
+    ("function fallTilt(p){if(p.dead)", "function fallTilt(p){if(p.cc91Remote)return p.cc91Tilt||0;if(p.dead)", 1),
+    ("const damage=cc89Send(),region=regionIndex;const q=await owAPI('motion',{token:onlineSession.token,state:s,damage,damageCursor:cc89Cursor});if(epoch!==onlineEpoch)return;cc89Receive(q,damage,region,epoch);", "const damage=cc89Send(),region=regionIndex,npcRows=cc91Pack(now),npcEvents=cc91Events.slice(0,32);const q=await owAPI('motion',{token:onlineSession.token,state:s,damage,damageCursor:cc89Cursor,npcRows,npcEvents,npcKnown:cc91Known,npcShotAt:cc91ShotAt});if(epoch!==onlineEpoch)return;cc89Receive(q,damage,region,epoch);cc91Receive(q,region,epoch,npcEvents);", 1),
+    ("cc85Smooth(now,dt);cc90Tick(now);", "cc85Smooth(now,dt);cc90Tick(now);cc91Tick(dt);", 1),
+    ("x>-520&&x<=-365&&z>-76&&z<132", "x>-520&&x<=-365&&z>-155&&z<215", 1),
+    ("zone(-520,-76,-360,132,'#665b48')", "zone(-520,-155,-360,215,'#665b48')", 1),
+    ("b.floor(-520,-76,-360,132,.009,asphalt,1);", "b.floor(-520,-155,-360,215,.009,asphalt,1);", 1),
+    ("b.floor(-520,-76,-360,-73,.025,yellow);b.floor(-520,129,-360,132,.025,yellow);b.floor(-520,-76,-517,132,.025,yellow);", "b.floor(-520,-155,-360,-152,.025,yellow);b.floor(-520,212,-360,215,.025,yellow);b.floor(-520,-155,-517,215,.025,yellow);", 1),
+    ("const cc84Ramps=[{x:-400,z:-50,len:25,h:7,w:13},{x:-500,z:-50,len:31,h:11,w:13},{x:-400,z:64,len:23,h:5,w:13}];", "const cc84Ramps=[{x:-400,z:-50,len:25,h:7,w:13},{x:-500,z:-50,len:31,h:11,w:13},{x:-400,z:64,len:23,h:5,w:13},{x:-470,z:-139,len:32,h:9,w:14},{x:-410,z:-139,len:38,h:14,w:15},{x:-505,z:139,len:30,h:10,w:13}];", 1),
+    ("function cc84DrawPark(){if(regionIndex===0)draw(cc84ParkMesh());}", "function cc84DrawPark(){if(regionIndex===0){draw(cc84ParkMesh());draw(cc91Park());}}", 1),
+    ("if(c.loop){const L=cc84Loop,q=c.loop;q.v=Math.max(9,q.v-1.0*dt);q.t+=q.v/L.r*dt;if(q.t>=TAU){c.loop=null;c.airY=0;c.airPitch=0;c.airRoll=0;c.x=L.x;c.z=L.z+2.6;c.v=q.v;c.a=0;c.cc77Heading=0;c.loopUntil=clock+2;if(c===car){cash+=150;notice('LOOPING GESCHAFFT · +$150');}return true;}c.x=L.x;c.z=L.z+L.r*Math.sin(q.t);c.airY=L.r*(1-Math.cos(q.t));c.airPitch=-q.t;c.a=0;c.v=q.v;return true;}", "if(c.loop){const q=c.loop,L=q.L||cc84Loop,dir=q.dir||1;const v=Math.max(10,Math.sqrt(Math.max(100,q.entry*q.entry-2*9.81*L.r*(1-Math.cos(q.t)))));q.t+=v/L.r*dt;if(q.t>=TAU){c.loop=null;c.airY=c.airPitch=c.airRoll=0;c.x=L.x;c.z=L.z+dir*4.2;c.v=q.entry*.9;c.a=dir>0?0:PI;c.cc77Heading=c.a;c.loopUntil=clock+2;if(c===car){cash+=150;notice('LOOPING GESCHAFFT · +$150');}return true;}c.x=L.x;c.z=L.z+dir*L.r*Math.sin(q.t);c.airY=L.r*(1-Math.cos(q.t));c.airPitch=-q.t;c.a=dir>0?0:PI;c.v=v;return true;}", 1),
+    ("const forward=Math.cos(c.a)*c.v,L=cc84Loop;", "const forward=Math.cos(c.a)*c.v;", 1),
+    ("if(clock>(c.loopUntil||0)&&Math.abs(c.x-L.x)<L.w/2-1&&forward>13&&oldZ<L.z&&c.z>=L.z&&Math.abs(Math.sin(c.a))<.32){c.loop={t:0,v:Math.max(14,Math.abs(c.v))};c.x=L.x;c.z=L.z;c.airY=0;c.airPitch=0;return;}", "for(const L of cc91Loops){const dir=Math.sign(forward);if(clock>(c.loopUntil||0)&&c.v>4.5&&Math.abs(c.x-L.x)<L.w/2-1&&Math.abs(Math.sin(c.a))<.60&&dir*(oldZ-L.z)<.25&&dir*(c.z-L.z)>=0){c.loop={L,dir,t:0,entry:Math.max(Math.abs(c.v),Math.sqrt(4*9.81*L.r+121))};c.x=L.x;c.z=L.z;c.airY=0;c.airPitch=0;c.a=dir>0?0:PI;c.cc77Heading=c.a;if(c===car)notice('LOOPING · AUTO BOOST');return;}}", 1),
+    ("Coast City OneWorld 9.0 – 3D-Open-World-Spiel", "Coast City OneWorld 9.1 – 3D-Open-World-Spiel", 1),
+    ("requestAnimationFrame(frame);\n</script>", "\n/* 9.1 shared island pedestrian simulation */\nlet cc91Epoch=-1,cc91Region=-1,cc91Ref=null,cc91Known=-1,cc91HostReady=false,cc91Last=0,cc91Serial=0,cc91Events=[],cc91ShotAt=0;\nfunction cc91Ready(){if(cc91Epoch!==onlineEpoch||cc91Region!==regionIndex||cc91Ref!==regionWorld){cc91Epoch=onlineEpoch;cc91Region=regionIndex;cc91Ref=regionWorld;cc91Known=-1;cc91HostReady=false;cc91Last=0;cc91Events=[];cc91ShotAt=0;}return !!onlineSession;}\nfunction cc91Id(p){return p.cc91Id||(p.cc91Id=onlineSession.slot+'-'+(++cc91Serial));}\nfunction cc91Hit(p,amount){if(!cc91Ready()||p2pHost||!people.includes(p)||!p.cc91Id)return;cc91Events.push([++cc91Serial,'hit',p.cc91Id,amount]);}\nfunction cc91Shot(){if(!cc91Ready()||roomAt)return;cc91Events.push([++cc91Serial,'shot',player.x,player.z]);}\nfunction cc91Near(p,r){return D(p,actor())<=r||mpConnected()&&[...onlinePeers.values()].some(o=>o.region===regionIndex&&o.visible&&!o.room&&D(p,o)<r);}\nfunction cc91Sim(){return !mpConnected()||p2pHost;}\nfunction cc91Pack(now){if(!cc91Ready()||!p2pHost||!cc91HostReady||now-cc91Last<145||race)return null;cc91Last=now;let round=v=>Math.round((Number(v)||0)*100)/100;return people.slice(0,140).map(p=>{const i=personProfile(p);return [cc91Id(p),round(p.x),round(p.z),round(p.a),p.kind||0,round(p.hp),i.look,round(i.phase||0),round(i.walk||0),round(fallTilt(p)),round(p.motion?.y||0),p.e?.id??0,round(p.s||0),p.dir||1,round(p.fallHeading??p.a),p.dead?1:0];});}\nfunction cc91SetHealth(p,h){if(h>=p.hp)return;p.hp=h;if(h<=0){p.dead=true;p.fightUntil=p.fleeUntil=0;if(p.chatMate)endPair(p);knockdown(p,1e9);}else knockdown(p,1.2);}\nfunction cc91Receive(q,region,epoch,sent){\n if(epoch!==onlineEpoch||region!==regionIndex||!cc91Ready())return;\n const ids=new Set(sent.map(e=>e[0]));cc91Events=cc91Events.filter(e=>!ids.has(e[0]));\n if(Array.isArray(q.npcShots))for(const e of q.npcShots){if(e[0]<=cc91ShotAt)continue;cc91ShotAt=e[0];if(e[1]===onlineSession.slot)continue;if(!roomAt&&D(actor(),{x:e[2],z:e[3]})<65&&typeof ccPeaceTakePhoto==='undefined')soundEvent('shot');if(p2pHost)for(const p of people)if(p.hp>0&&D(p,{x:e[2],z:e[3]})<35)ccPanic(p,{x:e[2],z:e[3]},'shot',.1);}\n if(!Array.isArray(q.npcRows)){if(p2pHost&&!cc91HostReady)cc91HostReady=true;return;}\n const old=new Map(people.filter(p=>p.cc91Id).map(p=>[p.cc91Id,p])),next=[];\n for(const d of q.npcRows){const [id,x,z,a,kind,hp,look,phase,walk,tilt,y,e,s,dir,heading,dead]=d;\n let p=old.get(id);if(p2pHost&&cc91HostReady){if(p)cc91SetHealth(p,hp);continue;}\n if(!p){p={cc91Id:id,x,z,a,kind,hp,maxHP:NPC_HP,e:edges[e]||edges[0],s,dir,stun:0,phase:0,civilian:true};}\n const i=personProfile(p);i.look=clamp(look,0,civilianOutfits.length-1);p.hp=hp;p.dead=!!dead||hp<=0;p.e=edges[e]||edges[0];p.s=s;p.dir=dir;\n if(p2pHost){Object.assign(p,{x,z,a,fallHeading:heading});i.phase=phase;i.walk=walk;p.cc91Target=null;p.cc91Remote=false;if(p.dead){p.stun=p.stunMax=1e9;p.motion={age:1,y:0,vx:0,vz:0,vy:0,spin:0,fixed:false,seed:0,roll:0};}}\n else{p.cc91Remote=true;p.cc91Target={x,z,a,phase,walk,tilt:p.dead&&Math.abs(tilt)<.1?1.48:tilt,y,heading};if(p.cc91Tilt===undefined)p.cc91Tilt=0;}\n next.push(p);\n }\n if(!p2pHost||!cc91HostReady){if(!p2pHost||q.npcRows.length)people=next;cc91HostReady=p2pHost;}\n cc91Known=Number(q.npcRev)||0;\n}\nfunction cc91Tick(dt){if(!mpConnected()||p2pHost)return;let k=1-Math.exp(-dt*15);for(const p of people){const t=p.cc91Target;if(!t)continue;p.x=mix(p.x,t.x,k);p.z=mix(p.z,t.z,k);p.a=cc85Angle(p.a,t.a,k);const i=personProfile(p);i.phase=cc85Angle(i.phase||0,t.phase,k);i.walk=mix(i.walk||0,t.walk,k);p.cc91Tilt=mix(p.cc91Tilt||0,t.tilt,k);p.fallHeading=cc85Angle(p.fallHeading??p.a,t.heading,k);if(t.y>.01){p.motion=p.motion||{age:1,seed:0,roll:0};p.motion.y=t.y;}else p.motion=null;}}\n/* 9.1 stunt expansion and direction-aware loop track */\nconst cc91Loops=[cc84Loop,{x:-485,z:65,r:10,w:13},{x:-414,z:125,r:12,w:13}];\nlet cc91ParkExtra=null;\nfunction cc91LoopMesh(b,L){const steel=[.39,.45,.48],yellow=[1,.72,.10];for(let i=0;i<80;i++){let a=i*TAU/80,t=(i+1)*TAU/80,Y=q=>L.r*(1-Math.cos(q))+.05,Z=q=>L.z+L.r*Math.sin(q),l=L.x-L.w/2,u=L.x+L.w/2;b.quad([l,Y(a),Z(a)],[l,Y(t),Z(t)],[u,Y(t),Z(t)],[u,Y(a),Z(a)],steel,1);for(const x of [l,u])b.quad([x,Y(a),Z(a)],[x,Y(t),Z(t)],[x,Y(t)+.24,Z(t)],[x,Y(a)+.24,Z(a)],yellow);}for(const side of [-1,1]){b.box(L.x+side*(L.w/2+.5),0,L.z,.5,L.r*1.5,.5,[.75,.22,.12]);b.floor(L.x-L.w/2,L.z+side*2-15,L.x+L.w/2,L.z+side*2+15,.035,[.28,.30,.32],32);}}\nfunction cc91Park(){if(cc91ParkExtra)return cc91ParkExtra;const b=new Mesh(),yellow=[1,.73,.11];for(const L of cc91Loops.slice(1))cc91LoopMesh(b,L);for(const L of cc91Loops)for(const side of [-1,1])for(let n=0;n<4;n++){let z=L.z+side*(15+n*6);b.floor(L.x-1,z-1,L.x+1,z+1,.045,yellow);}for(let n=0;n<8;n++){let x=-451+Math.sin(n*Math.PI/2)*5,z=140+n*8;b.disk(x,z,.052,1.6,[.94,.44,.10],1);b.box(x,0,z,.3,.75,.3,yellow);}for(let x=-510;x<-365;x+=8){b.floor(x,-151,x+4,-150.7,.035,yellow);b.floor(x,210,x+4,210.3,.035,yellow);}for(let z=-145;z<210;z+=12){b.box(-517,0,z,.45,.8,.45,[.92,.55,.12]);}return cc91ParkExtra=b.upload();}\n\nrequestAnimationFrame(frame);\n</script>", 1),
+]:
+    _old, _new = _old.encode('utf-8'), _new.encode('utf-8')
+    if HTML.count(_old) != _count: raise RuntimeError('9.1 patch mismatch: '+repr(_old[:100]))
+    HTML=HTML.replace(_old,_new,_count)
+
 HTML_GZIP=gzip.compress(HTML,compresslevel=6,mtime=0)
 HTML_ETAG='"'+hashlib.sha256(HTML).hexdigest()+'"'
 HTML_GZIP_ETAG='"'+hashlib.sha256(HTML_GZIP).hexdigest()+'"'
@@ -538,7 +564,7 @@ def tidy(now):
     if LEADER not in PLAYERS:
         LEADER=next((k for k,p in PLAYERS.items() if not p.get('agent')),None)
         if LEADER is None:
-            WORLD=None; NAV=None; CHAT.clear(); ISLAND_WORLDS.clear(); DAMAGE_WORLDS.clear(); SEAT_BOOK.clear()
+            WORLD=None; NAV=None; CHAT.clear(); ISLAND_WORLDS.clear(); DAMAGE_WORLDS.clear(); SEAT_BOOK.clear(); NPC_WORLDS.clear()
             for k,q in list(PLAYERS.items()):
                 if q.get('agent'): del PLAYERS[k]
         else: NAV=None
@@ -624,6 +650,37 @@ def seat_request(token,p,d,now):
     SEAT_BOOK[(region,cid,idx)]={'token':token,'until':now+5}
     return 200,{'seatIndex':idx}
 
+
+NPC_WORLDS={}
+def sync_npcs(token,p,region,d,now):
+    w=NPC_WORLDS.setdefault(region,{'rev':0,'rows':{},'shots':[],'seq':0})
+    rows=w['rows'];host=island_leader(region)
+    incoming=d.get('npcRows')
+    if token==host and isinstance(incoming,list):
+        nxt={}
+        for r in incoming[:140]:
+            if not isinstance(r,list) or len(r)!=16:continue
+            key=txt(r[0],40)
+            if not key:continue
+            h=num(r[5],0,100)
+            if key in rows:h=min(h,rows[key][5])
+            nxt[key]=[key,num(r[1],-1000,1000),num(r[2],-1000,1000),num(r[3],-100,100),int(num(r[4],0,100)),h,int(num(r[6],0,100)),num(r[7],-100,100),num(r[8],0,1),num(r[9],-2,2),num(r[10],0,20),int(num(r[11],0,10000)),num(r[12],0,1000),-1 if r[13]==-1 else 1,num(r[14],-100,100),int(h<=0)]
+        w['rows']=rows=nxt;w['rev']+=1
+    ev=d.get('npcEvents')
+    for e in ev[:32] if isinstance(ev,list) else []:
+        if not isinstance(e,list) or len(e)!=4 or type(e[0]) is not int or e[0]<=p.get('npcSeq',0):continue
+        p['npcSeq']=e[0]
+        if e[1]=='hit' and token!=host:
+            key=txt(e[2],40);r=rows.get(key);s=p.get('motion',p['state'])
+            if r is not None and math.hypot(s['x']-r[1],s['z']-r[2])<70:
+                r[5]=max(0,r[5]-num(e[3],0,25));r[15]=int(r[5]<=0);w['rev']+=1
+        elif e[1]=='shot':
+            s=p.get('motion',p['state']);x=num(e[2],-1000,1000);z=num(e[3],-1000,1000)
+            if math.hypot(s['x']-x,s['z']-z)<8:
+                w['seq']+=1;w['shots'].append([w['seq'],p['slot'],x,z,now])
+    w['shots']=[v for v in w['shots'][-100:] if now-v[4]<3]
+    return {'npcRev':w['rev'],'npcRows':list(rows.values()) if d.get('npcKnown')!=w['rev'] else None,'npcShots':[v[:4] for v in w['shots'] if v[0]>num(d.get('npcShotAt'),0,1e12)]}
+
 def process(action,d):
     global WORLD,LEADER,NAV,CHAT_ID
     now=time.monotonic()
@@ -659,7 +716,7 @@ def process(action,d):
                 if s['region']!=region:continue
                 peers.append(dict(slot=q['slot'],netAt=max(stamp,q['last']),x=s['x'],z=s['z'],a=s['a'],region=s['region'],room=s['room'],seat=s['seat'],drive=s['drive']))
             damage,cursor=sync_damage(token,p,region,d,now)
-            return 200,{'players':peers,'damage':damage,'damageCursor':cursor}
+            return 200,{'players':peers,'damage':damage,'damageCursor':cursor,**sync_npcs(token,p,region,d,now)}
         if LEADER is None: return 409,{'error':'Kein aktiver menschlicher Spieler.'}
         if action!='state':return 404,{'error':'Unbekannte Aktion'}
         if now-p['last']<.06:return 429,{'error':'Zu viele Anfragen'}
@@ -822,7 +879,7 @@ class Handler(BaseHTTPRequestHandler):
         if path in ('/peaceful','/peaceful/'):self.game_html(peaceful=True)
         elif path in ('/','/index.html','/dot','/dot/'):self.game_html()
         elif self.path.split('?')[0] in ('/dot-map','/dot-map/'):self.respond(200,DOT_HTML,'text/html; charset=utf-8')
-        elif path=='/health':self.respond(200,{'ok':True,'version':'9.0','maxPlayers':MAX_PLAYERS,'htmlBytes':len(HTML),'gzipBytes':len(HTML_GZIP)})
+        elif path=='/health':self.respond(200,{'ok':True,'version':'9.1','maxPlayers':MAX_PLAYERS,'htmlBytes':len(HTML),'gzipBytes':len(HTML_GZIP)})
         else:self.respond(404,{'error':'Nicht gefunden.'})
     def do_POST(self):
         if not self.allowed():return
