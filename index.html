@@ -2541,4 +2541,53 @@ window.cc7Info=()=>({version:V,mode,pace,stamina,tours,visited:visited.size,plac
 })();
 
 requestAnimationFrame(frame);
-</script><script>(function(){const h=document.getElementById('hud'),p=document.createElement('div');p.id='sideActions';h.appendChild(p);for(const id of ['punchbtn','pushbtn','talkbtn','worldAction','propAction','lifebtn','animalbtn','socialbtn','storyAction','airlaunch','outdoorpick','quickCar','prompt','streetChat','toast','objective','racehud','lifeinfo','extraReadout','onlineBadge','realInfo']){const el=document.getElementById(id);if(el)p.appendChild(el)}p.addEventListener('pointerdown',e=>e.stopPropagation());p.addEventListener('wheel',e=>e.stopPropagation(),{passive:true});})();</script></body></html>
+</script><script>(function(){const h=document.getElementById('hud'),p=document.createElement('div');p.id='sideActions';h.appendChild(p);for(const id of ['punchbtn','pushbtn','talkbtn','worldAction','propAction','lifebtn','animalbtn','socialbtn','storyAction','airlaunch','outdoorpick','quickCar','prompt','streetChat','toast','objective','racehud','lifeinfo','extraReadout','onlineBadge','realInfo']){const el=document.getElementById(id);if(el)p.appendChild(el)}p.addEventListener('pointerdown',e=>e.stopPropagation());p.addEventListener('wheel',e=>e.stopPropagation(),{passive:true});})();</script>
+<script>/* COAST CITY 7.2 — menu repair */
+(function menuRepair(cssText){
+  'use strict';
+  if (window.cc72MenuFix) return;
+  window.cc72MenuFix = true;
+  const $ = id => document.getElementById(id);
+  const css = document.createElement('style');css.id='cc72styles';css.textContent=cssText;document.head.append(css);
+  const visible = el => !!el && !el.hidden && el.getClientRects().length > 0;
+  const bound = new WeakSet();
+  function isolate(el) {
+    if (!el || bound.has(el)) return;
+    bound.add(el);
+    for (const type of ['touchstart','touchmove','touchend','touchcancel','wheel','pointerdown','pointermove','pointerup','pointercancel','click']) {
+      el.addEventListener(type, ev => ev.stopPropagation(), {passive:true});
+    }
+  }
+  function addClose(root,target,close) {
+    if (!root || !target || target.querySelector(':scope > .cc72close')) return;
+    const bar = document.createElement('div');bar.className='cc72close';
+    const b = document.createElement('button');b.type='button';b.textContent='✕ SCHLIESSEN';
+    b.setAttribute('aria-label','Menü schließen');b.addEventListener('click',close);
+    bar.append(b);target.prepend(bar);
+  }
+  const editor=$('cc6edit'),guide=$('cc7panel'),sport=$('cc7sport');
+  const closeEditor=()=>{
+    const done=[...(editor?.querySelectorAll('button')||[])].find(b=>b.textContent.trim()==='FERTIG');
+    if(done)done.click();else if(editor)editor.hidden=true;
+  };
+  const closeGuide=()=>$('cc7close')?.click();
+  const closeSport=()=>{$('cc7sportExit')?.click();if(visible(guide))closeGuide();};
+  const prepareEditor=()=>addClose(editor,editor,closeEditor);
+  prepareEditor();
+  if(editor){
+    new MutationObserver(prepareEditor).observe(editor,{childList:true});
+    editor.addEventListener('click',ev=>{
+      if(!ev.target.closest('button')||ev.target.closest('.cc72close'))return;
+      const pos=editor.scrollTop;
+      requestAnimationFrame(()=>{if(!editor.hidden)editor.scrollTop=pos;});
+    },true);
+  }
+  addClose(guide,guide?.querySelector('article'),closeGuide);
+  addClose(sport,sport?.querySelector('article'),closeSport);
+  for(const id of ['cc6edit','cc7panel','cc7sport','ccChatPanel','dotControls','cc7tools'])isolate($(id));
+  const tools=$('cc7tools'),appearance=$('cc6open');if(tools&&appearance)tools.append(appearance);
+  new MutationObserver(()=>{isolate($('dotControls'));isolate($('ccChatPanel'));}).observe(document.body,{childList:true});
+  window.addEventListener('keydown',e=>{if(!visible(editor))return;if(e.key==='Escape'){e.preventDefault();closeEditor();}e.stopImmediatePropagation();},true);
+  document.title=document.title.includes('DOT')?'COAST CITY · DOT 7.2':'COAST CITY – OneWorld 7.2';
+})("\n#cc6edit,#cc7panel,#cc7sport,#ccChatPanel,#dotControls{touch-action:auto!important;overscroll-behavior:contain}\n#cc6edit[hidden],#cc7panel[hidden],#cc7sport[hidden],#cc7tools[hidden],#cc6open[hidden],#ccChatPanel[hidden]{display:none!important}\n#cc6edit{z-index:900!important;position:fixed!important;inset:max(8px,env(safe-area-inset-top)) auto max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left))!important;width:min(340px,calc(100% - 16px))!important;max-width:none!important;overflow-y:auto!important;overflow-x:hidden!important;-webkit-overflow-scrolling:touch;scroll-padding-top:54px}\n#cc7panel,#cc7sport{z-index:910!important;padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left))!important;grid-template-rows:minmax(0,1fr);overflow:hidden!important}\n#cc7panel article,#cc7sport article{max-height:100%!important;min-height:0;overflow-y:auto!important;overflow-x:hidden!important;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:auto!important;scroll-padding-top:54px}\n.cc72close{display:flex;position:sticky;top:0;z-index:20;justify-content:flex-end;align-items:center;padding:3px 0 7px;background:#142235;isolation:isolate;border-bottom:1px solid #536781;margin-bottom:8px;pointer-events:auto!important}\n.cc72close button{position:static!important;width:auto!important;min-height:40px!important;margin:0!important;padding:8px 14px!important;font:700 12px system-ui!important;touch-action:manipulation!important;text-align:center!important}\n#cc7sport input[type=range]{touch-action:auto!important;min-height:32px}\n#ccChatPanel{max-height:calc(100% - 58px)!important;max-height:calc(100dvh - 58px)!important;display:flex;flex-direction:column;z-index:800!important;overflow:hidden!important}\n#ccChatLog{min-height:0;flex:1 1 124px;overflow-y:auto!important;touch-action:pan-y!important;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}\n#ccChatPanel header,#ccChatPanel form,#ccChatStatus{flex-shrink:0}\n#ccChatClose{min-height:36px!important}\n#dotControls{overflow-y:auto!important;-webkit-overflow-scrolling:touch;max-height:calc(100% - 20px)!important;scroll-padding-top:48px}\n#dotControls>header{position:sticky;top:0;z-index:3;background:#132338;padding-bottom:4px}\n#cc7tools{position:fixed!important;left:clamp(140px,20vw,180px)!important;right:clamp(125px,18vw,180px)!important;top:8px!important;bottom:auto!important;transform:none!important;width:auto!important;max-width:none!important;display:flex;flex-direction:row;flex-wrap:wrap;justify-content:center;align-items:center;gap:4px;pointer-events:none;z-index:110!important}\n#cc7tools button,#cc6open{position:static!important;width:auto!important;max-width:none!important;margin:0!important;padding:6px 8px!important;font:600 10px system-ui!important;pointer-events:auto}\n#cc7stam{flex-basis:100%;max-width:180px;height:4px;pointer-events:none}\n#cc5HUD{top:auto!important;right:auto!important;bottom:8px!important;left:50%!important;transform:translateX(-50%);width:max-content!important;max-width:calc(100% - 290px)!important;padding:6px 9px!important;z-index:79!important}\n#cc5HUD> :not(#cc5vehicle){display:none!important}\n#cc5HUD:has(#cc5vehicle[hidden]){display:none!important}\n#cc5vehicle:not([hidden]){display:flex;align-items:center;flex-wrap:wrap;gap:5px 10px;margin:0!important;font-size:10px}\n#cc5vehicle .cc5row{margin:0!important}#cc5vehicle .cc5track{display:none}\n#cc5speed{font-size:20px!important}\nbody:has(#cc5HUD:not([hidden]) #cc5vehicle:not([hidden])) #speed,body:has(#cc7cockpit:not([hidden])) #speed{display:none!important}\nbody:has(#cc7cockpit:not([hidden])) #cc5HUD{bottom:calc(clamp(54px,18vh,110px) + 10px)!important}\nbody:has(#cc7cockpit:not([hidden])) #cc5vehicle>div:first-child{display:none}\n@media(max-width:620px){#cc7tools{left:138px!important;right:112px!important;gap:2px}#cc7tools button{padding:4px!important;font-size:9px!important}#cc5HUD{max-width:calc(100% - 245px)!important}}\n");
+</script></body></html>
