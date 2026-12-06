@@ -139,6 +139,26 @@ for _old, _new, _count in [
     if HTML.count(_old) != _count: raise RuntimeError('8.9 damage patch mismatch: '+repr(_old[:100]))
     HTML=HTML.replace(_old,_new,_count)
 
+# Coast City 9.0 four-seat multiplayer vehicles.
+for _old, _new, _count in [
+    ("mpApplyCars=function(list,region){if(p2pHost||region!==regionIndex||!Array.isArray(list))return;mpRegion=region;let old=new Map(cars.filter(c=>c.mpId).map(c=>[c.mpId,c])),next=[];for(let d of list.slice(0,160)){if(!mpValidCar(d))continue;let c=old.get(d.id)||makeCar(d.x,d.z,d.a);c.mpId=d.id;c.mpDriver=d.driver||0;if(!(c===car&&!mpPassenger&&c.mpDriver===onlineSession.slot)){Object.assign(c,{airY:d.airY||0,airPitch:d.airPitch||0,airRoll:d.airRoll||0,x:d.x,z:d.z,a:d.a,v:d.v,kind:d.kind?1:0,t:d.t,damage:d.damage||0,panelDamage:d.panels||[0,0,0,0],mode:'remote'});}next.push(c);}if(car&&!next.includes(car))mpDropSeat();cars=next;};", "mpApplyCars=function(list,region){if(p2pHost||region!==regionIndex||!Array.isArray(list))return;mpRegion=region;const old=new Map(cars.filter(c=>c.mpId).map(c=>[c.mpId,c])),next=[];for(const d of list.slice(0,160)){if(!mpValidCar(d))continue;let c=old.get(d.id)||makeCar(d.x,d.z,d.a);c.mpId=d.id;c.mpDriver=Number(d.driver)||0;if(!(c===car&&!mpPassenger)){cc85Target(c,d,cc85WorldAt);Object.assign(c,{kind:d.kind?1:0,t:d.t,mode:'remote'});if(!(c.cc88?.source==='driver'&&performance.now()-c.cc88.at<1100)){c.damage=d.damage||0;c.panelDamage=d.panels||[0,0,0,0];}}next.push(c);}if(car&&!next.includes(car)){if(car.mpId&&(!mpPassenger||cc90Driver(car.mpId)))next.push(car);else mpDropSeat();}cars=next;};", 1),
+    ("mpSeatAction=function(){if(car&&(car.airborne||car.loop||(car.airY||0)>.5)){notice('Erst landen');return true;}if(!mpConnected()||roomAt||outdoor||race||mpDead||!active())return false;if(car){if(Math.abs(car.v)>2){notice('Erst anhalten');return true;}if(mpPassenger){mpDropSeat();return true;}if([...onlinePeers.values()].some(o=>o.seat==='passenger'&&o.carId===car.mpId&&mpSame(o))){notice('Beifahrer zuerst aussteigen lassen');return true;}if(!p2pHost){mpSend({type:'release',id:car.mpId});mpDropSeat();return true;}return false;}if(!p2pHost&&mpRegion!==regionIndex)return true;let c=cars.filter(c=>D(c,player)<5).sort((a,b)=>D(a,player)-D(b,player))[0];if(!c)return false;let id=p2pHost?mpId(c):c.mpId,driver=p2pHost?owDrivers.get(id)?.slot:c.mpDriver;if(driver&&driver!==onlineSession.slot){if(Math.abs(c.v)>3){notice('Warte, bis das Auto anhält');return true;}if([...onlinePeers.values()].some(o=>o.seat==='passenger'&&o.carId===id)){notice('Beifahrersitz besetzt');return true;}mpBoard(c,true);return true;}if(!p2pHost){if(mpPending&&performance.now()-mpPending.at<3000)return true;if(Math.abs(c.v)>3.2){notice('Warte, bis das Auto anhält');return true;}mpPending={id,at:performance.now()};mpSend({type:'claim',id});notice('Fahrersitz wird reserviert …');return true;}return false;};", "mpSeatAction=function(){if(!mpConnected()||roomAt||outdoor||race||mpDead||!active())return false;if(car){if(car.airborne||car.loop||(car.airY||0)>.5){notice('Erst landen');return true;}if(Math.abs(car.v)>2){notice('Erst anhalten');return true;}if(mpPassenger){mpDropSeat();return true;}if(cc90Occupants(mpId(car)).length){notice('Lass deine Mitfahrer zuerst aussteigen');return true;}if(!p2pHost){mpSend({type:'release',id:car.mpId});mpDropSeat();return true;}return false;}if(cc90Busy)return true;if(!p2pHost&&mpRegion!==regionIndex)return true;let c=cars.filter(c=>D(c,player)<5).sort((a,b)=>D(a,player)-D(b,player))[0];if(!c)return false;const id=p2pHost?mpId(c):c.mpId,driver=cc90Driver(id);if(driver&&driver.slot!==onlineSession.slot){cc90Request(c);return true;}if((p2pHost?owDrivers.has(id):c.mpDriver)&&!driver){notice('Fahrersitz wird synchronisiert');return true;}if(!p2pHost){if(mpPending&&performance.now()-mpPending.at<3000)return true;if(Math.abs(c.v)>3.2){notice('Warte, bis das Auto anhält');return true;}mpPending={id,at:performance.now()};mpSend({type:'claim',id});notice('Fahrersitz wird reserviert …');return true;}return false;};", 1),
+    ("seat:car?(mpPassenger?'passenger':'driver'):'foot',carId:", "seat:car?(mpPassenger?'passenger':'driver'):'foot',seatIndex:car?(mpPassenger?cc90Seat:0):-1,carId:", 1),
+    ("s.carId=typeof d.carId==='string'", "s.seatIndex=Number.isInteger(d.seatIndex)?clamp(d.seatIndex,-1,3):-1;s.carId=typeof d.carId==='string'", 1),
+    ("room:d.room,seat:d.seat,carId:d.carId,", "room:d.room,seat:d.seat,seatIndex:d.seatIndex,carId:d.carId,", 1),
+    ("if([...onlinePeers.values()].some(q=>q.seat==='passenger'&&q.carId===o.carId)){dotStatus='Beifahrersitz besetzt.';return;}mpBoard(c,true);", "cc90Request(c);", 1),
+    ("let pos=car?carLightPoint(car,mpPassenger?.38:-.38,.36):p;let eye=[pos.x,car?1.32:1.66+jump,pos.z]", "let pos=car?cc90Position(car,mpPassenger?cc90Seat:0):p;let eye=[pos.x,car?1.32+(car.airY||0):1.66+jump,pos.z]", 1),
+    ("(mpPassenger?'BEIFAHRER':car.v<-.2?'RÜCKWÄRTS':'KM/H');", "(onlineSession?cc90Label():car.v<-.2?'RÜCKWÄRTS':'KM/H');", 1),
+    ("if(c){draw(marker,c.x,1.8+(c.airY||0),c.z,0,[.1,1,1],[.3,.3,.3]);return;}", "if(c){if(o.seat==='driver'){const n=1+cc90Occupants(o.carId).length+(mpPassenger&&car===c?1:0);draw(marker,c.x,1.8+(c.airY||0),c.z,0,[.1,1,1],[.27+.045*n,.27,.27]);}return;}", 1),
+    ("if(o.car&&!roomAt){const d=o.cc88Ghost||o;", "if(o.car&&!roomAt&&o.seat==='driver'){const d=o.cc88Ghost||o;", 1),
+    ("last=now;try{cc85Smooth(now,dt);", "last=now;try{cc85Smooth(now,dt);cc90Tick(now);", 1),
+    ("Coast City OneWorld 8.9 – 3D-Open-World-Spiel", "Coast City OneWorld 9.0 – 3D-Open-World-Spiel", 1),
+    ("requestAnimationFrame(frame);\n</script>", "\n/* 9.0 four seats, reservations validated by the lobby server. */\nlet cc90Seat=0,cc90Busy=false,cc90DriverSeen=0,cc90RequestSeq=0;\nconst cc90Names=['FAHRER','VORNE RECHTS','HINTEN LINKS','HINTEN RECHTS'];\nfunction cc90Driver(id){return [...onlinePeers.values()].find(o=>o.visible&&!o.dead&&o.region===regionIndex&&o.seat==='driver'&&o.carId===id);}\nfunction cc90Occupants(id){return [...onlinePeers.values()].filter(o=>o.visible&&!o.dead&&o.region===regionIndex&&o.seat==='passenger'&&o.carId===id);}\nfunction cc90Position(c,seat){return carLightPoint(c,seat===0||seat===2?-.40:.40,seat<=1?.36:-.69);}\nasync function cc90Request(c){\n if(cc90Busy||car||!onlineSession||!c?.mpId)return;\n if(Math.abs(c.v)>3||(c.airY||0)>.5){notice('Warte, bis das Auto steht');return;}\n const epoch=onlineEpoch,session=onlineSession,id=c.mpId,region=regionIndex,seq=++cc90RequestSeq;cc90Busy=true;\n try{const r=await owAPI('seat',{token:session.token,carId:id,region,op:'board'});\n if(epoch!==onlineEpoch||seq!==cc90RequestSeq)return;\n if(region!==regionIndex||!active()||car||roomAt||D(c,player)>8||Math.abs(c.v)>4){owAPI('seat',{token:session.token,op:'leave',carId:id,region}).catch(()=>{});return;}\n const seat=Number(r.seatIndex);if(seat<1||seat>3||!mpBoard(c,true)){owAPI('seat',{token:session.token,op:'leave',carId:id,region}).catch(()=>{});return;}\n cc90Seat=seat;cc90DriverSeen=performance.now();notice('EINGESTIEGEN · '+cc90Names[seat]+' · 4 Sitzplätze');\n }catch(e){if(epoch===onlineEpoch)notice(e.message||'Sitzplatz nicht verfügbar');}finally{if(seq===cc90RequestSeq)cc90Busy=false;}\n}\nconst cc90Drop=mpDropSeat;\nmpDropSeat=function(){const c=car,seat=cc90Seat,was=mpPassenger,session=onlineSession,region=regionIndex;cc90Seat=0;cc90Busy=false;cc90RequestSeq++;\n cc90Drop();if(was&&c&&session){const p=carLightPoint(c,seat===2?-2.1:2.1,seat>1?-.7:.35);if(clearWalk(p.x,p.z)){player.x=p.x;player.z=p.z;}owAPI('seat',{token:session.token,op:'leave',carId:c.mpId,region}).catch(()=>{});}\n};\nfunction cc90Tick(now){\n if(!car||!mpPassenger||!onlineSession)return;\n if(cc90Driver(car.mpId)){cc90DriverSeen=now;return;}\n if(now-cc90DriverSeen>2200){mpDropSeat();notice('Fahrer nicht mehr verbunden');}\n}\nfunction cc90Label(){if(!car||!onlineSession)return '';const id=mpId(car),n=1+cc90Occupants(id).length+(mpPassenger?1:0);return Math.min(4,n)+'/4 · '+cc90Names[mpPassenger?cc90Seat:0];}\n\nrequestAnimationFrame(frame);\n</script>", 1),
+]:
+    _old, _new = _old.encode('utf-8'), _new.encode('utf-8')
+    if HTML.count(_old) != _count: raise RuntimeError('9.0 seats patch mismatch: '+repr(_old[:100]))
+    HTML=HTML.replace(_old,_new,_count)
+
 HTML_GZIP=gzip.compress(HTML,compresslevel=6,mtime=0)
 HTML_ETAG='"'+hashlib.sha256(HTML).hexdigest()+'"'
 HTML_GZIP_ETAG='"'+hashlib.sha256(HTML_GZIP).hexdigest()+'"'
@@ -510,7 +530,7 @@ def clean_look(d):
     return out
 def state(d):
     d=d if isinstance(d,dict) else {}
-    return dict(x=num(d.get('x'),-999,999),z=num(d.get('z'),-999,999),a=num(d.get('a'),-1e6,1e6)%(2*math.pi),region=int(num(d.get('region'),0,3)),visible=d.get('visible') is True,car=d.get('car') is True,kind=int(num(d.get('kind'),0,1)),color=color(d.get('color')),phase=num(d.get('phase'),-1e7,1e7),room=txt(d.get('room'),120),seat=d.get('seat') if d.get('seat') in ('driver','passenger','foot') else 'foot',carId=txt(d.get('carId'),29),hp=num(d.get('hp'),0,100,100),dead=d.get('dead') is True,weapon=int(num(d.get('weapon'),0,3)),meal=d.get('meal') is True,look=clean_look(d.get('look')),avatar=int(num(d.get('avatar'),0,5)),drive=car(d.get('drive')))
+    return dict(x=num(d.get('x'),-999,999),z=num(d.get('z'),-999,999),a=num(d.get('a'),-1e6,1e6)%(2*math.pi),region=int(num(d.get('region'),0,3)),visible=d.get('visible') is True,car=d.get('car') is True,kind=int(num(d.get('kind'),0,1)),color=color(d.get('color')),phase=num(d.get('phase'),-1e7,1e7),room=txt(d.get('room'),120),seat=d.get('seat') if d.get('seat') in ('driver','passenger','foot') else 'foot',carId=txt(d.get('carId'),29),seatIndex=int(num(d.get('seatIndex'),-1,3,-1)),hp=num(d.get('hp'),0,100,100),dead=d.get('dead') is True,weapon=int(num(d.get('weapon'),0,3)),meal=d.get('meal') is True,look=clean_look(d.get('look')),avatar=int(num(d.get('avatar'),0,5)),drive=car(d.get('drive')))
 def tidy(now):
     global LEADER,WORLD,NAV
     for token,p in list(PLAYERS.items()):
@@ -518,7 +538,7 @@ def tidy(now):
     if LEADER not in PLAYERS:
         LEADER=next((k for k,p in PLAYERS.items() if not p.get('agent')),None)
         if LEADER is None:
-            WORLD=None; NAV=None; CHAT.clear(); ISLAND_WORLDS.clear(); DAMAGE_WORLDS.clear()
+            WORLD=None; NAV=None; CHAT.clear(); ISLAND_WORLDS.clear(); DAMAGE_WORLDS.clear(); SEAT_BOOK.clear()
             for k,q in list(PLAYERS.items()):
                 if q.get('agent'): del PLAYERS[k]
         else: NAV=None
@@ -562,6 +582,48 @@ def sync_damage(token,p,region,d,now):
     out=[dict({k:x for k,x in v.items() if k not in ('token','at')},age=max(0,now-v['at'])) for v in changes]
     return out, changes[-1]['rev'] if changes else world['rev']
 
+
+SEAT_BOOK={}
+def latest_player(p):
+    return p.get('motion',p['state']) if p.get('motionAt',0)>=p['last'] else p['state']
+def seat_cleanup(now):
+    for key,res in list(SEAT_BOOK.items()):
+        token,region,cid,idx=res['token'],key[0],key[1],key[2]
+        p=PLAYERS.get(token)
+        if p is None:
+            del SEAT_BOOK[key];continue
+        s=latest_player(p)
+        if s['region']==region and s['seat']=='passenger' and s['carId']==cid and s.get('seatIndex')==idx and not s['dead']:
+            res['until']=now+5
+        elif now>res['until']:
+            del SEAT_BOOK[key]
+def seat_request(token,p,d,now):
+    seat_cleanup(now)
+    cid=txt(d.get('carId'),29);region=int(num(d.get('region'),0,3))
+    if d.get('op')=='leave':
+        for k,r in list(SEAT_BOOK.items()):
+            if r['token']==token and k[:2]==(region,cid):del SEAT_BOOK[k]
+        return 200,{'ok':True}
+    if not cid or d.get('op')!='board':return 400,{'error':'Ungültiger Sitzplatz.'}
+    s=latest_player(p)
+    if s['region']!=region or s['dead'] or s['room'] or s['seat']!='foot':return 409,{'error':'Du musst neben dem Auto stehen.'}
+    driver=next((v for k,q in PLAYERS.items() if k!=token and (v:=latest_player(q))['region']==region and v['visible'] and not v['dead'] and v['seat']=='driver' and v['carId']==cid),None)
+    if driver is None:return 409,{'error':'Fahrer nicht verfügbar.'}
+    pose=driver['drive'] or driver
+    if math.hypot(s['x']-pose['x'],s['z']-pose['z'])>9 or abs(pose.get('v',0))>4 or pose.get('airY',0)>.7:return 409,{'error':'Das Auto muss in deiner Nähe stehen.'}
+    for k,r in list(SEAT_BOOK.items()):
+        if r['token']==token:
+            if k[:2]==(region,cid):return 200,{'seatIndex':k[2]}
+            del SEAT_BOOK[k]
+    taken={k[2] for k in SEAT_BOOK if k[:2]==(region,cid)}
+    for q in PLAYERS.values():
+        v=latest_player(q)
+        if v['region']==region and v['seat']=='passenger' and v['carId']==cid and not v['dead']:taken.add(v.get('seatIndex',-1))
+    idx=next((i for i in (1,2,3) if i not in taken),None)
+    if idx is None:return 409,{'error':'Auto voll (4/4).'}
+    SEAT_BOOK[(region,cid,idx)]={'token':token,'until':now+5}
+    return 200,{'seatIndex':idx}
+
 def process(action,d):
     global WORLD,LEADER,NAV,CHAT_ID
     now=time.monotonic()
@@ -585,6 +647,7 @@ def process(action,d):
             p['last']=p['seen']=now
             return 200,dot_step(p,d,now)
         if p.get('legacy'):return 403,{'error':'Dot verwendet die Agentensteuerung.'}
+        if action=='seat':return seat_request(token,p,d,now)
         if action=='motion':
             if now-p.get('motionAt',0)<.035:return 429,{'error':'Zu viele Bewegungsanfragen'}
             p['motionAt']=p['seen']=now;p['motion']=state(d.get('state'))
@@ -759,11 +822,11 @@ class Handler(BaseHTTPRequestHandler):
         if path in ('/peaceful','/peaceful/'):self.game_html(peaceful=True)
         elif path in ('/','/index.html','/dot','/dot/'):self.game_html()
         elif self.path.split('?')[0] in ('/dot-map','/dot-map/'):self.respond(200,DOT_HTML,'text/html; charset=utf-8')
-        elif path=='/health':self.respond(200,{'ok':True,'version':'8.9','maxPlayers':MAX_PLAYERS,'htmlBytes':len(HTML),'gzipBytes':len(HTML_GZIP)})
+        elif path=='/health':self.respond(200,{'ok':True,'version':'9.0','maxPlayers':MAX_PLAYERS,'htmlBytes':len(HTML),'gzipBytes':len(HTML_GZIP)})
         else:self.respond(404,{'error':'Nicht gefunden.'})
     def do_POST(self):
         if not self.allowed():return
-        if self.path not in ('/api/join','/api/state','/api/motion','/api/leave','/api/dot/join','/api/dot/step','/api/dot3d/join'):return self.respond(404,{'error':'Nicht gefunden.'})
+        if self.path not in ('/api/join','/api/state','/api/motion','/api/seat','/api/leave','/api/dot/join','/api/dot/step','/api/dot3d/join'):return self.respond(404,{'error':'Nicht gefunden.'})
         try:
             n=int(self.headers.get('Content-Length','0'));self.connection.settimeout(8)
             if not 0<n<=131072:raise ValueError()
