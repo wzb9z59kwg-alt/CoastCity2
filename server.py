@@ -10,6 +10,12 @@ HTML_GZIP_ETAG='"'+hashlib.sha256(HTML_GZIP).hexdigest()+'"'
 # The peaceful edition is derived from the same world, without weapon gameplay.
 def peaceful_html(source):
     changes = [
+        (b"function clearCar(c,x,z,a,impact=false){", b"function ccPeaceDepth(a,b){let axes=o=>{let h=o.a||0;return [[Math.cos(h),-Math.sin(h)],[Math.sin(h),Math.cos(h)]]},A=axes(a),B=axes(b),d=[b.x-a.x,b.z-a.z],depth=Infinity;for(let q of [...A,...B]){let n=a.w/2*Math.abs(dot(A[0],q))+a.d/2*Math.abs(dot(A[1],q))+b.w/2*Math.abs(dot(B[0],q))+b.d/2*Math.abs(dot(B[1],q))-Math.abs(dot(d,q));if(n<=0)return 0;depth=Math.min(depth,n);}return depth;} function ccPeaceBlocks(c,test,o){if(!overlaps(test,o))return false;if(c===car){let before=ccPeaceDepth(c,o);if(before>0&&ccPeaceDepth(test,o)<before-.00001)return false;}return true;} function clearCar(c,x,z,a,impact=false){"),
+        (b"wall=blocks.find(o=>overlaps(test,o)),other=cars.find(o=>o!==c&&overlaps(test,o));if(!(x>-360&&x<172&&Math.abs(z)<360)", b"wall=blocks.find(o=>(o.h??1)>.18&&ccPeaceBlocks(c,test,o)),other=cars.find(o=>o!==c&&ccPeaceBlocks(c,test,o));if(!(x>-360&&(x<172||(x<257&&Math.abs(z-airfield.z)<98))&&Math.abs(z)<360)"),
+        (b"if(!impact||Math.abs(c.v)<2.5)return false;", b"if(overlaps(c,p)&&ccPeaceDepth(test,p)<ccPeaceDepth(c,p))continue;if(!impact)return false;"),
+        (b"if(hits.some(o=>o.fixed||(o.kind==='lamp'&&!o.moving&&Math.abs(c.v)<5)))return false;for(let o of hits){if(Math.abs(c.v)<.7)return false;knockProp(o,c,Math.abs(c.v));", b"hits=hits.filter(o=>!overlaps(c,propShape(o))||ccPeaceDepth(test,propShape(o))>=ccPeaceDepth(c,propShape(o))-.00001);if(hits.some(o=>o.fixed))return false;for(let o of hits){knockProp(o,c,Math.max(1.2,Math.abs(c.v)));"),
+        (b".find(p=>boxHit(p.x,p.z,.4,{...car,x,z,a}))", b".find(p=>p.hp>0&&!p.dead&&boxHit(p.x,p.z,.4,{...car,x,z,a}))"),
+        (b"if(!p.stun&&speed>3){npcHit(p,25,'vehicle');", b"if(false){npcHit(p,25,'vehicle');"),
         (b'weapon=1', b'weapon=0'),
         (b'weapon=i;closeWheel()', b'weapon=0;closeWheel()'),
         (b'weapon=(weapon+d+4)%4;openWheel()', b'weapon=0;closeWheel()'),
@@ -38,6 +44,39 @@ def peaceful_html(source):
       requestAnimationFrame(peacefulFrame);
     })();
     </script>"""
+    tour=b"""
+const ccPeaceTour={points:[],index:0,region:-1,vehicle:null,done:0};
+const ccPeaceTourButton=document.createElement('button');
+ccPeaceTourButton.id='ccPeaceTourButton';
+ccPeaceTourButton.textContent='ROADTRIP';
+ccPeaceTourButton.style.cssText='position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:615;pointer-events:auto;background:#173b39;color:#fff;border:1px solid #78d6b7;border-radius:12px;padding:8px 13px;font:700 12px system-ui;max-width:48vw';
+ccPeaceTourButton.hidden=true;
+document.body.append(ccPeaceTourButton);
+ccPeaceTourButton.addEventListener('pointerdown',e=>e.stopPropagation());
+ccPeaceTourButton.onclick=()=>{
+ if(!active()||!car||race||roomAt)return;
+ if(ccPeaceTour.points.length){extraGPS(ccPeaceTour.points[ccPeaceTour.index]);notice('ROADTRIP: Folge dem GPS');return;}
+ const pts=expPoints(actor(),4,35);
+ if(!pts){notice('Hier keine Tour verfuegbar.');return;}
+ Object.assign(ccPeaceTour,{points:pts.map(p=>p.road),index:0,region:regionIndex,vehicle:car});
+ extraGPS(ccPeaceTour.points[0]);notice('ROADTRIP gestartet: 4 Stationen, $600 Belohnung');
+};
+function ccPeaceTourTick(){
+ const t=ccPeaceTour,show=scene==='play'&&!!car&&!race&&!mapOpen&&!phoneOpen&&!roomAt&&!vehicleEntry&&active();
+ ccPeaceTourButton.hidden=!show;
+ if(!t.points.length){ccPeaceTourButton.textContent='ROADTRIP';return;}
+ if(t.region!==regionIndex){t.points=[];way=null;return;}
+ const target=t.points[t.index],distance=Math.round(D(actor(),target));
+ ccPeaceTourButton.textContent='TOUR '+(t.index+1)+'/4 | '+distance+' m';
+ if(!show||D(car,target)>9||Math.abs(car.v)>3)return;
+ t.index++;cash+=150;
+ if(t.index===t.points.length){t.done++;t.points=[];way=null;notice('ROADTRIP beendet! $600 verdient');return;}
+ extraGPS(t.points[t.index]);notice('Station '+t.index+'/4 erreicht | +$150');
+}
+const ccPeaceBaseFrame=gamePolishFrame;
+gamePolishFrame=function(now,dt){ccPeaceBaseFrame(now,dt);ccPeaceTourTick();};
+"""
+    source=source.replace(b'requestAnimationFrame(frame);\n</script>',tour+b'\nrequestAnimationFrame(frame);\n</script>',1)
     return source.replace(b'</body>',style+script+b'</body>',1)
 
 PEACEFUL_HTML=peaceful_html(HTML)
