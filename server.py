@@ -95,13 +95,27 @@ for _old, _new, _count in [
     ("owCount+' / 8 Spieler'", "owCount+' / 30 Spieler'", 1),
     ("owCount+'/8'", "owCount+'/30'", 1),
     ("bis zu 8 Spieler. Keine Codes", "bis zu 30 Spieler. Keine Codes", 1),
-    ("bis zu 30 Spieler", "bis zu 30 Spieler", 2),
+    ("bis zu acht Spieler", "bis zu 30 Spieler", 2),
     ("let d={token:session.token,state:mpStateExtras(onlineState()),events:", "let d={token:session.token,knownWorld:mpRegion===regionIndex?cc85WorldSeen:-1,state:mpStateExtras(onlineState()),events:", 1),
     ("if(mpRegion!==regionIndex||cc85WorldSeen!==stamp||cc85WorldLeader!==owLeader){", "if(Array.isArray(q.world.cars)&&(mpRegion!==regionIndex||cc85WorldSeen!==stamp||cc85WorldLeader!==owLeader)){", 1),
     ("Coast City OneWorld 8.6 – 3D-Open-World-Spiel", "Coast City OneWorld 8.7 – 3D-Open-World-Spiel", 1),
 ]:
     _old, _new = _old.encode('utf-8'), _new.encode('utf-8')
     if HTML.count(_old) != _count: raise RuntimeError('8.7 lobby patch mismatch: '+repr(_old[:100]))
+    HTML=HTML.replace(_old,_new,_count)
+
+# Coast City 8.8 separate motion stream and adaptive snapshot buffer.
+for _old, _new, _count in [
+    ("setInterval(()=>onlineTick(performance.now()),85);", "setInterval(()=>onlineTick(performance.now()),200);", 1),
+    ("now-onlineLast<80)return;onlineLast=now;owBusy=true;", "now-onlineLast<185)return;onlineLast=now;owBusy=true;", 1),
+    ("if(p2pHost&&(now-mpLastCars>=260||!mpLastCars))", "if(p2pHost&&(now-mpLastCars>=350||!mpLastCars))", 1),
+    ("else Object.assign(old,{tx:d.x,tz:d.z,ta:d.a,region:d.region,visible:d.visible,kind:d.kind,color:d.color,phase:d.phase,seen:now});", "else Object.assign(old,{...(d.netAt>=(old.cc88MotionAt||0)?{tx:d.x,tz:d.z,ta:d.a}:{}),region:d.region,visible:d.visible,kind:d.kind,color:d.color,phase:d.phase,seen:now});", 1),
+    ("if(o.car&&!roomAt){const d=o.drive;draw(carModels[o.kind?1:0],o.x,Number(d?.airY)||0,o.z,o.a,o.color,unit,Number(d?.airPitch)||0,[0,0,0,0],[0,0,0,0],Number(d?.airRoll)||0);}", "if(o.car&&!roomAt){const d=o.cc88Ghost||o;draw(carModels[o.kind?1:0],d.x,d.airY||0,d.z,d.a,o.color,unit,d.airPitch||0,[0,0,0,0],[0,0,0,0],d.airRoll||0);}", 1),
+    ("Coast City OneWorld 8.7 – 3D-Open-World-Spiel", "Coast City OneWorld 8.8 – 3D-Open-World-Spiel", 1),
+    ("requestAnimationFrame(frame);\n</script>", "\n/* 8.8: timestamped snapshots, independent lightweight motion channel. */\nlet cc88Busy=false,cc88Epoch=-1,cc88Send=0,cc88Clock=null,cc88Jitter=0,cc88Arrival=0;\nfunction cc88Sample(b,d,t,now){\n if(!b||b.source!==d.source)b={source:d.source,q:[],at:now,offset:now-t,delay:180,gap:70};\n const q=b.q,last=q[q.length-1];if(last&&t<=last.t)return b;\n if(last&&Math.hypot(d.x-last.x,d.z-last.z)>Math.max(28,(t-last.t)*.07)){q.length=0;b.offset=now-t;}\n if(last){const gap=Math.min(1000,Math.max(30,t-last.t));b.gap+=(gap-b.gap)*.18;}\n b.offset=Math.min(now-t,b.offset+Math.max(0,now-b.at)*.006);\n b.delay+=(clamp(b.gap*2.15+cc88Jitter*1.7,125,480)-b.delay)*.18;b.at=now;\n q.push({...d,t});while(q.length>40)q.shift();return b;\n}\nfunction cc88Pose(b,now){\n const q=b.q;if(!q.length)return null;\n const t=now-b.offset-b.delay;\n while(q.length>2&&q[1].t<=t)q.shift();\n let a=q[0],z=q[1];if(t<=a.t)return a;\n if(z&&t<=z.t){const k=clamp((t-a.t)/Math.max(1,z.t-a.t),0,1);return {x:mix(a.x,z.x,k),z:mix(a.z,z.z,k),a:cc85Angle(a.a,z.a,k),y:mix(a.y,z.y,k),pitch:cc85Angle(a.pitch,z.pitch,k),roll:cc85Angle(a.roll,z.roll,k),v:mix(a.v,z.v,k)};}\n let p=q[q.length-1],prev=q[q.length-2],dt=Math.min(.38,Math.max(0,(t-p.t)/1000));\n let vx=Math.sin(p.a)*p.v,vz=Math.cos(p.a)*p.v,vy=0,turnRate=0;\n if(prev&&p.t-prev.t>15){const s=(p.t-prev.t)/1000;vx=clamp((p.x-prev.x)/s,-65,65);vz=clamp((p.z-prev.z)/s,-65,65);vy=clamp((p.y-prev.y)/s,-35,35);turnRate=clamp(Math.atan2(Math.sin(p.a-prev.a),Math.cos(p.a-prev.a))/s,-3,3);}\n return {x:p.x+vx*dt,z:p.z+vz*dt,a:p.a+turnRate*dt,y:Math.max(0,p.y+vy*dt),pitch:p.pitch,roll:p.roll,v:now-b.at>700?0:p.v};\n}\nfunction cc88ApplyPose(c,b,now,dt){\n const p=cc88Pose(b,now);if(!p)return;\n const k=1-Math.exp(-dt*24),snap=Math.hypot(c.x-p.x,c.z-p.z)>35?1:k;\n c.x=mix(c.x,p.x,snap);c.z=mix(c.z,p.z,snap);c.a=cc85Angle(c.a,p.a,snap);\n c.airY=mix(c.airY||0,p.y,snap);c.airPitch=cc85Angle(c.airPitch||0,p.pitch,snap);c.airRoll=cc85Angle(c.airRoll||0,p.roll,snap);c.v=p.v;\n}\nfunction cc88Target(c,d,stamp,direct=false){\n if(!d||![d.x,d.z,d.a].every(Number.isFinite)||c===car&&!mpPassenger)return;\n const now=performance.now(),source=direct?'driver':'traffic',b=c.cc88;\n if(b&&b.source==='driver'&&!direct&&now-b.at<1100&&d.driver)return;\n const t=Number.isFinite(stamp)&&stamp>0?stamp*1000:now;\n const sample={x:d.x,z:d.z,a:d.a,v:Number(d.v)||0,y:clamp(Number(d.airY)||0,0,100),pitch:Number(d.airPitch)||0,roll:Number(d.airRoll)||0,source};\n if(!b||Math.hypot(c.x-d.x,c.z-d.z)>35){Object.assign(c,{x:sample.x,z:sample.z,a:sample.a,airY:sample.y,airPitch:sample.pitch,airRoll:sample.roll});}\n c.cc88=cc88Sample(b,sample,t,now);\n}\ncc85Target=cc88Target;\ncc85Smooth=function(now,dt){\n for(const c of cars){if(c===car&&!mpPassenger||c.mode!=='remote'){c.cc88=null;continue;}if(c.cc88)cc88ApplyPose(c,c.cc88,now,dt);}\n for(const o of onlinePeers.values())if(o.cc88Ghost?.cc88)cc88ApplyPose(o.cc88Ghost,o.cc88Ghost.cc88,now,dt);\n};\nfunction cc88DirectPeer(o,d,t){\n if(!mpValidCar(d)||o.region!==regionIndex||!o.visible||o.seat!=='driver')return;\n let c=cars.find(c=>c.mpId===d.id);\n if(c&&c===car&&!mpPassenger)return;\n if(!c){if(o.cc88Ghost?.mpId!==d.id)o.cc88Ghost={mpId:d.id,x:d.x,z:d.z,a:d.a,v:d.v,kind:d.kind,t:d.t,mode:'remote'};c=o.cc88Ghost;}\n c.mode='remote';cc88Target(c,d,t,true);\n}\ncc85Direct=function(list){for(const d of list){const o=onlinePeers.get(d.slot);if(o)cc88DirectPeer(o,d.drive,d.netAt);}};\nasync function cc88Motion(){\n if(!onlineSession?.token||!mpConnected())return;\n const epoch=onlineEpoch,now=performance.now();\n if(cc88Epoch!==epoch){cc88Epoch=epoch;cc88Busy=false;cc88Send=0;cc88Arrival=0;cc88Jitter=0;}\n if(cc88Busy||now-cc88Send<(owCount>=20?95:owCount>=10?75:50))return;\n cc88Busy=true;cc88Send=now;\n try{const s=mpStateExtras(onlineState());if(dot3D&&!mpJoinedWorld)s.visible=false;\n const q=await owAPI('motion',{token:onlineSession.token,state:s});if(epoch!==onlineEpoch)return;\n const at=performance.now(),rtt=at-now;if(cc88Arrival){const gap=at-cc88Arrival;cc88Jitter=.85*cc88Jitter+.15*Math.max(0,Math.min(250,gap-(owCount>=20?95:50)));}cc88Arrival=at;\n for(const d of q.players||[]){const o=onlinePeers.get(d.slot);if(!o||o.region!==d.region||o.room!==d.room||o.seat!==d.seat)continue;\n if(d.netAt>=(o.cc88MotionAt||0)){o.cc88MotionAt=d.netAt;o.tx=d.x;o.tz=d.z;o.ta=d.a;cc88DirectPeer(o,d.drive,d.netAt);}\n }\n }catch(e){if(epoch===onlineEpoch&&e.status===429)cc88Send=performance.now()+50;}finally{if(epoch===onlineEpoch)cc88Busy=false;}\n}\nsetInterval(cc88Motion,25);\n\nrequestAnimationFrame(frame);\n</script>", 1),
+]:
+    _old, _new = _old.encode('utf-8'), _new.encode('utf-8')
+    if HTML.count(_old) != _count: raise RuntimeError('8.8 motion patch mismatch: '+repr(_old[:100]))
     HTML=HTML.replace(_old,_new,_count)
 
 HTML_GZIP=gzip.compress(HTML,compresslevel=6,mtime=0)
@@ -511,6 +525,17 @@ def process(action,d):
             p['last']=p['seen']=now
             return 200,dot_step(p,d,now)
         if p.get('legacy'):return 403,{'error':'Dot verwendet die Agentensteuerung.'}
+        if action=='motion':
+            if now-p.get('motionAt',0)<.035:return 429,{'error':'Zu viele Bewegungsanfragen'}
+            p['motionAt']=p['seen']=now;p['motion']=state(d.get('state'))
+            region=p['motion']['region']; peers=[]
+            for k,q in PLAYERS.items():
+                if k==token:continue
+                stamp=q.get('motionAt',0);s=q.get('motion') if stamp>=q['last'] else q['state']
+                if s is None:s=q['state'];stamp=q['last']
+                if s['region']!=region:continue
+                peers.append(dict(slot=q['slot'],netAt=max(stamp,q['last']),x=s['x'],z=s['z'],a=s['a'],region=s['region'],room=s['room'],seat=s['seat'],drive=s['drive']))
+            return 200,{'players':peers}
         if LEADER is None: return 409,{'error':'Kein aktiver menschlicher Spieler.'}
         if action!='state':return 404,{'error':'Unbekannte Aktion'}
         if now-p['last']<.06:return 429,{'error':'Zu viele Anfragen'}
@@ -617,6 +642,7 @@ class LobbyServer(ThreadingHTTPServer):
     daemon_threads=True
 
 class Handler(BaseHTTPRequestHandler):
+    protocol_version='HTTP/1.1'
     def game_html(self, peaceful=False):
         # Precompressed once at process start; API responses remain uncached.
         accepted={}
@@ -672,11 +698,11 @@ class Handler(BaseHTTPRequestHandler):
         if path in ('/peaceful','/peaceful/'):self.game_html(peaceful=True)
         elif path in ('/','/index.html','/dot','/dot/'):self.game_html()
         elif self.path.split('?')[0] in ('/dot-map','/dot-map/'):self.respond(200,DOT_HTML,'text/html; charset=utf-8')
-        elif path=='/health':self.respond(200,{'ok':True,'version':'8.7','maxPlayers':MAX_PLAYERS,'htmlBytes':len(HTML),'gzipBytes':len(HTML_GZIP)})
+        elif path=='/health':self.respond(200,{'ok':True,'version':'8.8','maxPlayers':MAX_PLAYERS,'htmlBytes':len(HTML),'gzipBytes':len(HTML_GZIP)})
         else:self.respond(404,{'error':'Nicht gefunden.'})
     def do_POST(self):
         if not self.allowed():return
-        if self.path not in ('/api/join','/api/state','/api/leave','/api/dot/join','/api/dot/step','/api/dot3d/join'):return self.respond(404,{'error':'Nicht gefunden.'})
+        if self.path not in ('/api/join','/api/state','/api/motion','/api/leave','/api/dot/join','/api/dot/step','/api/dot3d/join'):return self.respond(404,{'error':'Nicht gefunden.'})
         try:
             n=int(self.headers.get('Content-Length','0'));self.connection.settimeout(8)
             if not 0<n<=131072:raise ValueError()
