@@ -176,6 +176,17 @@ function ccPeaceRescue(){
  }
  return false;
 }
+
+function ccPeaceGallery(){
+ ccPeacePanel.replaceChildren();
+ const back=document.createElement('button');back.textContent='ZURUECK ZU COAST LIFE';back.onclick=ccPeaceBuildHub;ccPeacePanel.append(back);
+ const h=document.createElement('h2');h.textContent='DEINE FOTOS';ccPeacePanel.append(h);
+ if(!lifeState.photos.length){const p=document.createElement('p');p.textContent='Noch keine Fotos. Benutze die Kamera beim Herumlaufen.';ccPeacePanel.append(p);return;}
+ const grid=document.createElement('div');grid.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px';
+ for(const item of [...lifeState.photos].reverse()){const card=document.createElement('div'),image=document.createElement('img'),label=document.createElement('p');image.src=item.src;image.alt=item.name;image.style.cssText='display:block;width:100%;border-radius:8px';label.textContent=item.name;card.append(image,label);grid.append(card);}
+ ccPeacePanel.append(grid);
+}
+
 function ccPeaceBuildHub(){
  ccPeacePanel.replaceChildren();
  const add=(tag,t)=>{const e=document.createElement(tag);e.textContent=t;ccPeacePanel.append(e);return e;};
@@ -189,7 +200,7 @@ function ccPeaceBuildHub(){
  button('STADTWANDERUNG | 4 Ziele | $320 + XP',()=>ccPeaceStartJob('walk'),!!car||!!ccPeaceJob.kind||!!ccPeaceTour.points.length||!!roomAt||!!race);
  button('ROADTRIP | 4 Stationen | $600',()=>{ccPeaceClose();ccPeaceTourButton.click();},!car||!!ccPeaceJob.kind||!!race);
  if(ccPeaceJob.kind||ccPeaceTour.points.length)button('GPS-AUFTRAG ABBRECHEN',()=>{ccPeaceJob.kind='';ccPeaceJob.points=[];ccPeaceTour.points=[];way=null;ccPeaceClose();notice('Auftrag beendet');});
- button('FOTOGALERIE | '+lifeState.photos.length+' Bilder',()=>{ccPeaceClose();lifeOpen('gallery');});
+ button('FOTOGALERIE | '+lifeState.photos.length+' Bilder',ccPeaceGallery);
  button('PANNENHILFE | Auto aus Hindernis befreien',()=>{ccPeaceClose();notice(ccPeaceRescue()?'Fahrzeug befreit':'Kein freier Platz in der Naehe');},!car||!!race);
  add('p','PASS: '+ccPeaceProfile.deliveries+' Lieferungen | '+ccPeaceProfile.walks+' Wanderungen | '+ccPeaceProfile.tours+' Roadtrips');
  const missing=['residential','downtown','industrial','coast','forest','desert'].filter(k=>!ccPeaceProfile.places.includes(regionIndex+':'+k));
