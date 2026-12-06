@@ -196,6 +196,46 @@ for _old, _new, _count in [
     if HTML.count(_old) != _count: raise RuntimeError('9.2 graphics patch mismatch: '+repr(_old[:100]))
     HTML=HTML.replace(_old,_new,_count)
 
+# Coast City 9.3 countryside expansion and arcade vehicle destruction.
+for _old, _new, _count in [
+    ("const MAPSPAN=1000, MAPCENTER=-125;", "const MAPSPAN=1500, MAPCENTER=-125;", 1),
+    ("road(hills[4],south[0],12);", "road(hills[4],south[0],12);if(region===0){for(const [base,sign] of [[north2,-1],[south2,1]]){const row=[addNode(-310,sign*470),addNode(-125,sign*450),addNode(65,sign*475),addNode(145,sign*445)],far=[addNode(-280,sign*622),addNode(-105,sign*605),addNode(115,sign*625)];for(let i=0;i<4;i++){road(base[[0,1,3,4][i]],row[i],i%2?18:-21);if(i)road(row[i-1],row[i],i%2?14:-22);}road(row[0],far[0],-21);road(row[1],far[1],25);road(row[3],far[2],-15);road(far[0],far[1],25);road(far[1],far[2],-28);}}", 1),
+    ("m.floor(-370,-370,177,370,0,", "m.floor(-370,region===0?-675:-370,177,region===0?675:370,0,", 1),
+    ("m.floor(177,-370,195,370,0,[.83,.75,.58],33.1);m.floor(195,-550,550,550,-.02,[.11,.44,.55],7);", "m.floor(177,region===0?-675:-370,195,region===0?675:370,0,[.83,.75,.58],33.1);m.floor(-850,-900,850,900,-.12,[.11,.44,.55],7);", 1),
+    ("Math.hypot(X,Z)<85?rnd(9,27):rnd(4,8)", "Math.hypot(X,Z)<115?rnd(15,48):rnd(4,8)", 1),
+    ("const cityShadows=shadeMesh.upload();return {", "cc93County(region,chunks,blocks,roadDist);const cityShadows=shadeMesh.upload();return {", 1),
+    ("zone(-370,-370,195,370,'#53684f');", "zone(-370,regionIndex===0?-675:-370,195,regionIndex===0?675:370,'#53684f');if(regionIndex===0){zone(-370,-675,177,-370,'#697d45');zone(-370,370,177,675,'#687849');if(!mini){for(const [label,z] of [['NORTH COUNTY',-550],['SOUTH COUNTY',545]]){let q=project(-210,z);ctx.fillStyle='#fff0cd';ctx.font='bold 11px Arial';ctx.fillText(label,q[0],q[1]);}}}", 1),
+    ("zone(177,-370,195,370,'#c7ac75');", "zone(177,regionIndex===0?-675:-370,195,regionIndex===0?675:370,'#c7ac75');", 1),
+    ("-360,360)};routeKey='';", "regionIndex===0?-670:-360,regionIndex===0?670:360)};routeKey='';", 2),
+    ("function realDistrict(x,z){if(z< -235", "function realDistrict(x,z){if(Math.abs(z)>375)return 'county';if(z< -235", 1),
+    ("downtown:'DOWNTOWN',residential:'WOHNVIERTEL'", "downtown:'DOWNTOWN',county:'COAST COUNTY · LAND',residential:'WOHNVIERTEL'", 1),
+    ("if(speed<3||clock-(c.lastCrash??-10)<.40)return;c.lastCrash=clock;let zone=contactZone(c,other),amount=speed*1.65;", "if(speed<5||clock-(c.lastCrash??-10)<.65||c.cc93Wreck)return;c.lastCrash=clock;let zone=contactZone(c,other),amount=Math.min(34,.30*(speed-5)+.024*(speed-5)*(speed-5));", 1),
+    ("!(cc84ParkBounds(x,z)||(x>-369&&Math.abs(z)<369&&(x<194||(x<271&&Math.abs(z-airfield.z)<154))))", "!cc93Land(x,z)", 1),
+    ("(cc84ParkBounds(x,z)||(x>-369&&(x<194||(x<271&&Math.abs(z-airfield.z)<154))&&Math.abs(z)<369))&&!blocks", "cc93Land(x,z)&&!blocks", 1),
+    ("if(!cc84AirStep(car,dt)){", "if(!cc93WreckStep(car,dt)&&!cc84AirStep(car,dt)){", 1),
+    ("z=car.z+dz/count;if(!clearCar(car,x,z,a,true))", "z=car.z+dz/count;if(cc93WaterStep(car,x,z,a))break;if(!clearCar(car,x,z,a,true))", 1),
+    ("const bounds=cc84ParkBounds(x,z)||(x>-369&&Math.abs(z)<369&&(x<194||(x<271&&Math.abs(z-airfield.z)<154)));", "const bounds=cc93Land(x,z)||(c===car&&!race&&Math.abs(x)<800&&Math.abs(z)<850);", 1),
+    ("draw(model,o.x,o.airY||0,o.z,o.a,o.t,unit,", "draw(model,o.x,(o.airY||0)-(o.cc93Wet?.22:0),o.z,o.a,o.cc93Wreck===2?[.16,.16,.16]:o.t,unit,", 1),
+    ("}extraDrawCar(o);if(d>75", "}extraDrawCar(o);cc93Smoke(o);if(d>75", 1),
+    ("function drawFX(){groundMarks=", "function drawFX(){cc93DrawFX();groundMarks=", 1),
+    ("let c=cars.filter(c=>D(c,player)<5).sort", "let c=cars.filter(c=>!c.cc93Wreck&&D(c,player)<5).sort", 3),
+    ("if(car){if(car.airborne||car.loop||(car.airY||0)>.5){", "if(car){if(car.cc93Wreck){notice('Fahrzeug nicht mehr fahrbereit');return true;}if(car.airborne||car.loop||(car.airY||0)>.5){", 2),
+    ("cc91Tick(dt);dotUpdate(now);", "cc91Tick(dt);cc93Tick(now,dt);dotUpdate(now);", 1),
+    ("else if(active()){acc=Math.min(.1,acc+dt);", "else if(active()&&!mpDead){acc=Math.min(.1,acc+dt);", 1),
+    ("const names=['UNBEWAFFNET','PISTOLE','MP','KARABINER'];", "const names=['UNBEWAFFNET','PISTOLE','MP','KARABINER','GRANATE'];", 1),
+    ("i*TAU/4;b.textContent=n;", "i*TAU/names.length;b.textContent=n;", 1),
+    ("weapon=(weapon+d+4)%4;openWheel()", "weapon=(weapon+d+5)%5;openWheel()", 1),
+    ("s.weapon=clamp(Number(d.weapon)||0,0,3)", "s.weapon=clamp(Number(d.weapon)||0,0,4)", 1),
+    ("else if(d.id[0]==='s'){const p=ccSignals()", "else if(d.id[0]==='e'){cc93RemoteRow(d);}else if(d.id[0]==='g'){if(d.owner!==onlineSession.slot&&(d.age||0)<3&&typeof ccPeaceTakePhoto==='undefined')cc93Blast(d.x,d.z,.75);}else if(d.id[0]==='s'){const p=ccSignals()", 1),
+    ("c.damage=d.damage||0;c.panelDamage=d.panels||[0,0,0,0];}}next.push(c);", "c.damage=d.damage||0;c.panelDamage=d.panels||[0,0,0,0];}cc93ApplyCar(c);}next.push(c);", 1),
+    ("cc88Target(c,d,t,true);", "cc88Target(c,d,t,true);cc93ApplyCar(c);", 1),
+    ("Coast City OneWorld 9.2 – 3D-Open-World-Spiel", "Coast City OneWorld 9.3 – 3D-Open-World-Spiel", 1),
+    ("requestAnimationFrame(frame);\n</script>", "\n/* 9.3 Coast County: expanded land, arcade vehicle destruction and throwable effect. */\nfunction cc93Land(x,z){const limit=regionIndex===0?675:370;return cc84ParkBounds(x,z)||(x>=-370&&x<=195&&Math.abs(z)<=limit)||(x>=177&&x<=272&&Math.abs(z-airfield.z)<=155);}\nfunction cc93County(region,chunks,blocks,roadDist){\n if(region!==0)return;\n const palette=[[.42,.49,.25],[.52,.52,.29],[.33,.43,.24],[.57,.48,.29]];\n for(const sign of [-1,1])for(let x=-354;x<177;x+=82)for(let k=0;k<4;k++){\n  const z=sign*(403+k*72),b=new Mesh(),color=palette[(Math.floor((x+354)/82)+k)%palette.length];\n  const rand=(n)=>{let v=Math.sin(x*12.9898+z*78.233+n*37.719)*43758.5453;return v-Math.floor(v);};\n  if(roadDist(x,z)>15){const w=18+rand(1)*11,d=18+rand(2)*10;b.floor(Math.max(-370,x-w),z-d,Math.min(177,x+w),z+d,.012,color,1);\n   if(k%2===0)for(let j=-w+2;j<w;j+=4)if(x+j>-369&&x+j<176)b.floor(x+j,z-d+1,x+j+.55,z+d-1,.018,[.38,.33,.20],1);\n  }\n  for(let n=0;n<8;n++){const X=x+(rand(n*3+9)-.5)*66,Z=z+(rand(n*3+10)-.5)*63;if(X< -365||X>173||Math.abs(Z)>669||Math.abs(Z)<375||roadDist(X,Z)<4.2)continue;\n   if(k%2||rand(n*3+11)>.65){const hh=3+rand(n+30)*3;b.box(X,0,Z,.34,hh,.34,[.36,.27,.15]);b.ell(X,hh,Z,1.8,1.7,1.8,[.22,.39,.17],7,5);blocks.push({x:X,z:Z,w:.38,d:.38,h:hh});}\n  }\n  if(k===1&&Math.floor((x+354)/82)%3===1&&roadDist(x,z)>22){b.box(x,0,z,12,4,9,[.64,.52,.38]);b.box(x,4,z,13,.4,10,[.42,.20,.13]);b.box(x,0,z+4.6,3,2.7,.12,[.24,.20,.17]);blocks.push({x,z,w:12,d:9,h:4.4});}\n  if(b.v.length)chunks.push({x,z,m:b.upload()});\n }\n}\nvar cc93Fx=[],cc93Throws=[],cc93Mesh=null,cc93ShakeUntil=0,cc93ShakeStart=0,cc93FxRegion=-1,cc93FxEpoch=-1,cc93Wrecks=new Map();\nfunction cc93Context(){if(cc93FxRegion!==regionIndex||cc93FxEpoch!==onlineEpoch){cc93FxRegion=regionIndex;cc93FxEpoch=onlineEpoch;cc93Fx=[];cc93Throws=[];cc93Wrecks.clear();}}\nfunction cc93Haptic(){try{navigator.vibrate?.([90,45,130]);}catch(_){}}\nfunction cc93Blast(x,z,power=1){cc93Context();cc93Fx.push({x,z,t:performance.now(),power});if(cc93Fx.length>35)cc93Fx.shift();if(!roomAt&&D(actor(),{x,z})<42){soundEvent('bump');try{tone(58,.40,.22,'sine',24);}catch(_){}if(D(actor(),{x,z})<20){cc93ShakeStart=performance.now();cc93ShakeUntil=cc93ShakeStart+650;cc93Haptic();}}}\nfunction cc93Publish(c,phase){if(!onlineSession||!cc89Ready())return;const id=mpId(c);cc89Pending.push({id:'e'+id,g:++cc89Serial,claim:true,phase,carId:id,x:c.x,z:c.z,a:c.a,wet:!!c.cc93Wet});}\nfunction cc93Start(c,wet=false){if(!c||c.cc93Wreck)return;c.cc93Wreck=1;c.cc93Wet=wet;c.cc93WreckAt=performance.now();c.cc93Local=true;c.damage=100;c.airborne=false;c.loop=null;c.airY=0;c.v=0;if(c===car){resetInput();notice(wet?'WASSERSCHADEN · MOTOR RAUCHT':'MOTORSCHADEN · AUTO RAUCHT');}cc93Publish(c,1);}\nfunction cc93Finish(c){if(c.cc93Wreck===2)return;c.cc93Wreck=2;c.cc93WreckAt=performance.now();c.v=0;c.damage=100;c.panelDamage=[100,100,100,100];release(c);if(c!==car)c.mode='park';cc93Blast(c.x,c.z);cc93Publish(c,2);if(c===car&&!mpPassenger){mpDown();c.mode='park';}}\nfunction cc93WaterStep(c,x,z,a){if(c!==car||mpPassenger||race||cc93Land(x,z))return false;c.x=x;c.z=z;c.a=a;cc93Start(c,true);return true;}\nfunction cc93WreckStep(c,dt){if(!c.cc93Wreck)return false;c.v=0;return true;}\nfunction cc93RemoteRow(d){if(!d||!d.carId)return;cc93Context();const prev=cc93Wrecks.get(d.carId);if(prev&&prev.phase>=d.phase)return;cc93Wrecks.set(d.carId,d);\n const c=cars.find(c=>c.mpId===d.carId);if(c&&!(c===car&&!mpPassenger&&c.cc93Local))cc93ApplyWreck(c,d);\n if(d.phase===2&&d.owner!==onlineSession?.slot&&(d.age||0)<3){cc93Blast(d.x,d.z);if(car?.mpId===d.carId&&mpPassenger&&!mpDead)mpDown();}\n}\nfunction cc93ApplyWreck(c,d){if(!d||c.cc93Local)return;c.cc93Wreck=d.phase;c.cc93Wet=!!d.wet;c.cc93WreckAt=performance.now()-(d.age||0)*1000;c.damage=100;c.v=0;c.x=d.x;c.z=d.z;c.a=d.a;c.cc88=null;if(d.phase===2)c.panelDamage=[100,100,100,100];}\nfunction cc93ApplyCar(c){if(!cc93Wrecks)return;const d=cc93Wrecks.get(c.mpId);if(d)cc93ApplyWreck(c,d);}\nfunction cc93MeshSet(){if(cc93Mesh)return cc93Mesh;const b=new Mesh(),s=new Mesh(),g=new Mesh();b.ell(0,0,0,1,1,1,[1,1,1],10,7);s.ell(0,0,0,1,1,1,[1,1,1],9,6);g.ell(0,0,0,.14,.16,.14,[.27,.34,.22],9,6);return cc93Mesh={flame:b.upload(),smoke:s.upload(),grenade:g.upload()};}\nfunction cc93Smoke(c){if(!c.cc93Wreck&&c.damage<72)return;if(D(c,actor())>100)return;const m=cc93MeshSet(),now=performance.now()/1000,p=carLightPoint(c,0,1.1);for(let i=0;i<5;i++){let f=(now*.72+i/5)%1,sz=.25+f*.75;draw(m.smoke,p.x+Math.sin(now*1.5+i)*f*.35,.7+f*2.7,p.z-f*.7,0,c.cc93Wet?[.67,.70,.70]:[.22+f*.18,.23+f*.18,.24+f*.18],[sz,sz*.8,sz]);}}\nfunction cc93DrawFX(){if(!cc93Fx||!cc93Throws||roomAt)return;const now=performance.now(),m=(cc93Fx.length||cc93Throws.length)?cc93MeshSet():null;if(!m)return;\n for(const g of cc93Throws)draw(m.grenade,g.x,g.y,g.z,now*.008);\n for(const e of cc93Fx){const t=(now-e.t)/1000;if(t<0||t>2.5||D(actor(),e)>100)continue;if(t<.65){let s=(.4+5*t)*e.power;draw(m.flame,e.x,1+s*.30,e.z,0,[1,.42,.045],[s,s*.8,s]);draw(m.flame,e.x,1+s*.12,e.z,0,[1,.82,.22],[s*.55,s*.5,s*.55]);}for(let i=0;i<5;i++){let f=t*.8+i*.10,s=(.4+f*.8)*e.power;draw(m.smoke,e.x+Math.sin(i*2.4)*f,1+f*2,e.z+Math.cos(i*2.4)*f,0,[.28,.29,.30],[s,s*.85,s]);}}\n}\nfunction cc93Grenade(){if(!active()||mpDead||car||roomAt||shot>0||wheelOpen||doorFireBlocked()||typeof ccPeaceTakePhoto!=='undefined')return;cc93Context();if(cc93Throws.length>=4)return;shot=1.15;cc93Throws.push({x:player.x,z:player.z,y:1.2,a:yaw,t:0});soundEvent('push');}\nfunction cc93Tick(now,dt){cc93Context();cc93Fx=cc93Fx.filter(e=>now-e.t<2500);\n if(car&&!mpPassenger&&!race&&!mpDead&&!car.airborne&&!car.loop&&!cc93Land(car.x,car.z))cc93Start(car,true);\n for(const c of cars){if(c.cc93Local&&c.cc93Wreck===1&&now-c.cc93WreckAt>1800)cc93Finish(c);else if(!c.cc93Wreck&&c.damage>=100&&(c===car&&!mpPassenger||(!onlineSession||p2pHost)&&c.mode!=='remote'))cc93Start(c);}\n if(mpPassenger&&car?.cc93Wreck===2&&!mpDead){cc93Blast(car.x,car.z);mpDown();}\n if(scene==='play'&&!mpDead){for(const g of cc93Throws){g.t+=dt;const s=dt*11,nx=g.x+Math.sin(g.a)*s,nz=g.z+Math.cos(g.a)*s;if(g.t<.85&&!blocks.some(o=>boxHit(nx,nz,.15,o))){g.x=nx;g.z=nz;}g.y=Math.max(.15,1.2+Math.sin(Math.min(1,g.t/.85)*Math.PI)*2.1-g.t*.8);if(g.t>=1.8&&!g.done){g.done=true;cc93Blast(g.x,g.z,.75);if(onlineSession&&cc89Ready())cc89Pending.push({id:'g'+onlineSession.slot+'-'+(++cc89Serial),g:cc89Serial,claim:true,x:g.x,z:g.z});for(const c of cars)if(!c.cc93Wreck&&D(c,g)<6){const amount=38*(1-D(c,g)/7);c.damage=clamp((c.damage||0)+amount,0,100);c.panelDamage=c.panelDamage||[0,0,0,0];c.panelDamage[0]=clamp(c.panelDamage[0]+amount,0,100);cc89CarHit(c,amount,0);}for(const p of people)if(p.hp>0&&D(p,g)<5)npcHit(p,10);}}cc93Throws=cc93Throws.filter(g=>!g.done);}\n}\nconst cc93OriginalCamera=camera;camera=function(){const c=cc93OriginalCamera();const now=performance.now();if(now<cc93ShakeUntil){let k=(cc93ShakeUntil-now)/650*.28,t=(now-cc93ShakeStart)*.08;return {...c,e:[c.e[0]+Math.sin(t*2.1)*k,c.e[1]+Math.sin(t*1.3)*k,c.e[2]+Math.cos(t*1.9)*k],t:[c.t[0]+Math.sin(t)*k,c.t[1],c.t[2]+Math.cos(t)*k]};}return c;};\nconst cc93OriginalShoot=shoot;shoot=function(){if(weapon===4){cc93Grenade();return;}cc93OriginalShoot();};\n\nrequestAnimationFrame(frame);\n</script>", 1),
+]:
+    _old, _new = _old.encode('utf-8'), _new.encode('utf-8')
+    if HTML.count(_old) != _count: raise RuntimeError('9.3 patch mismatch: '+repr(_old[:100]))
+    HTML=HTML.replace(_old,_new,_count)
+
 HTML_GZIP=gzip.compress(HTML,compresslevel=6,mtime=0)
 HTML_ETAG='"'+hashlib.sha256(HTML).hexdigest()+'"'
 HTML_GZIP_ETAG='"'+hashlib.sha256(HTML_GZIP).hexdigest()+'"'
@@ -218,7 +258,7 @@ def peaceful_html(source):
         (b"if(!p.stun&&speed>3){npcHit(p,25,'vehicle');", b"if(false){npcHit(p,25,'vehicle');"),
         (b'weapon=1', b'weapon=0'),
         (b'weapon=i;closeWheel()', b'weapon=0;closeWheel()'),
-        (b'weapon=(weapon+d+4)%4;openWheel()', b'weapon=0;closeWheel()'),
+        (b'weapon=(weapon+d+5)%5;openWheel()', b'weapon=0;closeWheel()'),
         (b'function shoot(){', b'function shoot(){ccPeaceTakePhoto();return;'),
         (b'function openWheel(){', b'function openWheel(){return;'),
         (b'function playerPunch(){', b'function playerPunch(){return false;'),
@@ -227,7 +267,7 @@ def peaceful_html(source):
         (b'function pursuit(dt){', b'function pursuit(dt){wanted=0;guards=[];policeHeli=null;return;'),
         (b'function mpReceiveHit(d){', b'function mpReceiveHit(d){return;'),
         (b'weapon:d.weapon', b'weapon:0'),
-        (b's.weapon=clamp(Number(d.weapon)||0,0,3)', b's.weapon=0'),
+        (b's.weapon=clamp(Number(d.weapon)||0,0,4)', b's.weapon=0'),
     ]
     for old,new in changes:
         source=source.replace(old,new)
@@ -567,7 +607,7 @@ def clean_look(d):
     return out
 def state(d):
     d=d if isinstance(d,dict) else {}
-    return dict(x=num(d.get('x'),-999,999),z=num(d.get('z'),-999,999),a=num(d.get('a'),-1e6,1e6)%(2*math.pi),region=int(num(d.get('region'),0,3)),visible=d.get('visible') is True,car=d.get('car') is True,kind=int(num(d.get('kind'),0,1)),color=color(d.get('color')),phase=num(d.get('phase'),-1e7,1e7),room=txt(d.get('room'),120),seat=d.get('seat') if d.get('seat') in ('driver','passenger','foot') else 'foot',carId=txt(d.get('carId'),29),seatIndex=int(num(d.get('seatIndex'),-1,3,-1)),hp=num(d.get('hp'),0,100,100),dead=d.get('dead') is True,weapon=int(num(d.get('weapon'),0,3)),meal=d.get('meal') is True,look=clean_look(d.get('look')),avatar=int(num(d.get('avatar'),0,5)),drive=car(d.get('drive')))
+    return dict(x=num(d.get('x'),-999,999),z=num(d.get('z'),-999,999),a=num(d.get('a'),-1e6,1e6)%(2*math.pi),region=int(num(d.get('region'),0,3)),visible=d.get('visible') is True,car=d.get('car') is True,kind=int(num(d.get('kind'),0,1)),color=color(d.get('color')),phase=num(d.get('phase'),-1e7,1e7),room=txt(d.get('room'),120),seat=d.get('seat') if d.get('seat') in ('driver','passenger','foot') else 'foot',carId=txt(d.get('carId'),29),seatIndex=int(num(d.get('seatIndex'),-1,3,-1)),hp=num(d.get('hp'),0,100,100),dead=d.get('dead') is True,weapon=int(num(d.get('weapon'),0,4)),meal=d.get('meal') is True,look=clean_look(d.get('look')),avatar=int(num(d.get('avatar'),0,5)),drive=car(d.get('drive')))
 def tidy(now):
     global LEADER,WORLD,NAV
     for token,p in list(PLAYERS.items()):
@@ -607,6 +647,16 @@ def sync_damage(token,p,region,d,now):
                 row.update(fallA=num(item.get('fallA'),-100,100))
             if len(objects)>=5000 and not old:continue
             world['rev']+=1;row.update(rev=world['rev'],token=token);objects[key]=row
+        elif kind=='e' and claim:
+            cid=txt(item.get('carId'),29);phase=int(num(item.get('phase'),1,2))
+            if not cid or key!='e'+cid or old and old['phase']>=phase:continue
+            row.update(carId=cid,phase=phase,x=num(item.get('x'),-1000,1000),z=num(item.get('z'),-1000,1000),a=num(item.get('a'),-100,100),wet=item.get('wet') is True)
+            if len(objects)>=5000 and not old:continue
+            world['rev']+=1;row.update(rev=world['rev'],token=token);objects[key]=row
+        elif kind=='g' and claim:
+            hitkey=(token,gen)
+            if hitkey in hits:continue
+            row.update(x=num(item.get('x'),-1000,1000),z=num(item.get('z'),-1000,1000));world['rev']+=1;row['rev']=world['rev'];hits[hitkey]=row
         elif kind=='c' and claim:
             hitkey=(token,gen)
             if hitkey in hits:continue
@@ -890,7 +940,7 @@ class Handler(BaseHTTPRequestHandler):
         if path in ('/peaceful','/peaceful/'):self.game_html(peaceful=True)
         elif path in ('/','/index.html','/dot','/dot/'):self.game_html()
         elif self.path.split('?')[0] in ('/dot-map','/dot-map/'):self.respond(200,DOT_HTML,'text/html; charset=utf-8')
-        elif path=='/health':self.respond(200,{'ok':True,'version':'9.2','maxPlayers':MAX_PLAYERS,'htmlBytes':len(HTML),'gzipBytes':len(HTML_GZIP)})
+        elif path=='/health':self.respond(200,{'ok':True,'version':'9.3','maxPlayers':MAX_PLAYERS,'htmlBytes':len(HTML),'gzipBytes':len(HTML_GZIP)})
         else:self.respond(404,{'error':'Nicht gefunden.'})
     def do_POST(self):
         if not self.allowed():return
