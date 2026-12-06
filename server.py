@@ -1,9 +1,9 @@
 """One shared lobby; Python 3.10+, standard library only."""
-import json, math, os, secrets, threading, time
+import base64, json, math, os, secrets, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 HTML=Path(__file__).with_name('index.html').read_bytes()
-LOCK=threading.Lock(); PLAYERS={}; MAX_PLAYERS=8; TTL=25
+LOCK=threading.Lock(); PLAYERS={}; MAX_PLAYERS=8; TTL=60
 WORLD=None; LEADER=None; NAV=None; CHAT=[]; CHAT_ID=0
 
 def num(v,lo,hi,default=0):
@@ -14,9 +14,22 @@ def color(v): return [num(x,0,1,.5) for x in v] if isinstance(v,list) and len(v)
 def car(d):
     if not isinstance(d,dict) or not txt(d.get('id'),29): return None
     return dict(id=txt(d['id'],29),x=num(d.get('x'),-999,999),z=num(d.get('z'),-999,999),a=num(d.get('a'),-1e6,1e6)%(2*math.pi),v=num(d.get('v'),-95,95),kind=int(num(d.get('kind'),0,1)),t=color(d.get('t')),damage=num(d.get('damage'),0,100),panels=[num(x,0,100) for x in d.get('panels',[])[:4]] if isinstance(d.get('panels'),list) and len(d['panels'])==4 else [0]*4,driver=int(num(d.get('driver'),0,8)))
+LOOK_LIMITS={'skin':5,'hair':6,'shirt':8,'pants':5}
+LOOK_OPTIONS={'haircut':('short','long','curl','bun','bald'),'wear':('tee','hoodie','jacket','coat'),'cap':('0','1'),'glasses':('0','1'),'pack':('0','1'),'shorts':('0','1'),'build':('0.88','1','1.14')}
+LOOK_DEFAULT={'skin':2,'hair':0,'shirt':0,'pants':0,'haircut':'short','wear':'tee','cap':'0','glasses':'0','pack':'0','shorts':'0','build':'1'}
+def clean_look(d):
+    if not isinstance(d,dict):return None
+    out=LOOK_DEFAULT.copy()
+    for k,n in LOOK_LIMITS.items():
+        v=d.get(k)
+        if type(v) is int and 0<=v<n:out[k]=v
+    for k,options in LOOK_OPTIONS.items():
+        v=d.get(k)
+        if isinstance(v,str) and v in options:out[k]=v
+    return out
 def state(d):
     d=d if isinstance(d,dict) else {}
-    return dict(x=num(d.get('x'),-999,999),z=num(d.get('z'),-999,999),a=num(d.get('a'),-1e6,1e6)%(2*math.pi),region=int(num(d.get('region'),0,3)),visible=d.get('visible') is True,car=d.get('car') is True,kind=int(num(d.get('kind'),0,1)),color=color(d.get('color')),phase=num(d.get('phase'),-1e7,1e7),room=txt(d.get('room'),120),seat=d.get('seat') if d.get('seat') in ('driver','passenger','foot') else 'foot',carId=txt(d.get('carId'),29),hp=num(d.get('hp'),0,100,100),dead=d.get('dead') is True,weapon=int(num(d.get('weapon'),0,3)),meal=d.get('meal') is True,drive=car(d.get('drive')))
+    return dict(x=num(d.get('x'),-999,999),z=num(d.get('z'),-999,999),a=num(d.get('a'),-1e6,1e6)%(2*math.pi),region=int(num(d.get('region'),0,3)),visible=d.get('visible') is True,car=d.get('car') is True,kind=int(num(d.get('kind'),0,1)),color=color(d.get('color')),phase=num(d.get('phase'),-1e7,1e7),room=txt(d.get('room'),120),seat=d.get('seat') if d.get('seat') in ('driver','passenger','foot') else 'foot',carId=txt(d.get('carId'),29),hp=num(d.get('hp'),0,100,100),dead=d.get('dead') is True,weapon=int(num(d.get('weapon'),0,3)),meal=d.get('meal') is True,look=clean_look(d.get('look')),avatar=int(num(d.get('avatar'),0,5)),drive=car(d.get('drive')))
 def tidy(now):
     global LEADER,WORLD,NAV
     for token,p in list(PLAYERS.items()):
@@ -146,13 +159,22 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(status);self.send_header('Content-Type',mime);self.send_header('Content-Length',str(len(body)));self.send_header('Cache-Control','no-store');self.send_header('X-Content-Type-Options','nosniff');self.send_header('Referrer-Policy','no-referrer');self.end_headers()
         try:self.wfile.write(body)
         except (BrokenPipeError,ConnectionResetError):pass
+    def allowed(self):
+        pw=os.environ.get('LOBBY_PASSWORD','')
+        if not pw or self.path=='/health':return True
+        try:given=base64.b64decode(self.headers.get('Authorization','').split(' ',1)[1],validate=True).split(b':',1)[1]
+        except (IndexError,ValueError):given=b''
+        if secrets.compare_digest(given,pw.encode()):return True
+        self.send_response(401);self.send_header('WWW-Authenticate','Basic realm="Coast City", charset="UTF-8"');self.send_header('Content-Length','0');self.end_headers();return False
     def do_GET(self):
+        if not self.allowed():return
         if self.path.split('?')[0] in ('/','/index.html'):self.respond(200,HTML,'text/html; charset=utf-8')
         elif self.path.split('?')[0] in ('/dot','/dot/'):self.respond(200,HTML,'text/html; charset=utf-8')
         elif self.path.split('?')[0] in ('/dot-map','/dot-map/'):self.respond(200,DOT_HTML,'text/html; charset=utf-8')
-        elif self.path=='/health':self.respond(200,{'ok':True})
+        elif self.path=='/health':self.respond(200,{'ok':True,'version':'7.0'})
         else:self.respond(404,{'error':'Nicht gefunden.'})
     def do_POST(self):
+        if not self.allowed():return
         if self.path not in ('/api/join','/api/state','/api/leave','/api/dot/join','/api/dot/step','/api/dot3d/join'):return self.respond(404,{'error':'Nicht gefunden.'})
         try:
             n=int(self.headers.get('Content-Length','0'));self.connection.settimeout(8)
@@ -163,4 +185,4 @@ class Handler(BaseHTTPRequestHandler):
         status,body=process(self.path[5:],d);self.respond(status,body)
     def log_message(self,*args):pass
 if __name__=='__main__':
-    port=int(os.environ.get('PORT','8080'));print(f'COAST CITY OneWorld: port {port}',flush=True);ThreadingHTTPServer((os.environ.get('HOST','127.0.0.1'),port),Handler).serve_forever()
+    port=int(os.environ.get('PORT','8080'));print(f'COAST CITY OneWorld: port {port}',flush=True);ThreadingHTTPServer((os.environ.get('HOST','0.0.0.0' if 'PORT' in os.environ else '127.0.0.1'),port),Handler).serve_forever()
