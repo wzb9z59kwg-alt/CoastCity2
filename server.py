@@ -254,6 +254,15 @@ for _old, _new, _count in [
     if HTML.count(_old) != _count: raise RuntimeError('9.4 patch mismatch: '+repr(_old[:100]))
     HTML=HTML.replace(_old,_new,_count)
 
+# 9.4 wreck animation correction.
+for _old, _new, _count in [
+    ("(o.airRoll||0)+(o.airborne||o.loop?0:st.r));", "(o.airRoll||0)+(o.airborne||o.loop?0:st.r)+cc94Roll(o));", 1),
+    ("function cc93ApplyWreck(c,d){if(!d||c.cc93Local)return;c.cc93Wreck=d.phase;", "function cc93ApplyWreck(c,d){if(!d||c.cc93Local)return;if(c.cc93Wreck===d.phase){c.damage=100;c.v=0;c.x=d.x;c.z=d.z;c.a=d.a;c.cc88=null;return;}c.cc93Wreck=d.phase;", 1),
+]:
+    _old, _new = _old.encode('utf-8'), _new.encode('utf-8')
+    if HTML.count(_old) != _count: raise RuntimeError('9.4 wreck patch mismatch: '+repr(_old[:100]))
+    HTML=HTML.replace(_old,_new,_count)
+
 HTML_GZIP=gzip.compress(HTML,compresslevel=6,mtime=0)
 HTML_ETAG='"'+hashlib.sha256(HTML).hexdigest()+'"'
 HTML_GZIP_ETAG='"'+hashlib.sha256(HTML_GZIP).hexdigest()+'"'
