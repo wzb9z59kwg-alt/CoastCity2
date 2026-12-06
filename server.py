@@ -118,6 +118,27 @@ for _old, _new, _count in [
     if HTML.count(_old) != _count: raise RuntimeError('8.8 motion patch mismatch: '+repr(_old[:100]))
     HTML=HTML.replace(_old,_new,_count)
 
+# Coast City 8.9 replicated destruction and low latency motion.
+for _old, _new, _count in [
+    ("o.x+=nx*.24;o.z+=nz*.24;updatePropCell(o);", "o.x+=nx*.24;o.z+=nz*.24;updatePropCell(o);cc89Prop(o);", 1),
+    ("p.brokenAt=clock;p.fallA=test.a+(c.v<0?Math.PI:0);p.node.ccSignalDown=true;", "p.brokenAt=clock;p.fallA=test.a+(c.v<0?Math.PI:0);p.node.ccSignalDown=true;cc89Signal(p);", 1),
+    ("c.bumpAt=clock;if(c===car){soundEvent('bump');", "c.bumpAt=clock;cc89CarHit(c,amount,zone);if(c===car){soundEvent('bump');", 1),
+    ("o.moving=false;notice('Gegenstand aufgerichtet.');", "o.moving=false;o.cc801Knocked=false;cc89Prop(o);notice('Gegenstand aufgerichtet.');", 1),
+    ("p.cc801Knocked=false;done('Aufgerichtet');", "p.cc801Knocked=false;cc89Prop(p);done('Aufgerichtet');", 1),
+    ("delay:180,gap:70", "delay:65,gap:70", 1),
+    ("clamp(b.gap*2.15+cc88Jitter*1.7,125,480)", "clamp(b.gap*.65+cc88Jitter*.65,35,135)", 1),
+    ("const t=now-b.offset-b.delay;", "const t=now-b.offset-b.delay+(b.source==='driver'?45:0);", 1),
+    ("const k=1-Math.exp(-dt*24),snap=", "const k=1-Math.exp(-dt*34),snap=", 1),
+    ("owCount>=20?95:owCount>=10?75:50", "owCount>=20?75:owCount>=10?60:45", 1),
+    ("const q=await owAPI('motion',{token:onlineSession.token,state:s});if(epoch!==onlineEpoch)return;", "const damage=cc89Send(),region=regionIndex;const q=await owAPI('motion',{token:onlineSession.token,state:s,damage,damageCursor:cc89Cursor});if(epoch!==onlineEpoch)return;cc89Receive(q,damage,region,epoch);", 1),
+    ("c.mode='remote';cc88Target(c,d,t,true);", "c.mode='remote';if(t>=(c.cc89DamageAt||0)){c.cc89DamageAt=t;c.damage=clamp(d.damage||0,0,100);c.panelDamage=Array.isArray(d.panels)?d.panels.slice():[0,0,0,0];}cc88Target(c,d,t,true);", 1),
+    ("Coast City OneWorld 8.8 – 3D-Open-World-Spiel", "Coast City OneWorld 8.9 – 3D-Open-World-Spiel", 1),
+    ("requestAnimationFrame(frame);\n</script>", "\n/* 8.9 shared damage, per-island authoritative object revisions. */\nlet cc89Epoch=-1,cc89Serial=0,cc89Region=-1,cc89Cursor=0,cc89Owned=new Map(),cc89Pending=[],cc89World=null;\nconst cc89Fields=['x','z','a','y','pitch','roll','vx','vy','vz','wx','wz','spin'];\nfunction cc89Ready(){\n if(cc89Epoch!==onlineEpoch||cc89Region!==regionIndex||cc89World!==regionWorld){cc89Epoch=onlineEpoch;cc89Region=regionIndex;cc89World=regionWorld;cc89Cursor=0;cc89Owned.clear();cc89Pending=[];}\n return !!onlineSession;\n}\nfunction cc89Prop(o){if(!cc89Ready()||o.fixed)return;let id='p'+regionWorld.streetProps.indexOf(o);if(id==='p-1')return;cc89Owned.set(id,{o,g:++cc89Serial,first:true,last:0});}\nfunction cc89Signal(p){if(!cc89Ready())return;cc89Pending.push({id:'s'+p.edge.id,g:++cc89Serial,claim:true,fallA:p.fallA});}\nfunction cc89CarHit(c,amount,zone){if(!cc89Ready()||c===car||!c.mpId)return;let o=[...onlinePeers.values()].find(o=>o.region===regionIndex&&o.seat==='driver'&&o.carId===c.mpId);if(o)cc89Pending.push({id:'c'+c.mpId+'-'+(++cc89Serial),g:cc89Serial,claim:true,target:o.slot,carId:c.mpId,amount,zone});else if(c.mode==='remote')cc89Pending.push({id:'c'+c.mpId+'-'+(++cc89Serial),g:cc89Serial,claim:true,target:owLeader,carId:c.mpId,amount,zone});}\nfunction cc89Send(){cc89Ready();const now=performance.now(),out=cc89Pending.slice(0,24);\n for(const [id,n] of cc89Owned){if(out.length>=48)break;if(!n.first&&now-n.last<120)continue;\n const d={id,g:n.g,claim:n.first,values:cc89Fields.map(k=>Number(n.o[k])||0),moving:!!n.o.moving,knocked:!!n.o.cc801Knocked};out.push(d);}\n return out;\n}\nfunction cc89Receive(q,sent,region,epoch){\n if(epoch!==onlineEpoch||region!==regionIndex||!cc89Ready())return;\n const now=performance.now();\n for(const d of sent){if(d.id[0]==='p'){const n=cc89Owned.get(d.id);if(n&&n.g===d.g){n.first=false;n.last=now;if(!d.moving&&!n.o.moving)cc89Owned.delete(d.id);}}else cc89Pending=cc89Pending.filter(v=>v.g!==d.g);}\n for(const d of q.damage||[]){cc89Cursor=Math.max(cc89Cursor,d.rev||0);\n if(d.id[0]==='p'){const o=regionWorld.streetProps[Number(d.id.slice(1))];if(!o||o.fixed)continue;const n=cc89Owned.get(d.id);\n if(d.owner===onlineSession.slot&&n?.g===d.g)continue;if(n?.first)continue;cc89Owned.delete(d.id);\n cc89Fields.forEach((k,i)=>o[k]=d.values[i]);o.moving=d.moving;o.cc801Knocked=d.knocked;updatePropCell(o);\n }else if(d.id[0]==='s'){const p=ccSignals().map.get(Number(d.id.slice(1)));if(!p)continue;if(p.brokenAt===null){p.brokenAt=clock-(d.age||0);p.fallA=d.fallA;p.node.ccSignalDown=true;if(p.node.owner){release(p.node.owner);p.node.owner=null;}}}\n else if(d.id[0]==='c'&&d.target===onlineSession.slot&&d.owner!==onlineSession.slot&&(d.age||0)<3){const c=cars.find(c=>c.mpId===d.carId);if(c&&(c===car&&!mpPassenger||p2pHost&&c.mode!=='remote')){c.damage=clamp((c.damage||0)+d.amount,0,100);c.panelDamage=c.panelDamage||[0,0,0,0];c.panelDamage[d.zone]=clamp(c.panelDamage[d.zone]+d.amount,0,100);c.bumpAt=clock;}}\n }\n cc89Cursor=Math.max(cc89Cursor,Number(q.damageCursor)||0);\n}\n\nrequestAnimationFrame(frame);\n</script>", 1),
+]:
+    _old, _new = _old.encode('utf-8'), _new.encode('utf-8')
+    if HTML.count(_old) != _count: raise RuntimeError('8.9 damage patch mismatch: '+repr(_old[:100]))
+    HTML=HTML.replace(_old,_new,_count)
+
 HTML_GZIP=gzip.compress(HTML,compresslevel=6,mtime=0)
 HTML_ETAG='"'+hashlib.sha256(HTML).hexdigest()+'"'
 HTML_GZIP_ETAG='"'+hashlib.sha256(HTML_GZIP).hexdigest()+'"'
@@ -497,10 +518,49 @@ def tidy(now):
     if LEADER not in PLAYERS:
         LEADER=next((k for k,p in PLAYERS.items() if not p.get('agent')),None)
         if LEADER is None:
-            WORLD=None; NAV=None; CHAT.clear(); ISLAND_WORLDS.clear()
+            WORLD=None; NAV=None; CHAT.clear(); ISLAND_WORLDS.clear(); DAMAGE_WORLDS.clear()
             for k,q in list(PLAYERS.items()):
                 if q.get('agent'): del PLAYERS[k]
         else: NAV=None
+
+
+DAMAGE_WORLDS={}
+def sync_damage(token,p,region,d,now):
+    world=DAMAGE_WORLDS.setdefault(region,{'rev':0,'objects':{},'hits':{}})
+    objects=world['objects'];hits=world['hits']
+    for k,v in list(hits.items()):
+        if now-v['at']>12:del hits[k]
+    incoming=d.get('damage')
+    for item in incoming[:48] if isinstance(incoming,list) else []:
+        if not isinstance(item,dict):continue
+        key=txt(item.get('id'),60);gen=int(num(item.get('g'),1,1000000000));claim=item.get('claim') is True
+        if not key or not gen:continue
+        kind=key[0];old=objects.get(key)
+        row={'id':key,'g':gen,'owner':p['slot'],'at':now}
+        if kind in ('p','s'):
+            if not key[1:].isdigit() or int(key[1:])>100000:continue
+            if old and old['token']==token and gen<old['g']:continue
+            if not claim and (not old or old['token']!=token or old['g']!=gen):continue
+            if kind=='p':
+                v=item.get('values')
+                if not isinstance(v,list) or len(v)!=12:continue
+                row.update(values=[num(x,-1000,1000) for x in v],moving=item.get('moving') is True,knocked=item.get('knocked') is True)
+            else:
+                if old:continue
+                row.update(fallA=num(item.get('fallA'),-100,100))
+            if len(objects)>=5000 and not old:continue
+            world['rev']+=1;row.update(rev=world['rev'],token=token);objects[key]=row
+        elif kind=='c' and claim:
+            hitkey=(token,gen)
+            if hitkey in hits:continue
+            target=int(num(item.get('target'),1,MAX_PLAYERS));cid=txt(item.get('carId'),29)
+            if not cid or not any(q['slot']==target and q['state']['region']==region for q in PLAYERS.values()):continue
+            row.update(target=target,carId=cid,amount=num(item.get('amount'),0,100),zone=int(num(item.get('zone'),0,3)))
+            world['rev']+=1;row['rev']=world['rev'];hits[hitkey]=row
+    cursor=int(num(d.get('damageCursor'),0,world['rev']))
+    changes=sorted((v for v in [*objects.values(),*hits.values()] if v['rev']>cursor),key=lambda v:v['rev'])[:100]
+    out=[dict({k:x for k,x in v.items() if k not in ('token','at')},age=max(0,now-v['at'])) for v in changes]
+    return out, changes[-1]['rev'] if changes else world['rev']
 
 def process(action,d):
     global WORLD,LEADER,NAV,CHAT_ID
@@ -535,7 +595,8 @@ def process(action,d):
                 if s is None:s=q['state'];stamp=q['last']
                 if s['region']!=region:continue
                 peers.append(dict(slot=q['slot'],netAt=max(stamp,q['last']),x=s['x'],z=s['z'],a=s['a'],region=s['region'],room=s['room'],seat=s['seat'],drive=s['drive']))
-            return 200,{'players':peers}
+            damage,cursor=sync_damage(token,p,region,d,now)
+            return 200,{'players':peers,'damage':damage,'damageCursor':cursor}
         if LEADER is None: return 409,{'error':'Kein aktiver menschlicher Spieler.'}
         if action!='state':return 404,{'error':'Unbekannte Aktion'}
         if now-p['last']<.06:return 429,{'error':'Zu viele Anfragen'}
@@ -698,7 +759,7 @@ class Handler(BaseHTTPRequestHandler):
         if path in ('/peaceful','/peaceful/'):self.game_html(peaceful=True)
         elif path in ('/','/index.html','/dot','/dot/'):self.game_html()
         elif self.path.split('?')[0] in ('/dot-map','/dot-map/'):self.respond(200,DOT_HTML,'text/html; charset=utf-8')
-        elif path=='/health':self.respond(200,{'ok':True,'version':'8.8','maxPlayers':MAX_PLAYERS,'htmlBytes':len(HTML),'gzipBytes':len(HTML_GZIP)})
+        elif path=='/health':self.respond(200,{'ok':True,'version':'8.9','maxPlayers':MAX_PLAYERS,'htmlBytes':len(HTML),'gzipBytes':len(HTML_GZIP)})
         else:self.respond(404,{'error':'Nicht gefunden.'})
     def do_POST(self):
         if not self.allowed():return
