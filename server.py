@@ -50,6 +50,29 @@ for _old, _new in [
     if HTML.count(_old) != 1: raise RuntimeError('8.4 stunt patch mismatch: '+repr(_old[:100]))
     HTML=HTML.replace(_old,_new,1)
 
+# Coast City 8.5 render-rate multiplayer interpolation.
+for _old, _new in [
+    ("setInterval(()=>onlineTick(performance.now()),150);", "setInterval(()=>onlineTick(performance.now()),85);"),
+    ("now-onlineLast<150)return;onlineLast=now;owBusy=true;", "now-onlineLast<80)return;onlineLast=now;owBusy=true;"),
+    ("if(p2pHost){d.world={weather:{time:clock,mode:rainMode},cars:cars.slice(0,160).map(mpCarState)};", "if(p2pHost&&(now-mpLastCars>=260||!mpLastCars)){mpLastCars=now;d.world={weather:{time:clock,mode:rainMode},cars:cars.slice(0,160).map(mpCarState)};"),
+    ("if(p2pHost&&!was){mpRegion=null;dotNavAt=-1e9;", "if(p2pHost&&!was){mpLastCars=0;mpRegion=null;dotNavAt=-1e9;"),
+    ("drive:car&&!mpPassenger&&!p2pHost&&car.mpId?mpCarState(car):null", "drive:car&&!mpPassenger&&car.mpId?mpCarState(car):null"),
+    ("s.drive=x.drive;s.agent=x.agent===true;", "s.drive=x.drive;s.netAt=Number(x.netAt)||0;s.agent=x.agent===true;"),
+    ("o.drive=d.drive;o.agent=d.agent;", "o.drive=d.drive;o.netAt=d.netAt;o.agent=d.agent;"),
+    ("function mpApplyCars(list,region){if(p2pHost||region!==regionIndex||!Array.isArray(list))return;mpRegion=region;let old=new Map(cars.filter(c=>c.mpId).map(c=>[c.mpId,c])),next=[];for(let d of list.slice(0,160)){if(!mpValidCar(d))continue;let c=old.get(d.id)||makeCar(d.x,d.z,d.a);c.mpId=d.id;c.mpDriver=d.driver===1?1:d.driver===2?2:0;if(!(c===car&&!mpPassenger&&c.mpDriver===2)){Object.assign(c,{x:d.x,z:d.z,a:d.a,v:d.v,kind:d.kind?1:0,t:d.t.map(v=>clamp(v,0,1)),damage:clamp(d.damage||0,0,100),panelDamage:Array.isArray(d.panels)&&d.panels.length===4?d.panels.map(v=>clamp(Number(v)||0,0,100)):[0,0,0,0],mode:'remote'});}next.push(c);}if(car&&!next.includes(car)){mpDropSeat();}cars=next;}", "function mpApplyCars(list,region){if(p2pHost||region!==regionIndex||!Array.isArray(list))return;mpRegion=region;let old=new Map(cars.filter(c=>c.mpId).map(c=>[c.mpId,c])),next=[];for(let d of list.slice(0,160)){if(!mpValidCar(d))continue;let c=old.get(d.id)||makeCar(d.x,d.z,d.a);c.mpId=d.id;c.mpDriver=Number(d.driver)||0;if(!(c===car&&!mpPassenger)){cc85Target(c,d,cc85WorldAt);Object.assign(c,{kind:d.kind?1:0,t:d.t.map(v=>clamp(v,0,1)),damage:clamp(d.damage||0,0,100),panelDamage:Array.isArray(d.panels)&&d.panels.length===4?d.panels.map(v=>clamp(Number(v)||0,0,100)):[0,0,0,0],mode:'remote'});}next.push(c);}if(car&&!next.includes(car)){mpDropSeat();}cars=next;}"),
+    ("function owUpdateDrivers(){for(let [id,r] of owDrivers){let o=onlinePeers.get(r.slot),c=cars.find(c=>c.mpId===id),q=o?.drive;if(!c||!o||o.region!==regionIndex||o.dead||(performance.now()-r.at>4500&&(o.seat!=='driver'||o.carId!==id))){owRelease(id);continue;}if(o.seat==='driver'&&o.carId===id&&mpValidCar(q)&&q.id===id){r.at=performance.now();Object.assign(c,{airY:q.airY||0,airPitch:q.airPitch||0,airRoll:q.airRoll||0,x:q.x,z:q.z,a:q.a,v:q.v,damage:q.damage||0,panelDamage:q.panels||[0,0,0,0],mode:'remote'});}}}", "function owUpdateDrivers(){for(let [id,r] of owDrivers){let o=onlinePeers.get(r.slot),c=cars.find(c=>c.mpId===id),q=o?.drive;if(!c||!o||o.region!==regionIndex||o.dead||(performance.now()-r.at>4500&&(o.seat!=='driver'||o.carId!==id))){owRelease(id);continue;}if(o.seat==='driver'&&o.carId===id&&mpValidCar(q)&&q.id===id){r.at=performance.now();cc85Target(c,q,o.netAt,true);Object.assign(c,{damage:q.damage||0,panelDamage:q.panels||[0,0,0,0],mode:'remote'});}}}"),
+    ("if(q.world.region===regionIndex)mpApplyCars(q.world.cars,q.world.region);else mpRegion=null;", "if(q.world.region===regionIndex){const stamp=Number(q.world.netAt)||performance.now()/1000;if(mpRegion!==regionIndex||cc85WorldSeen!==stamp||cc85WorldLeader!==owLeader){cc85WorldAt=stamp;cc85WorldSeen=stamp;cc85WorldLeader=owLeader;mpApplyCars(q.world.cars,q.world.region);}}else mpRegion=null;"),
+    ("if(p2pHost)owUpdateDrivers();for(let e of q.events||[])", "if(p2pHost)owUpdateDrivers();cc85Direct(list);for(let e of q.events||[])"),
+    ("last=now;try{dotUpdate(now);", "last=now;try{cc85Smooth(now,dt);dotUpdate(now);"),
+    ("draw(marker,c.x,1.8,c.z,0,[.1,1,1],[.3,.3,.3]);", "draw(marker,c.x,1.8+(c.airY||0),c.z,0,[.1,1,1],[.3,.3,.3]);"),
+    ("if(o.car&&!roomAt&&(p2pHost||mpRegion!==regionIndex))draw(carModels[o.kind?1:0],o.x,0,o.z,o.a,o.color);", "if(o.car&&!roomAt){const d=o.drive;draw(carModels[o.kind?1:0],o.x,Number(d?.airY)||0,o.z,o.a,o.color,unit,Number(d?.airPitch)||0,[0,0,0,0],[0,0,0,0],Number(d?.airRoll)||0);}"),
+    ("Coast City OneWorld 8.4 – 3D-Open-World-Spiel", "Coast City OneWorld 8.5 – 3D-Open-World-Spiel"),
+    ("requestAnimationFrame(frame);\n</script>", "\nlet cc85WorldAt=0,cc85WorldSeen=-1,cc85WorldLeader=-1;\nfunction cc85Angle(a,b,k){return a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*k;}\nfunction cc85Target(c,d,stamp,direct=false){\n if(!d||!Number.isFinite(d.x)||!Number.isFinite(d.z)||!Number.isFinite(d.a))return;\n if(c===car&&!mpPassenger){c.cc85Net=null;return;}\n const now=performance.now(),p=c.cc85Net;\n stamp=Number.isFinite(stamp)&&stamp>0?stamp:now/1000;\n if(p&&!direct&&p.direct&&now-p.received<650&&d.driver)return;\n if(p&&p.direct===direct&&stamp<=p.stamp)return;\n let v=Number(d.v)||0,vx=Math.sin(d.a)*v,vz=Math.cos(d.a)*v,vy=0,rate=0;\n const y=clamp(Number(d.airY)||0,0,100),pitch=Number(d.airPitch)||0,roll=Number(d.airRoll)||0;\n const elapsed=p?stamp-p.stamp:0,dist=p?Math.hypot(d.x-p.x,d.z-p.z):0;\n if(p&&elapsed>.025&&elapsed<1.5&&dist<70){\n vx=clamp((d.x-p.x)/elapsed,-65,65);vz=clamp((d.z-p.z)/elapsed,-65,65);vy=clamp((y-p.y)/elapsed,-35,35);\n rate=clamp(Math.atan2(Math.sin(d.a-p.a),Math.cos(d.a-p.a))/elapsed,-3.5,3.5);\n if(Math.abs(v)<.25&&dist<.12){vx=vz=0;}\n }\n if(!p||Math.hypot(c.x-d.x,c.z-d.z)>35)Object.assign(c,{x:d.x,z:d.z,a:d.a,airY:y,airPitch:pitch,airRoll:roll});\n c.cc85Net={x:d.x,z:d.z,a:d.a,y,pitch,roll,v,vx,vz,vy,rate,stamp,received:now,direct};c.v=v;\n}\nfunction cc85Smooth(now,dt){\n for(const c of cars){\n if(c===car&&!mpPassenger){c.cc85Net=null;continue;}\n if(c.mode!=='remote'){c.cc85Net=null;continue;}\n const n=c.cc85Net;if(!n)continue;\n const age=Math.max(0,(now-n.received)/1000),lead=Math.min(.35,age+.07),k=1-Math.exp(-dt*13);\n c.x+=(n.x+n.vx*lead-c.x)*k;c.z+=(n.z+n.vz*lead-c.z)*k;c.a=cc85Angle(c.a,n.a+n.rate*lead,k);\n c.airY=(c.airY||0)+(Math.max(0,n.y+n.vy*Math.min(lead,.15))-(c.airY||0))*k;\n c.airPitch=cc85Angle(c.airPitch||0,n.pitch,k);c.airRoll=cc85Angle(c.airRoll||0,n.roll,k);\n if(age>.65)c.v=0;\n }\n}\nfunction cc85Direct(list){for(const o of list){if(o.region!==regionIndex||!o.visible||o.seat!=='driver'||!mpValidCar(o.drive))continue;\n const c=cars.find(c=>c.mpId===o.carId);if(!c||c===car&&!mpPassenger)continue;c.mode='remote';cc85Target(c,o.drive,o.netAt,true);\n}}\n\nrequestAnimationFrame(frame);\n</script>"),
+]:
+    _old, _new = _old.encode('utf-8'), _new.encode('utf-8')
+    if HTML.count(_old) != 1: raise RuntimeError('8.5 network patch mismatch: '+repr(_old[:100]))
+    HTML=HTML.replace(_old,_new,1)
+
 HTML_GZIP=gzip.compress(HTML,compresslevel=6,mtime=0)
 HTML_ETAG='"'+hashlib.sha256(HTML).hexdigest()+'"'
 HTML_GZIP_ETAG='"'+hashlib.sha256(HTML_GZIP).hexdigest()+'"'
@@ -472,7 +495,7 @@ def process(action,d):
             w=d.get('world')
             if isinstance(w,dict):
                 weather=w.get('weather');weather=weather if isinstance(weather,dict) else {}
-                world={'region':region,'weather':{'time':num(weather.get('time'),0,1e10),'mode':int(num(weather.get('mode'),0,3,3))},'cars':[c for a in w.get('cars',[])[:160] if (c:=car(a))] if isinstance(w.get('cars'),list) else []}
+                world={'region':region,'netAt':now,'weather':{'time':num(weather.get('time'),0,1e10),'mode':int(num(weather.get('mode'),0,3,3))},'cars':[c for a in w.get('cars',[])[:160] if (c:=car(a))] if isinstance(w.get('cars'),list) else []}
                 ISLAND_WORLDS[region]=(token,world)
                 if token==LEADER:
                     if isinstance(w.get('nav'),dict):NAV=clean_nav(w['nav'],region)
@@ -499,7 +522,7 @@ def process(action,d):
                 del CHAT[:-80]
         since=int(num(d.get('chatSince'),0,1000000000))
         events=p['events'];p['events']=[]
-        return 200,{'leader':PLAYERS[regional_leader]['slot'],'players':[dict(q['state'],slot=q['slot'],agent=bool(q.get('agent'))) for k,q in PLAYERS.items() if k!=token],'world':regional_world,'events':events,'count':len(PLAYERS),'chatAck':p['chatSeq'],'chat':[m for m in CHAT if m['id']>since][:40]}
+        return 200,{'leader':PLAYERS[regional_leader]['slot'],'players':[dict(q['state'],slot=q['slot'],agent=bool(q.get('agent')),netAt=q['last']) for k,q in PLAYERS.items() if k!=token],'world':regional_world,'events':events,'count':len(PLAYERS),'chatAck':p['chatSeq'],'chat':[m for m in CHAT if m['id']>since][:40]}
 
 DOT_HTML=Path(__file__).with_name('dot.html').read_bytes()
 
