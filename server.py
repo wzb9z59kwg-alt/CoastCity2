@@ -19,7 +19,7 @@ def peaceful_html(source):
         (b'weapon=1', b'weapon=0'),
         (b'weapon=i;closeWheel()', b'weapon=0;closeWheel()'),
         (b'weapon=(weapon+d+4)%4;openWheel()', b'weapon=0;closeWheel()'),
-        (b'function shoot(){', b'function shoot(){return;'),
+        (b'function shoot(){', b'function shoot(){ccPeaceTakePhoto();return;'),
         (b'function openWheel(){', b'function openWheel(){return;'),
         (b'function playerPunch(){', b'function playerPunch(){return false;'),
         (b'function playerShove(){', b'function playerShove(){return false;'),
@@ -31,12 +31,12 @@ def peaceful_html(source):
     ]
     for old,new in changes:
         source=source.replace(old,new)
-    style=b'<style>#aim,#weapons,#wheel,#cross,#punchbtn,#pushbtn{display:none!important}</style>'
+    style=b'<style>#weapons,#wheel,#cross,#punchbtn,#pushbtn{display:none!important}#ccPeaceFinder[hidden],#ccPeaceShutter[hidden]{display:none!important}</style>'
     script=b"""<script>
     document.title='Coast City - Peaceful Edition';
     (function(){
       function peacefulFrame(){
-        weapon=0;aim=false;shot=0;input.fire=false;wanted=0;
+        weapon=0;shot=0;input.fire=false;wanted=0;
         if(wheelOpen)closeWheel();
         if(typeof onlinePeers!=='undefined')for(const peer of onlinePeers.values())peer.weapon=0;
         requestAnimationFrame(peacefulFrame);
@@ -73,8 +73,68 @@ function ccPeaceTourTick(){
  if(t.index===t.points.length){t.done++;t.points=[];way=null;notice('ROADTRIP beendet! $600 verdient');return;}
  extraGPS(t.points[t.index]);notice('Station '+t.index+'/4 erreicht | +$150');
 }
+
+let ccPeacePhotoMode=false,ccPeacePhotoAt=-10000,ccPeacePhotoCount=0;
+const ccPeaceSubjects=new Set();
+const ccPeaceFinder=document.createElement('div'),ccPeaceShutter=document.createElement('button');
+ccPeaceFinder.id='ccPeaceFinder';ccPeaceShutter.id='ccPeaceShutter';
+ccPeaceFinder.hidden=ccPeaceShutter.hidden=true;
+ccPeaceFinder.style.cssText='position:fixed;inset:23% 26%;z-index:610;border:2px solid #ffffffb0;border-radius:12px;pointer-events:none;color:white;text-shadow:0 1px 5px black;text-align:center;display:flex;align-items:flex-end;justify-content:center;padding:8px;font:700 13px system-ui';
+ccPeaceShutter.style.cssText='position:fixed;z-index:616;right:calc(var(--right,18px) + var(--u,60px) + 10px);bottom:calc(var(--bottom,18px) + var(--u,60px) + 10px);width:clamp(54px,11dvh,72px);height:clamp(54px,11dvh,72px);border:3px solid white;border-radius:50%;background:#167f70;color:white;font:700 11px system-ui;touch-action:none';
+ccPeaceShutter.textContent='FOTO';
+document.body.append(ccPeaceFinder,ccPeaceShutter);
+const ccPeacePhotoButton=$('aim');
+ccPeacePhotoButton.addEventListener('click',e=>{
+ e.preventDefault();e.stopImmediatePropagation();
+ if(!active()||car)return;
+ ccPeacePhotoMode=!ccPeacePhotoMode;aim=ccPeacePhotoMode;input.fire=false;
+ if(ccPeacePhotoMode)notice('FOTOMODUS: Motiv anvisieren und FOTO antippen');
+},true);
+ccPeaceShutter.addEventListener('pointerdown',e=>e.stopPropagation());
+ccPeaceShutter.onclick=e=>{e.stopPropagation();ccPeaceTakePhoto();};
+function ccPeaceSubject(){
+ if(roomAt)return {name:roomAt.name||'Innenraum',key:regionIndex+':room:'+roomAt.type+':'+roomAt.x+':'+roomAt.z};
+ const cam=camera(),f=norm(sub(cam.t,cam.e)),items=[];
+ for(const o of shops)items.push({o,y:Math.max(1,(o.h||2)*.5),name:o.name||'Stadtmotiv',key:'place:'+o.x+':'+o.z});
+ for(const o of cars)if(o!==car)items.push({o,y:1,name:'Auto',key:'car:'+Math.round(o.x/35)+':'+Math.round(o.z/35)+':'+o.kind});
+ for(const o of (regionWorld.animals||[]))items.push({o,y:.65,name:o.name||'Tier',key:'animal:'+o.type+':'+Math.round(o.x/45)+':'+Math.round(o.z/45)});
+ let best=null,score=0;
+ for(const i of items){
+   const v=sub([i.o.x,i.y,i.o.z],cam.e),d=Math.hypot(...v);if(d<2||d>65)continue;
+   const alignment=dot(f,v)/d;if(alignment<.96)continue;
+   if(blocks.some(b=>b!==i.o&&b.h>1&&[.25,.5,.75].some(k=>cam.e[1]+v[1]*k<b.h&&boxHit(cam.e[0]+v[0]*k,cam.e[2]+v[2]*k,.05,b))))continue;
+   const value=alignment-.001*d;if(value>score){score=value;best=i;}
+ }
+ return best?{name:best.name,key:regionIndex+':'+best.key}:null;
+}
+function ccPeaceTakePhoto(){
+ if(!ccPeacePhotoMode||!active()||car||performance.now()-ccPeacePhotoAt<850)return;
+ ccPeacePhotoAt=performance.now();
+ const subject=ccPeaceSubject(),name=subject?.name||'Freies Stadtfoto';
+ if(!lifeCapture(name+' #'+(ccPeacePhotoCount+1))){notice('Foto konnte nicht gespeichert werden');return;}
+ ccPeacePhotoCount++;
+ ccPeaceFinder.animate([{background:'rgba(255,255,255,.9)'},{background:'transparent'}],{duration:240});
+ if(subject&&!ccPeaceSubjects.has(subject.key)){
+   ccPeaceSubjects.add(subject.key);cash+=75;
+   let bonus=ccPeaceSubjects.size%5===0?250:0;cash+=bonus;
+   notice('NEUES MOTIV: '+name+' | +$75'+(bonus?' + $250 Fotobonus':''));
+ }else notice('Foto gespeichert - Handy / Galerie');
+}
+function ccPeacePhotoTick(){
+ const show=active()&&!car&&!vehicleEntry;
+ if(!show)ccPeacePhotoMode=false;
+ aim=show&&ccPeacePhotoMode;
+ ccPeacePhotoButton.textContent=ccPeacePhotoMode?'KAMERA AUS':'KAMERA';
+ ccPeacePhotoButton.setAttribute('aria-pressed',String(ccPeacePhotoMode));
+ ccPeaceFinder.hidden=ccPeaceShutter.hidden=!show||!ccPeacePhotoMode;
+ if(show&&ccPeacePhotoMode){
+   const s=ccPeaceSubject();ccPeaceFinder.textContent=s?(ccPeaceSubjects.has(s.key)?s.name+' | fotografiert':s.name+' | neues Motiv +$75'):'Motiv suchen | '+ccPeaceSubjects.size+' entdeckt';
+   ccPeaceFinder.style.borderColor=s?'#70efad':'#ffffffb0';
+ }
+}
+
 const ccPeaceBaseFrame=gamePolishFrame;
-gamePolishFrame=function(now,dt){ccPeaceBaseFrame(now,dt);ccPeaceTourTick();};
+gamePolishFrame=function(now,dt){ccPeaceBaseFrame(now,dt);ccPeaceTourTick();ccPeacePhotoTick();};
 """
     source=source.replace(b'requestAnimationFrame(frame);\n</script>',tour+b'\nrequestAnimationFrame(frame);\n</script>',1)
     return source.replace(b'</body>',style+script+b'</body>',1)
