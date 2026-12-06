@@ -1902,14 +1902,14 @@ function urbanPhoneMap(p){let c=$('ph_live_map');if(!c){c=document.createElement
 // Release systems: durable save, vehicle ownership, and replayable career goals.
 const releaseCatalog=[{id:'starter',name:'Coast Compact',price:0,kind:0,t:[.18,.52,.78],label:'Stadtauto',speed:28,accel:.87,steer:1.10}, {id:'sunset',name:'Sunset GT',price:2400,kind:1,t:[.78,.16,.12],label:'Sportwagen',speed:40,accel:1.24,steer:1.02}, {id:'midnight',name:'Midnight Touring',price:4200,kind:0,t:[.12,.15,.19],label:'Touring',speed:34,accel:1.04,steer:.91}, {id:'sand',name:'Sandstone Sport',price:6400,kind:1,t:[.78,.62,.34],label:'Sportwagen',speed:37,accel:1.16,steer:1.16}];
 let releaseProfileState=null,releaseSaved=(()=>{try{return JSON.parse(localStorage.getItem((/^\/dot\/?$/.test(location.pathname)||new URLSearchParams(location.search).get('dot')==='1'?'coast-city-dot-save-v1':'coast-city-save-v1'))||'null')}catch(_){return null}})(),releaseBusy=false,releaseEpoch=0,releaseStarted=false,releaseAutoAt=0,releaseConfirm='',releaseStatus='',releaseSavePending=null;
-function releaseReset(){releaseEpoch++;releaseProfileState={owned:[{id:'starter',damage:0,panelDamage:[0,0,0,0],fuel:100}],claimed:new Set(),daily:{day:-1,base:{},claimed:[]},playtime:0};releaseAutoAt=-45;releaseConfirm='';}
+function releaseReset(){releaseEpoch++;releaseProfileState={owned:[{id:'starter',damage:0,panelDamage:[0,0,0,0],fuel:100}],claimed:new Set(),daily:{day:-1,base:{},claimed:[]},playtime:0,journey:{stage:0,drives:0}};releaseAutoAt=-45;releaseConfirm='';}
 function releaseSyncCars(){if(!releaseProfileState)return;for(let o of cars){let v=releaseProfileState.owned.find(r=>r.id===o.ownedId);if(v){v.damage=o.damage||0;v.panelDamage=(o.panelDamage||[0,0,0,0]).slice();v.fuel=o.fuel??100;}}}
 function releaseStats(){return {jobs:lifeState.done.size,finds:lifeState.found.size,shops:lifeState.visits.size,regions:extra.regions.size,walk:Math.floor(extra.walk),drive:Math.floor(extra.drive),photos:lifeState.photos.length,story:campaign.chapter,owned:releaseProfileState.owned.length};}
 const releaseGoals=[['first','Erster Auftrag','jobs',1,250],['worker','Zuverlässig','jobs',5,750],['career','Coast Profi','jobs',20,2000],['explore','Neugierig','finds',5,350],['explorer','Entdecker','finds',25,1250],['shop','Stammkunde','shops',5,300],['walk','Zu Fuß unterwegs','walk',500,200],['drive','Roadtrip','drive',2000,450],['travel','Inselhopping','regions',4,1600],['photo','Stadtfotograf','photos',3,300],['story','Die erste Spur','story',1,400],['final','Coast Legende','story',8,3000],['garage','Fahrzeugsammler','owned',4,1500]];
 function releaseDaily(){let day=Math.floor((clock+480)/1440);if(releaseProfileState.daily.day!==day){releaseProfileState.daily={day,base:releaseStats(),claimed:[]};}return [['djob','Heute einen Job erledigen','jobs',1,180],['dwalk','Heute 300 m laufen','walk',300,120],['dfind','Heute 2 Entdeckungen','finds',2,160]];}
 function releaseRank(){return ['Neuling','Einheimischer','Stadtkenner','Coast Profi','Legende'][Math.min(4,Math.floor(releaseProfileState.claimed.size/3))];}
 function releaseSafe(){return !vehicleEntry&&releaseStarted&&['play','pause'].includes(scene)&&!race&&!outdoor&&!flight&&!cut&&!pending&&!lifeJob;}
-function releasePack(){releaseSyncCars();let pos=roomAt?{...roomAt.door}:actor();let owned=releaseProfileState.owned.map(v=>({...v}));return {version:1,stamp:Date.now(),region:regionIndex,position:{x:pos.x,z:pos.z,a:pos.a||0},free,story,cash,hp,clock,wanted,cool,campaign:{...campaign},way,life:{found:[...lifeState.found],done:[...lifeState.done],visits:[...lifeState.visits],stock:lifeState.stock,consumables:worldConsumables,photos:lifeState.photos.slice(-20)},extra:{bank:extra.bank,walk:extra.walk,drive:extra.drive,top:extra.top,steps:extra.steps,regions:[...extra.regions],seen:[...extra.seen],fish:extra.fish,best:extra.best,notes:extra.notes,alarm:extra.alarm,alarmOn:extra.alarmOn},phone:{theme:ph.theme,wall:ph.wall,lock:ph.lock,threads:ph.threads,unread:[...ph.unread],ledger:ph.ledger,receipts:ph.receipts,notifications:ph.notifications},release:{owned,claimed:[...releaseProfileState.claimed],daily:releaseProfileState.daily,playtime:releaseProfileState.playtime},records:{solo:[...soloBest],race:[...raceRecords],friend:[...friendScore]},quality,rainMode};}
+function releasePack(){releaseSyncCars();let pos=roomAt?{...roomAt.door}:actor();let owned=releaseProfileState.owned.map(v=>({...v}));return {version:1,stamp:Date.now(),region:regionIndex,position:{x:pos.x,z:pos.z,a:pos.a||0},free,story,cash,hp,clock,wanted,cool,campaign:{...campaign},way,life:{found:[...lifeState.found],done:[...lifeState.done],visits:[...lifeState.visits],stock:lifeState.stock,consumables:worldConsumables,photos:lifeState.photos.slice(-20)},extra:{bank:extra.bank,walk:extra.walk,drive:extra.drive,top:extra.top,steps:extra.steps,regions:[...extra.regions],seen:[...extra.seen],fish:extra.fish,best:extra.best,notes:extra.notes,alarm:extra.alarm,alarmOn:extra.alarmOn},phone:{theme:ph.theme,wall:ph.wall,lock:ph.lock,threads:ph.threads,unread:[...ph.unread],ledger:ph.ledger,receipts:ph.receipts,notifications:ph.notifications},release:{owned,claimed:[...releaseProfileState.claimed],daily:releaseProfileState.daily,playtime:releaseProfileState.playtime,journey:releaseProfileState.journey},records:{solo:[...soloBest],race:[...raceRecords],friend:[...friendScore]},quality,rainMode};}
 function releaseValid(d){return d&&d.version===1&&Number.isInteger(d.region)&&d.region>=0&&d.region<4&&Number.isFinite(d.cash)&&Number.isFinite(d.clock)&&d.position&&Number.isFinite(d.position.x)&&Number.isFinite(d.position.z)&&d.life&&d.extra&&d.phone&&d.release&&Array.isArray(d.release.owned)&&Array.isArray(d.release.claimed)&&Array.isArray(d.life.done)&&Array.isArray(d.life.found)&&Array.isArray(d.life.visits)&&Array.isArray(d.extra.regions)&&Array.isArray(d.extra.seen)&&Array.isArray(d.phone.unread)&&d.campaign&&Number.isInteger(d.campaign.chapter)&&d.campaign.chapter>=0&&d.campaign.chapter<=campaignChapters.length&&Number.isInteger(d.story);}
 function releaseStatusSet(t){releaseStatus=t;$('releaseStatus').textContent=t;}
 function releaseMenu(){let paused=scene==='pause';$('releaseContinue').hidden=paused||!releaseValid(releaseSaved);$('releaseSave').hidden=!paused;$('releaseTitle').hidden=!paused;$('free').hidden=paused;$('releaseGuide').hidden=false;$('releaseProfile').textContent=paused?'PAUSE · '+releaseRank()+' · $'+cash:releaseValid(releaseSaved)?'Spielstand · '+airDestinations[releaseSaved.region].name+' · $'+releaseSaved.cash+' · '+new Date(releaseSaved.stamp).toLocaleString('de-DE'):'Deine Stadt. Deine Geschichte.';}
@@ -2744,9 +2744,9 @@ const cc78Gyro=(()=>{
 
 /* COAST CITY 8.0 — CITY LIFE */
 const cc80=(()=>{
- const types={express:{name:'Expresskurier',labels:['Abholpunkt','Lieferziel'],base:420,seconds:145,stop:true},clean:{name:'Präzisionsfahrt',labels:['Kontrollpunkt 1','Kontrollpunkt 2','Ziel'],base:650,seconds:210,stop:true},tour:{name:'Stadtrundfahrt',labels:['Station 1','Station 2','Station 3','Ziel'],base:520,seconds:300,stop:false}};
+ const types={express:{name:'Expresskurier',labels:['Abholpunkt','Lieferziel'],base:420,seconds:145,stop:true},clean:{name:'Präzisionsfahrt',labels:['Kontrollpunkt 1','Kontrollpunkt 2','Ziel'],base:650,seconds:210,stop:true},tour:{name:'Stadtrundfahrt',labels:['Station 1','Station 2','Station 3','Ziel'],base:520,seconds:300,stop:false},finale:{name:'Coast-Legende · Finale',labels:['Erster Kontrollpunkt','Zweiter Kontrollpunkt','Dritter Kontrollpunkt','Ziellinie'],base:5000,seconds:280,stop:false}};
  let job=null,lastSpawn=-100;
- function valid(){return scene==='play'&&!roomAt&&!race&&!vehicleEntry&&!mpDead&&!mpPassenger&&!dot3D&&!mpConnected()&&!lifeJob&&!campaignActive()&&(free||story>=5)&&wanted===0;}
+ function valid(){return scene==='play'&&!roomAt&&!race&&!vehicleEntry&&!mpDead&&!mpPassenger&&!dot3D&&!mpConnected()&&!onlineSession&&!lifeJob&&!expJob&&!campaignActive()&&(free||story>=5)&&wanted===0;}
  function pick(from,used,min,max){
   const pool=[];
   for(const e of edges){if(e.L<29)continue;const q=sample(e,e.L*.5,2.7),d=D(q,from);if(d<min||d>max||used.some(p=>D(p,q)<65))continue;
@@ -2759,6 +2759,7 @@ const cc80=(()=>{
   if(!valid()){notice('Fahraufträge: freies Einzelspieler-Spiel, draußen ohne Fahndung');return;}
   if(!car){notice('Setz dich zuerst ans Steuer eines Autos');return;}
   const t=types[id];if(!t)return;
+  if(id==='finale'&&(!cc82.canFinale()||!cc82.sportCar(car))){notice('Finale: Schalte Etappe 5 frei und fahre deinen eigenen Sportwagen.');return;}
   const points=[];let from=actor();
   for(let i=0;i<t.labels.length;i++){let p=pick(from,points,i===0?65:100,i===0?180:280)||pick(from,points,45,380);if(!p){notice('Keine freie Fahrstrecke gefunden');return;}points.push(p);from=p;}
   job={id,t,points,step:0,region:regionIndex,vehicle:car,initialDamage:car.damage||0,deadline:clock+t.seconds,previousWay:way,stopped:0,dist:points.reduce((sum,p,i)=>sum+D(p,i?points[i-1]:actor()),0)};
@@ -2767,15 +2768,15 @@ const cc80=(()=>{
  function finish(ok,message,quiet=false){
   if(!job)return;const j=job;job=null;
   if(regionIndex===j.region&&!lifeJob&&!campaignActive()){way=j.previousWay;routeKey='';}
-  if(ok){const bonus=Math.round(Math.max(0,j.deadline-clock)*1.5),reward=j.t.base+Math.round(j.dist*.45)+bonus;cash+=reward;phNotify(j.t.name+' • +$'+reward);notice(j.t.name+' abgeschlossen • +$'+reward);soundEvent('finish');}
+  if(ok){const bonus=Math.round(Math.max(0,j.deadline-clock)*1.5),reward=j.t.base+Math.round(j.dist*.45)+bonus;cash+=reward;phNotify(j.t.name+' • +$'+reward);notice(j.t.name+' abgeschlossen • +$'+reward);soundEvent('finish');cc82.onDrive(j.id,reward);}
   else if(!quiet)notice(message||'Fahrauftrag abgebrochen');
  }
  function tick(dt){
   if(!job)return;const j=job;
-  if(regionIndex!==j.region||mpConnected()||lifeJob||campaignActive()||race||mpDead){finish(false,'Fahrauftrag beendet');return;}
+  if(regionIndex!==j.region||mpConnected()||onlineSession||lifeJob||expJob||campaignActive()||race||mpDead){finish(false,'Fahrauftrag beendet');return;}
   if(clock>=j.deadline){finish(false,'Zeit abgelaufen');return;}
   if(wanted){finish(false,'Fahrauftrag beendet • Fahndung');return;}
-  if(j.id==='clean'&&(j.vehicle.damage||0)>j.initialDamage+12){finish(false,'Präzisionsfahrt • Fahrzeug beschädigt');return;}
+  if((j.id==='clean'||j.id==='finale')&&(j.vehicle.damage||0)>j.initialDamage+(j.id==='finale'?22:12)){finish(false,'Präzisionsfahrt • Fahrzeug beschädigt');return;}
   if(roomAt||car!==j.vehicle||mpPassenger){j.stopped=0;return;}
   const q=j.points[j.step];if(!way||D(way,q)>.1)gps();
   const near=D(car,q)<6.5,stopped=Math.abs(car.v)<1.4;
@@ -2808,6 +2809,88 @@ const cc80=(()=>{
  const oldSafe=releaseSafe;releaseSafe=function(){return !job&&oldSafe();};
  return {start,cancel:()=>finish(false),active:()=>!!job,line};
 })();
+/* COAST CITY 8.2 — road to Coast Legend */
+const cc82=(()=>{
+ const stages=[
+  {name:'Der Anfang',desc:'Erledige deinen ersten Stadtauftrag.',target:1,reward:500,app:'live22'},
+  {name:'Ein Name in der Stadt',desc:'Erledige insgesamt fünf Stadt- oder Fahraufträge.',target:5,reward:1200,app:'live22'},
+  {name:'Dein eigenes Zuhause',desc:'Kaufe eine Wohnung in der Immobilien-App. Das kostenlose Starthaus zählt nicht.',target:1,reward:900,app:'property22'},
+  {name:'Traumwagen',desc:'Kaufe einen eigenen Sportwagen in der Garage, z. B. den Sunset GT für $2400.',target:1,reward:600,app:'garage21'},
+  {name:'Die letzte Fahrt',desc:'Hole deinen eigenen Sportwagen ab. Fahre vier Kontrollpunkte in 280 Sekunden an und vermeide größere Schäden.',target:1,reward:0,app:'finale'}
+ ];
+ function data(){
+   if(!releaseProfileState)return null;
+   let d=releaseProfileState.journey;
+   if(!d||typeof d!=='object')d={stage:0,drives:0};
+   d.stage=Math.max(0,Math.min(5,Math.floor(Number(d.stage)||0)));
+   d.drives=Math.max(0,Math.floor(Number(d.drives)||0));
+   return releaseProfileState.journey=d;
+ }
+ function eligible(){return !!releaseProfileState&&releaseStarted&&!dot3D&&!onlineSession&&!mpConnected()&&(free||story>=5&&!campaignActive());}
+ function sportCar(c){return !!c?.ownedId&&releaseProfileState?.owned.some(o=>o.id===c.ownedId)&&releaseCatalog.some(o=>o.id===c.ownedId&&o.kind===1);}
+ function counts(d){const jobs=(lifeState?.done?.size||0)+(Number(expansion?.completed)||0)+d.drives;return [jobs,jobs,expansion?.homes?.length||0,releaseProfileState.owned.filter(v=>releaseCatalog.some(o=>o.id===v.id&&o.kind===1)).length,d.stage===5?1:0];}
+ function canFinale(){return eligible()&&data()?.stage===4;}
+ let lastEval=-100,lastProfile=null;
+ function checkpoint(){
+   if(releaseSafe()&&!releaseBusy){releaseAutoAt=clock;releaseSave(false);}
+   else releaseAutoAt=-100;
+ }
+ function tick(){
+   if(!eligible()||scene!=='play')return;
+   if(lastProfile!==releaseProfileState||clock<lastEval){lastProfile=releaseProfileState;lastEval=-100;}
+   if(clock-lastEval<.8)return;lastEval=clock;
+   const d=data();if(d.stage>=4)return;
+   const c=counts(d),stage=stages[d.stage];if(c[d.stage]<stage.target)return;
+   d.stage++;cash+=stage.reward;phNotify('Coast-Legende · '+stage.name+' · +$'+stage.reward);
+   notice('ETAPPE '+d.stage+'/5 GESCHAFFT · +$'+stage.reward);soundEvent('finish');checkpoint();
+ }
+ function onDrive(id,reward){
+   if(!eligible())return;const d=data();
+   if(id!=='finale'){d.drives++;return;}
+   if(d.stage!==4)return;
+   d.stage=5;phNotify('COAST-LEGENDE · Hauptziel erreicht · +$'+reward);
+   notice('HAUPTZIEL ERREICHT! DU BIST EINE COAST-LEGENDE!');voiceRequest('Du hast es geschafft. Willkommen unter den Legenden von Coast City!','Leo',{queue:true});checkpoint();
+   // Open the existing career app after the finish, without adding HUD controls.
+   if(scene==='play'&&!mapOpen){showPhone();if(phoneOpen)phNavigate('career');}
+ }
+ function line(){
+   if(!eligible())return '';const d=data();
+   if(d.stage===5)return 'COAST-LEGENDE · Hauptziel 5/5 erreicht';
+   const g=stages[d.stage],v=Math.min(g.target,counts(d)[d.stage]);
+   return 'ZIEL '+(d.stage+1)+'/5 · '+g.name+' · '+v+'/'+g.target;
+ }
+ function open(){showPhone();if(phoneOpen)phNavigate('career');}
+ function next(){
+   if(!eligible())return;
+   const d=data();if(d.stage>=5)return;
+   if(d.stage===4){
+     if(!car||!sportCar(car)){phNavigate('garage21');return;}
+     closePhone();cc80.start('finale');return;
+   }
+   phNavigate(stages[d.stage].app);
+ }
+ function page(p){
+   phHeading(p,'Hauptziel · Coast-Legende');
+   if(!eligible()){phNode('p',p,'phmuted','Dieser Karriereweg ist im freien Einzelspieler-Spiel und nach der Story verfügbar.');return;}
+   const d=data(),v=counts(d),b=phCard(p,d.stage===5?'HAUPTZIEL ERREICHT':'Vom Neuling zur Legende',d.stage===5?'5 / 5 · COAST-LEGENDE':d.stage+' / 5 Etappen abgeschlossen');
+   const bar=phNode('div',b,'releaseBar');phNode('span',bar).style.width=d.stage*20+'%';
+   phNode('p',b,'phmuted',d.stage===5?'Du hast dir deinen Platz in Coast City verdient. Spiele weiter, erkunde die Stadt und behalte alles, was du aufgebaut hast.':'Dein Fortschritt wird zusammen mit deinem normalen Spielstand gespeichert.');
+   for(let i=0;i<stages.length;i++){
+     const g=stages[i],item=phNode('div',p,'phcard'),state=i<d.stage?'✓ ':i===d.stage?'▶ ':'🔒 ';
+     phNode('strong',item,'',state+(i+1)+'. '+g.name);
+     phNode('p',item,'phmuted',g.desc);
+     phNode('div',item,'releaseLabel',i<d.stage?'Abgeschlossen':i===d.stage?Math.min(v[i],g.target)+' / '+g.target:'Wird später freigeschaltet');
+     if(i===d.stage){
+       const label=i===4?(car&&sportCar(car)?'Finale starten':'Sportwagen abholen'):(i===2?'Immobilien öffnen':i===3?'Garage öffnen':'Stadtaufträge öffnen');
+       phButton(item,label,next,true);
+       if(i<2)phNode('p',item,'phmuted','Auch normale Nebenjobs und Fahraufträge zählen. Bonus: $'+g.reward);
+     }
+   }
+ }
+ const oldCareer=releaseCareerPage;releaseCareerPage=function(p){page(p);oldCareer(p);};
+ const oldTick=releaseTick;releaseTick=function(dt){tick();return oldTick(dt);};
+ return {line,open,canFinale,sportCar,onDrive};
+})();
 /* COAST CITY 7.6 - minimal gameplay HUD */
 (function installCompact(cssText){
  if(window.cc76Compact||dot3D)return;
@@ -2827,7 +2910,7 @@ const cc80=(()=>{
  function available(id){const x=el(id);return x&&!x.hidden&&x.style.display!=='none'&&!!x.textContent.trim();}
  const context=['storyAction','lifebtn','worldAction','airlaunch','outdoorpick','cc7ride','socialbtn','talkbtn','animalbtn','propAction','pushbtn'];
  function fill(){
-  heading('Spiel');add('Handy','phonebtn');if(mpConnected())add('Live-Chat','ccChatToggle');add('Karte',null,openMap);add('Aussehen','cc6open');add(null,'cc7cam');add('Kamera ausrichten','camera');if(!car){add(null,'cc7pace');add('Ausrüstung','weapons');}add('Stadtführer','cc7book');
+  heading('Spiel');if(!dot3D&&!onlineSession)add('Hauptziel · Coast-Legende',null,cc82.open);add('Handy','phonebtn');if(mpConnected())add('Live-Chat','ccChatToggle');add('Karte',null,openMap);add('Aussehen','cc6open');add(null,'cc7cam');add('Kamera ausrichten','camera');if(!car){add(null,'cc7pace');add('Ausrüstung','weapons');}add('Stadtführer','cc7book');
   const relevant=context.filter(available);
   if(relevant.length){heading('In deiner Nähe');for(const id of relevant)add(null,id);}
   if(car){heading('Fahrzeug');for(const id of ['quickHorn','quickLeft','quickRight','quickLights','quickHazard','quickBrake','radio'])add(null,id);}
@@ -2861,7 +2944,7 @@ const cc80=(()=>{
   el('brake').textContent=car?'BREMSE':'SPRUNG';
   el('cc76where').textContent=(el('realInfo')?.textContent||'')+(mpConnected()?' · '+(el('onlineBadge')?.textContent||'ONLINE'):'');
   el('cc76mission').textContent=[el('objective')?.textContent,el('lifeinfo')?.textContent,el('racehud')?.innerText].filter(v=>v&&v.trim()&&!v.includes('FREIES SPIEL')).join(' · ');
-  if(cc80.active())el('cc76mission').textContent=cc80.line();
+  if(cc80.active())el('cc76mission').textContent=cc80.line();else if(!lifeJob&&!expJob&&!race&&!campaignActive()&&cc82.line())el('cc76mission').textContent=cc82.line();
   n.textContent=el('toast')?.textContent||el('streetChat')?.textContent||(mainAction?el('prompt')?.textContent:'')||'';
   speed.textContent=car?Math.round(Math.abs(car.v)*3.6)+' km/h · '+Math.round(100-(car.damage||0))+'%':'';
   el('stars').style.visibility=wanted?'visible':'hidden';
@@ -2918,6 +3001,6 @@ requestAnimationFrame(frame);
   const tools=$('cc7tools'),appearance=$('cc6open');if(tools&&appearance)tools.append(appearance);
   new MutationObserver(()=>{isolate($('dotControls'));isolate($('ccChatPanel'));}).observe(document.body,{childList:true});
   window.addEventListener('keydown',e=>{if(!visible(editor))return;if(e.key==='Escape'){e.preventDefault();closeEditor();}e.stopImmediatePropagation();},true);
-  document.title=document.title.includes('DOT')?'COAST CITY · DOT 8.1':'Coast City OneWorld 8.1 – 3D-Open-World-Spiel';
+  document.title=document.title.includes('DOT')?'COAST CITY · DOT 8.2':'Coast City OneWorld 8.2 – 3D-Open-World-Spiel';
 })("\n#cc6edit,#cc7panel,#cc7sport,#ccChatPanel,#dotControls{touch-action:auto!important;overscroll-behavior:contain}\n#cc6edit[hidden],#cc7panel[hidden],#cc7sport[hidden],#cc7tools[hidden],#cc6open[hidden],#ccChatPanel[hidden]{display:none!important}\n#cc6edit{z-index:900!important;position:fixed!important;inset:max(8px,env(safe-area-inset-top)) auto max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left))!important;width:min(340px,calc(100% - 16px))!important;max-width:none!important;overflow-y:auto!important;overflow-x:hidden!important;-webkit-overflow-scrolling:touch;scroll-padding-top:54px}\n#cc7panel,#cc7sport{z-index:910!important;padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left))!important;grid-template-rows:minmax(0,1fr);overflow:hidden!important}\n#cc7panel article,#cc7sport article{max-height:100%!important;min-height:0;overflow-y:auto!important;overflow-x:hidden!important;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:auto!important;scroll-padding-top:54px}\n.cc72close{display:flex;position:sticky;top:0;z-index:20;justify-content:flex-end;align-items:center;padding:3px 0 7px;background:#142235;isolation:isolate;border-bottom:1px solid #536781;margin-bottom:8px;pointer-events:auto!important}\n.cc72close button{position:static!important;width:auto!important;min-height:40px!important;margin:0!important;padding:8px 14px!important;font:700 12px system-ui!important;touch-action:manipulation!important;text-align:center!important}\n#cc7sport input[type=range]{touch-action:auto!important;min-height:32px}\n#ccChatPanel{max-height:calc(100% - 58px)!important;max-height:calc(100dvh - 58px)!important;display:flex;flex-direction:column;z-index:800!important;overflow:hidden!important}\n#ccChatLog{min-height:0;flex:1 1 124px;overflow-y:auto!important;touch-action:pan-y!important;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}\n#ccChatPanel header,#ccChatPanel form,#ccChatStatus{flex-shrink:0}\n#ccChatClose{min-height:36px!important}\n#dotControls{overflow-y:auto!important;-webkit-overflow-scrolling:touch;max-height:calc(100% - 20px)!important;scroll-padding-top:48px}\n#dotControls>header{position:sticky;top:0;z-index:3;background:#132338;padding-bottom:4px}\n#cc7tools{position:fixed!important;left:clamp(140px,20vw,180px)!important;right:clamp(125px,18vw,180px)!important;top:8px!important;bottom:auto!important;transform:none!important;width:auto!important;max-width:none!important;display:flex;flex-direction:row;flex-wrap:wrap;justify-content:center;align-items:center;gap:4px;pointer-events:none;z-index:110!important}\n#cc7tools button,#cc6open{position:static!important;width:auto!important;max-width:none!important;margin:0!important;padding:6px 8px!important;font:600 10px system-ui!important;pointer-events:auto}\n#cc7stam{flex-basis:100%;max-width:180px;height:4px;pointer-events:none}\n#cc5HUD{top:auto!important;right:auto!important;bottom:8px!important;left:50%!important;transform:translateX(-50%);width:max-content!important;max-width:calc(100% - 290px)!important;padding:6px 9px!important;z-index:79!important}\n#cc5HUD> :not(#cc5vehicle){display:none!important}\n#cc5HUD:has(#cc5vehicle[hidden]){display:none!important}\n#cc5vehicle:not([hidden]){display:flex;align-items:center;flex-wrap:wrap;gap:5px 10px;margin:0!important;font-size:10px}\n#cc5vehicle .cc5row{margin:0!important}#cc5vehicle .cc5track{display:none}\n#cc5speed{font-size:20px!important}\nbody:has(#cc5HUD:not([hidden]) #cc5vehicle:not([hidden])) #speed,body:has(#cc7cockpit:not([hidden])) #speed{display:none!important}\nbody:has(#cc7cockpit:not([hidden])) #cc5HUD{bottom:calc(clamp(54px,18vh,110px) + 10px)!important}\nbody:has(#cc7cockpit:not([hidden])) #cc5vehicle>div:first-child{display:none}\n@media(max-width:620px){#cc7tools{left:138px!important;right:112px!important;gap:2px}#cc7tools button{padding:4px!important;font-size:9px!important}#cc5HUD{max-width:calc(100% - 245px)!important}}\n");
 </script></body></html>
