@@ -338,6 +338,25 @@ for _old, _new, _count in [
     if HTML.count(_old) != _count: raise RuntimeError('9.9 patch mismatch: '+repr(_old[:100]))
     HTML=HTML.replace(_old,_new,_count)
 
+
+# Coast City 10.0 visible car damage and water entry.
+for _old, _new, _count in [
+    ("b.quad(A,B,F,E,[.13,.19,.24],4);b.quad(C,D,I,G,[.13,.19,.24],4);b.quad(D,A,E,I,[.13,.19,.24],4);", "b.quad(A,B,F,E,[.13,.19,.24],4.01);b.quad(C,D,I,G,[.13,.19,.24],4.02);b.quad(D,A,E,I,[.13,.19,.24],4.03);", 1),
+    ("else b.quad(B,C,G,F,[.13,.19,.24],4);", "else b.quad(B,C,G,F,[.13,.19,.24],4.04);", 1),
+    ("uniform int cc99Count;uniform vec3 eye,tint,sky;", "uniform int cc99Count;uniform vec4 cc100Glass;uniform vec3 eye,tint,sky;", 1),
+    ("if(M>3.5&&M<4.5){vec3 v=normalize(eye-P);", "if(M>3.5&&M<4.5){float broken=0.;if(abs(M-4.01)<.004)broken=cc100Glass.x;else if(abs(M-4.02)<.004)broken=cc100Glass.y;else if(abs(M-4.03)<.004)broken=cc100Glass.z;else if(abs(M-4.04)<.004)broken=cc100Glass.w;if(broken>.5){float jag=noise2(localP.xz*21.+localP.y*17.);if(jag>.24)discard;}vec3 v=normalize(eye-P);", 1),
+    ("gl_FragColor=vec4(outc,1.);}", "if(cc99Count>0){for(int i=0;i<8;i++){if(i<cc99Count){vec4 mk=cc99Marks[i];float d=length(localP-mk.xyz);float edge=1.-smoothstep(mk.w*.48,mk.w,d);float core=1.-smoothstep(mk.w*.24,mk.w*.56,d);outc=mix(outc,vec3(.39,.35,.30),edge*.86);outc=mix(outc,vec3(.014,.013,.012),core);}}}gl_FragColor=vec4(outc,1.);}", 1),
+    ("best=t;hit={t,u:X,y:Y,v:Z,tire};", "const material=v[i+9],glass=material>4.006&&material<4.045?Math.round((material-4)*100)-1:-1;best=t;hit={t,u:X,y:Y,v:Z,tire,glass};", 1),
+    ("y:hit.y,tire:hit.tire??-1});", "y:hit.y,tire:hit.tire??-1,glass:hit.glass??-1});", 1),
+    ("zone=cc97Panel(c,h.u,h.v),amount=3;", "zone=cc97Panel(c,h.u,h.v),amount=h.glass>=0?5:7;", 1),
+    ("!car.loop&&!cc93Land(car.x,car.z))cc93Start(car,true);", "!car.loop&&cc100FullyWet(car))cc93Start(car,true);", 1),
+    ("Coast City OneWorld 9.9 – 3D-Open-World-Spiel", "Coast City OneWorld 10.0 – 3D-Open-World-Spiel", 1),
+    ("requestAnimationFrame(frame);\n</script>", "\n/* 10.0 glass, surface damage, water entry */\nconst cc100GlassUniform=gl.getUniformLocation(prog,'cc100Glass'),cc100GlassPacked=new Float32Array(4),cc100Cache=new WeakMap();\nlet cc100Shards=[];\nconst cc100HitOld=cc97HitLocal;cc97HitLocal=function(c,hit){\n cc100HitOld(c,hit);const m=c.cc97Marks[c.cc97Marks.length-1];m.glass=Number.isInteger(hit.glass)?hit.glass:-1;\n if(m.glass>=0&&m.glass<4){const bit=1<<m.glass;if(!((c.cc100Glass||0)&bit)){\n  c.cc100Glass=(c.cc100Glass||0)|bit;const p=carLightPoint(c,hit.u,hit.v);cc100Shards.push({x:p.x,z:p.z,y:hit.y,t:performance.now(),region:regionIndex});if(cc100Shards.length>16)cc100Shards.shift();\n }}\n};\nfunction cc100Closest(p,a,b,c){\n const ab=sub(b,a),ac=sub(c,a),ap=sub(p,a),d1=dot(ab,ap),d2=dot(ac,ap);\n if(d1<=0&&d2<=0)return a;\n const bp=sub(p,b),d3=dot(ab,bp),d4=dot(ac,bp);if(d3>=0&&d4<=d3)return b;\n const vc=d1*d4-d3*d2;if(vc<=0&&d1>=0&&d3<=0){let v=d1/(d1-d3);return a.map((q,i)=>q+v*ab[i]);}\n const cp=sub(p,c),d5=dot(ab,cp),d6=dot(ac,cp);if(d6>=0&&d5<=d6)return c;\n const vb=d5*d2-d1*d6;if(vb<=0&&d2>=0&&d6<=0){let w=d2/(d2-d6);return a.map((q,i)=>q+w*ac[i]);}\n const va=d3*d6-d5*d4;if(va<=0&&d4-d3>=0&&d5-d6>=0){let w=(d4-d3)/(d4-d3+d5-d6);return b.map((q,i)=>q+w*(c[i]-q));}\n let sum=va+vb+vc;if(Math.abs(sum)<1e-10)return a;return a.map((q,i)=>q+(vb*ab[i]+vc*ac[i])/sum);\n}\nfunction cc100Project(mesh,h){\n const v=mesh.cc99Vertices,p=[h.u,h.y,h.v];if(!v)return p;let best=.65*.65,result=p;\n for(let i=0;i<v.length;i+=30){const mat=v[i+9];if(mat>99||mat>3.5&&mat<4.5)continue;\n  if(Math.abs(v[i]-p[0])>1.5||Math.abs(v[i+1]-p[1])>1.2||Math.abs(v[i+2]-p[2])>2)continue;\n  const q=cc100Closest(p,[v[i],v[i+1],v[i+2]],[v[i+10],v[i+11],v[i+12]],[v[i+20],v[i+21],v[i+22]]),d=(q[0]-p[0])**2+(q[1]-p[1])**2+(q[2]-p[2])**2;\n  if(d<best){best=d;result=q;}\n }return result;\n}\ncc99DrawMarks=function(c,fn){\n const marks=(c.cc97Marks||[]).filter(h=>!(h.glass>=0)).slice(-8),glass=c.cc100Glass||0;\n if((!marks.length&&!glass)||!cc99MarksUniform){fn();return;}\n const mesh=modelForCar(c);let cached=cc100Cache.get(c);\n if(!cached||cached.mesh!==mesh||cached.last!==marks[marks.length-1]){\n  const packed=new Float32Array(32);marks.forEach((h,i)=>{let p=cc100Project(mesh,h);packed.set([p[0],p[1],p[2],.105],i*4);});cached={mesh,last:marks[marks.length-1],packed};cc100Cache.set(c,cached);\n }\n for(let i=0;i<4;i++)cc100GlassPacked[i]=(glass&(1<<i))?1:0;\n const original=draw;\n draw=function(m,...args){\n  if(m!==mesh)return original(m,...args);\n  gl.uniform4fv(cc99MarksUniform,cached.packed);gl.uniform1i(cc99CountUniform,marks.length);gl.uniform4fv(cc100GlassUniform,cc100GlassPacked);\n  try{return original(m,...args);}finally{gl.uniform1i(cc99CountUniform,0);gl.uniform4f(cc100GlassUniform,0,0,0,0);}\n };\n try{fn();}finally{draw=original;}\n};\nconst cc100FXDraw=cc93DrawFX;cc93DrawFX=function(){\n cc100FXDraw();if(roomAt)return;\n const now=performance.now();cc100Shards=cc100Shards.filter(f=>f.region===regionIndex&&now-f.t<850);if(!cc100Shards.length)return;\n const m=cc97Models().drop;\n for(const f of cc100Shards){let t=(now-f.t)/1000;if(D(f,actor())>45)continue;for(let i=0;i<12;i++){\n  const a=i*2.4,v=.7+(i%4)*.5,y=f.y+(1.4+(i%3)*.6)*t-4.9*t*t;if(y<.03)continue;\n  draw(m,f.x+Math.sin(a)*v*t,y,f.z+Math.cos(a)*v*t,a+t*8,[.8,1,1.3],[1.3,.25,.8],t*8,[0,0,0,0],[0,0,0,0],t*4);\n }}\n};\nfunction cc100FullyWet(c,x=c.x,z=c.z,a=c.a){\n if(cc93Land(x,z))return false;const C=Math.cos(a),S=Math.sin(a);\n for(const u of [-.85,.85])for(const v of [-1.95,1.95])if(cc93Land(x+C*u+S*v,z-S*u+C*v))return false;return true;\n}\ncc93WaterStep=function(c,x,z,a){\n if(c!==car||mpPassenger||race||cc93Land(x,z)||Math.abs(x)>800||Math.abs(z)>850||!cc100FullyWet(c,x,z,a))return false;\n c.x=x;c.z=z;c.a=a;cc93Start(c,true);return true;\n};\nconst cc100Drive=driveStep;driveStep=function(c,dt,th){const a=cc100Drive(c,dt,th);if(c===car&&!race&&!cc93Land(c.x,c.z)&&!c.cc93Wreck)c.v*=Math.exp(-dt*.65);return a;};\n\nrequestAnimationFrame(frame);\n</script>", 1),
+]:
+    _old, _new = _old.encode('utf-8'), _new.encode('utf-8')
+    if HTML.count(_old) != _count: raise RuntimeError('10.0 patch mismatch: '+repr(_old[:100]))
+    HTML=HTML.replace(_old,_new,_count)
+
 HTML_GZIP=gzip.compress(HTML,compresslevel=6,mtime=0)
 HTML_ETAG='"'+hashlib.sha256(HTML).hexdigest()+'"'
 HTML_GZIP_ETAG='"'+hashlib.sha256(HTML_GZIP).hexdigest()+'"'
@@ -759,7 +778,7 @@ def sync_damage(token,p,region,d,now):
             if old or len(objects)>=5000:continue
             cid=txt(item.get('carId'),29);prop=int(num(item.get('prop'),-1,100000,-1))
             if not cid and prop<0:continue
-            row.update(carId=cid,prop=prop,u=num(item.get('u'),-3,3),v=num(item.get('v'),-3,3),y=num(item.get('y'),-1,4),tire=int(num(item.get('tire'),-1,3,-1)))
+            row.update(carId=cid,prop=prop,u=num(item.get('u'),-3,3),v=num(item.get('v'),-3,3),y=num(item.get('y'),-1,4),tire=int(num(item.get('tire'),-1,3,-1)),glass=int(num(item.get('glass'),-1,3,-1)))
             world['rev']+=1;row.update(rev=world['rev'],token=token);objects[key]=row
         elif kind=='g' and claim:
             hitkey=(token,gen)
@@ -1048,7 +1067,7 @@ class Handler(BaseHTTPRequestHandler):
         if path in ('/peaceful','/peaceful/'):self.game_html(peaceful=True)
         elif path in ('/','/index.html','/dot','/dot/'):self.game_html()
         elif self.path.split('?')[0] in ('/dot-map','/dot-map/'):self.respond(200,DOT_HTML,'text/html; charset=utf-8')
-        elif path=='/health':self.respond(200,{'ok':True,'version':'9.9','maxPlayers':MAX_PLAYERS,'htmlBytes':len(HTML),'gzipBytes':len(HTML_GZIP)})
+        elif path=='/health':self.respond(200,{'ok':True,'version':'10.0','maxPlayers':MAX_PLAYERS,'htmlBytes':len(HTML),'gzipBytes':len(HTML_GZIP)})
         else:self.respond(404,{'error':'Nicht gefunden.'})
     def do_POST(self):
         if not self.allowed():return
