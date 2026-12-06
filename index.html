@@ -590,9 +590,30 @@ function characterModel(o,detail){
 }
 {const shirts=[[.80,.22,.20],[.15,.45,.70],[.93,.76,.22],[.20,.55,.38],[.90,.90,.88],[.12,.12,.14],[.88,.48,.60],[.48,.30,.62],[.90,.45,.15],[.36,.62,.66]],legs=[[.14,.24,.42],[.10,.11,.13],[.58,.50,.36],[.28,.30,.33],[.22,.34,.52]],skins=[[.89,.71,.56],[.76,.53,.38],[.58,.37,.24],[.40,.25,.16],[.83,.62,.46]],hairs=[[.05,.04,.03],[.24,.13,.06],[.66,.50,.24],[.55,.20,.09],[.58,.58,.57]],cuts=['short','long','curl','bun','bald','short','long'],wears=['tee','hoodie','jacket','coat','tee'];
 for(let i=0;i<18;i++)civilianOutfits.push({shirt:shirts[i%10],pants:legs[(i*3)%5],skin:skins[(i*2+1)%5],hair:hairs[(i*3+2)%5],style:20+i,build:.86+((i*7)%9)*.036,height:.90+((i*5)%9)*.021,wear:wears[i%5],haircut:cuts[i%7],cap:i%4===1?shirts[(i+4)%10]:null,pack:i%3===0?shirts[(i+7)%10]:null,glasses:i%5===2,shorts:i%4===2,scarf:i%6===3?shirts[(i+2)%10]:null,bag:i%6===5});}
-const characterHigh=outfits.map(o=>characterModel(o,true));
+// Build expensive high-detail character meshes only as they are needed.
+// Low-detail geometry is already available, so the first frame need not wait.
+const cc783Queue=[];let cc783Scheduled=false;
+function cc783Schedule(){
+ if(cc783Scheduled||!cc783Queue.length)return;
+ cc783Scheduled=true;
+ const job=()=>{cc783Scheduled=false;const task=cc783Queue.shift();try{task?.();}finally{bound=null;cc783Schedule();}};
+ if(typeof requestIdleCallback==='function')requestIdleCallback(job,{timeout:1200});
+ else setTimeout(job,80);
+}
+function cc783Detail(looks,low){
+ const models=new Array(looks.length),pending=new Set();
+ const ready=new Array(looks.length);
+ for(let i=0;i<looks.length;i++)Object.defineProperty(models,i,{enumerable:true,get(){
+   if(ready[i])return ready[i];
+   if(!pending.has(i)){pending.add(i);cc783Queue.push(()=>{try{ready[i]=characterModel(looks[i],true);}catch(e){console.warn('Character detail fallback',e);} });cc783Schedule();}
+   return low[i];
+ }});
+ return models;
+}
 const characterLow=outfits.map(o=>characterModel(o,false));
-const civilianHigh=civilianOutfits.map(o=>characterModel(o,true)),civilianLow=civilianOutfits.map(o=>characterModel(o,false));
+const civilianLow=civilianOutfits.map(o=>characterModel(o,false));
+const characterHigh=cc783Detail(outfits,characterLow);
+const civilianHigh=cc783Detail(civilianOutfits,civilianLow);
 function personProfile(p){if(!p.identity){let id=Math.abs(Math.floor((p.e?.u.i||0)*31+(p.e?.v.i||0)*17+(p.s||0)*19+(p.kind||0)*53));p.identity={id,look:id%civilianOutfits.length,pace:.95+(id%9)*.105,offset:((id%7)-3)*.17,seed:(id%101)*.73,stopAt:clock+8+id%22,restUntil:0,walk:0,head:0};}return p.identity;}
 function pedestrianStep(p,dt){let id=personProfile(p);if(id.restUntil>clock){p.phase=0;return true;}if(clock>id.stopAt){id.restUntil=clock+1.7+(id.id%5)*.5;id.stopAt=id.restUntil+13+id.id%23;p.phase=0;return true;}return false;}
 function pedestrianAvoid(p,q,dt){let dx=q.x-p.x,dz=q.z-p.z,L=Math.hypot(dx,dz);if(L<.001)return q;let ux=dx/L,uz=dz/L;let near=people.find(o=>o!==p&&o.hp>0&&!o.stun&&D(o,p)<1.55&&(o.x-p.x)*ux+(o.z-p.z)*uz>-.08);if(!near&&!car&&D(player,p)<1.25&&(player.x-p.x)*ux+(player.z-p.z)*uz>0)near=player;if(!near)return q;for(let side of [p.dir,-p.dir]){let v={x:q.x+uz*side*.68,z:q.z-ux*side*.68};if(clearWalk(v.x,v.z)&&D(v,near)>D(q,near))return v;}return D(p,near)<.82?{x:p.x,z:p.z}:q;}
@@ -2805,6 +2826,6 @@ requestAnimationFrame(frame);
   const tools=$('cc7tools'),appearance=$('cc6open');if(tools&&appearance)tools.append(appearance);
   new MutationObserver(()=>{isolate($('dotControls'));isolate($('ccChatPanel'));}).observe(document.body,{childList:true});
   window.addEventListener('keydown',e=>{if(!visible(editor))return;if(e.key==='Escape'){e.preventDefault();closeEditor();}e.stopImmediatePropagation();},true);
-  document.title=document.title.includes('DOT')?'COAST CITY · DOT 7.8.2':'Coast City OneWorld 7.8.2 – 3D-Open-World-Spiel';
+  document.title=document.title.includes('DOT')?'COAST CITY · DOT 7.8.3':'Coast City OneWorld 7.8.3 – 3D-Open-World-Spiel';
 })("\n#cc6edit,#cc7panel,#cc7sport,#ccChatPanel,#dotControls{touch-action:auto!important;overscroll-behavior:contain}\n#cc6edit[hidden],#cc7panel[hidden],#cc7sport[hidden],#cc7tools[hidden],#cc6open[hidden],#ccChatPanel[hidden]{display:none!important}\n#cc6edit{z-index:900!important;position:fixed!important;inset:max(8px,env(safe-area-inset-top)) auto max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left))!important;width:min(340px,calc(100% - 16px))!important;max-width:none!important;overflow-y:auto!important;overflow-x:hidden!important;-webkit-overflow-scrolling:touch;scroll-padding-top:54px}\n#cc7panel,#cc7sport{z-index:910!important;padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left))!important;grid-template-rows:minmax(0,1fr);overflow:hidden!important}\n#cc7panel article,#cc7sport article{max-height:100%!important;min-height:0;overflow-y:auto!important;overflow-x:hidden!important;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:auto!important;scroll-padding-top:54px}\n.cc72close{display:flex;position:sticky;top:0;z-index:20;justify-content:flex-end;align-items:center;padding:3px 0 7px;background:#142235;isolation:isolate;border-bottom:1px solid #536781;margin-bottom:8px;pointer-events:auto!important}\n.cc72close button{position:static!important;width:auto!important;min-height:40px!important;margin:0!important;padding:8px 14px!important;font:700 12px system-ui!important;touch-action:manipulation!important;text-align:center!important}\n#cc7sport input[type=range]{touch-action:auto!important;min-height:32px}\n#ccChatPanel{max-height:calc(100% - 58px)!important;max-height:calc(100dvh - 58px)!important;display:flex;flex-direction:column;z-index:800!important;overflow:hidden!important}\n#ccChatLog{min-height:0;flex:1 1 124px;overflow-y:auto!important;touch-action:pan-y!important;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}\n#ccChatPanel header,#ccChatPanel form,#ccChatStatus{flex-shrink:0}\n#ccChatClose{min-height:36px!important}\n#dotControls{overflow-y:auto!important;-webkit-overflow-scrolling:touch;max-height:calc(100% - 20px)!important;scroll-padding-top:48px}\n#dotControls>header{position:sticky;top:0;z-index:3;background:#132338;padding-bottom:4px}\n#cc7tools{position:fixed!important;left:clamp(140px,20vw,180px)!important;right:clamp(125px,18vw,180px)!important;top:8px!important;bottom:auto!important;transform:none!important;width:auto!important;max-width:none!important;display:flex;flex-direction:row;flex-wrap:wrap;justify-content:center;align-items:center;gap:4px;pointer-events:none;z-index:110!important}\n#cc7tools button,#cc6open{position:static!important;width:auto!important;max-width:none!important;margin:0!important;padding:6px 8px!important;font:600 10px system-ui!important;pointer-events:auto}\n#cc7stam{flex-basis:100%;max-width:180px;height:4px;pointer-events:none}\n#cc5HUD{top:auto!important;right:auto!important;bottom:8px!important;left:50%!important;transform:translateX(-50%);width:max-content!important;max-width:calc(100% - 290px)!important;padding:6px 9px!important;z-index:79!important}\n#cc5HUD> :not(#cc5vehicle){display:none!important}\n#cc5HUD:has(#cc5vehicle[hidden]){display:none!important}\n#cc5vehicle:not([hidden]){display:flex;align-items:center;flex-wrap:wrap;gap:5px 10px;margin:0!important;font-size:10px}\n#cc5vehicle .cc5row{margin:0!important}#cc5vehicle .cc5track{display:none}\n#cc5speed{font-size:20px!important}\nbody:has(#cc5HUD:not([hidden]) #cc5vehicle:not([hidden])) #speed,body:has(#cc7cockpit:not([hidden])) #speed{display:none!important}\nbody:has(#cc7cockpit:not([hidden])) #cc5HUD{bottom:calc(clamp(54px,18vh,110px) + 10px)!important}\nbody:has(#cc7cockpit:not([hidden])) #cc5vehicle>div:first-child{display:none}\n@media(max-width:620px){#cc7tools{left:138px!important;right:112px!important;gap:2px}#cc7tools button{padding:4px!important;font-size:9px!important}#cc5HUD{max-width:calc(100% - 245px)!important}}\n");
 </script></body></html>
