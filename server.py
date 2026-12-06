@@ -3,6 +3,29 @@ import base64, gzip, hashlib, json, math, os, secrets, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 HTML=Path(__file__).with_name('index.html').read_bytes()
+# Coast City 8.3 shared island maps and collision boundaries.
+for _old, _new in [
+    ("const nodes=coords.map(([x,z],i)=>({x,z,i,links:[],owner:null})), roads=[],edges=[];", "// 8.3: each destination has a deterministic, distinct street layout.\nconst islandLayouts=[(x,z)=>[x,z],(x,z)=>[clamp(x*.86+13*Math.sin(z*.019),-155,153),z*.94+15*Math.cos(x*.023)],(x,z)=>[clamp(x*.95-16*Math.cos(z*.017),-162,154),z*.85+16*Math.sin(x*.021)],(x,z)=>[clamp(x*.90+z*.13,-162,154),z*1.04-x*.09]];\nconst nodes=coords.map(([x,z],i)=>{const [X,Z]=islandLayouts[region](x,z);return {x:X,z:Z,i,links:[],owner:null};}), roads=[],edges=[];"),
+    ("if(region&&(i>=23||j>=23))bend*=region===1?.45:region===2?1.4:-.65;", "if(region)bend*=region===1?.45:region===2?1.4:-.65;"),
+    ("const usableProps=streetProps.filter(o=>!protectedDoors.some", "const usableProps=streetProps.filter(o=>o.kind!=='signal'&&!protectedDoors.some"),
+    ("if(!(x>-360&&x<172&&Math.abs(z)<360)||wall||other)", "if(!(x>-369&&Math.abs(z)<369&&(x<194||(x<271&&Math.abs(z-airfield.z)<154)))||wall||other)"),
+    ("return x>-363&&(x<192||(x<257&&Math.abs(z-airfield.z)<98))&&Math.abs(z)<363", "return x>-369&&(x<194||(x<271&&Math.abs(z-airfield.z)<154))&&Math.abs(z)<369"),
+    ("function makeAirfield(){return (()=>{let a=shops.find", "function makeAirfield(worldShops=shops){return (()=>{let a=worldShops.find"),
+    ("let old=regionWorld,next=makeRegion(index);", "let old=regionWorld,next=(flight?.preview?.index===index?flight.preview.world:makeRegion(index));"),
+    ("airfield=makeAirfield();bound=null;", "airfield=flight?.preview?.index===index?flight.preview.air:makeAirfield();if(flight?.preview?.index===index)flight.preview=null;bound=null;"),
+    ("draw(destinationMesh,223,0,f.arrival);", "if(!f.preview&&Math.abs(f.z-f.arrival)<620){const world=makeRegion(f.destIndex),air=makeAirfield(world.shops);f.preview={index:f.destIndex,world,air,offset:f.arrival-air.z};}if(f.preview){const {world,air,offset}=f.preview;draw(world.ground,0,0,offset);draw(air.m,0,0,offset);draw(world.airportFront.m,0,0,offset);for(const o of world.chunks)if(Math.hypot(o.x-f.x,o.z+offset-f.z)<460)draw(o.m,0,0,offset);}else draw(destinationMesh,223,0,f.arrival);"),
+    ("flight=null;airView=0;airHeld.clear();worldEnter(airportShop);", "if(f.preview){const {world:w,air}=f.preview;bound=null;for(const m of [w.ground,w.streetMesh,w.cityShadows,w.airportFront.m,air.m,...w.chunks.map(c=>c.m),...w.detailChunks.map(c=>c.m),...w.shops.map(o=>o.room.m),...Array.from(w.interiorCache.values(),r=>r.m)])gl.deleteBuffer(m.b);f.preview=null;}flight=null;airView=0;airHeld.clear();worldEnter(airportShop);"),
+    ("changeRegion=function(i){if(releaseProfileState)releaseSyncCars();releaseOrigRegion(i);};", "changeRegion=function(i){if(i!==regionIndex){mpRegion=null;mpPending=null;mpPassenger=false;owDrivers.clear();dotNavAt=-1e9;}if(releaseProfileState)releaseSyncCars();releaseOrigRegion(i);};"),
+    ("if(leader.visible&&(!mpJoinedWorld||leader.region!==regionIndex)&&['play','pause'].includes(scene)", "if(leader.visible&&(!mpJoinedWorld||(dot3D&&leader.region!==regionIndex))&&['play','pause'].includes(scene)"),
+    ("if(state.visible&&(!mpJoinedWorld||state.region!==regionIndex)&&['play','pause'].includes(scene)", "if(state.visible&&(!mpJoinedWorld||(dot3D&&state.region!==regionIndex))&&['play','pause'].includes(scene)"),
+    ("if(p2pHost&&!was){dotNavAt=-1e9;mpClearWeather();", "if(p2pHost&&!was){mpRegion=null;dotNavAt=-1e9;mpClearWeather();"),
+    ("if(q.world.region===regionIndex)mpApplyCars(q.world.cars,q.world.region);", "if(q.world.region===regionIndex)mpApplyCars(q.world.cars,q.world.region);else mpRegion=null;"),
+    ("Coast City OneWorld 8.2 – 3D-Open-World-Spiel", "Coast City OneWorld 8.3 – 3D-Open-World-Spiel"),
+]:
+    _old, _new = _old.encode('utf-8'), _new.encode('utf-8')
+    if HTML.count(_old) != 1: raise RuntimeError('8.3 island patch mismatch: '+repr(_old[:100]))
+    HTML=HTML.replace(_old,_new,1)
+
 HTML_GZIP=gzip.compress(HTML,compresslevel=6,mtime=0)
 HTML_ETAG='"'+hashlib.sha256(HTML).hexdigest()+'"'
 HTML_GZIP_ETAG='"'+hashlib.sha256(HTML_GZIP).hexdigest()+'"'
@@ -18,7 +41,7 @@ def peaceful_html(source):
         (b'coast-city-save-v1', b'coast-city-peaceful-save-v1'),
         (b'function active(){return ', b'function active(){return !window.ccPeaceMenuOpen&&'),
         (b"function clearCar(c,x,z,a,impact=false){", b"function ccPeaceDepth(a,b){let axes=o=>{let h=o.a||0;return [[Math.cos(h),-Math.sin(h)],[Math.sin(h),Math.cos(h)]]},A=axes(a),B=axes(b),d=[b.x-a.x,b.z-a.z],depth=Infinity;for(let q of [...A,...B]){let n=a.w/2*Math.abs(dot(A[0],q))+a.d/2*Math.abs(dot(A[1],q))+b.w/2*Math.abs(dot(B[0],q))+b.d/2*Math.abs(dot(B[1],q))-Math.abs(dot(d,q));if(n<=0)return 0;depth=Math.min(depth,n);}return depth;} function ccPeaceBlocks(c,test,o){if(!overlaps(test,o))return false;if(c===car){let before=ccPeaceDepth(c,o);if(before>0&&ccPeaceDepth(test,o)<before-.00001)return false;}return true;} function clearCar(c,x,z,a,impact=false){"),
-        (b"wall=blocks.find(o=>overlaps(test,o)),other=cars.find(o=>o!==c&&overlaps(test,o));if(!(x>-360&&x<172&&Math.abs(z)<360)", b"wall=blocks.find(o=>(o.h??1)>.18&&ccPeaceBlocks(c,test,o)),other=cars.find(o=>o!==c&&ccPeaceBlocks(c,test,o));if(!(x>-360&&(x<172||(x<257&&Math.abs(z-airfield.z)<98))&&Math.abs(z)<360)"),
+        (b"wall=blocks.find(o=>overlaps(test,o)),other=cars.find(o=>o!==c&&overlaps(test,o));", b"wall=blocks.find(o=>(o.h??1)>.18&&ccPeaceBlocks(c,test,o)),other=cars.find(o=>o!==c&&ccPeaceBlocks(c,test,o));"),
         (b"if(!impact||Math.abs(c.v)<2.5)return false;", b"if(overlaps(c,p)&&ccPeaceDepth(test,p)<ccPeaceDepth(c,p))continue;if(!impact)return false;"),
         (b"if(hits.some(o=>o.fixed||(o.kind==='lamp'&&!o.moving&&Math.abs(c.v)<5)))return false;for(let o of hits){if(Math.abs(c.v)<.7)return false;knockProp(o,c,Math.abs(c.v));", b"hits=hits.filter(o=>!overlaps(c,propShape(o))||ccPeaceDepth(test,propShape(o))>=ccPeaceDepth(c,propShape(o))-.00001);if(hits.some(o=>o.fixed))return false;for(let o of hits){knockProp(o,c,Math.max(1.2,Math.abs(c.v)));"),
         (b".find(p=>boxHit(p.x,p.z,.4,{...car,x,z,a}))", b".find(p=>p.hp>0&&!p.dead&&boxHit(p.x,p.z,.4,{...car,x,z,a}))"),
@@ -347,6 +370,9 @@ PEACEFUL_GZIP_ETAG='"'+hashlib.sha256(PEACEFUL_GZIP).hexdigest()+'"'
 
 LOCK=threading.Lock(); PLAYERS={}; MAX_PLAYERS=8; TTL=60
 WORLD=None; LEADER=None; NAV=None; CHAT=[]; CHAT_ID=0
+ISLAND_WORLDS={}
+def island_leader(region):
+    return next((k for k,p in PLAYERS.items() if not p.get('agent') and p['state']['region']==region),None)
 
 def num(v,lo,hi,default=0):
     return max(lo,min(hi,v)) if type(v) is int or (type(v) is float and math.isfinite(v)) else default
@@ -379,7 +405,7 @@ def tidy(now):
     if LEADER not in PLAYERS:
         LEADER=next((k for k,p in PLAYERS.items() if not p.get('agent')),None)
         if LEADER is None:
-            WORLD=None; NAV=None; CHAT.clear()
+            WORLD=None; NAV=None; CHAT.clear(); ISLAND_WORLDS.clear()
             for k,q in list(PLAYERS.items()):
                 if q.get('agent'): del PLAYERS[k]
         else: NAV=None
@@ -411,19 +437,32 @@ def process(action,d):
         if action!='state':return 404,{'error':'Unbekannte Aktion'}
         if now-p['last']<.06:return 429,{'error':'Zu viele Anfragen'}
         p['last']=p['seen']=now;p['state']=state(d.get('state'))
-        if token==LEADER:
+        region=p['state']['region']
+        regional_leader=island_leader(region)
+        # Agents initially meet the lobby host; human players stay on their own island.
+        if regional_leader is None and p.get('agent'):
+            regional_leader=LEADER
+            region=PLAYERS[LEADER]['state']['region']
+        if regional_leader is None: regional_leader=LEADER
+        if token==regional_leader:
             w=d.get('world')
             if isinstance(w,dict):
                 weather=w.get('weather');weather=weather if isinstance(weather,dict) else {}
-                if isinstance(w.get('nav'),dict):NAV=clean_nav(w['nav'],p['state']['region'])
-                WORLD={'region':p['state']['region'],'weather':{'time':num(weather.get('time'),0,1e10),'mode':int(num(weather.get('mode'),0,3,3))},'cars':[c for a in w.get('cars',[])[:160] if (c:=car(a))] if isinstance(w.get('cars'),list) else []}
+                world={'region':region,'weather':{'time':num(weather.get('time'),0,1e10),'mode':int(num(weather.get('mode'),0,3,3))},'cars':[c for a in w.get('cars',[])[:160] if (c:=car(a))] if isinstance(w.get('cars'),list) else []}
+                ISLAND_WORLDS[region]=(token,world)
+                if token==LEADER:
+                    if isinstance(w.get('nav'),dict):NAV=clean_nav(w['nav'],region)
+                    WORLD=world
+        cached=ISLAND_WORLDS.get(region)
+        regional_world=cached[1] if cached and cached[0]==regional_leader else None
         for e in (d.get('events',[])[:12] if isinstance(d.get('events'),list) else []):
             if not isinstance(e,dict):continue
             target=next((q for q in PLAYERS.values() if q['slot']==e.get('to') and q is not p),None)
             typ=e.get('type')
             if target is None or target.get('legacy') or typ not in ('claim','claimResult','release','hit','mealInvite','mealAccept'):continue
-            if typ in ('claim','release') and target is not PLAYERS[LEADER]:continue
-            if typ=='claimResult' and token!=LEADER:continue
+            if target['state']['region']!=p['state']['region']:continue
+            if typ in ('claim','release') and target is not PLAYERS[regional_leader]:continue
+            if typ=='claimResult' and token!=regional_leader:continue
             event={'type':typ,'from':p['slot'],'id':txt(e.get('id'),29),'ok':e.get('ok') is True,'kind':e.get('kind') if e.get('kind') in ('shot','punch') else '', 'seq':int(num(e.get('seq'),0,1e9))}
             if len(target['events'])<80:target['events'].append(event)
         # At-least-once delivery with per-session duplicate suppression.
@@ -436,7 +475,7 @@ def process(action,d):
                 del CHAT[:-80]
         since=int(num(d.get('chatSince'),0,1000000000))
         events=p['events'];p['events']=[]
-        return 200,{'leader':PLAYERS[LEADER]['slot'],'players':[dict(q['state'],slot=q['slot'],agent=bool(q.get('agent'))) for k,q in PLAYERS.items() if k!=token],'world':WORLD,'events':events,'count':len(PLAYERS),'chatAck':p['chatSeq'],'chat':[m for m in CHAT if m['id']>since][:40]}
+        return 200,{'leader':PLAYERS[regional_leader]['slot'],'players':[dict(q['state'],slot=q['slot'],agent=bool(q.get('agent'))) for k,q in PLAYERS.items() if k!=token],'world':regional_world,'events':events,'count':len(PLAYERS),'chatAck':p['chatSeq'],'chat':[m for m in CHAT if m['id']>since][:40]}
 
 DOT_HTML=Path(__file__).with_name('dot.html').read_bytes()
 
