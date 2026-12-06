@@ -640,7 +640,7 @@ function tickStreetProps(dt){for(let o of regionWorld.streetProps){if(!o.moving)
 function makeStreetModels(){let models={};for(let kind of ['bin','lamp','bench','box','cone','barrel','crate','cart','tires']){let b=new Mesh(),h={bin:.88,lamp:4.2,bench:1,box:.64,cone:.70,barrel:.88,crate:.58,cart:.98,tires:.54}[kind];if(kind==='bin'){let c=[.16,.27,.25];b.box(0,.05,0,.49,.69,.49,c);b.box(0,.74,0,.55,.09,.55,[.09,.13,.13]);b.box(0,.83,0,.37,.045,.36,[.24,.31,.29]);for(let x of [-.22,.22]){b.box(x,.12,.255,.035,.58,.035,[.25,.36,.33]);b.ell(x,.07,-.19,.075,.075,.075,[.075,.08,.08],7,4);}b.box(0,.47,.252,.24,.16,.012,[.72,.76,.70]);}else if(kind==='lamp'){b.box(0,0,0,.32,.13,.32,[.31,.33,.32]);b.box(0,.13,0,.10,4,.10,[.21,.25,.27]);b.box(.28,4.10,0,.72,.10,.17,[.21,.25,.27]);b.box(.43,4,0,.31,.11,.21,[1,.87,.57],5);}else if(kind==='bench'){for(let i=0;i<4;i++){b.box(0,.45,-.21+i*.13,1.7,.07,.10,[.48,.29,.15]);b.box(0,.62+i*.095,.25,1.7,.07,.08,[.48,.29,.15]);}for(let x of [-.65,.65]){b.box(x,0,0,.11,.45,.46,[.21,.24,.25]);b.box(x,.49,.25,.10,.48,.10,[.21,.24,.25]);}}else if(kind==='cone'){b.box(0,0,0,.49,.07,.49,[.19,.20,.21]);for(let i=0;i<8;i++){let w=.40-i*.045;b.box(0,.07+i*.077,0,w,.078,w,i===3||i===4?[.95,.94,.85]:[.93,.27,.055]);}}else if(kind==='barrel'){for(let i=0;i<6;i++)b.ell(0,.12+i*.13,0,.36,.15,.36,i===1||i===4?[.37,.41,.42]:[.20,.38,.53],10,5);b.ell(0,.83,0,.34,.045,.34,[.35,.39,.40],10,4);}else if(kind==='crate'){b.box(0,0,0,.78,.58,.68,[.46,.31,.16]);for(let x of [-.32,0,.32])b.box(x,.02,.35,.075,.53,.04,[.65,.47,.25]);for(let y of [.05,.46])b.box(0,y,.36,.78,.08,.04,[.63,.44,.22]);}else if(kind==='cart'){let c=[.53,.56,.58];for(let x of [-.31,.31])for(let z of [-.35,.35]){b.ell(x,.10,z,.10,.10,.06,[.1,.12,.13],8,5);b.box(x,.16,z,.045,.62,.045,c);}b.box(0,.37,0,.65,.045,.85,c);for(let y of [.46,.62,.78]){for(let x of [-.33,.33])b.box(x,y,0,.025,.025,.85,c);for(let z of [-.42,.42])b.box(0,y,z,.65,.025,.025,c);}b.box(0,.88,-.43,.68,.07,.07,[.82,.22,.15]);}else if(kind==='tires'){for(let y of [.12,.39]){b.ell(0,y,0,.39,.14,.39,[.09,.10,.11],12,5);b.ell(0,y+.13,0,.20,.026,.20,[.21,.23,.24],10,4);}}else{b.box(0,0,0,.66,.64,.63,[.53,.39,.23]);b.box(0,.63,0,.11,.017,.63,[.76,.66,.45]);b.box(0,.24,.319,.22,.16,.012,[.80,.76,.64]);}for(let i=1;i<b.v.length;i+=10)b.v[i]-=h*.5;models[kind]=b.upload();}return models;}
 let streetModels=null;
 function drawStreetProps(p,r=85){if(!streetModels)streetModels=makeStreetModels();for(let o of localProps(p.x,p.z,r)){if(o.fixed||D(p,o)>r)continue;let lean=Math.min(1,Math.hypot(Math.sin(o.pitch),Math.sin(o.roll))),height=Math.max(o.w*.5,o.h*.5*Math.sqrt(Math.max(0,1-lean*lean)));draw(streetModels[o.kind],o.x,height+o.y,o.z,o.a,white,unit,o.pitch,[0,0,0,0],[0,0,0,0],o.roll);}}
-function clearCar(c,x,z,a,impact=false){let test={x,z,a,w:c.w,d:c.d},wall=blocks.find(o=>overlaps(test,o)),other=cars.find(o=>o!==c&&overlaps(test,o));if(!(x>-360&&x<172&&Math.abs(z)<360)||wall||other){if(impact&&c===car){let v=Math.abs(c.v-(other?.v||0)*Math.cos(c.a-(other?.a||0)));damageCar(c,v,wall||other);if(other){damageCar(other,v,c);other.v*=.55;}}return false;}if(!impact)return propHits(test).length===0;let before=Math.abs(c.v),contact=propHits(test)[0],ok=hitStreetProps(c,test);if(c===car&&(!ok||before-Math.abs(c.v)>1.1))damageCar(c,ok?(before-Math.abs(c.v))*2:before,contact);return ok;}
+function clearCar(c,x,z,a,impact=false){let test={x,z,a,w:c.w,d:c.d},wall=blocks.find(o=>overlaps(test,o)),other=cars.find(o=>o!==c&&overlaps(test,o));if(!(x>-360&&x<172&&Math.abs(z)<360)||wall||other){if(impact&&other&&c!==car)ccSignalCrash(c,other);if(impact&&c===car){let v=Math.abs(c.v-(other?.v||0)*Math.cos(c.a-(other?.a||0)));damageCar(c,v,wall||other);if(other){damageCar(other,v,c);other.v*=.55;}}return false;}if(!ccSignalHit(c,test,impact))return false;if(!impact)return propHits(test).length===0;let before=Math.abs(c.v),contact=propHits(test)[0],ok=hitStreetProps(c,test);if(c===car&&(!ok||before-Math.abs(c.v)>1.1))damageCar(c,ok?(before-Math.abs(c.v))*2:before,contact);return ok;}
 function clearWalk(x,z){if(roomAt)return Math.abs(x)<7.6&&z>-6.7&&z<6.7&&!roomAt.room.obs.some(o=>boxHit(x,z,.3,o));return x>-363&&(x<192||(x<257&&Math.abs(z-airfield.z)<98))&&Math.abs(z)<363&&!blocks.some(o=>boxHit(x,z,.3,o))&&!cars.some(o=>boxHit(x,z,.3,o))&&!walkPropHit(x,z)}
 function movePerson(p,dx,dz){if(clearWalk(p.x+dx,p.z))p.x+=dx;if(clearWalk(p.x,p.z+dz))p.z+=dz}
 const TRAFFIC_MAX=105, TRAFFIC_NEAR=20;
@@ -677,7 +677,7 @@ function edgesBusy(e){return cars.filter(c=>c.mode==='traffic'&&c.e===e&&c.s<13)
 // Signals: one protected approach at a time, including irregular intersections.
 const SIGNAL_GREEN=8, SIGNAL_YELLOW=2, SIGNAL_CLEAR=1.5, SIGNAL_SLOT=11.5, STOP_DIST=9;
 function signalFor(e){
-  let n=e.v;if(n.links.length<3)return 'green';
+  let n=e.v;if(n.links.length<3)return 'green';if(ccSignalFailed(n))return 'dark';
   let k=(clock+n.i*3.71)%(n.links.length*SIGNAL_SLOT),i=Math.floor(k/SIGNAL_SLOT),t=k-i*SIGNAL_SLOT;
   if(n.links[i].v!==e.u)return 'red';
   // Hold red for conflicting traffic still clearing the junction.
@@ -695,18 +695,18 @@ function traffic(dt){
     if(c.mode!=='traffic')continue;
     if(!c.crossing&&D(c,roomAt?roomAt.door:actor())>220)continue;
     if(c.crossing){
-      let j=c.crossing, t=Math.min(1,j.t+dt*6/j.length),k=1-t;
+      let j=c.crossing,chaos=ccSignalFailed(j.node),crossSpeed=chaos?(c.ccRisk?9:4):6,t=Math.min(1,j.t+dt*crossSpeed/j.length),k=1-t;
       let x=k*k*j.a.x+2*k*t*j.node.x+t*t*j.b.x,z=k*k*j.a.z+2*k*t*j.node.z+t*t*j.b.z;
       let h=D(c,{x,z})>.0001?angle(c,{x,z}):c.a;
-      if(urbanSafeSpeed(c,6)<.5||!clearCar(c,x,z,h,true)){c.v=0;c.wait+=dt;continue;}
-      c.a=h;c.x=x;c.z=z;c.v=6;c.braking=false;j.t=t;
+      if(urbanSafeSpeed(c,crossSpeed)<.5||!clearCar(c,x,z,h,true)){c.v=0;c.wait+=dt;if(chaos&&c.wait>2&&clock-(c.ccHornAt??-99)>5&&D(c,actor())<35){c.ccHornAt=clock;tone(310,.18,.065,'triangle');}continue;}
+      c.a=h;c.x=x;c.z=z;c.v=crossSpeed;c.braking=false;j.t=t;c.wait=0;
       if(t>=1){c.e=j.e;c.s=STOP_DIST;c.crossing=null;c.next=null;c.wait=0;release(c);}
       continue;
     }
     let e=c.e,node=e.v,stop=Math.max(0,e.L-STOP_DIST),left=Math.max(0,stop-c.s);
     if(!c.next)c.next=chooseEdge(c);
     let gap=cars.reduce((d,o)=>o!==c&&o.mode==='traffic'&&!o.crossing&&o.e===e&&o.s>c.s?Math.min(d,o.s-c.s):d,1e3);
-    let permit=signalFor(e)==='green'&&(!node.owner||node.owner===c)&&nextLaneOpen(c.next,c);
+    let outage=ccSignalFailed(node);if(outage&&c.ccRisk===undefined)c.ccRisk=Math.random()<.57;let permit=outage?(c.ccRisk||c.wait>2.5)&& (c.ccRisk||nextLaneOpen(c.next,c)):signalFor(e)==='green'&&(!node.owner||node.owner===c)&&nextLaneOpen(c.next,c);
     // Brake for queues and stop lines, with an exact position clamp as a final safeguard.
     let district=realDistrict(c.x,c.z);let speedLimit=district==='desert'||district==='industrial'?14:district==='residential'||district==='coast'?8.5:11;let goal=Math.min(speedLimit,Math.sqrt(2*5*Math.max(0,gap-6.5)),Math.sqrt(2*5*Math.max(0,left)));
     goal=Math.min(goal,urbanSafeSpeed(c,goal));let prior=c.v;c.v=approach(c.v,goal,dt*(goal<c.v?12:5));c.braking=prior-c.v>dt*1.5||goal<.2;
@@ -716,28 +716,91 @@ function traffic(dt){
     }else c.v=0;
     if(c.s>=stop-.08){
       c.v=0;
-      if(permit&&(!node.owner||node.owner===c)&&nextLaneOpen(c.next,c)&&urbanSafeSpeed(c,6)>.5){
+      if(permit&&(outage||!node.owner||node.owner===c)&&(outage&&c.ccRisk||nextLaneOpen(c.next,c))&&urbanSafeSpeed(c,6)>.5){
         let a={x:c.x,z:c.z},b=sample(c.next,STOP_DIST);
-        node.owner=c;c.lock=node;c.crossing={a,b,e:c.next,node,t:0,length:Math.max(10,D(a,node)+D(node,b))};c.wait=0;
+        if(!outage){node.owner=c;c.lock=node;}else release(c);c.crossing={a,b,e:c.next,node,t:0,length:Math.max(10,D(a,node)+D(node,b))};c.wait=0;
       }
     }
     // A red light is normal waiting, never a reason to teleport or reverse.
-    if(!c.crossing){c.wait=c.v<.2?c.wait+dt:0;if(c.wait>12&&left<1&&signalFor(e)==='green'&&!nextLaneOpen(c.next,c))c.next=chooseEdge(c);}
+    if(!c.crossing){c.wait=c.v<.2?c.wait+dt:0;if(c.wait>12&&left<1&&(outage||signalFor(e)==='green')&&!nextLaneOpen(c.next,c))c.next=chooseEdge(c);}
   }
 }
 // Three illuminated signal variants, reused throughout all four cities.
-const trafficLightModels=['red','yellow','green'].map(active=>{
+const trafficLightModels=['red','yellow','green','dark'].map(active=>{
   let b=new Mesh();b.box(0,0,0,.14,3.8,.14,[.36,.40,.43]);b.box(0,0,0,.37,.14,.37,[.40,.43,.45]);
   b.box(0,2.65,0,.48,1.08,.32,[.07,.08,.09]);
   let lamps=[['red',3.51,[1,.055,.025]],['yellow',3.18,[1,.68,.035]],['green',2.85,[.055,1,.20]]];
   for(let [name,y,color] of lamps){b.box(0,y-.14,-.17,.35,.28,.10,[.04,.04,.05]);b.ell(0,y,-.235,.123,.123,.037,name===active?color:color.map(v=>v*.09),10,6);if(name===active)b.box(0,y-.055,-.26,.105,.11,.015,color,5);}
   return b.upload();
 });
-function signalGeometry(e){let q=sample(e,e.L-STOP_DIST,6.6);return q;}
-function drawTrafficLights(camera){
-  for(let n of nodes){if(n.links.length<3||Math.hypot(n.x-camera.e[0],n.z-camera.e[2])>115)continue;
-    for(let out of n.links){let e=edges[out.id^1],q=signalGeometry(e),state=signalFor(e);draw(trafficLightModels[state==='red'?0:state==='yellow'?1:2],q.x,0,q.z,q.a);}
+// Coast City 7.4: signals on the pavement, destructible poles, local intersection failures.
+function ccSignalRoadDistance(x,z,roads){
+ let best=Infinity;
+ for(const road of roads){const pts=road.pts;for(let i=1;i<pts.length;i++){
+  const a=pts[i-1],b=pts[i],dx=b.x-a.x,dz=b.z-a.z;
+  const t=Math.max(0,Math.min(1,((x-a.x)*dx+(z-a.z)*dz)/(dx*dx+dz*dz||1)));
+  best=Math.min(best,Math.hypot(x-a.x-t*dx,z-a.z-t*dz)-5.5);
+ }}
+ return best;
+}
+function ccSignalFind(e,sample,roads,blocked,placed){
+ // Search both pavements, always outside every drivable road segment.
+ for(const back of [6.5,8,9,10.5,12,14,16,19,23]) {
+  if(e.L<back+3)continue;
+  for(const lane of [6.7,7.15,-6.7,-7.15]){
+   const q=sample(e,e.L-back,lane),d=ccSignalRoadDistance(q.x,q.z,roads);
+   if(d<.48||d>1.92||q.x<=-359||q.x>=171||Math.abs(q.z)>=359||blocked(q)||placed.some(p=>Math.hypot(p.x-q.x,p.z-q.z)<1.2))continue;
+   return q;
   }
+ }
+ return null;
+}
+function ccSignals(){
+ if(regionWorld.ccSignals)return regionWorld.ccSignals;
+ const map=new Map(),placed=[];
+ for(const n of nodes){if(n.links.length<3)continue;for(const out of n.links){
+  const e=edges[out.id^1];if(!e)continue;
+  const q=ccSignalFind(e,sample,roads,q=>blocks.some(b=>boxHit(q.x,q.z,.42,b))||regionWorld.streetProps.some(b=>!b.moving&&Math.hypot(q.x-b.x,q.z-b.z)<.65),placed);
+  if(!q)continue;
+  const pole={...q,node:n,edge:e,w:.38,d:.38,brokenAt:null,fallA:q.a};map.set(e.id,pole);placed.push(pole);
+ }}
+ return regionWorld.ccSignals={map,placed};
+}
+function ccSignalFailed(n){return n.links.length>=3&&n.ccSignalDown===true;}
+function ccSignalHit(c,test,impact){
+ if(c!==car)return true;
+ for(const p of ccSignals().placed){
+  if(p.brokenAt!==null||Math.abs(test.x-p.x)>4||Math.abs(test.z-p.z)>4||!overlaps(test,p))continue;
+  if(!impact||Math.abs(c.v)<2.5)return false;
+  p.brokenAt=clock;p.fallA=test.a+(c.v<0?Math.PI:0);p.node.ccSignalDown=true;
+  if(p.node.owner){release(p.node.owner);p.node.owner=null;}
+  const speed=Math.abs(c.v);damageCar(c,speed*.45,p);c.v*=.76;
+  impactFX(p.x,.15,p.z,9,'dust');
+  soundEvent('bump');notice('AMPEL AUSGEFALLEN · Verkehr an der Kreuzung gestört');
+ }
+ return true;
+}
+function ccSignalCrash(c,other){
+ if(c.mode!=='traffic'||other?.mode!=='traffic'||!c.crossing||!ccSignalFailed(c.crossing.node))return;
+ if(clock-(c.ccChaosCrash??-99)<4)return;
+ c.ccChaosCrash=clock;other.ccChaosCrash=clock;
+ damageCar(c,Math.max(3,Math.abs(c.v)+2),other);damageCar(other,Math.max(3,Math.abs(other.v)+2),c);
+ if(D(c,actor())<35){tone(285,.16,.085,'triangle');tone(350,.23,.055,'triangle');soundEvent('bump');}
+}
+function signalGeometry(e){return ccSignals().map.get(e.id)||null;}
+function drawTrafficLights(camera){
+ for(const p of ccSignals().placed){
+  if(Math.hypot(p.x-camera.e[0],p.z-camera.e[2])>115)continue;
+  if(p.brokenAt!==null){
+   const t=Math.max(0,Math.min(1,(clock-p.brokenAt)/.65)),fall=(1-Math.pow(1-t,2))*Math.PI/2;
+   draw(trafficLightModels[3],p.x,.12,p.z,p.fallA,white,unit,fall);
+   continue;
+  }
+  let e=p.edge;
+  if(!e)continue;
+  const state=signalFor(e),model=state==='red'?0:state==='yellow'?1:state==='green'?2:3;
+  draw(trafficLightModels[model],p.x,0,p.z,p.a);
+ }
 }
 // Story and cutscenes
 function showHUD(){$('hangoutActions').style.display='none';$('skip').style.display='block';$('skip').textContent='ÜBERSPRINGEN';$('menu').style.display='none';$('hud').style.display='block';$('cinema').style.display='none'}
@@ -2591,6 +2654,6 @@ requestAnimationFrame(frame);
   const tools=$('cc7tools'),appearance=$('cc6open');if(tools&&appearance)tools.append(appearance);
   new MutationObserver(()=>{isolate($('dotControls'));isolate($('ccChatPanel'));}).observe(document.body,{childList:true});
   window.addEventListener('keydown',e=>{if(!visible(editor))return;if(e.key==='Escape'){e.preventDefault();closeEditor();}e.stopImmediatePropagation();},true);
-  document.title=document.title.includes('DOT')?'COAST CITY · DOT 7.3':'COAST CITY – OneWorld 7.3';
+  document.title=document.title.includes('DOT')?'COAST CITY · DOT 7.4':'COAST CITY – OneWorld 7.4';
 })("\n#cc6edit,#cc7panel,#cc7sport,#ccChatPanel,#dotControls{touch-action:auto!important;overscroll-behavior:contain}\n#cc6edit[hidden],#cc7panel[hidden],#cc7sport[hidden],#cc7tools[hidden],#cc6open[hidden],#ccChatPanel[hidden]{display:none!important}\n#cc6edit{z-index:900!important;position:fixed!important;inset:max(8px,env(safe-area-inset-top)) auto max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left))!important;width:min(340px,calc(100% - 16px))!important;max-width:none!important;overflow-y:auto!important;overflow-x:hidden!important;-webkit-overflow-scrolling:touch;scroll-padding-top:54px}\n#cc7panel,#cc7sport{z-index:910!important;padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left))!important;grid-template-rows:minmax(0,1fr);overflow:hidden!important}\n#cc7panel article,#cc7sport article{max-height:100%!important;min-height:0;overflow-y:auto!important;overflow-x:hidden!important;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:auto!important;scroll-padding-top:54px}\n.cc72close{display:flex;position:sticky;top:0;z-index:20;justify-content:flex-end;align-items:center;padding:3px 0 7px;background:#142235;isolation:isolate;border-bottom:1px solid #536781;margin-bottom:8px;pointer-events:auto!important}\n.cc72close button{position:static!important;width:auto!important;min-height:40px!important;margin:0!important;padding:8px 14px!important;font:700 12px system-ui!important;touch-action:manipulation!important;text-align:center!important}\n#cc7sport input[type=range]{touch-action:auto!important;min-height:32px}\n#ccChatPanel{max-height:calc(100% - 58px)!important;max-height:calc(100dvh - 58px)!important;display:flex;flex-direction:column;z-index:800!important;overflow:hidden!important}\n#ccChatLog{min-height:0;flex:1 1 124px;overflow-y:auto!important;touch-action:pan-y!important;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}\n#ccChatPanel header,#ccChatPanel form,#ccChatStatus{flex-shrink:0}\n#ccChatClose{min-height:36px!important}\n#dotControls{overflow-y:auto!important;-webkit-overflow-scrolling:touch;max-height:calc(100% - 20px)!important;scroll-padding-top:48px}\n#dotControls>header{position:sticky;top:0;z-index:3;background:#132338;padding-bottom:4px}\n#cc7tools{position:fixed!important;left:clamp(140px,20vw,180px)!important;right:clamp(125px,18vw,180px)!important;top:8px!important;bottom:auto!important;transform:none!important;width:auto!important;max-width:none!important;display:flex;flex-direction:row;flex-wrap:wrap;justify-content:center;align-items:center;gap:4px;pointer-events:none;z-index:110!important}\n#cc7tools button,#cc6open{position:static!important;width:auto!important;max-width:none!important;margin:0!important;padding:6px 8px!important;font:600 10px system-ui!important;pointer-events:auto}\n#cc7stam{flex-basis:100%;max-width:180px;height:4px;pointer-events:none}\n#cc5HUD{top:auto!important;right:auto!important;bottom:8px!important;left:50%!important;transform:translateX(-50%);width:max-content!important;max-width:calc(100% - 290px)!important;padding:6px 9px!important;z-index:79!important}\n#cc5HUD> :not(#cc5vehicle){display:none!important}\n#cc5HUD:has(#cc5vehicle[hidden]){display:none!important}\n#cc5vehicle:not([hidden]){display:flex;align-items:center;flex-wrap:wrap;gap:5px 10px;margin:0!important;font-size:10px}\n#cc5vehicle .cc5row{margin:0!important}#cc5vehicle .cc5track{display:none}\n#cc5speed{font-size:20px!important}\nbody:has(#cc5HUD:not([hidden]) #cc5vehicle:not([hidden])) #speed,body:has(#cc7cockpit:not([hidden])) #speed{display:none!important}\nbody:has(#cc7cockpit:not([hidden])) #cc5HUD{bottom:calc(clamp(54px,18vh,110px) + 10px)!important}\nbody:has(#cc7cockpit:not([hidden])) #cc5vehicle>div:first-child{display:none}\n@media(max-width:620px){#cc7tools{left:138px!important;right:112px!important;gap:2px}#cc7tools button{padding:4px!important;font-size:9px!important}#cc5HUD{max-width:calc(100% - 245px)!important}}\n");
 </script></body></html>
