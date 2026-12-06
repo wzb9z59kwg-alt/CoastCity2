@@ -90,6 +90,20 @@ for _old, _new, _count in [
     if HTML.count(_old) != _count: raise RuntimeError('8.6 stunt terrain patch mismatch: '+repr(_old[:100]))
     HTML=HTML.replace(_old,_new,_count)
 
+# Coast City 8.7 30-player lobby and delta traffic snapshots.
+for _old, _new, _count in [
+    ("owCount+' / 8 Spieler'", "owCount+' / 30 Spieler'", 1),
+    ("owCount+'/8'", "owCount+'/30'", 1),
+    ("bis zu 8 Spieler. Keine Codes", "bis zu 30 Spieler. Keine Codes", 1),
+    ("bis zu 30 Spieler", "bis zu 30 Spieler", 2),
+    ("let d={token:session.token,state:mpStateExtras(onlineState()),events:", "let d={token:session.token,knownWorld:mpRegion===regionIndex?cc85WorldSeen:-1,state:mpStateExtras(onlineState()),events:", 1),
+    ("if(mpRegion!==regionIndex||cc85WorldSeen!==stamp||cc85WorldLeader!==owLeader){", "if(Array.isArray(q.world.cars)&&(mpRegion!==regionIndex||cc85WorldSeen!==stamp||cc85WorldLeader!==owLeader)){", 1),
+    ("Coast City OneWorld 8.6 – 3D-Open-World-Spiel", "Coast City OneWorld 8.7 – 3D-Open-World-Spiel", 1),
+]:
+    _old, _new = _old.encode('utf-8'), _new.encode('utf-8')
+    if HTML.count(_old) != _count: raise RuntimeError('8.7 lobby patch mismatch: '+repr(_old[:100]))
+    HTML=HTML.replace(_old,_new,_count)
+
 HTML_GZIP=gzip.compress(HTML,compresslevel=6,mtime=0)
 HTML_ETAG='"'+hashlib.sha256(HTML).hexdigest()+'"'
 HTML_GZIP_ETAG='"'+hashlib.sha256(HTML_GZIP).hexdigest()+'"'
@@ -432,7 +446,7 @@ PEACEFUL_GZIP=gzip.compress(PEACEFUL_HTML,compresslevel=6,mtime=0)
 PEACEFUL_ETAG='"'+hashlib.sha256(PEACEFUL_HTML).hexdigest()+'"'
 PEACEFUL_GZIP_ETAG='"'+hashlib.sha256(PEACEFUL_GZIP).hexdigest()+'"'
 
-LOCK=threading.Lock(); PLAYERS={}; MAX_PLAYERS=8; TTL=60
+LOCK=threading.Lock(); PLAYERS={}; MAX_PLAYERS=30; TTL=60
 WORLD=None; LEADER=None; NAV=None; CHAT=[]; CHAT_ID=0
 ISLAND_WORLDS={}
 def island_leader(region):
@@ -445,7 +459,7 @@ def txt(v,n): return v[:n] if isinstance(v,str) else ''
 def color(v): return [num(x,0,1,.5) for x in v] if isinstance(v,list) and len(v)==3 else [.18,.52,.78]
 def car(d):
     if not isinstance(d,dict) or not txt(d.get('id'),29): return None
-    return dict(airY=num(d.get('airY'),0,100),airPitch=num(d.get('airPitch'),-100,100),airRoll=num(d.get('airRoll'),-100,100),id=txt(d['id'],29),x=num(d.get('x'),-999,999),z=num(d.get('z'),-999,999),a=num(d.get('a'),-1e6,1e6)%(2*math.pi),v=num(d.get('v'),-95,95),kind=int(num(d.get('kind'),0,1)),t=color(d.get('t')),damage=num(d.get('damage'),0,100),panels=[num(x,0,100) for x in d.get('panels',[])[:4]] if isinstance(d.get('panels'),list) and len(d['panels'])==4 else [0]*4,driver=int(num(d.get('driver'),0,8)))
+    return dict(airY=num(d.get('airY'),0,100),airPitch=num(d.get('airPitch'),-100,100),airRoll=num(d.get('airRoll'),-100,100),id=txt(d['id'],29),x=num(d.get('x'),-999,999),z=num(d.get('z'),-999,999),a=num(d.get('a'),-1e6,1e6)%(2*math.pi),v=num(d.get('v'),-95,95),kind=int(num(d.get('kind'),0,1)),t=color(d.get('t')),damage=num(d.get('damage'),0,100),panels=[num(x,0,100) for x in d.get('panels',[])[:4]] if isinstance(d.get('panels'),list) and len(d['panels'])==4 else [0]*4,driver=int(num(d.get('driver'),0,MAX_PLAYERS)))
 LOOK_LIMITS={'skin':5,'hair':6,'shirt':8,'pants':5}
 LOOK_OPTIONS={'haircut':('short','long','curl','bun','bald'),'wear':('tee','hoodie','jacket','coat'),'cap':('0','1'),'glasses':('0','1'),'pack':('0','1'),'shorts':('0','1'),'build':('0.88','1','1.14')}
 LOOK_DEFAULT={'skin':2,'hair':0,'shirt':0,'pants':0,'haircut':'short','wear':'tee','cap':'0','glasses':'0','pack':'0','shorts':'0','build':'1'}
@@ -482,8 +496,8 @@ def process(action,d):
         if action in ('join','dot/join','dot3d/join'):
             agent=action!='join'; legacy=action=='dot/join'
             if agent and (LEADER is None or WORLD is None or (legacy and NAV is None) or not PLAYERS[LEADER]['state']['visible']):return 409,{'error':'Zuerst muss ein Mensch im 3D-Spiel online sein.'}
-            if len(PLAYERS)>=MAX_PLAYERS:return 409,{'error':'Die gemeinsame Welt ist voll (8/8).'}
-            slot=next(i for i in range(1,9) if all(p['slot']!=i for p in PLAYERS.values()))
+            if len(PLAYERS)>=MAX_PLAYERS:return 409,{'error':f'Die gemeinsame Welt ist voll ({MAX_PLAYERS}/{MAX_PLAYERS}).'}
+            slot=next(i for i in range(1,MAX_PLAYERS+1) if all(p['slot']!=i for p in PLAYERS.values()))
             token=secrets.token_urlsafe(32);PLAYERS[token]={'slot':slot,'seen':now,'state':state({}),'events':[],'last':0,'agent':agent,'legacy':legacy,'follow':False,'stepAt':now,'chatSeq':0,'chatAt':-1e9}
             if LEADER is None:LEADER=token
             if legacy: dot_spawn(PLAYERS[token])
@@ -539,7 +553,7 @@ def process(action,d):
                 del CHAT[:-80]
         since=int(num(d.get('chatSince'),0,1000000000))
         events=p['events'];p['events']=[]
-        return 200,{'leader':PLAYERS[regional_leader]['slot'],'players':[dict(q['state'],slot=q['slot'],agent=bool(q.get('agent')),netAt=q['last']) for k,q in PLAYERS.items() if k!=token],'world':regional_world,'events':events,'count':len(PLAYERS),'chatAck':p['chatSeq'],'chat':[m for m in CHAT if m['id']>since][:40]}
+        return 200,{'leader':PLAYERS[regional_leader]['slot'],'players':[dict(q['state'],slot=q['slot'],agent=bool(q.get('agent')),netAt=q['last']) for k,q in PLAYERS.items() if k!=token],'world':({k:v for k,v in regional_world.items() if k!='cars'} if regional_world and d.get('knownWorld')==regional_world.get('netAt') else regional_world),'events':events,'count':len(PLAYERS),'chatAck':p['chatSeq'],'chat':[m for m in CHAT if m['id']>since][:40]}
 
 DOT_HTML=Path(__file__).with_name('dot.html').read_bytes()
 
@@ -598,6 +612,10 @@ def dot_step(p,d,now):
                 message='Unterwegs' if moved else 'Hindernis – andere Richtung wählen.'
     return {'self':dict(q,slot=p['slot']),'players':[dict(a['state'],slot=a['slot'],agent=bool(a.get('agent'))) for a in PLAYERS.values() if a is not p], 'follow':p['follow'],'message':message,'roads':NAV['roads'] if NAV else [],'region':WORLD['region'] if WORLD else None,'weather':WORLD['weather'] if WORLD else None}
 
+class LobbyServer(ThreadingHTTPServer):
+    request_queue_size=128
+    daemon_threads=True
+
 class Handler(BaseHTTPRequestHandler):
     def game_html(self, peaceful=False):
         # Precompressed once at process start; API responses remain uncached.
@@ -629,8 +647,11 @@ class Handler(BaseHTTPRequestHandler):
             try:self.wfile.write(body)
             except (BrokenPipeError,ConnectionResetError):pass
     def respond(self,status,body,mime='application/json; charset=utf-8'):
-        if not isinstance(body,bytes):body=json.dumps(body,ensure_ascii=False,allow_nan=False).encode()
+        if not isinstance(body,bytes):body=json.dumps(body,ensure_ascii=False,allow_nan=False,separators=(',',':')).encode()
+        zipped=mime.startswith('application/json') and len(body)>1024 and 'gzip' in self.headers.get('Accept-Encoding','').lower()
+        if zipped:body=gzip.compress(body,compresslevel=1,mtime=0)
         self.send_response(status);self.send_header('Content-Type',mime);self.send_header('Content-Length',str(len(body)));self.send_header('Cache-Control','no-store');self.send_header('X-Content-Type-Options','nosniff');self.send_header('Referrer-Policy','no-referrer');
+        if zipped:self.send_header('Content-Encoding','gzip');self.send_header('Vary','Accept-Encoding')
         if self.path.split('?')[0] in ('/dot','/dot/','/dot-map','/dot-map/','/health'):self.send_header('X-Robots-Tag','noindex')
         self.end_headers()
         try:self.wfile.write(body)
@@ -647,11 +668,11 @@ class Handler(BaseHTTPRequestHandler):
         path=self.path.split('?')[0]
         if path=='/robots.txt':return self.respond(200,"User-agent: *\nAllow: /\nDisallow: /api/\nSitemap: https://coast-city.onrender.com/sitemap.xml\n".encode('utf-8'),'text/plain; charset=utf-8')
         if path=='/sitemap.xml':return self.respond(200,"<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\"><url><loc>https://coast-city.onrender.com/</loc></url><url><loc>https://coast-city.onrender.com/spielinfo</loc></url></urlset>\n".encode('utf-8'),'application/xml; charset=utf-8')
-        if path in ('/spielinfo','/spielinfo/'):return self.respond(200,"<!doctype html>\n<html lang=\"de\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>Über Coast City OneWorld – 3D-Browserspiel</title><meta name=\"description\" content=\"Coast City OneWorld ist ein eigenständiges 3D-Open-World-Browserspiel mit Autos, Missionen, Charaktereditor, Multiplayer für bis zu acht Spieler und Dot-Koop. Direkt im Browser spielen.\"><meta name=\"robots\" content=\"index,follow,max-snippet:-1\"><link rel=\"canonical\" href=\"https://coast-city.onrender.com/spielinfo\"><meta property=\"og:type\" content=\"website\"><meta property=\"og:title\" content=\"Über Coast City OneWorld – 3D-Browserspiel\"><meta property=\"og:description\" content=\"Coast City OneWorld ist ein eigenständiges 3D-Open-World-Browserspiel mit Autos, Missionen, Charaktereditor, Multiplayer für bis zu acht Spieler und Dot-Koop. Direkt im Browser spielen.\"><meta property=\"og:url\" content=\"https://coast-city.onrender.com/spielinfo\"><meta property=\"og:site_name\" content=\"Coast City OneWorld\"><meta name=\"twitter:card\" content=\"summary\">\n<style>\n*{box-sizing:border-box}body{margin:0;background:#101b27;color:#edf4fa;font:16px/1.65 system-ui,sans-serif}main{max-width:800px;margin:auto;padding:36px 22px 60px}header{border-bottom:1px solid #53677a;padding-bottom:24px}h1{font-size:clamp(34px,7vw,64px);line-height:1.1;margin:8px 0 16px}h2{font-size:23px;margin-top:30px}a{color:#a8defa}.play{display:inline-block;background:#a5e6ca;color:#10271f;border-radius:10px;padding:12px 20px;text-decoration:none;font-weight:700}small,footer{color:#aabfce}footer{margin-top:32px;border-top:1px solid #53677a;padding-top:16px}li{margin:6px 0}\n</style>\n<script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"VideoGame\",\"name\":\"Coast City OneWorld\",\"alternateName\":\"Coast City – OneWorld\",\"url\":\"https://coast-city.onrender.com/\",\"description\":\"Coast City OneWorld ist ein eigenständiges 3D-Open-World-Browserspiel mit Autos, Missionen, Charaktereditor, Multiplayer für bis zu acht Spieler und Dot-Koop. Direkt im Browser spielen.\",\"genre\":[\"Open World\",\"Action\",\"Driving\"],\"gamePlatform\":\"Web browser\",\"inLanguage\":\"de\",\"isAccessibleForFree\":true,\"applicationCategory\":\"GameApplication\",\"operatingSystem\":\"Web browser\",\"offers\":{\"@type\":\"Offer\",\"price\":\"0\",\"priceCurrency\":\"EUR\",\"url\":\"https://coast-city.onrender.com/\"}}</script>\n</head><body><main><header><small>Eigenständiges Browser-Spiel · In Entwicklung</small><h1>Coast City OneWorld</h1><p>Coast City OneWorld ist ein eigenständiges 3D-Open-World-Browserspiel mit Autos, Missionen, Charaktereditor, Multiplayer für bis zu acht Spieler und Dot-Koop. Direkt im Browser spielen.</p><a class=\"play\" href=\"/\">Kostenlos spielen</a></header>\n<section><h2>Was ist Coast City OneWorld?</h2><p>Coast City OneWorld ist ein selbst entwickeltes, von urbanen Open-World-Spielen inspiriertes 3D-Spiel. Die fiktive Welt bietet Straßen, Wohnviertel, ein Stadtzentrum, Küstenbereiche und weitere Regionen. Spieler können die Umgebung erkunden, Fahrzeuge fahren, Aufgaben erledigen und ihre Figur gestalten.</p></section>\n<section><h2>Spielfunktionen</h2><ul><li>Freies Spiel, Story und Missionen.</li><li>Autos, Rennen und dynamisches Wetter mit Tag-Nacht-Wechsel.</li><li>Charaktereditor, Gebäude und Innenräume sowie Freizeitaktivitäten.</li><li>Mehrere Kameraperspektiven und Touch-Steuerung.</li><li>Eine gemeinsame Online-Lobby für bis zu acht Spieler mit Live-Chat und einem Dot-Koop-Modus.</li></ul></section>\n<section><h2>So spielst du</h2><p>Öffne die <a href=\"/\">Spielseite</a> in einem Browser mit WebGL-Unterstützung. Wähle freies Spiel, Story oder Multiplayer. Auf Mobilgeräten ist das Querformat empfehlenswert. Die Leistung hängt vom Gerät ab.</p></section>\n<section><h2>Entwicklungsstand</h2><p>Das Projekt wird laufend weiterentwickelt. Version 7.4 ergänzt umfahrbare Ampeln und lokale Störungen der Verkehrssteuerung. Einige Funktionen und Effekte sind noch experimentell.</p></section>\n<footer>Coast City OneWorld ist ein unabhängiges Spiel und steht in keiner Verbindung zu Rockstar Games oder DC Comics. Es ist nicht die gleichnamige Stadt aus dem DC-Universum. <a href=\"/\">Zur Spielseite</a>.</footer></main></body></html>".encode('utf-8'),'text/html; charset=utf-8')
+        if path in ('/spielinfo','/spielinfo/'):return self.respond(200,"<!doctype html>\n<html lang=\"de\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>Über Coast City OneWorld – 3D-Browserspiel</title><meta name=\"description\" content=\"Coast City OneWorld ist ein eigenständiges 3D-Open-World-Browserspiel mit Autos, Missionen, Charaktereditor, Multiplayer für bis zu 30 Spieler und Dot-Koop. Direkt im Browser spielen.\"><meta name=\"robots\" content=\"index,follow,max-snippet:-1\"><link rel=\"canonical\" href=\"https://coast-city.onrender.com/spielinfo\"><meta property=\"og:type\" content=\"website\"><meta property=\"og:title\" content=\"Über Coast City OneWorld – 3D-Browserspiel\"><meta property=\"og:description\" content=\"Coast City OneWorld ist ein eigenständiges 3D-Open-World-Browserspiel mit Autos, Missionen, Charaktereditor, Multiplayer für bis zu 30 Spieler und Dot-Koop. Direkt im Browser spielen.\"><meta property=\"og:url\" content=\"https://coast-city.onrender.com/spielinfo\"><meta property=\"og:site_name\" content=\"Coast City OneWorld\"><meta name=\"twitter:card\" content=\"summary\">\n<style>\n*{box-sizing:border-box}body{margin:0;background:#101b27;color:#edf4fa;font:16px/1.65 system-ui,sans-serif}main{max-width:800px;margin:auto;padding:36px 22px 60px}header{border-bottom:1px solid #53677a;padding-bottom:24px}h1{font-size:clamp(34px,7vw,64px);line-height:1.1;margin:8px 0 16px}h2{font-size:23px;margin-top:30px}a{color:#a8defa}.play{display:inline-block;background:#a5e6ca;color:#10271f;border-radius:10px;padding:12px 20px;text-decoration:none;font-weight:700}small,footer{color:#aabfce}footer{margin-top:32px;border-top:1px solid #53677a;padding-top:16px}li{margin:6px 0}\n</style>\n<script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"VideoGame\",\"name\":\"Coast City OneWorld\",\"alternateName\":\"Coast City – OneWorld\",\"url\":\"https://coast-city.onrender.com/\",\"description\":\"Coast City OneWorld ist ein eigenständiges 3D-Open-World-Browserspiel mit Autos, Missionen, Charaktereditor, Multiplayer für bis zu 30 Spieler und Dot-Koop. Direkt im Browser spielen.\",\"genre\":[\"Open World\",\"Action\",\"Driving\"],\"gamePlatform\":\"Web browser\",\"inLanguage\":\"de\",\"isAccessibleForFree\":true,\"applicationCategory\":\"GameApplication\",\"operatingSystem\":\"Web browser\",\"offers\":{\"@type\":\"Offer\",\"price\":\"0\",\"priceCurrency\":\"EUR\",\"url\":\"https://coast-city.onrender.com/\"}}</script>\n</head><body><main><header><small>Eigenständiges Browser-Spiel · In Entwicklung</small><h1>Coast City OneWorld</h1><p>Coast City OneWorld ist ein eigenständiges 3D-Open-World-Browserspiel mit Autos, Missionen, Charaktereditor, Multiplayer für bis zu 30 Spieler und Dot-Koop. Direkt im Browser spielen.</p><a class=\"play\" href=\"/\">Kostenlos spielen</a></header>\n<section><h2>Was ist Coast City OneWorld?</h2><p>Coast City OneWorld ist ein selbst entwickeltes, von urbanen Open-World-Spielen inspiriertes 3D-Spiel. Die fiktive Welt bietet Straßen, Wohnviertel, ein Stadtzentrum, Küstenbereiche und weitere Regionen. Spieler können die Umgebung erkunden, Fahrzeuge fahren, Aufgaben erledigen und ihre Figur gestalten.</p></section>\n<section><h2>Spielfunktionen</h2><ul><li>Freies Spiel, Story und Missionen.</li><li>Autos, Rennen und dynamisches Wetter mit Tag-Nacht-Wechsel.</li><li>Charaktereditor, Gebäude und Innenräume sowie Freizeitaktivitäten.</li><li>Mehrere Kameraperspektiven und Touch-Steuerung.</li><li>Eine gemeinsame Online-Lobby für bis zu 30 Spieler mit Live-Chat und einem Dot-Koop-Modus.</li></ul></section>\n<section><h2>So spielst du</h2><p>Öffne die <a href=\"/\">Spielseite</a> in einem Browser mit WebGL-Unterstützung. Wähle freies Spiel, Story oder Multiplayer. Auf Mobilgeräten ist das Querformat empfehlenswert. Die Leistung hängt vom Gerät ab.</p></section>\n<section><h2>Entwicklungsstand</h2><p>Das Projekt wird laufend weiterentwickelt. Version 7.4 ergänzt umfahrbare Ampeln und lokale Störungen der Verkehrssteuerung. Einige Funktionen und Effekte sind noch experimentell.</p></section>\n<footer>Coast City OneWorld ist ein unabhängiges Spiel und steht in keiner Verbindung zu Rockstar Games oder DC Comics. Es ist nicht die gleichnamige Stadt aus dem DC-Universum. <a href=\"/\">Zur Spielseite</a>.</footer></main></body></html>".encode('utf-8'),'text/html; charset=utf-8')
         if path in ('/peaceful','/peaceful/'):self.game_html(peaceful=True)
         elif path in ('/','/index.html','/dot','/dot/'):self.game_html()
         elif self.path.split('?')[0] in ('/dot-map','/dot-map/'):self.respond(200,DOT_HTML,'text/html; charset=utf-8')
-        elif path=='/health':self.respond(200,{'ok':True,'version':'7.8.3','htmlBytes':len(HTML),'gzipBytes':len(HTML_GZIP)})
+        elif path=='/health':self.respond(200,{'ok':True,'version':'8.7','maxPlayers':MAX_PLAYERS,'htmlBytes':len(HTML),'gzipBytes':len(HTML_GZIP)})
         else:self.respond(404,{'error':'Nicht gefunden.'})
     def do_POST(self):
         if not self.allowed():return
@@ -665,4 +686,4 @@ class Handler(BaseHTTPRequestHandler):
         status,body=process(self.path[5:],d);self.respond(status,body)
     def log_message(self,*args):pass
 if __name__=='__main__':
-    port=int(os.environ.get('PORT','8080'));print(f'COAST CITY OneWorld: port {port}',flush=True);ThreadingHTTPServer((os.environ.get('HOST','0.0.0.0' if 'PORT' in os.environ else '127.0.0.1'),port),Handler).serve_forever()
+    port=int(os.environ.get('PORT','8080'));print(f'COAST CITY OneWorld: port {port}',flush=True);LobbyServer((os.environ.get('HOST','0.0.0.0' if 'PORT' in os.environ else '127.0.0.1'),port),Handler).serve_forever()
