@@ -855,6 +855,38 @@ for _a48,_b48 in [
         print('48 patch not applied:',repr(_a48[:100]),flush=True)
         continue
     HTML=HTML.replace(_a48,_b48)
+
+# 50: real loading milestones, lazy interiors and indexed placement checks.
+for _a50,_b50 in [
+    ("<button id=\"bootretry\"", "<div id=\"cc50BootTrack\" style=\"width:min(380px,80vw);height:12px;background:#ffffff20;border-radius:20px;overflow:hidden\" role=\"progressbar\" aria-valuemin=\"0\" aria-valuemax=\"100\" aria-valuenow=\"0\"><div id=\"cc50BootFill\" style=\"width:0%;height:100%;background:#a5dbf5;border-radius:20px;transition:width .12s\"></div></div><strong id=\"cc50BootPct\" style=\"font:600 16px system-ui\">0 %</strong><button id=\"bootretry\""),
+    ("<script>(function(){window.ccSignal=function(){};", "<script>(function(){\n let percent=0,serial=0,task=null;\n window.cc50BootStage=function(p,label){percent=Math.max(percent,Math.min(100,p));const f=document.getElementById('cc50BootFill'),t=document.getElementById('cc50BootPct'),d=document.getElementById('bootdetail'),b=document.getElementById('cc50BootTrack');if(f)f.style.width=percent+'%';if(t)t.textContent=Math.floor(percent)+' %';if(b)b.setAttribute('aria-valuenow',Math.floor(percent));if(d&&label)d.textContent=label;};\n function box(){let e=document.getElementById('cc50Task');if(!e){e=document.createElement('div');e.id='cc50Task';e.style.cssText='position:fixed;left:50%;top:18%;transform:translateX(-50%);width:min(360px,85vw);padding:16px;border:1px solid #b9dbe866;border-radius:14px;background:#101c29f2;color:#fff;text-align:center;z-index:180;pointer-events:none;display:none;font:600 14px system-ui';e.innerHTML='<div id=\"cc50TaskLabel\"></div><div style=\"height:8px;background:#ffffff22;border-radius:8px;overflow:hidden;margin:12px 0\" role=\"progressbar\" id=\"cc50TaskBar\" aria-valuemin=\"0\" aria-valuemax=\"100\"><div id=\"cc50TaskFill\" style=\"height:100%;background:#a5dbf5;width:0%\"></div></div><span id=\"cc50TaskPct\"></span>';document.body.appendChild(e);}return e;}\n window.cc50TaskStart=function(label){const id=++serial;task={id,p:0,label};box().style.display='block';window.cc50TaskStage(id,0,label);return id;};\n window.cc50TaskStage=function(id,p,label){if(!task||task.id!==id)return;task.p=Math.max(task.p,p);document.getElementById('cc50TaskLabel').textContent=label||task.label;document.getElementById('cc50TaskFill').style.width=task.p+'%';document.getElementById('cc50TaskBar').setAttribute('aria-valuenow',task.p);document.getElementById('cc50TaskPct').textContent=task.p+' %';};\n window.cc50TaskEnd=function(id,ok){if(!task||task.id!==id)return;if(ok)window.cc50TaskStage(id,100,'Bereit');else document.getElementById('cc50TaskLabel').textContent='Laden beendet';setTimeout(()=>{if(task&&task.id===id){box().style.display='none';task=null;}},ok?250:0);};\n window.cc50RegionStage=function(p,label){if(!window.ccReady)window.cc50BootStage(40+Math.floor(p*.48),label);else if(task)window.cc50TaskStage(task.id,p,label);};\n})();</script><script>(function(){window.ccSignal=function(){};"),
+    ("document.getElementById('bootretry').style.display='block';", "document.getElementById('bootretry').style.display='block';document.getElementById('cc50BootTrack').style.display='none';document.getElementById('cc50BootPct').style.display='none';"),
+    ("function makeRegion(region){let seed=", "function makeRegion(region){window.cc50RegionStage(5,'Straßen werden berechnet');let seed="),
+    ("const roadCells=new Map(),cellSize=32,roadLimit=64;", "window.cc50RegionStage(20,'Straßennetz erstellt');const roadCells=new Map(),cellSize=32,roadLimit=64;"),
+    ("const ground=m.upload();", "const ground=m.upload();window.cc50RegionStage(35,'Gelände und Küsten erstellt');"),
+    ("const detailChunks=[];", "window.cc50RegionStage(50,'Gebäude erstellt');const detailChunks=[];"),
+    ("for(let s of shops)s.room=room(s);", "for(let s of shops){Object.defineProperty(s,'cc50Room',{value:null,writable:true,configurable:true});Object.defineProperty(s,'room',{enumerable:true,configurable:true,get(){return this.cc50Room||(this.cc50Room=room(s));},set(v){this.cc50Room=v;}});}window.cc50RegionStage(62,'Straßenobjekte erstellt');"),
+    ("...old.shops.map(o=>o.room.m)", "...old.shops.map(o=>o.cc50Room?.m).filter(Boolean)"),
+    ("...w.shops.map(o=>o.room.m)", "...w.shops.map(o=>o.cc50Room?.m).filter(Boolean)"),
+    ("cc41Build(region,chunks,blocks,roadDist);if(region===0)", "cc41Build(region,chunks,blocks,roadDist);window.cc50RegionStage(95,'Stadtviertel erstellt');if(region===0)"),
+    ("const cityShadows=shadeMesh.upload();return {", "const cityShadows=shadeMesh.upload();window.cc50RegionStage(100,'Welt erstellt');return {"),
+    ("const q=existing.filter(n=>safe(nodes[a],n)).sort((u,v)=>D(u,nodes[a])-D(v,nodes[a]))[0]", "const q=existing.slice().sort((u,v)=>D(u,nodes[a])-D(v,nodes[a])).find(n=>safe(nodes[a],n))"),
+    ("function cc41Build(region,chunks,blocks,roadDist){", "function cc50NearBlock(blocks,x,z,pad){const cache=cc50NearBlock.cache||(cc50NearBlock.cache=new WeakMap());let q=cache.get(blocks);if(!q||q.n>blocks.length){q={n:0,cells:new Map()};cache.set(blocks,q);}const size=64;for(;q.n<blocks.length;q.n++){const o=blocks[q.n],w=(o.w||0)/2,d=(o.d||0)/2;for(let i=Math.floor((o.x-w)/size);i<=Math.floor((o.x+w)/size);i++)for(let j=Math.floor((o.z-d)/size);j<=Math.floor((o.z+d)/size);j++){const key=i+','+j;let list=q.cells.get(key);if(!list)q.cells.set(key,list=[]);list.push(o);}}for(let i=Math.floor((x-pad)/size);i<=Math.floor((x+pad)/size);i++)for(let j=Math.floor((z-pad)/size);j<=Math.floor((z+pad)/size);j++){const list=q.cells.get(i+','+j);if(list&&list.some(o=>Math.abs(x-o.x)<(o.w||0)/2+pad&&Math.abs(z-o.z)<(o.d||0)/2+pad))return true;}return false;}function cc41Build(region,chunks,blocks,roadDist){"),
+    ("blocks.some(o=>Math.abs(x-o.x)<(o.w||0)/2+11&&Math.abs(z-o.z)<(o.d||0)/2+11)", "cc50NearBlock(blocks,x,z,11)"),
+    ("blocks.some(o=>Math.abs(x-o.x)<(o.w||0)/2+8&&Math.abs(z-o.z)<(o.d||0)/2+8)", "cc50NearBlock(blocks,x,z,8)"),
+    ("blocks.some(o=>Math.abs(x-o.x)<(o.w||0)/2+7&&Math.abs(z-o.z)<(o.d||0)/2+7)", "cc50NearBlock(blocks,x,z,7)"),
+    ("blocks.some(o=>Math.abs(X-o.x)<(o.w||0)/2+12&&Math.abs(Z-o.z)<(o.d||0)/2+12)", "cc50NearBlock(blocks,X,Z,12)"),
+    ("if(!f.preview&&Math.abs(f.z-f.arrival)<620){const world=makeRegion(f.destIndex),air=makeAirfield(world.shops);f.preview={index:f.destIndex,world,air,offset:f.arrival-air.z};}", "if(!f.preview&&!f.cc50Loading&&Math.abs(f.z-f.arrival)<620){f.cc50Loading=true;const task=window.cc50TaskStart('Zielinsel wird geladen');requestAnimationFrame(()=>requestAnimationFrame(()=>{if(flight!==f||f.preview){window.cc50TaskEnd(task,false);return;}try{const world=makeRegion(f.destIndex),air=makeAirfield(world.shops);f.preview={index:f.destIndex,world,air,offset:f.arrival-air.z};window.cc50TaskEnd(task,true);}catch(e){console.warn('Zielinsel:',e.message);window.cc50TaskEnd(task,false);}}));}"),
+    ("joining=true;try{await onlineConnect(true);}finally{joining=false;}", "joining=true;const task=window.cc50TaskStart('Mit Multiplayer verbinden');window.cc50TaskStage(task,25,'Server wird kontaktiert');try{await onlineConnect(true);if(onlineSession)window.cc50TaskStage(task,75,'Serververbindung aufgebaut');}finally{window.cc50TaskEnd(task,!!onlineSession);joining=false;}"),
+    ("init(true);render();ccChatSetup();dotSetup();window.ccReady=true;", "window.cc50BootStage(90,'Spiel wird gestartet');init(true);render();ccChatSetup();dotSetup();window.ccReady=true;"),
+    ("$('bootmsg').style.display='none';cv.addEventListener", "if(!window.cc50ExternalBoot)$('bootmsg').style.display='none';cv.addEventListener"),
+    ("Coast City 49 · GPS Repair", "Coast City 50 · Fast Loading"),
+]:
+    _a50,_b50=_a50.encode('utf-8'),_b50.encode('utf-8')
+    if _a50 not in HTML:
+        print('50 patch not applied:',repr(_a50[:100]),flush=True)
+        continue
+    HTML=HTML.replace(_a50,_b50)
 HTML_GZIP=gzip.compress(HTML,compresslevel=6,mtime=0)
 HTML_ETAG='"'+hashlib.sha256(HTML).hexdigest()+'"'
 HTML_GZIP_ETAG='"'+hashlib.sha256(HTML_GZIP).hexdigest()+'"'
@@ -1193,6 +1225,33 @@ gamePolishFrame=function(now,dt){ccPeaceBaseFrame(now,dt);ccPeaceTourTick();ccPe
     return source.replace(b'</body>',style+script+b'</body>',1)
 
 PEACEFUL_HTML=peaceful_html(HTML)
+PEACEFUL_GZIP=gzip.compress(PEACEFUL_HTML,compresslevel=6,mtime=0)
+PEACEFUL_ETAG='"'+hashlib.sha256(PEACEFUL_HTML).hexdigest()+'"'
+PEACEFUL_GZIP_ETAG='"'+hashlib.sha256(PEACEFUL_GZIP).hexdigest()+'"'
+
+
+# Serve the large script bundle separately: actual byte progress and immutable browser caching.
+import re
+CC50_ASSETS={}
+def cc50_split(source):
+    matches=list(re.finditer(br'<script>([\s\S]*?)</script>',source))
+    first=next((i for i,m in enumerate(matches) if len(m.group(1))>500000),None)
+    if first is None:
+        print('50 bundle fallback: main script not found',flush=True)
+        return source
+    selected=matches[first:]
+    payload=json.dumps([m.group(1).decode('utf-8') for m in selected],ensure_ascii=False,separators=(',',':')).encode('utf-8')
+    path='/assets/coast-'+hashlib.sha256(payload).hexdigest()[:24]+'.json'
+    CC50_ASSETS[path]=(payload,gzip.compress(payload,compresslevel=6,mtime=0))
+    loader="<script>(async function(){window.cc50ExternalBoot=true;let failed=false;const error=e=>{failed=true;window.ccBootFail(e.message||'Spielskript konnte nicht gestartet werden');};window.addEventListener('error',error);const paint=()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));try{window.cc50BootStage(0,'Spieldaten werden geladen');const r=await fetch('__ASSET__');if(!r.ok)throw Error('Spieldaten: HTTP '+r.status);const total=__SIZE__,decoder=new TextDecoder();let raw='',got=0;if(r.body&&r.body.getReader){const reader=r.body.getReader();for(;;){const q=await reader.read();if(q.done)break;got+=q.value.byteLength;raw+=decoder.decode(q.value,{stream:true});window.cc50BootStage(Math.min(39,Math.floor(got/total*40)),'Spieldaten werden geladen');}raw+=decoder.decode();}else raw=await r.text();const scripts=JSON.parse(raw);window.cc50BootStage(40,'Spieldaten geladen · Welt wird aufgebaut');await paint();for(let i=0;i<scripts.length;i++){if(failed)break;const node=document.createElement('script');node.text=scripts[i];document.head.appendChild(node);node.remove();if(i>0)window.cc50BootStage(90+Math.floor(10*i/scripts.length),'Spielmodule werden gestartet');await paint();}if(failed)return;if(!window.ccReady)throw Error('Spiel wurde nicht initialisiert');window.cc50BootStage(100,'Bereit');await paint();document.getElementById('bootmsg').style.display='none';}catch(e){window.ccBootFail(e.message);}finally{window.cc50ExternalBoot=false;window.removeEventListener('error',error);}})();</script>".replace('__ASSET__',path).replace('__SIZE__',str(len(payload))).encode('utf-8')
+    for i,m in reversed(list(enumerate(selected))):
+        source=source[:m.start()]+(loader if i==0 else b'')+source[m.end():]
+    return source
+HTML=cc50_split(HTML)
+PEACEFUL_HTML=cc50_split(PEACEFUL_HTML)
+HTML_GZIP=gzip.compress(HTML,compresslevel=6,mtime=0)
+HTML_ETAG='"'+hashlib.sha256(HTML).hexdigest()+'"'
+HTML_GZIP_ETAG='"'+hashlib.sha256(HTML_GZIP).hexdigest()+'"'
 PEACEFUL_GZIP=gzip.compress(PEACEFUL_HTML,compresslevel=6,mtime=0)
 PEACEFUL_ETAG='"'+hashlib.sha256(PEACEFUL_HTML).hexdigest()+'"'
 PEACEFUL_GZIP_ETAG='"'+hashlib.sha256(PEACEFUL_GZIP).hexdigest()+'"'
@@ -1669,6 +1728,20 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if not self.allowed():return
         path=self.path.split('?')[0]
+        if path in CC50_ASSETS:
+            raw,zipped=CC50_ASSETS[path]
+            use_gzip='gzip' in self.headers.get('Accept-Encoding','').lower()
+            body=zipped if use_gzip else raw
+            self.send_response(200)
+            self.send_header('Content-Type','application/json; charset=utf-8')
+            self.send_header('Cache-Control','private, max-age=31536000, immutable')
+            self.send_header('Vary','Accept-Encoding')
+            if use_gzip:self.send_header('Content-Encoding','gzip')
+            self.send_header('Content-Length',str(len(body)))
+            self.end_headers()
+            try:self.wfile.write(body)
+            except (BrokenPipeError,ConnectionResetError):pass
+            return
         if path=='/api/miami/buildings':
             try:
                 q=urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
@@ -1683,7 +1756,7 @@ class Handler(BaseHTTPRequestHandler):
         if path in ('/peaceful','/peaceful/'):self.game_html(peaceful=True)
         elif path in ('/','/index.html','/dot','/dot/'):self.game_html()
         elif self.path.split('?')[0] in ('/dot-map','/dot-map/'):self.respond(200,DOT_HTML,'text/html; charset=utf-8')
-        elif path=='/health':self.respond(200,{'ok':True,'version':'49.0-classic','maxPlayers':MAX_PLAYERS,'htmlBytes':len(HTML),'gzipBytes':len(HTML_GZIP)})
+        elif path=='/health':self.respond(200,{'ok':True,'version':'50.0-classic','maxPlayers':MAX_PLAYERS,'htmlBytes':len(HTML),'gzipBytes':len(HTML_GZIP)})
         else:self.respond(404,{'error':'Nicht gefunden.'})
     def do_POST(self):
         if not self.allowed():return
