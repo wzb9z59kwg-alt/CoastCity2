@@ -788,9 +788,26 @@ for _a451,_b451 in [
     ("function cc44ChooseContext(){\n const attrs={alpha:false,antialias:true,depth:true,powerPreference:'high-performance'};", "function cc44ChooseContext(){\n const attrs={alpha:false,antialias:false,depth:true,powerPreference:'high-performance'};\n const mode=new URLSearchParams(location.search).get('gpu');\n const mobile=/iPad|iPhone|iPod|Android/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);\n if(mode==='1'||(mobile&&mode!=='2'))return {gl:cv.getContext('webgl',attrs)||cv.getContext('experimental-webgl',attrs),modern:false};"),
     ("if(!window.ccReady)fail('3D-Initialisierung nicht abgeschlossen.');},25000)", "if(!window.ccReady&&document.getElementById('bootretry').style.display!=='block')fail('3D-Initialisierung nicht abgeschlossen.');},60000)"),
     ("Coast City 45 · Smooth World", "Coast City 45.1 · Smooth World"),
-    ("document.title=dot3D?'COAST CITY · DOT 7.0':'COAST CITY – OneWorld 7.0'", "document.title=dot3D?'COAST CITY · DOT 45.1':'COAST CITY – OneWorld 45.1'"),
+    ("document.title=dot3D?'COAST CITY · DOT 7.0':'COAST CITY – OneWorld 7.0'", "document.title=dot3D?'COAST CITY · DOT 46':'COAST CITY – OneWorld 46'"),
 ]:
     HTML=HTML.replace(_a451.encode('utf-8'),_b451.encode('utf-8'))
+
+# 46: reserve the whole stunt park including ramps, landing zones and entrance before mesh generation.
+for _a46,_b46 in [
+    ("function makeRegion(region){", "function cc46StuntReserve(x,z,margin=0){return x>=-530-margin&&x<=-345+margin&&z>=-160-margin&&z<=220+margin;}\nfunction makeRegion(region){"),
+    ("const parkReserved=(x,z,r=0)=>Math.abs(x-parkSite.x)<12+r&&Math.abs(z-parkSite.z)<12+r;", "const parkReserved=(x,z,r=0)=>(region===0&&cc46StuntReserve(x,z,r+8))||(Math.abs(x-parkSite.x)<12+r&&Math.abs(z-parkSite.z)<12+r);"),
+    ("function building(b,o,col){", "function building(b,o,col){if(region===0&&(!o.type||o.type==='explore')&&cc46StuntReserve(o.x,o.z,Math.hypot(o.w||0,o.d||0)/2+8))return;"),
+    ("if(!cc34Land(x,z)||x>175&&x<390||x>-545&&x<-340&&z>-180&&z<245||x>-535&&x<-350&&z>-165&&z<225", "if(!cc34Land(x,z)||x>175&&x<390||cc46StuntReserve(x,z,24)"),
+    ("if(!cc34Land(X,Z)||X>175&&X<390||X>-545&&X<-340&&Z>-180&&Z<245", "if(!cc34Land(X,Z)||X>175&&X<390||cc46StuntReserve(X,Z,24)"),
+    ("if(cc37Hash(x,z,41)>cc37Density(x,z)*.68||!cc34Land(x,z)||x>175&&x<390||x>-545&&x<-340&&z>-180&&z<245", "if(cc37Hash(x,z,41)>cc37Density(x,z)*.68||!cc34Land(x,z)||x>175&&x<390||cc46StuntReserve(x,z,24)"),
+    ("cc41Build(region,chunks,blocks,roadDist);const cityShadows", "cc41Build(region,chunks,blocks,roadDist);if(region===0){for(let i=blocks.length-1;i>=0;i--){const o=blocks[i];if((o.cc33House||o.cc37Suburb||o.type==='explore')&&cc46StuntReserve(o.x,o.z,Math.hypot(o.w||0,o.d||0)/2+4))blocks.splice(i,1);}}const cityShadows"),
+    ("Coast City 45.1 · Smooth World", "Coast City 46 · Clear Stuntpark"),
+]:
+    _a46,_b46=_a46.encode('utf-8'),_b46.encode('utf-8')
+    if _a46 not in HTML:
+        print('46 patch not applied:',repr(_a46[:100]),flush=True)
+        continue
+    HTML=HTML.replace(_a46,_b46)
 HTML_GZIP=gzip.compress(HTML,compresslevel=6,mtime=0)
 HTML_ETAG='"'+hashlib.sha256(HTML).hexdigest()+'"'
 HTML_GZIP_ETAG='"'+hashlib.sha256(HTML_GZIP).hexdigest()+'"'
@@ -1619,7 +1636,7 @@ class Handler(BaseHTTPRequestHandler):
         if path in ('/peaceful','/peaceful/'):self.game_html(peaceful=True)
         elif path in ('/','/index.html','/dot','/dot/'):self.game_html()
         elif self.path.split('?')[0] in ('/dot-map','/dot-map/'):self.respond(200,DOT_HTML,'text/html; charset=utf-8')
-        elif path=='/health':self.respond(200,{'ok':True,'version':'45.1-classic','maxPlayers':MAX_PLAYERS,'htmlBytes':len(HTML),'gzipBytes':len(HTML_GZIP)})
+        elif path=='/health':self.respond(200,{'ok':True,'version':'46.0-classic','maxPlayers':MAX_PLAYERS,'htmlBytes':len(HTML),'gzipBytes':len(HTML_GZIP)})
         else:self.respond(404,{'error':'Nicht gefunden.'})
     def do_POST(self):
         if not self.allowed():return
