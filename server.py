@@ -788,7 +788,7 @@ for _a451,_b451 in [
     ("function cc44ChooseContext(){\n const attrs={alpha:false,antialias:true,depth:true,powerPreference:'high-performance'};", "function cc44ChooseContext(){\n const attrs={alpha:false,antialias:false,depth:true,powerPreference:'high-performance'};\n const mode=new URLSearchParams(location.search).get('gpu');\n const mobile=/iPad|iPhone|iPod|Android/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);\n if(mode==='1'||(mobile&&mode!=='2'))return {gl:cv.getContext('webgl',attrs)||cv.getContext('experimental-webgl',attrs),modern:false};"),
     ("if(!window.ccReady)fail('3D-Initialisierung nicht abgeschlossen.');},25000)", "if(!window.ccReady&&document.getElementById('bootretry').style.display!=='block')fail('3D-Initialisierung nicht abgeschlossen.');},60000)"),
     ("Coast City 45 · Smooth World", "Coast City 45.1 · Smooth World"),
-    ("document.title=dot3D?'COAST CITY · DOT 7.0':'COAST CITY – OneWorld 7.0'", "document.title=dot3D?'COAST CITY · DOT 47':'COAST CITY – OneWorld 47'"),
+    ("document.title=dot3D?'COAST CITY · DOT 7.0':'COAST CITY – OneWorld 7.0'", "document.title=dot3D?'COAST CITY · DOT 48':'COAST CITY – OneWorld 48'"),
 ]:
     HTML=HTML.replace(_a451.encode('utf-8'),_b451.encode('utf-8'))
 
@@ -831,6 +831,30 @@ for _a47,_b47 in [
         print('47 patch not applied:',repr(_a47[:100]),flush=True)
         continue
     HTML=HTML.replace(_a47,_b47)
+
+# 48: civilian sidewalk navigation for wide roads, spawn and multiplayer smoothing.
+for _a48,_b48 in [
+    ("e={u,v,p,len,L:len[len.length-1],id:edges.length}", "e={u,v,p,len,L:len[len.length-1],id:edges.length,w:r.w}"),
+    ("return {realWorld,lifeContent,streetProps:usableProps,nodes,roads,edges,ground,", "return {realWorld,lifeContent,streetProps:usableProps,roadDist,nodes,roads,edges,ground,"),
+    ("function movePerson(p,dx,dz){", "function cc48Safe(x,z){return !!regionWorld&&regionWorld.roadDist(x,z)>=.55&&clearWalk(x,z);}\nfunction cc48PedSample(e,s,lane=6.7){return sample(e,s,Math.sign(lane||1)*(Math.max(5.5,(e.w||11)/2)+Math.max(1.05,Math.abs(lane)-5.5)));}\nfunction cc48KeepSide(p){if(!p||!Number.isFinite(p.x)||!Number.isFinite(p.z)||roomAt)return;if(regionWorld.roadDist(p.x,p.z)>=.55){p.cc48SafePoint={x:p.x,z:p.z};p.cc48Blocked=false;return;}const old=p.cc48SafePoint;if(old&&D(p,old)<6&&cc48Safe(old.x,old.z)){p.x=old.x;p.z=old.z;p.dir=-(p.dir||1);p.cc48Blocked=false;return;}let best=null,dist=Infinity;const origin={x:p.x,z:p.z};if(p.e){for(const offset of [0,5,-5,12,-12,22,-22])for(const side of [1,-1]){const at=clamp((p.s||0)+offset,Math.min(3,p.e.L/2),Math.max(p.e.L-3,p.e.L/2));const q=cc48PedSample(p.e,at,side*7.1);const d=D(origin,q);if(d<dist&&cc48Safe(q.x,q.z)){best={...q,s:at};dist=d;}}}if(!best||dist>35){for(const radius of [3,6,9,12,16,22,30]){for(let i=0;i<12;i++){const a=i*TAU/12,x=p.x+Math.sin(a)*radius,z=p.z+Math.cos(a)*radius;if(cc48Safe(x,z)&&radius<dist){best={x,z};dist=radius;}}if(best&&dist<=radius)break;}}if(best){p.x=best.x;p.z=best.z;if(Number.isFinite(best.s))p.s=best.s;p.cc48SafePoint={x:p.x,z:p.z};p.cc48Blocked=false;}else p.cc48Blocked=true;}\nfunction cc48Sidewalks(){if(roomAt||scene!=='play')return;for(const p of people)cc48KeepSide(p);}\nfunction movePerson(p,dx,dz){if(!roomAt&&people.includes(p)){if(regionWorld.roadDist(p.x+dx,p.z+dz)<.55){p.dir=-(p.dir||1);return;}const x=p.x,z=p.z;if(cc48Safe(x+dx,z))p.x+=dx;if(cc48Safe(p.x,z+dz))p.z+=dz;return;}"),
+    ("sample(p.e,ns,6.7+identity.offset)", "cc48PedSample(p.e,ns,6.7+identity.offset)"),
+    ("sample(p.e,ahead,l)).find(v=>clearWalk(v.x,v.z))", "cc48PedSample(p.e,ahead,l)).find(v=>cc48Safe(v.x,v.z))"),
+    ("sample(p.e,p.s,6.7)", "cc48PedSample(p.e,p.s,6.7)"),
+    ("sample(e,s,6.5);if(clearWalk(q.x,q.z))people.push", "cc48PedSample(e,s,6.5);if(cc48Safe(q.x,q.z))people.push"),
+    ("sample(e,ss,6.5);if(clearWalk(q.x,q.z))people.push", "cc48PedSample(e,ss,6.5);if(cc48Safe(q.x,q.z))people.push"),
+    ("sample(e,s,6.7);if(clearWalk(q.x,q.z)&&people.every", "cc48PedSample(e,s,6.7);if(cc48Safe(q.x,q.z)&&people.every"),
+    ("sample(e,v,6.7),dist=D(p,q)", "cc48PedSample(e,v,6.7),dist=D(p,q)"),
+    ("if(cc91Sim())pedestrianMotion(dt,before);pursuit(dt);", "cc48Sidewalks();if(cc91Sim())pedestrianMotion(dt,before);pursuit(dt);"),
+    ("cc91Tick(dt);cc93Tick(now,dt);", "cc91Tick(dt);cc48Sidewalks();cc93Tick(now,dt);"),
+    ("for(let o of people)if(D(o,p)<100)human(o,o.phase,o.kind,fallTilt(o));", "for(let o of people)if(!o.cc48Blocked&&regionWorld.roadDist(o.x,o.z)>=.55&&D(o,p)<100)human(o,o.phase,o.kind,fallTilt(o));"),
+    ("for(let o of people)if(D(o,p)<40)draw(shadowModel", "for(let o of people)if(!o.cc48Blocked&&regionWorld.roadDist(o.x,o.z)>=.55&&D(o,p)<40)draw(shadowModel"),
+    ("Coast City 47 · Coastal World", "Coast City 48 · Safe Sidewalks"),
+]:
+    _a48,_b48=_a48.encode('utf-8'),_b48.encode('utf-8')
+    if _a48 not in HTML:
+        print('48 patch not applied:',repr(_a48[:100]),flush=True)
+        continue
+    HTML=HTML.replace(_a48,_b48)
 HTML_GZIP=gzip.compress(HTML,compresslevel=6,mtime=0)
 HTML_ETAG='"'+hashlib.sha256(HTML).hexdigest()+'"'
 HTML_GZIP_ETAG='"'+hashlib.sha256(HTML_GZIP).hexdigest()+'"'
@@ -1659,7 +1683,7 @@ class Handler(BaseHTTPRequestHandler):
         if path in ('/peaceful','/peaceful/'):self.game_html(peaceful=True)
         elif path in ('/','/index.html','/dot','/dot/'):self.game_html()
         elif self.path.split('?')[0] in ('/dot-map','/dot-map/'):self.respond(200,DOT_HTML,'text/html; charset=utf-8')
-        elif path=='/health':self.respond(200,{'ok':True,'version':'47.0-classic','maxPlayers':MAX_PLAYERS,'htmlBytes':len(HTML),'gzipBytes':len(HTML_GZIP)})
+        elif path=='/health':self.respond(200,{'ok':True,'version':'48.0-classic','maxPlayers':MAX_PLAYERS,'htmlBytes':len(HTML),'gzipBytes':len(HTML_GZIP)})
         else:self.respond(404,{'error':'Nicht gefunden.'})
     def do_POST(self):
         if not self.allowed():return
