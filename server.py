@@ -436,7 +436,7 @@ for _old, _new in [
 
 # 14.0 Whole Miami gameplay map.
 for _old, _new in [
-    ("chunks.push({x:-430,z:0,farScenery:true,m:hills.upload()});", "if(region!==0)chunks.push({x:-430,z:0,farScenery:true,m:hills.upload()});"),
+    ("chunks.push({x:region===0?-630:-430,z:0,farScenery:true,m:hills.upload()});", "if(region!==0)chunks.push({x:-430,z:0,farScenery:true,m:hills.upload()});"),
 ]:
     _old,_new=_old.encode('utf-8'),_new.encode('utf-8')
     if HTML.count(_old)!=1:raise RuntimeError('14.0 patch mismatch: '+repr(_old[:100]))
