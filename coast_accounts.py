@@ -79,7 +79,7 @@ def process(action,d,ip):
             now=time.time()
             for k,v in list(ADMINS.items()):
                 if v[1]<=now or k not in SESSIONS:ADMINS.pop(k,None)
-            code=os.environ.get('COAST_ADMIN_CODE',''); given=d.get('admin_key')
+            code=os.environ.get('COAST_ADMIN_CODE') or os.environ.get('COAST_ADMIN_KEY',''); given=d.get('admin_key')
             good=bool(code) and isinstance(given,str) and hmac.compare_digest(code,given)
             if cmd=='claim':
                 if not good:return 403,{'error':'Admin-Code falsch.'}
