@@ -442,6 +442,16 @@ for _old, _new in [
     if HTML.count(_old)!=1:raise RuntimeError('14.0 patch mismatch: '+repr(_old[:100]))
     HTML=HTML.replace(_old,_new,1)
 
+
+# 15.0 official footprint streaming
+for _old,_new in [
+    ("requestAnimationFrame(frame);\n</script>", "\n/* 15: County GIS footprints in the Classic game, with conservative plot fitting. */\nconst cc15TileSize=96,cc15Tiles=new Map();let cc15World=null,cc15Busy=false,cc15Next=0,cc15Added=0,cc15Read=0,cc15Failed=false,cc15Generation=0;\nfunction cc15Geo(lon,lat){return {x:(lon+80.214)*4200,z:(25.780-lat)*4650};}\nfunction cc15Area(p){let a=0;for(let i=0;i<p.length;i++){let b=p[(i+1)%p.length];a+=p[i].x*b.z-b.x*p[i].z;}return a/2;}\nfunction cc15Roof(mesh,p,h,col){let a=p.slice();if(cc15Area(a)>0)a.reverse();const cross=(p,q,r)=>(q.x-p.x)*(r.z-p.z)-(q.z-p.z)*(r.x-p.x);\n function inside(p,a,b,c){return cross(a,b,p)<=1e-8&&cross(b,c,p)<=1e-8&&cross(c,a,p)<=1e-8;}\n let n=0;while(a.length>3&&n++<p.length*p.length){let cut=false;for(let i=0;i<a.length;i++){let x=a[(i+a.length-1)%a.length],y=a[i],z=a[(i+1)%a.length];if(cross(x,y,z)>=-1e-8||a.some(q=>q!==x&&q!==y&&q!==z&&inside(q,x,y,z)))continue;mesh.tri([x.x,h,x.z],[y.x,h,y.z],[z.x,h,z.z],col,0);a.splice(i,1);cut=true;break;}if(!cut)break;}\n if(a.length===3)mesh.tri([a[0].x,h,a[0].z],[a[1].x,h,a[1].z],[a[2].x,h,a[2].z],col,0);\n}\nfunction cc15RoadDistance(x,z){let d=1e9;for(const r of roads)for(let i=1;i<r.pts.length;i++){const a=r.pts[i-1],b=r.pts[i],dx=b.x-a.x,dz=b.z-a.z,t=clamp(((x-a.x)*dx+(z-a.z)*dz)/(dx*dx+dz*dz||1),0,1);d=Math.min(d,Math.hypot(x-a.x-t*dx,z-a.z-t*dz)-r.w/2);}return d;}\nfunction cc15Import(ix,iz,list,world){\n const mesh=new Mesh(),accepted=[],key=ix+':'+iz;\n // Reserve existing traffic lanes, gameplay buildings and interaction locations.\n const nearby=blocks.filter(o=>Math.abs(o.x-(ix+.5)*96)<100&&Math.abs(o.z-(iz+.5)*96)<100);\n const props=(world.streetProps||[]).filter(o=>Math.abs(o.x-(ix+.5)*96)<100&&Math.abs(o.z-(iz+.5)*96)<100);\n const p=actor();\n for(const f of list){\n  const g=f.geometry;if(!g||!Array.isArray(g.coordinates))continue;\n  const polys=g.type==='Polygon'?[g.coordinates]:g.type==='MultiPolygon'?g.coordinates:[];\n  for(const rings of polys){\n   if(!rings?.[0]||rings.length!==1)continue; // courtyards are not filled with incorrect roofs\n   let ring=rings[0].filter(v=>Array.isArray(v)&&v.length>=2&&v.every(Number.isFinite)).map(v=>cc15Geo(v[0],v[1]));\n   if(ring.length>1&&D(ring[0],ring[ring.length-1])<.0001)ring.pop();\n   ring=ring.filter((v,i)=>!i||D(v,ring[i-1])>.015);if(ring.length<3||ring.length>100||Math.abs(cc15Area(ring))<.055)continue;\n   const xs=ring.map(q=>q.x),zs=ring.map(q=>q.z),a=Math.min(...xs),b=Math.max(...xs),l=Math.min(...zs),r=Math.max(...zs),x=(a+b)/2,z=(l+r)/2;\n   if(Math.floor(x/96)!==ix||Math.floor(z/96)!==iz||!cc93Land(x,z)||ring.some(q=>!cc93Land(q.x,q.z)))continue;\n   const w=b-a,d=r-l;if(w<.18||d<.18||w>40||d>40||D(p,{x,z})<14)continue;\n   // Visual details are fitted to unoccupied plots only. Existing collision world stays deterministic.\n   if(cc15RoadDistance(x,z)<Math.hypot(w,d)/2+1.0||nearby.some(o=>Math.abs(x-o.x)<(w+o.w)/2+.6&&Math.abs(z-o.z)<(d+o.d)/2+.6)||props.some(o=>Math.abs(x-o.x)<w/2+1&&Math.abs(z-o.z)<d/2+1)||shops.some(o=>o.door&&D(o.door,{x,z})<5))continue;\n   // The GIS HEIGHT field is not documented in metres here; use a relative display height, not a survey height.\n   const raw=Number(f.properties?.HEIGHT),area=Math.abs(cc15Area(ring)),h=clamp(Number.isFinite(raw)&&raw>0?raw*.20:1.6+Math.sqrt(area)*.65,.8,45);\n   const id=Number(f.properties?.OBJECTID)||0,tone=Math.abs(Math.sin(id*1.7)),col=h>8?[.46+tone*.13,.55+tone*.11,.58+tone*.12]:[.64+tone*.18,.60+tone*.17,.53+tone*.17],roof=col.map(v=>v*.8);\n   if(cc15Area(ring)<0)ring.reverse();\n   for(let i=0;i<ring.length;i++){let a=ring[i],b=ring[(i+1)%ring.length];mesh.quad([a.x,0,a.z],[b.x,0,b.z],[b.x,h,b.z],[a.x,h,a.z],col,h>8?33.7:33.5);}\n   cc15Roof(mesh,ring,h,roof);\n   accepted.push({x,z,w,d,h,cc15:true});if(accepted.length>=900)break;\n  }if(accepted.length>=900)break;\n }\n if(mesh.v.length){const m=mesh.upload();const chunk={x:(ix+.5)*96,z:(iz+.5)*96,m,skyline:true,cc15:true};world.chunks.push(chunk);cc15Added+=accepted.length;cc15Tiles.set(key,{chunk,accepted});}\n else cc15Tiles.set(key,{chunk:null,accepted:[]});\n cc12LayerWorld=null;\n}\nfunction cc15Label(){let el=$('cc15data');if(!el){el=document.createElement('div');el.id='cc15data';el.style.cssText='position:absolute;left:8px;bottom:2px;color:#d6e7dc;font:9px system-ui;pointer-events:none;text-shadow:0 1px 2px #000;z-index:5';$('hud').append(el);}el.textContent='Miami-Dade GIS · '+cc15Added+' Grundrisse angezeigt'+(cc15Failed?' · Datenabruf gestört':'');}\nfunction cc15Tick(now){\n if(!regionWorld||regionIndex!==0||scene!=='play'||roomAt)return;\n if(cc15World!==regionWorld){cc15World=regionWorld;cc15Tiles.clear();cc15Busy=false;cc15Generation++;cc15Added=0;cc15Read=0;cc15Failed=false;cc15Next=0;}\n if(cc15Busy||now<cc15Next)return;cc15Next=now+1800;\n const p=actor(),ix=Math.floor(p.x/96),iz=Math.floor(p.z/96);\n for(const [k,v] of [...cc15Tiles]){let [x,z]=k.split(':').map(Number);if(Math.max(Math.abs(x-ix),Math.abs(z-iz))<=2)continue;if(v.chunk){let i=chunks.indexOf(v.chunk);if(i>=0)chunks.splice(i,1);if(bound===v.chunk.m)bound=null;gl.deleteBuffer(v.chunk.m.b);cc15Added-=v.accepted.length;}cc15Tiles.delete(k);cc12LayerWorld=null;}\n let want=[[ix,iz],[ix+1,iz],[ix-1,iz],[ix,iz+1],[ix,iz-1]].find(([x,z])=>x>=-9&&x<=5&&z>=-8&&z<=7&&!cc15Tiles.has(x+':'+z));\n if(!want){cc15Label();return;}\n const [x,z]=want,world=regionWorld,generation=cc15Generation;cc15Busy=true;\n fetch('/api/miami/buildings?x='+x+'&z='+z).then(r=>{if(!r.ok)throw Error('GIS '+r.status);return r.json();}).then(data=>{if(generation!==cc15Generation||regionWorld!==world)return;cc15Read+=(data.features||[]).length;cc15Import(x,z,data.features||[],world);cc15Failed=false;cc15Label();}).catch(()=>{if(generation===cc15Generation){cc15Failed=true;cc15Next=performance.now()+15000;cc15Label();}}).finally(()=>{if(generation===cc15Generation)cc15Busy=false;});\n}\nconst cc15Frame=gamePolishFrame;gamePolishFrame=function(now,dt){cc15Frame(now,dt);cc15Tick(now);};\ndocument.title='Coast City 15 · Miami Buildings';\n\nrequestAnimationFrame(frame);\n</script>"),
+    ("roadsPass('#41494d',3);roadsPass('#e2e0d9',-1);", "if(typeof cc15Tiles!=='undefined'&&regionIndex===0){for(const t of cc15Tiles.values())for(const o of t.accepted||[])rect(o.x-o.w/2,o.z-o.d/2,o.x+o.w/2,o.z+o.d/2,'#9aa49f');}roadsPass('#41494d',3);roadsPass('#e2e0d9',-1);"),
+]:
+    _old,_new=_old.encode('utf-8'),_new.encode('utf-8')
+    if HTML.count(_old)!=1:raise RuntimeError('15 patch mismatch: '+repr(_old[:100]))
+    HTML=HTML.replace(_old,_new,1)
+
 HTML_GZIP=gzip.compress(HTML,compresslevel=6,mtime=0)
 HTML_ETAG='"'+hashlib.sha256(HTML).hexdigest()+'"'
 HTML_GZIP_ETAG='"'+hashlib.sha256(HTML_GZIP).hexdigest()+'"'
@@ -1133,6 +1143,48 @@ def miami_process(action,d):
         peers=[{k:q[k] for k in ('slot','name','lon','lat','heading','v','drive')} for t,q in MIAMI_PLAYERS.items() if t!=token]
         return 200,{'peers':peers,'count':len(MIAMI_PLAYERS),'max':MIAMI_MAX}
 
+
+# County GIS building data. Fixed provider, bounded tiles, short-lived server cache.
+import urllib.request, urllib.parse
+from collections import OrderedDict
+MIAMI_BUILDINGS_URL='https://services.arcgis.com/8Pc9XBTAsYuxx9Ny/arcgis/rest/services/BuildingFootprint2D_gdb/FeatureServer/0/query'
+MIAMI_BUILDINGS_CACHE=OrderedDict()
+MIAMI_BUILDINGS_LOCK=threading.Lock()
+def miami_buildings(ix,iz):
+    if not (-9<=ix<=5 and -8<=iz<=7):return 400,{'error':'Kachel ausserhalb der Karte'}
+    k=(ix,iz)
+    with MIAMI_BUILDINGS_LOCK:
+        if k in MIAMI_BUILDINGS_CACHE:
+            MIAMI_BUILDINGS_CACHE.move_to_end(k)
+            return 200,MIAMI_BUILDINGS_CACHE[k]
+    # The existing gameplay map is compressed, not 1:1 geographically.
+    lon=lambda x:-80.214+x/4200
+    lat=lambda z:25.780-z/4650
+    x,z=ix*96,iz*96
+    bounds=(lon(x),lat(z+96),lon(x+96),lat(z))
+    p={'f':'geojson','where':'1=1','geometry':','.join(map(str,bounds)),'geometryType':'esriGeometryEnvelope','inSR':'4326','outSR':'4326','spatialRel':'esriSpatialRelIntersects','returnGeometry':'true','outFields':'OBJECTID,HEIGHT,TYPE','orderByFields':'OBJECTID','resultRecordCount':'1000','geometryPrecision':'6'}
+    features=[]
+    try:
+        # Paginate instead of silently treating the first page as a complete tile.
+        for off in range(0,6000,1000):
+            p['resultOffset']=str(off)
+            req=urllib.request.Request(MIAMI_BUILDINGS_URL+'?'+urllib.parse.urlencode(p),headers={'User-Agent':'CoastCity/15 (public building footprint visualization)','Accept':'application/json'})
+            with urllib.request.urlopen(req,timeout=12) as res:
+                page=json.loads(res.read(8000000))
+            if page.get('error'):raise ValueError(str(page['error'])[:200])
+            batch=page.get('features',[])
+            if not isinstance(batch,list):raise ValueError('invalid features')
+            features.extend(batch)
+            if len(batch)<1000:break
+        result={'features':features,'partial':len(features)>=6000,'source':'Miami-Dade County BuildingFootprint2D'}
+        with MIAMI_BUILDINGS_LOCK:
+            MIAMI_BUILDINGS_CACHE[k]=result
+            while len(MIAMI_BUILDINGS_CACHE)>64:MIAMI_BUILDINGS_CACHE.popitem(last=False)
+        return 200,result
+    except Exception as e:
+        print('Miami GIS tile',k,str(e)[:200],flush=True)
+        return 502,{'error':'Gebäudedaten vorübergehend nicht verfügbar'}
+
 class Handler(BaseHTTPRequestHandler):
     protocol_version='HTTP/1.1'
     def game_html(self, peaceful=False):
@@ -1184,6 +1236,13 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if not self.allowed():return
         path=self.path.split('?')[0]
+        if path=='/api/miami/buildings':
+            try:
+                q=urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+                ix,iz=int(q['x'][0]),int(q['z'][0])
+            except (ValueError,KeyError,IndexError):return self.respond(400,{'error':'Ungültige Kachel'})
+            status,body=miami_buildings(ix,iz)
+            return self.respond(status,body)
         if path in ('/miami','/miami/','/miami.html'):return self.respond(200,Path(__file__).with_name('miami.html').read_bytes(),'text/html; charset=utf-8')
         if path=='/robots.txt':return self.respond(200,"User-agent: *\nAllow: /\nDisallow: /api/\nSitemap: https://coast-city.onrender.com/sitemap.xml\n".encode('utf-8'),'text/plain; charset=utf-8')
         if path=='/sitemap.xml':return self.respond(200,"<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\"><url><loc>https://coast-city.onrender.com/</loc></url><url><loc>https://coast-city.onrender.com/spielinfo</loc></url></urlset>\n".encode('utf-8'),'application/xml; charset=utf-8')
@@ -1191,7 +1250,7 @@ class Handler(BaseHTTPRequestHandler):
         if path in ('/peaceful','/peaceful/'):self.game_html(peaceful=True)
         elif path in ('/','/index.html','/dot','/dot/'):self.game_html()
         elif self.path.split('?')[0] in ('/dot-map','/dot-map/'):self.respond(200,DOT_HTML,'text/html; charset=utf-8')
-        elif path=='/health':self.respond(200,{'ok':True,'version':'14.0','maxPlayers':MAX_PLAYERS,'htmlBytes':len(HTML),'gzipBytes':len(HTML_GZIP)})
+        elif path=='/health':self.respond(200,{'ok':True,'version':'15.0','maxPlayers':MAX_PLAYERS,'htmlBytes':len(HTML),'gzipBytes':len(HTML_GZIP)})
         else:self.respond(404,{'error':'Nicht gefunden.'})
     def do_POST(self):
         if not self.allowed():return
