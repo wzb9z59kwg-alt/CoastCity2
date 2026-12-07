@@ -723,6 +723,21 @@ for _a42,_b42,_n42 in [
     _a42,_b42=_a42.encode('utf-8'),_b42.encode('utf-8')
     if HTML.count(_a42)!=_n42:raise RuntimeError('42 graphics patch mismatch: '+repr(_a42[:100]))
     HTML=HTML.replace(_a42,_b42,_n42)
+# 43: stable vegetation radius, temporal hysteresis for adaptive graphics, shaped grass blades.
+for _a43,_b43,_n43 in [
+    ("function cc37DrawDistance(){return fps<23?95:fps<34?135:185;}", "function cc43Quality(sample,mode){const q=cc43Quality.state||(cc43Quality.state={avg:30,tier:1,low:0,high:0,up:0,down:0,scaleAt:0});if(Number.isFinite(sample)&&sample>0){q.avg=q.avg*.72+sample*.28;\n const low=q.tier===2?31:21,high=q.tier===0?32:47;\n q.low=q.avg<low?q.low+1:0;q.high=q.avg>high?q.high+1:0;\n if(q.low>=4&&q.tier>0){q.tier--;q.low=q.high=0;}else if(q.high>=9&&q.tier<2){q.tier++;q.low=q.high=0;}\n q.down=q.avg<27?q.down+1:0;q.up=q.avg>53?q.up+1:0;\n }return mode===1?0:q.tier;}\nfunction cc43GrassVisible(o,c){const d2=(o.x-c.e[0])**2+(o.z-c.e[2])**2;const limit=o.cc43GrassOn?68:58;o.cc43GrassOn=d2<limit*limit;return o.cc43GrassOn;}\nfunction cc37DrawDistance(){return [110,155,205][cc43Quality(null,quality)];}", 1),
+    ("for(let o of detailChunks)if(fps>30&&cc37Visible(o,c,fps>48?58:34))draw(o.m);", "for(let o of detailChunks)if(cc43GrassVisible(o,c))draw(o.m);", 1),
+    ("if(ft>1){fps=frames/ft;if(!mapOpen&&(!quality||quality===2))scale=clamp(scale+(fps<18?-.16:fps<29?-.09:fps>52?.035:0),.43,1);frames=ft=0}", "if(ft>1){fps=frames/ft;if(!mapOpen&&scene==='play'&&!phoneOpen){cc43Quality(fps,quality);const q=cc43Quality.state;if((!quality||quality===2)&&now-q.scaleAt>3000){if(q.down>=3){scale=clamp(scale-.075,.43,1);q.down=0;q.scaleAt=now;}else if(q.up>=8){scale=clamp(scale+.035,.43,1);q.up=0;q.scaleAt=now;}}}frames=ft=0}", 1),
+    ("quality===1||!shadowGPU||fps<34||scale<.64", "quality===1||!shadowGPU||cc43Quality(null,quality)<2", 1),
+    ("fps<45?230:115", "cc43Quality(null,quality)<2?230:155", 1),
+    ("fps<27?82:130", "cc43Quality(null,quality)===0?100:130", 1),
+    ("fps<27?38:65", "cc43Quality(null,quality)===0?48:65", 1),
+    ("b.tri([px-dx,.045,pz-dz],[px+dx,.045,pz+dz],[px+dz*1.5,h,pz-dx*1.5],col);b.tri([px+dx,.045,pz+dz],[px-dx,.045,pz-dz],[px+dz*1.5,h,pz-dx*1.5],col);", "if(j%3!==2){const rootA=[px-dx,.045,pz-dz],rootB=[px+dx,.045,pz+dz],mid=[px+dz*.65,h*.57,pz-dx*.65],tip=[px+dz*1.5,h,pz-dx*1.5],narrowA=[mid[0]-dx*.55,mid[1],mid[2]-dz*.55],narrowB=[mid[0]+dx*.55,mid[1],mid[2]+dz*.55],shade=col.map(v=>v*.72);b.tri(rootA,rootB,narrowB,shade);b.tri(rootA,narrowB,narrowA,col);b.tri(narrowA,narrowB,tip,col);b.tri(rootB,rootA,narrowB,shade);b.tri(narrowB,rootA,narrowA,col);b.tri(narrowB,narrowA,tip,col);}", 1),
+    ("Coast City 42 · Coast Motors & Realism", "Coast City 43 · Stable World", 2),
+]:
+    _a43,_b43=_a43.encode('utf-8'),_b43.encode('utf-8')
+    if HTML.count(_a43)!=_n43:raise RuntimeError('43 graphics patch mismatch: '+repr(_a43[:100]))
+    HTML=HTML.replace(_a43,_b43,_n43)
 HTML_GZIP=gzip.compress(HTML,compresslevel=6,mtime=0)
 HTML_ETAG='"'+hashlib.sha256(HTML).hexdigest()+'"'
 HTML_GZIP_ETAG='"'+hashlib.sha256(HTML_GZIP).hexdigest()+'"'
@@ -1551,7 +1566,7 @@ class Handler(BaseHTTPRequestHandler):
         if path in ('/peaceful','/peaceful/'):self.game_html(peaceful=True)
         elif path in ('/','/index.html','/dot','/dot/'):self.game_html()
         elif self.path.split('?')[0] in ('/dot-map','/dot-map/'):self.respond(200,DOT_HTML,'text/html; charset=utf-8')
-        elif path=='/health':self.respond(200,{'ok':True,'version':'42.0-classic','maxPlayers':MAX_PLAYERS,'htmlBytes':len(HTML),'gzipBytes':len(HTML_GZIP)})
+        elif path=='/health':self.respond(200,{'ok':True,'version':'43.0-classic','maxPlayers':MAX_PLAYERS,'htmlBytes':len(HTML),'gzipBytes':len(HTML_GZIP)})
         else:self.respond(404,{'error':'Nicht gefunden.'})
     def do_POST(self):
         if not self.allowed():return
