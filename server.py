@@ -738,6 +738,26 @@ for _a43,_b43,_n43 in [
     _a43,_b43=_a43.encode('utf-8'),_b43.encode('utf-8')
     if HTML.count(_a43)!=_n43:raise RuntimeError('43 graphics patch mismatch: '+repr(_a43[:100]))
     HTML=HTML.replace(_a43,_b43,_n43)
+# 44: preflight WebGL 2 shader compatibility, safe WebGL fallback and Ultra graphics profile.
+for _a44,_b44,_n44 in [
+    ("const gl=cv.getContext('webgl',{alpha:false,antialias:true,depth:true})||cv.getContext('experimental-webgl',{alpha:false,depth:true});\nif(!gl){window.ccBootFail('WebGL ist in dieser WebView nicht verfügbar.');throw Error('WebGL fehlt');}", "// Context selected after shader definitions.", 1),
+    ("const preciseFragments=gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER,gl.HIGH_FLOAT);", "function cc44ShaderSource(s,fragment,modern,high=true){\n if(high)s=s.replace('precision mediump float;','precision highp float;').replace(/varying mediump/g,'varying highp');\n if(!modern)return s;\n s=s.replace(/\\battribute\\b/g,'in').replace(/\\bvarying\\b/g,fragment?'in':'out').replace(/\\btexture2D\\b/g,'texture');\n if(fragment)s=s.replace(/\\bgl_FragColor\\b/g,'cc44FragColor').replace(/precision (?:highp|mediump) float;/,m=>m+'\\nout highp vec4 cc44FragColor;');\n return '#version 300 es\\n'+s;\n}\nfunction cc44ChooseContext(){\n const attrs={alpha:false,antialias:true,depth:true,powerPreference:'high-performance'};\n let modern=false,probe=null;\n try{\n  const c=document.createElement('canvas');probe=c.getContext('webgl2',attrs);\n  if(probe){\n   const shaders=[probe.VERTEX_SHADER,probe.FRAGMENT_SHADER].map((t,i)=>{const a=probe.createShader(t);probe.shaderSource(a,cc44ShaderSource(i?fs:vs,!!i,true));probe.compileShader(a);return a;});\n   const p=probe.createProgram();for(const a of shaders)probe.attachShader(p,a);probe.linkProgram(p);\n   modern=shaders.every(a=>probe.getShaderParameter(a,probe.COMPILE_STATUS))&&probe.getProgramParameter(p,probe.LINK_STATUS);\n   for(const a of shaders)probe.deleteShader(a);probe.deleteProgram(p);\n  }\n }catch(e){console.warn('WebGL2 probe:',e.message);}\n finally{if(probe)probe.getExtension('WEBGL_lose_context')?.loseContext();}\n const gl2=modern?cv.getContext('webgl2',attrs):null;\n if(gl2)return {gl:gl2,modern:true};\n return {gl:cv.getContext('webgl',attrs)||cv.getContext('experimental-webgl',attrs),modern:false};\n}\nconst cc44Backend=cc44ChooseContext(),gl=cc44Backend.gl;\nif(!gl){window.ccBootFail('WebGL ist in dieser WebView nicht verfügbar.');throw Error('WebGL fehlt');}\nwindow.ccGraphicsBackend=cc44Backend.modern?'WebGL 2':'WebGL 1';\nconst preciseFragments=gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER,gl.HIGH_FLOAT);", 1),
+    ("function shader(t,s){if(preciseFragments&&preciseFragments.precision>0)s=s.replace('precision mediump float;','precision highp float;').replace(/varying mediump/g,'varying highp');let a=gl.createShader(t);", "function shader(t,s){s=cc44ShaderSource(s,t===gl.FRAGMENT_SHADER,cc44Backend.modern,!!(preciseFragments&&preciseFragments.precision>0));let a=gl.createShader(t);", 1),
+    ("let cap=quality===2?1800:1250;let dpr=quality===2?Math.min(1.45,window.devicePixelRatio||1):1;", "let cap=quality===3?2600:quality===2?1800:1250;let dpr=quality===3?Math.min(2.0,window.devicePixelRatio||1):quality===2?Math.min(1.45,window.devicePixelRatio||1):1;", 1),
+    ("quality=(quality+1)%3;scale=[.85,.55,1][quality];$('quality').textContent='GRAFIK: '+['AUTO','PERFORMANCE','HIGH'][quality]", "quality=(quality+1)%4;scale=[.85,.55,1,1][quality];$('quality').textContent='GRAFIK: '+['AUTO','PERFORMANCE','HIGH','ULTRA'][quality]+' · '+window.ccGraphicsBackend", 1),
+    ("(!quality||quality===2)&&now-q.scaleAt>3000", "(quality!==1)&&now-q.scaleAt>3000", 1),
+    ("function cc37DrawDistance(){return [110,155,205][cc43Quality(null,quality)];}", "function cc37DrawDistance(){const tier=cc43Quality(null,quality);return quality===3?[125,190,290][tier]:[110,155,205][tier];}", 1),
+    ("Math.min(350,cc37DrawDistance()+125)", "Math.min(quality===3?440:350,cc37DrawDistance()+125)", 1),
+    ("const size=1536,tex=gl.createTexture()", "const size=cc44Backend.modern?2048:1536,tex=gl.createTexture()", 1),
+    ("1.35/1536.", "1.35/2048.", 1),
+    ("gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT16,size,size)", "gl.renderbufferStorage(gl.RENDERBUFFER,cc44Backend.modern?gl.DEPTH_COMPONENT24:gl.DEPTH_COMPONENT16,size,size)", 1),
+    ("col=mix(col,reflection,.10+.59*fr+wet*.10);", "col=mix(col,reflection,.10+.59*fr+wet*.10);float clearcoat=pow(1.-clamp(abs(dot(v,n)),0.,1.),5.);col=mix(col,reflection,.12*clearcoat);", 1),
+    ("outc=mix(vec3(lum),outc,.93);", "outc=mix(vec3(lum),outc,.96);outc=clamp(outc+(outc-.5)*.045,0.,1.);", 1),
+    ("Coast City 43 · Stable World", "Coast City 44 · Ultra Graphics", 2),
+]:
+    _a44,_b44=_a44.encode('utf-8'),_b44.encode('utf-8')
+    if HTML.count(_a44)!=_n44:raise RuntimeError('44 graphics patch mismatch: '+repr(_a44[:100]))
+    HTML=HTML.replace(_a44,_b44,_n44)
 HTML_GZIP=gzip.compress(HTML,compresslevel=6,mtime=0)
 HTML_ETAG='"'+hashlib.sha256(HTML).hexdigest()+'"'
 HTML_GZIP_ETAG='"'+hashlib.sha256(HTML_GZIP).hexdigest()+'"'
@@ -1566,7 +1586,7 @@ class Handler(BaseHTTPRequestHandler):
         if path in ('/peaceful','/peaceful/'):self.game_html(peaceful=True)
         elif path in ('/','/index.html','/dot','/dot/'):self.game_html()
         elif self.path.split('?')[0] in ('/dot-map','/dot-map/'):self.respond(200,DOT_HTML,'text/html; charset=utf-8')
-        elif path=='/health':self.respond(200,{'ok':True,'version':'43.0-classic','maxPlayers':MAX_PLAYERS,'htmlBytes':len(HTML),'gzipBytes':len(HTML_GZIP)})
+        elif path=='/health':self.respond(200,{'ok':True,'version':'44.0-classic','maxPlayers':MAX_PLAYERS,'htmlBytes':len(HTML),'gzipBytes':len(HTML_GZIP)})
         else:self.respond(404,{'error':'Nicht gefunden.'})
     def do_POST(self):
         if not self.allowed():return
