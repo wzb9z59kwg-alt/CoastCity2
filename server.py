@@ -36,7 +36,7 @@ for _old, _new in [
     ("draw(model,o.x,0,o.z,o.a,o.t,unit,st.p-.035*k*Math.sin(k*9),[0,0,0,0],[0,0,0,0],st.r);", "draw(model,o.x,o.airY||0,o.z,o.a,o.t,unit,(o.airPitch||0)+(o.airborne||o.loop?0:st.p-.035*k*Math.sin(k*9)),[0,0,0,0],[0,0,0,0],(o.airRoll||0)+(o.airborne||o.loop?0:st.r));"),
     ("let h=car?1.23:1.32+jump,rad=", "let h=car?1.23+(car.airY||0):1.32+jump,rad="),
     ("draw(ground);gl.enable(gl.BLEND);", "draw(ground);cc84DrawPark();gl.enable(gl.BLEND);"),
-    # Map land rendering belongs to the later county patch, not this two-value patch list.
+    ("zone(-370,-370,195,370,'#53684f');", "zone(-370,-370,195,370,'#53684f');if(regionIndex===0){zone(-520,-76,-360,132,'#665b48');point({x:-385,z:38},'#ffbc52',mini?4:6);if(!mini){let q=project(-510,75);ctx.fillStyle='#ffe0a0';ctx.font='bold 10px Arial';ctx.fillText('STUNTPARK',q[0],q[1]);}}"),
     ("heading('Spiel');if(!dot3D&&!onlineSession)", "heading('Spiel');add('Stuntpark · GPS',null,cc84ParkGPS);if(!dot3D&&!onlineSession)"),
     ("if(car){if(Math.abs(car.v)>1.8)", "if(car){if(car.airborne||car.loop||(car.airY||0)>.5){notice('Erst landen');return;}if(Math.abs(car.v)>1.8)"),
     ("mpSeatAction=function(){if(!mpConnected()", "mpSeatAction=function(){if(car&&(car.airborne||car.loop||(car.airY||0)>.5)){notice('Erst landen');return true;}if(!mpConnected()"),
