@@ -758,6 +758,30 @@ for _a44,_b44,_n44 in [
     _a44,_b44=_a44.encode('utf-8'),_b44.encode('utf-8')
     if HTML.count(_a44)!=_n44:raise RuntimeError('44 graphics patch mismatch: '+repr(_a44[:100]))
     HTML=HTML.replace(_a44,_b44,_n44)
+
+# 45: stable distance budget, depth-safe spatial dithering and clear stunt grounds.
+_CC45_PATCHES = [
+    ("uniform float fogFar;", "uniform float fogFar;uniform vec2 cc45Fade;"),
+    ("'fogFar','scuff'", "'fogFar','cc45Fade','scuff'"),
+    ("void main(){if(shadowPass>.5)", "void main(){if(shadowPass<.5&&cc45Fade.y>0.){float vis=1.-smoothstep(cc45Fade.x,cc45Fade.y,length(P.xz-eye.xz));float pattern=fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))));if(vis<=pattern)discard;}if(shadowPass>.5)"),
+    ("function cc37DrawDistance(){const tier=cc43Quality(null,quality);return quality===3?[125,190,290][tier]:[110,155,205][tier];}", "let cc45Dist=0,cc45Last=0,cc45Region=-1;\nfunction cc37DrawDistance(){const now=performance.now(),tier=cc43Quality(null,quality),target=(quality===3?[180,235,310]:[150,195,245])[tier]+Math.min(35,Math.abs(car?.v||0)*.20);\n if(!cc45Dist||cc45Region!==regionIndex){cc45Dist=target;cc45Region=regionIndex;cc45Last=now;}\n const dt=Math.min(.1,Math.max(0,(now-cc45Last)/1000));cc45Last=now;cc45Dist+=(target-cc45Dist)*(1-Math.exp(-dt*.65));return cc45Dist;}\nfunction cc45Range(a=0,b=0){gl.uniform2f(U.cc45Fade,a,b);}\nfunction cc45Chunk(o,c,r,pad){const dx=o.x-c.e[0],dz=o.z-c.e[2],d2=dx*dx+dz*dz;if(d2>(r+pad)**2)return false;if(d2<120**2)return true;const fx=c.t[0]-c.e[0],fz=c.t[2]-c.e[2],l=Math.hypot(fx,fz);return l<.01||(dx*fx+dz*fz)/l>-.55*Math.sqrt(d2)-pad;}"),
+    ("for(let o of detailChunks)if(cc43GrassVisible(o,c))draw(o.m);", "cc45Range(42,82);for(let o of detailChunks)if(cc45Chunk(o,c,82,32))draw(o.m);cc45Range();"),
+    ("for(let o of chunks)if(o.farScenery||o.allEntries||cc37Visible(o,c,o.skyline?Math.max(180,cc37DrawDistance()+100):cc37DrawDistance()+(o.cc37Suburb?40:0)))draw(o.m);", "{const r=cc37DrawDistance();for(let o of chunks){if(o.farScenery||o.allEntries){cc45Range();draw(o.m);continue;}const far=r+(o.skyline?125:o.cc37Suburb?40:0);if(!cc45Chunk(o,c,far,100))continue;cc45Range(Math.max(80,far-85),far);draw(o.m);}cc45Range();}"),
+    ("for(let o of cars)if(D(o,p)<(cc43Quality(null,quality)===0?100:130)||scene==='cut')drawCarDamage(o);", "if(scene!=='cut')cc45Range(105,165);for(let o of cars)if(D(o,p)<180||scene==='cut')drawCarDamage(o);cc45Range();"),
+    ("for(let o of people)if(D(o,p)<(cc43Quality(null,quality)===0?48:65))human(o,o.phase,o.kind,fallTilt(o));", "cc45Range(48,85);for(let o of people)if(D(o,p)<100)human(o,o.phase,o.kind,fallTilt(o));cc45Range();"),
+    ("for(let g of guards)if(D(g,p)<70)human(g,g.phase,4,fallTilt(g));", "cc45Range(48,85);for(let g of guards)if(D(g,p)<100)human(g,g.phase,4,fallTilt(g));cc45Range();"),
+    ("drawStreetProps(p);drawNightPools(p,day);", "cc45Range(72,116);drawStreetProps(p,130);cc45Range();drawNightPools(p,day);"),
+    ("drawAnimals(p);drawOnlinePlayers(p);", "cc45Range(38,60);drawAnimals(p);cc45Range();drawOnlinePlayers(p);"),
+    ("if(!cc34Land(X,Z)||X>175&&X<390||Math.abs(X+1370)<85", "if(!cc34Land(X,Z)||X>175&&X<390||X>-545&&X<-340&&Z>-180&&Z<245||Math.abs(X+1370)<85"),
+    ("if(!cc34Land(x,z)||x>175&&x<390||Math.abs(x+1370)<100", "if(!cc34Land(x,z)||x>175&&x<390||x>-545&&x<-340&&z>-180&&z<245||Math.abs(x+1370)<100"),
+    ("Coast City 44 · Ultra Graphics", "Coast City 45 · Smooth World"),
+]
+for _a45,_b45 in _CC45_PATCHES:
+    _a45,_b45=_a45.encode('utf-8'),_b45.encode('utf-8')
+    if _a45 not in HTML:
+        print('45 optional patch not applied:',repr(_a45[:100]),flush=True)
+        continue
+    HTML=HTML.replace(_a45,_b45)
 HTML_GZIP=gzip.compress(HTML,compresslevel=6,mtime=0)
 HTML_ETAG='"'+hashlib.sha256(HTML).hexdigest()+'"'
 HTML_GZIP_ETAG='"'+hashlib.sha256(HTML_GZIP).hexdigest()+'"'
@@ -1586,7 +1610,7 @@ class Handler(BaseHTTPRequestHandler):
         if path in ('/peaceful','/peaceful/'):self.game_html(peaceful=True)
         elif path in ('/','/index.html','/dot','/dot/'):self.game_html()
         elif self.path.split('?')[0] in ('/dot-map','/dot-map/'):self.respond(200,DOT_HTML,'text/html; charset=utf-8')
-        elif path=='/health':self.respond(200,{'ok':True,'version':'44.0-classic','maxPlayers':MAX_PLAYERS,'htmlBytes':len(HTML),'gzipBytes':len(HTML_GZIP)})
+        elif path=='/health':self.respond(200,{'ok':True,'version':'45.0-classic','maxPlayers':MAX_PLAYERS,'htmlBytes':len(HTML),'gzipBytes':len(HTML_GZIP)})
         else:self.respond(404,{'error':'Nicht gefunden.'})
     def do_POST(self):
         if not self.allowed():return
