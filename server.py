@@ -678,6 +678,31 @@ for _a40,_b40,_n40 in [
     _a40,_b40=_a40.encode('utf-8'),_b40.encode('utf-8')
     if HTML.count(_a40)!=_n40:raise RuntimeError('40 traffic patch mismatch: '+repr(_a40[:100]))
     HTML=HTML.replace(_a40,_b40,_n40)
+# 41: four connected cities, extended mainland and larger navigation limits.
+for _a41,_b41,_n41 in [
+    ("function cc34Main(){return [[-2210,-1600],[-400,-1600],[195,-1480],[195,1500],[-320,1600],[-2210,1600],[-2350,1400],[-2350,-1400]];}", "function cc41Cities(){return [{name:'SIERRA VISTA',x:-3550,z:-1050,key:'sierra'},{name:'LOS PALMOS',x:-3550,z:1000,key:'palmos'},{name:'PORT SOLANA',x:-1150,z:1900,key:'solana'}];}\nfunction cc41Roads(nodes,addNode,road){const old=nodes.slice(),hubs=[];const nearest=(x,z)=>old.reduce((a,b)=>Math.hypot(a.x-x,a.z-z)<Math.hypot(b.x-x,b.z-z)?a:b);\n for(const [i,c] of cc41Cities().entries()){const grid=[],step=105;\n for(let j=0;j<5;j++){let row=[];for(let k=0;k<5;k++){const dx=(k-2)*step+(cc37Hash(i*100+k,j,3)-.5)*35,dz=(j-2)*step+(cc37Hash(i*100+j,k,7)-.5)*35;row.push(addNode(c.x+dx,c.z+dz));}grid.push(row);}\n for(let j=0;j<5;j++)for(let k=0;k<5;k++){const n=grid[j][k];if(k)road(grid[j][k-1],n,(cc37Hash(j,k,i)-.5)*34,j===2?23:11);if(j)road(grid[j-1][k],n,(cc37Hash(k,j,i+7)-.5)*34,k===2?23:11);if(k&&j&&(j+k+i)%4===0)road(grid[j-1][k-1],n,12,12);}\n const east=grid[2][4],west=grid[2][0],north=grid[0][2],south=grid[4][2];hubs.push({east,west,north,south});\n if(i<2){const p=addNode(-2800,c.z+(i?80:-80)),q=nearest(-2180,c.z);road(east,p,i?70:-65,27);road(p,q.i,30,26);}\n else{const p=addNode(-1150,1590),q=nearest(-1150,1400);road(north,p,15,24);road(p,q.i,12,24);}}\n const a=addNode(-3700,-230),b=addNode(-3400,250);road(hubs[0].south,a,60,26);road(a,b,-65,26);road(b,hubs[1].north,65,26);\n const c=addNode(-2920,1540),d=addNode(-2150,1850);road(hubs[1].east,c,80,24);road(c,d,-60,24);road(d,hubs[2].west,55,24);\n const w=addNode(-4200,0);road(hubs[0].west,w,-55,13);road(w,hubs[1].west,65,13);\n}\nfunction cc41Shops(shops,roadDist){for(const c of cc41Cities()){const types=['market','cafe','garage','diner'];for(let i=0;i<types.length;i++){let best=null,score=Infinity;const tx=c.x+(i%2?100:-100),tz=c.z+(i<2?-100:100);for(let dx=-75;dx<=75;dx+=5)for(let dz=-75;dz<=75;dz+=5){const x=tx+dx,z=tz+dz,r=roadDist(x,z);if(!cc34Land(x,z)||r<10||r>27||roadDist(x,z+7.4)<1||shops.some(o=>D(o,{x,z})<29))continue;const s=Math.hypot(dx,dz)+Math.abs(roadDist(x,z+7.4)-3);if(s<score){score=s;best={x,z};}}if(best)shops.push({...best,w:13,d:12,type:types[i],name:c.name+' '+types[i].toUpperCase()});}}}\nfunction cc41Build(region,chunks,blocks,roadDist){if(region!==0)return;for(const [i,c] of cc41Cities().entries())for(let X=c.x-320;X<=c.x+320;X+=64)for(let Z=c.z-320;Z<=c.z+320;Z+=64){const m=new Mesh();for(let j=0;j<6;j++){const u=cc37Hash(X,Z,j*4),v=cc37Hash(X,Z,j*4+1),x=X+(u-.5)*60,z=Z+(v-.5)*60,r=Math.hypot(x-c.x,z-c.z),rd=roadDist(x,z),density=Math.max(.15,1-r/440);\n if(!cc34Land(x,z)||rd<12||rd>55||cc37Hash(X,Z,j*4+2)>density||blocks.some(o=>Math.abs(x-o.x)<(o.w||0)/2+11&&Math.abs(z-o.z)<(o.d||0)/2+11))continue;\n const w=9+u*7,d=10+v*7,h=3+Math.floor(density*density*(i===0?19:i===1?10:15)*u),pal=[[.72,.60,.48],[.79,.74,.62],[.57,.68,.72]],col=pal[i].map(n=>n*(.87+.22*v));m.box(x,0,z,w,h,d,col,33.5);m.box(x,h,z,w+.4,.23,d+.4,[.38,.36,.33]);for(let y=1.2;y<h-1;y+=2.9)for(let off of [-.24,.24])m.box(x+off*w,y,z+d/2+.03,w*.23,1.15,.06,[.23,.38,.45],4.2);m.box(x,0,z+d/2+.06,1.25,2.1,.12,[.24,.25,.23]);blocks.push({x,z,w,d,h:h+.23,cc33House:true});}\n for(let j=0;j<3;j++){const x=X+(cc37Hash(X,Z,j+71)-.5)*56,z=Z+(cc37Hash(X,Z,j+81)-.5)*56;if(!cc34Land(x,z)||roadDist(x,z)<4||blocks.some(o=>Math.abs(x-o.x)<(o.w||0)/2+2&&Math.abs(z-o.z)<(o.d||0)/2+2))continue;const h=3+cc37Hash(x,z)*3;m.box(x,0,z,.3,h,.3,[.38,.28,.18]);m.ell(x,h,z,1.7,1.2,1.7,[.24,.43,.20],6,4);blocks.push({x,z,w:.4,d:.4,h});}\n if(m.v.length)chunks.push({x:X,z:Z,m:m.upload(),cc37Suburb:true});}\n for(let X=-4350;X<100;X+=180)for(let Z=-2100;Z<2300;Z+=180){if(X>-2400&&Math.abs(Z)<1600||cc41Cities().some(c=>Math.hypot(c.x-X,c.z-Z)<430))continue;const m=new Mesh();for(let j=0;j<5;j++){const x=X+(cc37Hash(X,Z,j*3)-.5)*160,z=Z+(cc37Hash(X,Z,j*3+1)-.5)*160;if(!cc34Land(x,z)||roadDist(x,z)<5||blocks.some(o=>Math.abs(x-o.x)<(o.w||0)/2+3&&Math.abs(z-o.z)<(o.d||0)/2+3))continue;const h=3+cc37Hash(x,z)*4;m.box(x,0,z,.32,h,.32,[.34,.26,.17]);m.ell(x,h,z,2,1.5,2,[.24,.40,.19],6,4);blocks.push({x,z,w:.4,d:.4,h});}if(m.v.length)chunks.push({x:X,z:Z,m:m.upload(),cc37Suburb:true});}\n}\nfunction cc34Main(){return [[-4250,-2200],[-400,-2200],[195,-1480],[195,1500],[-320,2350],[-4250,2350],[-4550,2050],[-4550,-1900]];}", 1),
+    ("function sample(e,s,lane=2.7){", "if(region===0)cc41Roads(nodes,addNode,road);\nfunction sample(e,s,lane=2.7){", 1),
+    ("const forecourt=(()=>", "if(region===0)cc41Shops(shops,roadDist);\nconst forecourt=(()=>", 1),
+    ("cc30Country(region,chunks,blocks,roadDist);const cityShadows", "cc30Country(region,chunks,blocks,roadDist);cc41Build(region,chunks,blocks,roadDist);const cityShadows", 1),
+    ("m.floor(-2550,-1850,1050,1850", "m.floor(-4850,-2650,1200,2650", 1),
+    ("const MAPSPAN=3500, MAPCENTER=-800", "const MAPSPAN=5600, MAPCENTER=-1900", 1),
+    ("regionIndex===0?3500:1000", "regionIndex===0?5600:1000", 3),
+    ("regionIndex===0?-800:-125", "regionIndex===0?-1900:-125", 3),
+    ("regionIndex===0?-2350:-360", "regionIndex===0?-4550:-360", 1),
+    ("regionIndex===0?-1600:-360", "regionIndex===0?-2200:-360", 1),
+    ("regionIndex===0?1600:360", "regionIndex===0?2350:360", 1),
+    ("-2800,2800", "-5200,5200", 2),
+    ("clamp(n,1,18)", "clamp(n,1,32)", 1),
+    ("[['WEST COUNTY',-1700,1150],['COAST BEACH',550,920],['BISCAYNE BAY',285,360]]", "[['SAN VELORA',-65,0],...cc41Cities().map(c=>[c.name,c.x,c.z]),['WEST COUNTY',-1700,1150],['COAST BEACH',550,920],['BISCAYNE BAY',285,360]]", 1),
+    ("function realDistrict(x,z){if(Math.abs(z)>375)", "function realDistrict(x,z){const city=cc41Cities().find(c=>Math.hypot(x-c.x,z-c.z)<340);if(city)return city.key;if(Math.abs(z)>375)", 1),
+    ("county:'COAST COUNTY · LAND',residential", "county:'COAST COUNTY · LAND',sierra:'SIERRA VISTA',palmos:'LOS PALMOS',solana:'PORT SOLANA',residential", 1),
+    ("clamp(d.x,-1000,1000),z:clamp(d.z,-1000,1000)", "clamp(d.x,-5200,5200),z:clamp(d.z,-5200,5200)", 1),
+    ("Math.abs(d.x)<1000&&Math.abs(d.z)<1000", "Math.abs(d.x)<5200&&Math.abs(d.z)<5200", 1),
+    ("Coast City 40 · San Velora Traffic", "Coast City 41 · Four Cities", 2),
+]:
+    _a41,_b41=_a41.encode('utf-8'),_b41.encode('utf-8')
+    if HTML.count(_a41)!=_n41:raise RuntimeError('41 world patch mismatch: '+repr(_a41[:100]))
+    HTML=HTML.replace(_a41,_b41,_n41)
 HTML_GZIP=gzip.compress(HTML,compresslevel=6,mtime=0)
 HTML_ETAG='"'+hashlib.sha256(HTML).hexdigest()+'"'
 HTML_GZIP_ETAG='"'+hashlib.sha256(HTML_GZIP).hexdigest()+'"'
@@ -1033,7 +1058,7 @@ def txt(v,n): return v[:n] if isinstance(v,str) else ''
 def color(v): return [num(x,0,1,.5) for x in v] if isinstance(v,list) and len(v)==3 else [.18,.52,.78]
 def car(d):
     if not isinstance(d,dict) or not txt(d.get('id'),29): return None
-    return dict(airY=num(d.get('airY'),0,100),airPitch=num(d.get('airPitch'),-100,100),airRoll=num(d.get('airRoll'),-100,100),id=txt(d['id'],29),x=num(d.get('x'),-2800,2800),z=num(d.get('z'),-2800,2800),a=num(d.get('a'),-1e6,1e6)%(2*math.pi),v=num(d.get('v'),-185,185),kind=int(num(d.get('kind'),0,1)),t=color(d.get('t')),damage=num(d.get('damage'),0,100),panels=[num(x,0,100) for x in d.get('panels',[])[:4]] if isinstance(d.get('panels'),list) and len(d['panels'])==4 else [0]*4,driver=int(num(d.get('driver'),0,MAX_PLAYERS)))
+    return dict(airY=num(d.get('airY'),0,100),airPitch=num(d.get('airPitch'),-100,100),airRoll=num(d.get('airRoll'),-100,100),id=txt(d['id'],29),x=num(d.get('x'),-5200,5200),z=num(d.get('z'),-5200,5200),a=num(d.get('a'),-1e6,1e6)%(2*math.pi),v=num(d.get('v'),-185,185),kind=int(num(d.get('kind'),0,1)),t=color(d.get('t')),damage=num(d.get('damage'),0,100),panels=[num(x,0,100) for x in d.get('panels',[])[:4]] if isinstance(d.get('panels'),list) and len(d['panels'])==4 else [0]*4,driver=int(num(d.get('driver'),0,MAX_PLAYERS)))
 LOOK_LIMITS={'skin':5,'hair':6,'shirt':8,'pants':5}
 LOOK_OPTIONS={'haircut':('short','long','curl','bun','bald'),'wear':('tee','hoodie','jacket','coat'),'cap':('0','1'),'glasses':('0','1'),'pack':('0','1'),'shorts':('0','1'),'build':('0.88','1','1.14')}
 LOOK_DEFAULT={'skin':2,'hair':0,'shirt':0,'pants':0,'haircut':'short','wear':'tee','cap':'0','glasses':'0','pack':'0','shorts':'0','build':'1'}
@@ -1049,7 +1074,7 @@ def clean_look(d):
     return out
 def state(d):
     d=d if isinstance(d,dict) else {}
-    return dict(name=txt(d.get('name'),20),x=num(d.get('x'),-2800,2800),z=num(d.get('z'),-2800,2800),a=num(d.get('a'),-1e6,1e6)%(2*math.pi),region=int(num(d.get('region'),0,3)),visible=d.get('visible') is True,car=d.get('car') is True,kind=int(num(d.get('kind'),0,1)),color=color(d.get('color')),phase=num(d.get('phase'),-1e7,1e7),room=txt(d.get('room'),120),seat=d.get('seat') if d.get('seat') in ('driver','passenger','foot') else 'foot',carId=txt(d.get('carId'),29),seatIndex=int(num(d.get('seatIndex'),-1,3,-1)),hp=num(d.get('hp'),0,100,100),dead=d.get('dead') is True,weapon=int(num(d.get('weapon'),0,4)),meal=d.get('meal') is True,look=clean_look(d.get('look')),avatar=int(num(d.get('avatar'),0,5)),drive=car(d.get('drive')))
+    return dict(name=txt(d.get('name'),20),x=num(d.get('x'),-5200,5200),z=num(d.get('z'),-5200,5200),a=num(d.get('a'),-1e6,1e6)%(2*math.pi),region=int(num(d.get('region'),0,3)),visible=d.get('visible') is True,car=d.get('car') is True,kind=int(num(d.get('kind'),0,1)),color=color(d.get('color')),phase=num(d.get('phase'),-1e7,1e7),room=txt(d.get('room'),120),seat=d.get('seat') if d.get('seat') in ('driver','passenger','foot') else 'foot',carId=txt(d.get('carId'),29),seatIndex=int(num(d.get('seatIndex'),-1,3,-1)),hp=num(d.get('hp'),0,100,100),dead=d.get('dead') is True,weapon=int(num(d.get('weapon'),0,4)),meal=d.get('meal') is True,look=clean_look(d.get('look')),avatar=int(num(d.get('avatar'),0,5)),drive=car(d.get('drive')))
 def tidy(now):
     global LEADER,WORLD,NAV
     for token,p in list(PLAYERS.items()):
@@ -1506,7 +1531,7 @@ class Handler(BaseHTTPRequestHandler):
         if path in ('/peaceful','/peaceful/'):self.game_html(peaceful=True)
         elif path in ('/','/index.html','/dot','/dot/'):self.game_html()
         elif self.path.split('?')[0] in ('/dot-map','/dot-map/'):self.respond(200,DOT_HTML,'text/html; charset=utf-8')
-        elif path=='/health':self.respond(200,{'ok':True,'version':'40.0-classic','maxPlayers':MAX_PLAYERS,'htmlBytes':len(HTML),'gzipBytes':len(HTML_GZIP)})
+        elif path=='/health':self.respond(200,{'ok':True,'version':'41.0-classic','maxPlayers':MAX_PLAYERS,'htmlBytes':len(HTML),'gzipBytes':len(HTML_GZIP)})
         else:self.respond(404,{'error':'Nicht gefunden.'})
     def do_POST(self):
         if not self.allowed():return
