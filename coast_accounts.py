@@ -5,6 +5,7 @@ LOCK=threading.RLock()
 DB=os.environ.get('COAST_ACCOUNT_DB','/tmp/coast_accounts_v1.sqlite3')
 SESSIONS={}
 ATTEMPTS={}
+ADMINS={}
 NAME=re.compile(r'^[a-zA-Z0-9_-]{3,20}$')
 def init():
     with sqlite3.connect(DB) as c:
@@ -33,7 +34,7 @@ def session(d,c):
     return user if user and not user['banned'] else None
 def profile(c,u):
     vehicles=[r[0] for r in c.execute('SELECT vehicle FROM garage WHERE name=?',(u['name'],))]
-    return {'name':u['name'],'coins':u['coins'],'vehicles':vehicles}
+    return {'name':u['name'],'coins':u['coins'],'vehicles':vehicles,'admin':any(v[0]==u['name'] and v[1]>time.time() for v in ADMINS.values())}
 def admin(d):
     k=os.environ.get('COAST_ADMIN_KEY','')
     supplied=d.get('admin_key')
@@ -72,9 +73,30 @@ def process(action,d,ip):
             SESSIONS[token]=(name,time.time()+86400*7)
             return 200,{'account_token':token,**profile(c,u)}
         if action=='admin':
-            if not allow_attempt(('admin',ip),20):return 429,{'error':'Zu viele Versuche.'}
-            if not admin(d):return 403,{'error':'Keine Adminberechtigung.'}
-            cmd=d.get('cmd')
+            if not allow_attempt(('admin',ip),10):return 429,{'error':'Zu viele Versuche.'}
+            cmd=d.get('cmd'); token=d.get('account_token'); u=session(d,c)
+            if not u:return 403,{'error':'Bitte anmelden.'}
+            now=time.time()
+            for k,v in list(ADMINS.items()):
+                if v[1]<=now or k not in SESSIONS:ADMINS.pop(k,None)
+            code=os.environ.get('COAST_ADMIN_CODE',''); given=d.get('admin_key')
+            good=bool(code) and isinstance(given,str) and hmac.compare_digest(code,given)
+            if cmd=='claim':
+                if not good:return 403,{'error':'Admin-Code falsch.'}
+                if token not in ADMINS and len(ADMINS)>=2:return 409,{'error':'Beide Adminplätze sind belegt.'}
+                ADMINS[token]=(u['name'],now+3600)
+                return 200,{'ok':True,**profile(c,u)}
+            if cmd=='release':
+                ADMINS.pop(token,None)
+                return 200,{'ok':True,**profile(c,u)}
+            if token not in ADMINS or not good:return 403,{'error':'Admin-Anmeldung und Code erforderlich.'}
+            ADMINS[token]=(u['name'],now+3600)
+            if cmd=='grant':
+                n=d.get('amount')
+                if type(n)!=int or not 1<=n<=1000000000:return 400,{'error':'Betrag 1 bis 1 Milliarde C$.'}
+                c.execute('UPDATE users SET coins=MIN(coins+?,1000000000000) WHERE name=?',(n,u['name']))
+                return 200,profile(c,c.execute('SELECT * FROM users WHERE name=?',(u['name'],)).fetchone())
+            if cmd=='tank':return 200,{'ok':True,'vehicle':'tank'}
             if cmd=='list':
                 return 200,{'users':[dict(r) for r in c.execute('SELECT name,coins,banned FROM users ORDER BY name LIMIT 500')]}
             name=account_name(d)
@@ -91,6 +113,7 @@ def process(action,d,ip):
         if action=='profile':return 200,profile(c,u)
         if action=='logout':
             SESSIONS.pop(d['account_token'],None)
+            ADMINS.pop(d['account_token'],None)
             return 200,{'ok':True}
         if action=='pay':
             to=d.get('to','');to=to.lower() if isinstance(to,str) else ''
@@ -107,7 +130,7 @@ def process(action,d,ip):
             return 200,profile(c,c.execute('SELECT * FROM users WHERE name=?',(u['name'],)).fetchone())
         if action=='buy':
             item=d.get('vehicle')
-            prices={'flyer':5000,'lambo':10000,'bolide':100000}
+            prices={'flyer':10000,'lambo':10000,'bolide':100000}
             if not isinstance(item,str) or item not in prices:return 400,{'error':'Fahrzeug unbekannt.'}
             if not c.execute('SELECT 1 FROM garage WHERE name=? AND vehicle=?',(u['name'],item)).fetchone():
                 if u['coins']<prices[item]:return 409,{'error':'Nicht genügend Coast-Dollar.'}
