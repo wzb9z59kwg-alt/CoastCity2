@@ -452,6 +452,12 @@ for _old,_new in [
     if HTML.count(_old)!=1:raise RuntimeError('15 patch mismatch: '+repr(_old[:100]))
     HTML=HTML.replace(_old,_new,1)
 
+# Geo World 16: same original engine, optional real-coordinate streaming world.
+_geo_anchor=b"requestAnimationFrame(frame);\n</script>"
+if HTML.count(_geo_anchor)!=1:raise RuntimeError('geo engine anchor mismatch')
+_geo_source=Path(__file__).with_name('miami_world.js').read_bytes()
+HTML=HTML.replace(_geo_anchor,_geo_source+b"\n"+_geo_anchor,1)
+
 HTML_GZIP=gzip.compress(HTML,compresslevel=6,mtime=0)
 HTML_ETAG='"'+hashlib.sha256(HTML).hexdigest()+'"'
 HTML_GZIP_ETAG='"'+hashlib.sha256(HTML_GZIP).hexdigest()+'"'
@@ -1250,7 +1256,7 @@ class Handler(BaseHTTPRequestHandler):
         if path in ('/peaceful','/peaceful/'):self.game_html(peaceful=True)
         elif path in ('/','/index.html','/dot','/dot/'):self.game_html()
         elif self.path.split('?')[0] in ('/dot-map','/dot-map/'):self.respond(200,DOT_HTML,'text/html; charset=utf-8')
-        elif path=='/health':self.respond(200,{'ok':True,'version':'15.0','maxPlayers':MAX_PLAYERS,'htmlBytes':len(HTML),'gzipBytes':len(HTML_GZIP)})
+        elif path=='/health':self.respond(200,{'ok':True,'version':'16.0','maxPlayers':MAX_PLAYERS,'htmlBytes':len(HTML),'gzipBytes':len(HTML_GZIP)})
         else:self.respond(404,{'error':'Nicht gefunden.'})
     def do_POST(self):
         if not self.allowed():return
