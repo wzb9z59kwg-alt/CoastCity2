@@ -1086,6 +1086,44 @@ class LobbyServer(ThreadingHTTPServer):
     request_queue_size=128
     daemon_threads=True
 
+
+# Real Miami has its own lobby; the Classic game uses a separate world.
+MIAMI_LOCK=threading.Lock()
+MIAMI_PLAYERS={}
+MIAMI_MAX=30
+MIAMI_TTL=18
+def miami_number(v,lo,hi,default=0):
+    try:
+        n=float(v)
+        return max(lo,min(hi,n)) if math.isfinite(n) else default
+    except (TypeError,ValueError,OverflowError):
+        return default
+def miami_process(action,d):
+    now=time.monotonic()
+    with MIAMI_LOCK:
+        for k,r in list(MIAMI_PLAYERS.items()):
+            if now-r['seen']>MIAMI_TTL:del MIAMI_PLAYERS[k]
+        if action=='join':
+            if len(MIAMI_PLAYERS)>=MIAMI_MAX:return 409,{'error':'Miami ist voll (30/30).'}
+            slot=next(i for i in range(1,MIAMI_MAX+1) if all(r['slot']!=i for r in MIAMI_PLAYERS.values()))
+            name=d.get('name','')
+            name=''.join(ch for ch in name if ch.isprintable()).strip()[:20] if isinstance(name,str) else ''
+            token=secrets.token_urlsafe(32)
+            MIAMI_PLAYERS[token]={'slot':slot,'name':name or 'Spieler '+str(slot),'seen':now,'last':0,'lon':-80.1301,'lat':25.7806,'heading':10,'v':0,'drive':False}
+            return 200,{'token':token,'slot':slot,'count':len(MIAMI_PLAYERS),'max':MIAMI_MAX}
+        token=d.get('token')
+        r=MIAMI_PLAYERS.get(token) if isinstance(token,str) else None
+        if not r:return 403,{'error':'Verbindung beendet. Bitte erneut online starten.'}
+        if action=='leave':
+            del MIAMI_PLAYERS[token]
+            return 200,{'ok':True}
+        if action!='state':return 404,{'error':'Unbekannte Aktion'}
+        if now-r['last']<.06:return 429,{'error':'Zu viele Anfragen'}
+        r['seen']=r['last']=now
+        r.update(lon=miami_number(d.get('lon'),-80.42,-79.96,r['lon']),lat=miami_number(d.get('lat'),25.58,26.06,r['lat']),heading=miami_number(d.get('heading'),0,360,r['heading']),v=miami_number(d.get('v'),-10,40,0),drive=d.get('drive') is True)
+        peers=[{k:q[k] for k in ('slot','name','lon','lat','heading','v','drive')} for t,q in MIAMI_PLAYERS.items() if t!=token]
+        return 200,{'peers':peers,'count':len(MIAMI_PLAYERS),'max':MIAMI_MAX}
+
 class Handler(BaseHTTPRequestHandler):
     protocol_version='HTTP/1.1'
     def game_html(self, peaceful=False):
@@ -1148,6 +1186,15 @@ class Handler(BaseHTTPRequestHandler):
         else:self.respond(404,{'error':'Nicht gefunden.'})
     def do_POST(self):
         if not self.allowed():return
+        if self.path in ('/api/miami/join','/api/miami/state','/api/miami/leave'):
+            try:
+                n=int(self.headers.get('Content-Length','0'));self.connection.settimeout(8)
+                if not 0<n<=4096:raise ValueError()
+                d=json.loads(self.rfile.read(n))
+                if not isinstance(d,dict):raise ValueError()
+            except (ValueError,OSError):return self.respond(400,{'error':'Ungültige Anfrage.'})
+            status,body=miami_process(self.path.rsplit('/',1)[1],d)
+            return self.respond(status,body)
         if self.path not in ('/api/join','/api/state','/api/motion','/api/seat','/api/leave','/api/dot/join','/api/dot/step','/api/dot3d/join'):return self.respond(404,{'error':'Nicht gefunden.'})
         try:
             n=int(self.headers.get('Content-Length','0'));self.connection.settimeout(8)
