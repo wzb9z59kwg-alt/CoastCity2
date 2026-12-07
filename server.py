@@ -909,6 +909,25 @@ for _a51,_b51 in [
         print('51 patch not applied:',repr(_a51[:100]),flush=True)
         continue
     HTML=HTML.replace(_a51,_b51,1)
+
+# 52: actual engine cover, drive-out garages and shared arcade shop mission.
+for _a52,_b52 in [
+    ("<script>(function(){window.ccSignal=function(){};", "<style>#bootmsg,#menu{background-position:center;background-size:cover;background-repeat:no-repeat}#bootmsg.cc52Cover,#menu.cc52Cover{background-image:linear-gradient(115deg,#08131bdc,#101c2945),var(--cc52cover)}#bootmsg h2{font-size:clamp(34px,7vw,72px);line-height:1;letter-spacing:-.05em;text-shadow:0 3px 22px #000;margin-bottom:8px}#bootmsg.cc52Cover #bootdetail,#bootmsg.cc52Cover #cc50BootPct{color:white;text-shadow:0 2px 6px #000}#menu.cc52Cover h1{text-shadow:0 4px 24px #000}</style><script>(function(){window.cc52SetCover=function(url){if(!url||!url.startsWith('data:image/'))return;for(const id of ['bootmsg','menu']){const el=document.getElementById(id);if(el){el.style.setProperty('--cc52cover','url(\"'+url+'\")');el.classList.add('cc52Cover');}}};try{const url=localStorage.getItem('cc52-cover-v1');if(url)window.cc52SetCover(url);}catch(_){}})();</script><script>(function(){window.ccSignal=function(){};"),
+    ("COAST CITY · AVIATION</h2>", "COAST CITY</h2>"),
+    ("else building(b,s,[.79,.75,.65]);", "else if(s.type==='garage'){const x=s.x,z=s.z,w=s.w,d=s.d,wall=[.55,.61,.66],trim=[.17,.23,.29];s.h=4.5;b.floor(x-w/2,z-d/2,x+w/2,z+d/2,.016,[.35,.38,.40],1);b.floor(x-w/2,z+d/2,x+w/2,z+d/2+3,.018,[.44,.45,.44],1);for(const side of [-1,1]){b.box(x+side*(w/2-.16),0,z,.32,4.2,d,wall);blocks.push({x:x+side*(w/2-.16),z,w:.32,d,h:4.2});}b.box(x,0,z-d/2+.18,w,4.2,.36,wall);blocks.push({x,z:z-d/2+.18,w,d:.36,h:4.2});b.box(x,4.2,z,w+.32,.30,d+.32,trim);b.box(x,3.55,z+d/2-.17,w,.65,.36,trim);for(let i=-1;i<=1;i++){const X=x+i*3.8;b.floor(X-1.6,z-3.1,X-1.5,z+3.1,.035,[.93,.77,.23]);b.floor(X+1.5,z-3.1,X+1.6,z+3.1,.035,[.93,.77,.23]);b.box(X,4.08,z,1.8,.06,.22,[.96,.97,1],5);}b.box(x,3.72,z+d/2+.03,w*.64,.22,.07,[.20,.75,.93],5);s.cc52Bays=[-3.8,0,3.8].map(dx=>({x:x+dx,z:z-1,a:0}));}else building(b,s,[.79,.75,.65]);"),
+    ("function sceneryFree(x,z,r=.5){return ", "function sceneryFree(x,z,r=.5){return !shops.some(s=>s.type==='garage'&&Math.abs(x-s.x)<s.w/2+r&&Math.abs(z-s.z)<s.d/2+r)&&"),
+    ("npcRows,npcEvents,npcKnown:cc91Known,npcShotAt:cc91ShotAt}", "npcRows,npcEvents,npcKnown:cc91Known,npcShotAt:cc91ShotAt,cc52Heist:cc52HeistPending,cc52Garage:cc52GarageQueue,cc52GarageDone:cc52GarageDone.splice(0,8)}"),
+    ("cc91Receive(q,region,epoch,npcEvents);", "cc91Receive(q,region,epoch,npcEvents);cc52Receive(q);"),
+    ("if(!robbed.has(roomAt)){pending={shop:roomAt,time:3};notice('ARCADE-NEBENMISSION GESTARTET')}", "if(!robbed.has(roomAt)){notice('LADENMISSION · Zielen aktiviert die Arcade-Mission')}"),
+    ("draw(ground);gl.enable(gl.BLEND);", "draw(ground);if(typeof cc52CoverMode!=='undefined'&&cc52CoverMode){const p=actor();draw(cc12SportModel('coast-lambo'),p.x-2,0,p.z+2,.45,[.98,.65,.08]);draw(cc12SportModel('coast-bolide'),p.x+2.7,0,p.z+3,-.25,[.13,.37,.87]);}gl.enable(gl.BLEND);"),
+    ("requestAnimationFrame(frame);\n</script>", "\nvar cc52HeistPending=null,cc52AimTime=0,cc52LastHeistRoom='',cc52Cooldown=new Map(),cc52HeistSeen=new Set(),cc52GarageQueue=null;\nfunction cc52Shop(s){return s&&(['market','cafe','diner'].includes(s.type)||(s.type==='explore'&&worldShop(s)));}\nfunction cc52Pay(id,amount,shop){if(cc52HeistSeen.has(id))return;cc52HeistSeen.add(id);if(cc52HeistSeen.size>100)cc52HeistSeen.delete(cc52HeistSeen.values().next().value);cash+=amount;wanted=Math.max(wanted,2);cool=Math.max(cool,18);if(shop)robbed.add(shop);notice('KOOP-MISSION · +$'+amount+' · ★★ FAHNDUNG');}\nfunction cc52Receive(q){for(const e of q.cc52Heists||[]){if(!e||typeof e.id!=='string')continue;cc52Pay(e.id,e.amount,roomAt&&mpRoom()===e.room?roomAt:null);cc52Cooldown.set(e.room,clock+60);}if(q.cc52Ack&&cc52HeistPending?.id===q.cc52Ack){cc52HeistPending=null;if(q.cc52Denied)notice('Dieser Laden ist vorerst geschlossen');}if(q.cc52GarageAck&&cc52GarageQueue?.id===q.cc52GarageAck){cc52GarageQueue=null;if(q.cc52GarageDenied)notice('Kein freier Garagenplatz');}if(p2pHost)for(const req of q.cc52GarageRequests||[]){const result=cc52SpawnGarage(req.model,req.garage,req.slot);if(result)cc52GarageDone.push({id:req.id,ok:true});else cc52GarageDone.push({id:req.id,ok:false});}}\nfunction cc52HeistTick(dt){if(!active()||!cc52Shop(roomAt)||car||!aim||!weapon||staffState(roomAt).hp<=0){cc52AimTime=0;return;}const key=mpRoom();if(key!==cc52LastHeistRoom){cc52AimTime=0;cc52LastHeistRoom=key;}if((cc52Cooldown.get(key)||0)>clock||cc52HeistPending)return;const st=worldRoom(),o=roomAt.type==='explore'?st?.objects?.find(q=>q.kind==='register'):null;const pt=o?[o.x,1.35,Math.min(6.38,o.z+o.d/2+.43)]:[0,1.35,5.8],cam=camera(),dir=norm(sub(cam.t,cam.e)),v=sub(pt,cam.e),dist=dot(v,dir);if(dist<=0||dist>16||Math.hypot(...v.map((a,i)=>a-dir[i]*dist))>.95){cc52AimTime=0;return;}cc52AimTime+=dt;if(cc52AimTime<1.0)return;cc52AimTime=0;cc52Cooldown.set(key,clock+60);if(mpConnected()){cc52HeistPending={id:Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8),room:key};notice('Gemeinsame Mission wird synchronisiert');}else cc52Pay('solo-'+Date.now(),600,roomAt);}\nfunction cc52GarageNear(p){return shops.filter(s=>s.type==='garage'&&s.cc52Bays).sort((a,b)=>D(a.door,p)-D(b.door,p))[0];}\nfunction cc52SpawnGarage(id,garage,slot=0){const spec=releaseCatalog.find(v=>v.id===id),s=shops.find(v=>v.type==='garage'&&v.name===garage);if(!spec||!s?.cc52Bays)return null;const tag=slot?'g52-'+slot+'-'+id:'';let c=cars.find(c=>tag?c.mpId===tag:c.ownedId===id&&!c.cc52Other);if(c)return c;for(const bay of s.cc52Bays){let q=makeCar(bay.x,bay.z,bay.a);Object.assign(q,{kind:spec.kind,t:spec.t.slice(),ownedId:id,cc51VariantId:id,cc52Other:!!slot&&slot!==onlineSession?.slot,mode:'park',v:0,damage:0,panelDamage:[0,0,0,0],fuel:100});if(tag)q.mpId=tag;if(clearCar(q,q.x,q.z,q.a)){cars.push(q);return q;}}return null;}\nvar cc52GarageDone=[];\nconst cc52CollectBase=releaseCollect;\nreleaseCollect=function(id){const spec=releaseCatalog.find(v=>v.id===id),owned=releaseProfileState.owned.find(v=>v.id===id);if(!spec||!owned)return cc52CollectBase(id);const p=roomAt?roomAt.door:actor(),s=cc52GarageNear(p);if(!s)return cc52CollectBase(id);if(car||roomAt||D(p,s.door)>35){extraGPS(s.door);return 'GPS zur nächsten Garage gesetzt. Dort Abholen drücken.';}if(mpConnected()&&!p2pHost){cc52GarageQueue={id:Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8),model:id,garage:s.name};return 'Fahrzeug wird in der Garage bereitgestellt.';}const c=cc52SpawnGarage(id,s.name,mpConnected()?onlineSession.slot:0);if(!c)return 'Garage voll. Fahre zuerst ein Auto hinaus.';c.damage=owned.damage;c.panelDamage=owned.panelDamage.slice();c.fuel=owned.fuel;extraGPS(c);return spec.name+' steht in der Garage. Steige ein und fahre durchs offene Tor.';};\nconst cc52BuyBase=releaseBuy;releaseBuy=function(id){const ok=cc52BuyBase(id);if(ok&&!roomAt&&!car){const s=cc52GarageNear(actor());if(s&&D(actor(),s.door)<35)releaseCollect(id);}return ok;};\nconst cc52ActionBase=action;action=function(){if(active()&&!roomAt&&!car){const near=cars.filter(c=>c.mode!=='traffic'&&D(c,player)<4&&shops.some(s=>s.type==='garage'&&Math.abs(c.x-s.x)<s.w/2&&Math.abs(c.z-s.z)<s.d/2)).sort((a,b)=>D(a,player)-D(b,player))[0];if(near){if(typeof mpConnected==='function'&&mpConnected()&&!p2pHost){return cc52ActionBase();}finishVehicleEntry(near);return;}}return cc52ActionBase();};\nconst cc52PhysicsBase=physics;physics=function(dt){cc52PhysicsBase(dt);cc52HeistTick(dt);};\nvar cc52CoverMode=false;\nfunction cc52CaptureCover(){try{const base=camera,p=actor(),oldClock=clock,oldRoom=roomAt;cc52CoverMode=true;roomAt=null;clock=720;camera=function(){return {e:[p.x+8,4.2,p.z-12],t:[p.x,1.1,p.z+5],fov:66,off:0};};try{render();const img=document.createElement('canvas');img.width=Math.min(1100,cv.width);img.height=Math.max(1,Math.round(img.width*cv.height/cv.width));img.getContext('2d').drawImage(cv,0,0,img.width,img.height);const url=img.toDataURL('image/jpeg',.78);window.cc52SetCover(url);try{localStorage.setItem('cc52-cover-v1',url);}catch(_){}}finally{camera=base;clock=oldClock;roomAt=oldRoom;cc52CoverMode=false;}}catch(e){console.warn('Cover:',e.message);}}\ncc52CaptureCover();\n\nrequestAnimationFrame(frame);\n</script>"),
+    ("Coast City 51 · Metro World", "Coast City 52 · Garage & Coop"),
+]:
+    _a52,_b52=_a52.encode('utf-8'),_b52.encode('utf-8')
+    if _a52 not in HTML:
+        print('52 patch not applied:',repr(_a52[:100]),flush=True)
+        continue
+    HTML=HTML.replace(_a52,_b52,1)
 HTML_GZIP=gzip.compress(HTML,compresslevel=6,mtime=0)
 HTML_ETAG='"'+hashlib.sha256(HTML).hexdigest()+'"'
 HTML_GZIP_ETAG='"'+hashlib.sha256(HTML_GZIP).hexdigest()+'"'
@@ -1448,6 +1467,51 @@ def sync_npcs(token,p,region,d,now):
     w['shots']=[v for v in w['shots'][-100:] if now-v[4]<3]
     return {'npcRev':w['rev'],'npcRows':list(rows.values()) if d.get('npcKnown')!=w['rev'] else None,'npcShots':[v[:4] for v in w['shots'] if v[0]>num(d.get('npcShotAt'),0,1e12)]}
 
+CC52_HEISTS={}
+CC52_GARAGES={}
+def cc52_sync(token,p,region,d,now):
+    result={}
+    room=p.get('motion',p['state']).get('room','')
+    h=d.get('cc52Heist')
+    if isinstance(h,dict):
+        hid=txt(h.get('id'),40)
+        target=txt(h.get('room'),120)
+        if hid:
+            result['cc52Ack']=hid
+            if hid!=p.get('cc52Last'):
+                p['cc52Last']=hid
+                key=(region,target)
+                if target==room and target.split(':',1)[0] in ('market','cafe','diner','explore') and now>=CC52_HEISTS.get(key,0):
+                    CC52_HEISTS[key]=now+60
+                    crew=[q for q in PLAYERS.values() if not q.get('agent') and (a:=latest_player(q))['region']==region and a.get('room')==target and a.get('visible') and not a.get('dead')]
+                    amount=600//max(1,len(crew))
+                    event={'id':secrets.token_hex(10),'room':target,'amount':amount}
+                    for q in crew:q.setdefault('cc52Rewards',[]).append(event)
+                else:result['cc52Denied']=True
+    result['cc52Heists']=p.pop('cc52Rewards',[])
+    for key,until in list(CC52_HEISTS.items()):
+        if until<now:del CC52_HEISTS[key]
+    req=d.get('cc52Garage')
+    if isinstance(req,dict):
+        rid=txt(req.get('id'),40);model=txt(req.get('model'),40);garage=txt(req.get('garage'),120)
+        if rid and model and garage:
+            if p.get('cc52GarageAck')==rid:
+                result['cc52GarageAck']=rid;result['cc52GarageDenied']=not p.get('cc52GarageOK')
+            elif rid not in CC52_GARAGES and not p.get('agent'):
+                CC52_GARAGES[rid]={'id':rid,'model':model,'garage':garage,'slot':p['slot'],'region':region,'token':token,'until':now+15}
+    for item in d.get('cc52GarageDone',[])[:8] if isinstance(d.get('cc52GarageDone'),list) else []:
+        if not isinstance(item,dict) or token!=island_leader(region):continue
+        rid=txt(item.get('id'),40);v=CC52_GARAGES.pop(rid,None)
+        if v and v['token'] in PLAYERS:
+            q=PLAYERS[v['token']];q['cc52GarageAck']=rid;q['cc52GarageOK']=item.get('ok') is True
+    for rid,v in list(CC52_GARAGES.items()):
+        if v['until']<now or v['token'] not in PLAYERS:
+            if v['token'] in PLAYERS:
+                q=PLAYERS[v['token']];q['cc52GarageAck']=rid;q['cc52GarageOK']=False
+            del CC52_GARAGES[rid]
+    if token==island_leader(region):result['cc52GarageRequests']=[{k:v[k] for k in ('id','model','garage','slot')} for v in CC52_GARAGES.values() if v['region']==region][:8]
+    return result
+
 def process(action,d):
     global WORLD,LEADER,NAV,CHAT_ID
     now=time.monotonic()
@@ -1505,7 +1569,7 @@ def process(action,d):
                 if s['region']!=region:continue
                 peers.append(dict(slot=q['slot'],netAt=max(stamp,q['last']),x=s['x'],z=s['z'],a=s['a'],region=s['region'],room=s['room'],seat=s['seat'],drive=s['drive']))
             damage,cursor=sync_damage(token,p,region,d,now)
-            return 200,{'players':peers,'damage':damage,'damageCursor':cursor,**sync_npcs(token,p,region,d,now)}
+            return 200,{'players':peers,'damage':damage,'damageCursor':cursor,**sync_npcs(token,p,region,d,now),**cc52_sync(token,p,region,d,now)}
         if LEADER is None: return 409,{'error':'Kein aktiver menschlicher Spieler.'}
         if action!='state':return 404,{'error':'Unbekannte Aktion'}
         if now-p['last']<.06:return 429,{'error':'Zu viele Anfragen'}
@@ -1778,7 +1842,7 @@ class Handler(BaseHTTPRequestHandler):
         if path in ('/peaceful','/peaceful/'):self.game_html(peaceful=True)
         elif path in ('/','/index.html','/dot','/dot/'):self.game_html()
         elif self.path.split('?')[0] in ('/dot-map','/dot-map/'):self.respond(200,DOT_HTML,'text/html; charset=utf-8')
-        elif path=='/health':self.respond(200,{'ok':True,'version':'51.0-classic','maxPlayers':MAX_PLAYERS,'htmlBytes':len(HTML),'gzipBytes':len(HTML_GZIP)})
+        elif path=='/health':self.respond(200,{'ok':True,'version':'52.0-classic','maxPlayers':MAX_PLAYERS,'htmlBytes':len(HTML),'gzipBytes':len(HTML_GZIP)})
         else:self.respond(404,{'error':'Nicht gefunden.'})
     def do_POST(self):
         if not self.allowed():return
