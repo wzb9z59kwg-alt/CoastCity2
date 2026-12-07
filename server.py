@@ -369,6 +369,17 @@ for _old, _new, _count in [
     if HTML.count(_old) != _count: raise RuntimeError('10.1 patch mismatch: '+repr(_old[:100]))
     HTML=HTML.replace(_old,_new,_count)
 
+
+# Coast City 10.2 shore and collision recovery.
+for _old, _new, _count in [
+    ("!cc93Land(x,z)||wall||other", "!cc102Bounds(c,x,z)||wall||other", 1),
+    ("Coast City OneWorld 10.1 – 3D-Open-World-Spiel", "Coast City OneWorld 10.2 – 3D-Open-World-Spiel", 1),
+    ("requestAnimationFrame(frame);\n</script>", "\n/* 10.2: shore access and non-sticky vehicle contacts. */\nfunction cc102Bounds(c,x,z){return cc93Land(x,z)||(c===car&&!mpPassenger&&!race&&Math.abs(x)<800&&Math.abs(z)<850);}\nfunction cc102Score(c,test){\n let score=0;\n for(const o of blocks){if((o.h??1)<=.18||Math.abs(test.x-o.x)>(o.w||0)/2+4||Math.abs(test.z-o.z)>(o.d||0)/2+4)continue;score+=cc101Depth(test,o);}\n for(const o of cars){if(o===c||D(test,o)>8)continue;score+=cc101Depth(test,o);}\n for(const o of localProps(test.x,test.z,6)){if(!o.fixed&&o.kind!=='tree'||o.y>=1.6)continue;score+=cc101Depth(test,cc101PropShape(o));}\n for(const o of ccSignals().placed){if(o.brokenAt===null&&D(test,o)<5)score+=cc101Depth(test,o);}\n return score;\n}\nfunction cc102Retreat(c,test,o){\n const old=cc101Depth(c,o),next=cc101Depth(test,o);\n if(old<=0)return false;\n if(next<old-1e-6)return true;\n return next<=old+1e-6&&Math.hypot(test.x-o.x,test.z-o.z)>Math.hypot(c.x-o.x,c.z-o.z)+1e-6;\n}\ncc101Retreat=cc102Retreat;\nconst cc102Props=hitStreetProps;\nhitStreetProps=function(c,test){\n if(c!==car)return cc102Props(c,test);\n const hits=cc101SolidProps(test);\n for(const o of hits){\n  const shape=cc101PropShape(o);\n  if(o.fixed||o.kind==='tree'){if(!cc102Retreat(c,test,shape))return false;continue;}\n  if(cc102Retreat(c,test,shape))continue;\n  const now=performance.now(),speed=Math.abs(c.v||0);\n  if(!o.moving||now-(o.cc102PushAt||0)>110){o.cc102PushAt=now;knockProp(o,c,Math.max(1.2,speed));c.v*=o.kind==='bench'?.90:.98;}\n }\n return true;\n};\ncc101Recover=function(c,dt,th){\n if(c!==car||mpPassenger||race||c.cc93Wreck||c.airborne||c.loop||(c.airY||0)>.2||Math.abs(th)<.1){c.cc102Blocked=0;return;}\n const score=cc102Score(c,c);\n if(score<.001){c.cc102Blocked=0;c.cc102Safe={x:c.x,z:c.z,a:c.a};return;}\n c.cc102Blocked=(c.cc102Blocked||0)+dt;\n if(c.cc102Blocked<.20)return;\n const a=c.a+(th<0?Math.PI:0);\n let candidate=null,best=score;\n for(const r of [.12,.24,.42,.65,.95,1.3,1.8,2.4,3.2]){\n  for(const d of [0,.5,-.5,1,-1,1.57,-1.57,2.3,-2.3,Math.PI]){\n   const x=c.x+Math.sin(a+d)*r,z=c.z+Math.cos(a+d)*r,test={x,z,a:c.a,w:c.w,d:c.d};\n   if(!cc102Bounds(c,x,z))continue;\n   const q=cc102Score(c,test);\n   if(q<best-1e-5){best=q;candidate=test;}\n   if(q<.001)break;\n  }if(best<.001)break;\n }\n if(candidate){c.x=candidate.x;c.z=candidate.z;c.v=0;c.cc77Heading=c.a;c.cc102Blocked=0;return;}\n const p=c.cc102Safe;if(p&&D(c,p)<4&&cc102Bounds(c,p.x,p.z)&&cc102Score(c,{...c,...p})<.001){Object.assign(c,p);c.v=0;c.cc77Heading=c.a;c.cc102Blocked=0;}\n};\nconst cc102Crash=cc84Crash;\ncc84Crash=function(c,x,z,a){\n const test={x,z,a,w:c.w,d:c.d};\n const hard=blocks.some(o=>(o.h??1)>.18&&Math.min(o.w||0,o.d||0)>.8&&cc101Blocks(c,test,o,true))||cars.some(o=>o!==c&&cc101Blocks(c,test,o,true));\n if(!hard)return false;\n return cc102Crash(c,x,z,a);\n};\nconst cc102Water=cc93WaterStep;\ncc93WaterStep=function(c,x,z,a){\n if(c!==car||mpPassenger||race||c.cc93Wreck)return false;\n if(!cc102Bounds(c,x,z)||cc93Land(x,z))return false;\n if(!cc100FullyWet(c,x,z,a))return false;\n return cc102Water(c,x,z,a);\n};\n\nrequestAnimationFrame(frame);\n</script>", 1),
+]:
+    _old, _new = _old.encode('utf-8'), _new.encode('utf-8')
+    if HTML.count(_old) != _count: raise RuntimeError('10.2 patch mismatch: '+repr(_old[:100]))
+    HTML=HTML.replace(_old,_new,_count)
+
 HTML_GZIP=gzip.compress(HTML,compresslevel=6,mtime=0)
 HTML_ETAG='"'+hashlib.sha256(HTML).hexdigest()+'"'
 HTML_GZIP_ETAG='"'+hashlib.sha256(HTML_GZIP).hexdigest()+'"'
@@ -1079,7 +1090,7 @@ class Handler(BaseHTTPRequestHandler):
         if path in ('/peaceful','/peaceful/'):self.game_html(peaceful=True)
         elif path in ('/','/index.html','/dot','/dot/'):self.game_html()
         elif self.path.split('?')[0] in ('/dot-map','/dot-map/'):self.respond(200,DOT_HTML,'text/html; charset=utf-8')
-        elif path=='/health':self.respond(200,{'ok':True,'version':'10.1','maxPlayers':MAX_PLAYERS,'htmlBytes':len(HTML),'gzipBytes':len(HTML_GZIP)})
+        elif path=='/health':self.respond(200,{'ok':True,'version':'10.2','maxPlayers':MAX_PLAYERS,'htmlBytes':len(HTML),'gzipBytes':len(HTML_GZIP)})
         else:self.respond(404,{'error':'Nicht gefunden.'})
     def do_POST(self):
         if not self.allowed():return
