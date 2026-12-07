@@ -646,6 +646,15 @@ for _a37,_b37,_n37 in [
     _a37,_b37=_a37.encode('utf-8'),_b37.encode('utf-8')
     if HTML.count(_a37)!=_n37:raise RuntimeError('37 polish patch mismatch: '+repr(_a37[:100]))
     HTML=HTML.replace(_a37,_b37,_n37)
+# 38: trim navigational route by travelled 10 metre segments.
+for _a38,_b38,_n38 in [
+    ("let route=[],routeKey='';function updateRoute(){if(race){route=[];routeKey='';return}let t=way||target();if(!t){route=[];routeKey='';return}let a=nearestNode(roomAt?roomAt.door:actor()),b=nearestNode(t),key=a.i+','+b.i;if(key!==routeKey){routeKey=key;route=path(a,b)}}", "let route=[],routeKey='',cc38Nav=null;\nfunction cc38Lengths(pts){const len=[0];for(let i=1;i<pts.length;i++)len.push(len[i-1]+D(pts[i-1],pts[i]));return len;}\nfunction cc38At(pts,len,s){s=clamp(s,0,len[len.length-1]);for(let i=1;i<len.length;i++){if(len[i]<s)continue;const a=pts[i-1],b=pts[i],t=(s-len[i-1])/(len[i]-len[i-1]||1);return {x:a.x+(b.x-a.x)*t,z:a.z+(b.z-a.z)*t};}return {...pts[pts.length-1]};}\nfunction cc38Slice(pts,len,a,b){if(a>b)return cc38Slice(pts,len,b,a).reverse();const out=[cc38At(pts,len,a)];for(let i=1;i<len.length-1;i++)if(len[i]>a&&len[i]<b)out.push(pts[i]);if(b>a)out.push(cc38At(pts,len,b));return out;}\nfunction cc38Project(pts,len,p,min=0,max=Infinity){let best=null;for(let i=1;i<pts.length;i++){if(len[i]<min||len[i-1]>max)continue;const a=pts[i-1],b=pts[i],dx=b.x-a.x,dz=b.z-a.z,L=len[i]-len[i-1];if(L<.0001)continue;const u=clamp(((p.x-a.x)*dx+(p.z-a.z)*dz)/(L*L),Math.max(0,(min-len[i-1])/L),Math.min(1,(max-len[i-1])/L));const q={x:a.x+dx*u,z:a.z+dz*u},d=D(p,q),s=len[i-1]+L*u;if(!best||d<best.d)best={s,d,q};}return best;}\nfunction cc38Snap(p){let best=null;for(const e of edges){if(e.u.i>e.v.i)continue;const q=cc38Project(e.p,e.len,p);if(q&&(!best||q.d<best.d))best={...q,e};}return best;}\nfunction cc38Plan(p,t){const a=cc38Snap(p),b=cc38Snap(t);let best=null;const consider=(pts)=>{const all=[{x:p.x,z:p.z},...pts,{x:t.x,z:t.z}],len=cc38Lengths(all),L=len[len.length-1];if(!best||L<best.L)best={pts:all,len,L};};\n if(a&&b){if(a.e===b.e)consider(cc38Slice(a.e.p,a.e.len,a.s,b.s));\n for(const [u,us] of [[a.e.u,0],[a.e.v,a.e.L]])for(const [v,vs] of [[b.e.u,0],[b.e.v,b.e.L]]){const mid=path(u,v);if(u!==v&&!mid.length)continue;consider([...cc38Slice(a.e.p,a.e.len,a.s,us),...mid.flatMap(e=>e.p),...cc38Slice(b.e.p,b.e.len,vs,b.s)]);}}\n if(!best)consider([]);return {...best,region:regionIndex,target:{x:t.x,z:t.z},progress:0,shown:-1,last:{x:p.x,z:p.z}};}\nfunction updateRoute(){const t=way||target();if(race||!t){route=[];routeKey='';cc38Nav=null;return;}const p=roomAt?roomAt.door:actor();if(!routeKey||!cc38Nav||cc38Nav.region!==regionIndex||D(t,cc38Nav.target)>10)cc38Nav=cc38Plan(p,t);\n let n=cc38Nav,travel=D(p,n.last),q=cc38Project(n.pts,n.len,p,Math.max(0,n.progress-15),Math.min(n.L,n.progress+Math.max(100,travel*3+30)));\n if(!q||q.d>35||travel>120||(q.s<n.progress-12&&travel>2)){cc38Nav=n=cc38Plan(p,t);q=cc38Project(n.pts,n.len,p,0,Math.min(n.L,100));}\n if(q)n.progress=Math.max(n.progress,q.s);n.last={x:p.x,z:p.z};const step=Math.min(n.L,Math.floor((n.progress+1e-6)/10)*10);if(step!==n.shown){n.shown=step;route=[{p:cc38Slice(n.pts,n.len,step,n.L)}];}routeKey='cc38';}\n", 1),
+    ("let dest=way||target();if(dest)line([nearestNode(dest),dest],'#c38bff',mini?2:4);", "let dest=way||target();", 1),
+    ("Coast City 37 · Living World", "Coast City 38 · Smart GPS", 2),
+]:
+    _a38,_b38=_a38.encode('utf-8'),_b38.encode('utf-8')
+    if HTML.count(_a38)!=_n38:raise RuntimeError('38 GPS patch mismatch: '+repr(_a38[:100]))
+    HTML=HTML.replace(_a38,_b38,_n38)
 HTML_GZIP=gzip.compress(HTML,compresslevel=6,mtime=0)
 HTML_ETAG='"'+hashlib.sha256(HTML).hexdigest()+'"'
 HTML_GZIP_ETAG='"'+hashlib.sha256(HTML_GZIP).hexdigest()+'"'
@@ -1474,7 +1483,7 @@ class Handler(BaseHTTPRequestHandler):
         if path in ('/peaceful','/peaceful/'):self.game_html(peaceful=True)
         elif path in ('/','/index.html','/dot','/dot/'):self.game_html()
         elif self.path.split('?')[0] in ('/dot-map','/dot-map/'):self.respond(200,DOT_HTML,'text/html; charset=utf-8')
-        elif path=='/health':self.respond(200,{'ok':True,'version':'37.0-classic','maxPlayers':MAX_PLAYERS,'htmlBytes':len(HTML),'gzipBytes':len(HTML_GZIP)})
+        elif path=='/health':self.respond(200,{'ok':True,'version':'38.0-classic','maxPlayers':MAX_PLAYERS,'htmlBytes':len(HTML),'gzipBytes':len(HTML_GZIP)})
         else:self.respond(404,{'error':'Nicht gefunden.'})
     def do_POST(self):
         if not self.allowed():return
