@@ -435,6 +435,29 @@ for _human_old,_human_new in [
     _human_old,_human_new=_human_old.encode('utf-8'),_human_new.encode('utf-8')
     if HTML.count(_human_old)!=1:raise RuntimeError('19.4 character patch mismatch: '+repr(_human_old[:80]))
     HTML=HTML.replace(_human_old,_human_new,1)
+# 20.0: continuous joint deformation and natural stride.
+for _joint_old,_joint_new in [
+    ("profile(ax,[[1.10,.054,.063],[1.19,.067,.072],[1.30,.075,.083],[1.40,.080,.086],[1.45,.065,.07]],skin,a,.5);", "profile(ax,[[1.065,.047,.052],[1.10,.054,.061],[1.19,.061,.069],[1.30,.066,.075],[1.40,.076,.081],[1.45,.063,.069],[1.48,.025,.032]],skin,a,.5);"),
+    ("profile(ax,[[long?1.105:1.285,.076,.083],[1.36,.087,.094],[1.43,.078,.088],[1.48,.036,.045]],shirt,a);", "profile(ax,[[long?1.07:1.285,long?.061:.074,long?.067:.080],[1.36,.078,.084],[1.43,.079,.084],[1.48,.041,.046]],shirt,a);"),
+    ("profile(ax,[[.83,.04,.045],[.94,.054,.061],[1.08,.061,.067],[1.12,.054,.06]],long?shirt:skin,f,long?.25:.5);", "profile(ax,[[.815,.034,.038],[.85,.039,.043],[.94,.048,.054],[1.03,.055,.061],[1.10,.054,.060],[1.15,.048,.052]],long?shirt:skin,f,long?.25:.5);"),
+    ("ell(ax,.81,.014,.041,.050,.029,skin,f,.5);ell(ax,.1+1.00,0,.056,.055,.060,long?shirt:skin,f,long?.25:.5);", "ell(ax,.802,.014,.035,.045,.026,skin,f,.5);"),
+    ("profile(x,[[.48,.074,.075],[.58,.083,.086],[.74,.097,.109],[.89,.105,.114],[.95,.093,.10]],pants,u);", "profile(x,[[.455,.066,.069],[.49,.072,.077],[.58,.082,.086],[.74,.094,.102],[.89,.102,.107],[.96,.092,.10]],pants,u);"),
+    ("profile(x,[[.12,.054,.06],[.24,.063,.071],[.38,.078,.079],[.49,.077,.077],[.52,.07,.07]],pants,v);", "profile(x,[[.105,.050,.056],[.24,.059,.067],[.36,.070,.076],[.49,.072,.077],[.54,.069,.073]],pants,v);"),
+    ("ell(x,.49,0,.076,.065,.076,pants,v);", ""),
+    ("if((bone>1.5&&bone<2.5)||(bone>3.5&&bone<4.5)||bone>10.5){vec3 j=vec3(side*.115,.49,0.);q=rx(q-j,knee)+j;nn=rx(nn,knee);}", "{float flex=bone>10.5?1.:1.-smoothstep(.425,.555,p.y);if(bone<4.5||bone>10.5){vec3 j=vec3(side*.115,.49,0.);q=rx(q-j,knee*flex)+j;nn=rx(nn,knee*flex);}}"),
+    ("if((bone>5.5&&bone<6.5)||bone>7.5){vec3 j=vec3(side*.265,1.10,0.);q=rx(q-j,elbow)+j;nn=rx(nn,elbow);}", "{float flex=1.-smoothstep(1.035,1.165,p.y);vec3 j=vec3(side*.265,1.10,0.);q=rx(q-j,elbow*flex)+j;nn=rx(nn,elbow*flex);}"),
+    ("vec3 j=vec3(side*.235,1.43,0.);q=rx(q-j,shoulder)+j;nn=rx(nn,shoulder);", "vec3 j=vec3(side*.235,1.43,0.);float shoulderWeight=1.-smoothstep(1.34,1.50,p.y);q=rx(q-j,shoulder*shoulderWeight)+j;nn=rx(nn,shoulder*shoulderWeight);"),
+    ("float stride=.16+.34*character.w;", "float stride=.14+.30*character.w;"),
+    ("float lift=t<.60?0.:sin(swing*3.14159265)*sin(swing*3.14159265)*(.08+.17*character.w);", "float lift=t<.60?0.:sin(swing*3.14159265)*sin(swing*3.14159265)*(.065+.13*character.w);"),
+    ("float shoulder=mix(gait*(.38+.23*min(character.w,1.))*side,-1.34,character.y)*amp;", "float shoulder=mix(gait*(.22+.25*min(character.w,1.))*side,-1.34,character.y)*amp;"),
+    ("float elbow=mix(-.09-.36*character.w-.18*max(0.,gait*side),-.33,character.y)", "float elbow=mix(-.10-.22*character.w-.14*max(0.,gait*side),-.33,character.y)"),
+    ("q.y+=(.014-.012*cos(character.x*2.))*character.w*amp;q.x+=sin(character.x)*.012*character.w*amp;", "q.y+=(.018-.016*cos(character.x*2.))*character.w*amp;q.x+=sin(character.x)*.019*character.w*amp;"),
+    ("q.y=1.603+(q.y-1.603)*(1.+face.w*1.7)-face.w*.007;", "q.y=1.58767+(q.y-1.58767)*(1.+face.w*1.7)-face.w*.0055;"),
+    ("q.y=1.714+(q.y-1.714)*max(.035,1.-face.z);", "q.y=1.67536+(q.y-1.67536)*max(.035,1.-face.z);"),
+]:
+    _joint_old,_joint_new=_joint_old.encode('utf-8'),_joint_new.encode('utf-8')
+    if HTML.count(_joint_old)!=1:raise RuntimeError('20.0 joint patch mismatch: '+repr(_joint_old[:80]))
+    HTML=HTML.replace(_joint_old,_joint_new,1)
 HTML_GZIP=gzip.compress(HTML,compresslevel=6,mtime=0)
 HTML_ETAG='"'+hashlib.sha256(HTML).hexdigest()+'"'
 HTML_GZIP_ETAG='"'+hashlib.sha256(HTML_GZIP).hexdigest()+'"'
