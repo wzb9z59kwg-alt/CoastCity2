@@ -621,6 +621,31 @@ for _a36,_b36 in [
     _a36,_b36=_a36.encode('utf-8'),_b36.encode('utf-8')
     if HTML.count(_a36)!=1:raise RuntimeError('36 polish patch mismatch: '+repr(_a36[:100]))
     HTML=HTML.replace(_a36,_b36,1)
+# 37: natural density gradient, suburbs, adaptive graphics and visibility optimization.
+for _a37,_b37,_n37 in [
+    ("function cc30Country(region,chunks,blocks,roadDist){", "function cc37Hash(x,z,n=0){const v=Math.sin(x*.127+z*.213+n*37.19)*43758.5453;return v-Math.floor(v);}\nfunction cc37Density(x,z){const d=Math.hypot((x+65)*.78,z*.84);const t=clamp((d-220)/1350,0,1);const fade=1-t*t*(3-2*t);const ripple=.85+.15*Math.sin(x*.005+Math.sin(z*.004)*2)*Math.cos(z*.004);const beach=x>390?Math.max(.23,1-Math.abs(z-80)/1750):0;return clamp(Math.max(.035+fade*.91*ripple,beach*.43),.035,.96);}\nfunction cc37Suburbs(region,chunks,blocks,roadDist){if(region!==0)return;\n for(let X=-2250;X<740;X+=70)for(let Z=-1510;Z<1510;Z+=70){const b=new Mesh();\n  for(let j=0;j<7;j++){const u=cc37Hash(X,Z,j*4),v=cc37Hash(X,Z,j*4+1),x=X+(u-.5)*66,z=Z+(v-.5)*66;\n   if(x>-330&&x<145&&Math.abs(z)<325)continue;\n   if(!cc34Land(x,z)||x>175&&x<390||x>-535&&x<-350&&z>-165&&z<225||Math.abs(x+1370)<100&&Math.abs(z-30)<195||Math.abs(x-210)<90&&Math.abs(z)<160)continue;\n   const den=cc37Density(x,z),rd=roadDist(x,z),chance=den*(rd<28?1:rd<58?.72:.24);\n   if(cc37Hash(X,Z,j*4+2)>chance||rd<11||blocks.some(o=>Math.abs(x-o.x)<(o.w||0)/2+8&&Math.abs(z-o.z)<(o.d||0)/2+8))continue;\n   const w=7+u*5,d=8+v*5,h=2.8+Math.floor(den*3)*1.3,roof=.8+v*.65,c=[.64+u*.16,.59+u*.15,.50+v*.16];\n   b.floor(x-w*.75,z-d*.75,x+w*.75,z+d*.75,.013,[.31,.45,.26],1);\n   b.box(x,0,z,w,h,d,c,33.5);b.box(x,h,z,w+.45,.18,d+.45,[.39,.30,.25]);\n   b.quad([x-w/2,h+.18,z-d/2],[x-w/2,h+.18,z+d/2],[x,h+roof,z+d/2],[x,h+roof,z-d/2],[.39,.26,.20]);\n   b.quad([x,h+roof,z-d/2],[x,h+roof,z+d/2],[x+w/2,h+.18,z+d/2],[x+w/2,h+.18,z-d/2],[.46,.32,.24]);\n   b.tri([x-w/2,h+.18,z-d/2],[x+w/2,h+.18,z-d/2],[x,h+roof,z-d/2],c);\n   b.tri([x+w/2,h+.18,z+d/2],[x-w/2,h+.18,z+d/2],[x,h+roof,z+d/2],c);\n   for(const off of [-2,2])b.box(x+off,1.05,z+d/2+.035,1.1,1.1,.07,[.22,.37,.45],4.2);\n   b.box(x,0,z+d/2+.04,.85,2.1,.09,[.35,.27,.20]);blocks.push({x,z,w,d,h:h+roof,cc33House:true,cc37Suburb:true});\n  }\n  if(b.v.length)chunks.push({x:X,z:Z,m:b.upload(),cc37Suburb:true});\n }\n}\nfunction cc37DrawDistance(){return fps<23?95:fps<34?135:185;}\nfunction cc37Visible(o,c,r){const dx=o.x-c.e[0],dz=o.z-c.e[2],d2=dx*dx+dz*dz;if(d2>r*r)return false;if(d2<75*75)return true;const fx=c.t[0]-c.e[0],fz=c.t[2]-c.e[2],len=Math.hypot(fx,fz);return len<.01||(dx*fx+dz*fz)/len>-.28*Math.sqrt(d2)-25;}\n\nfunction cc30Country(region,chunks,blocks,roadDist){", 1),
+    ("cc93County(region,chunks,blocks,roadDist);cc30Country(region,chunks,blocks,roadDist);", "cc93County(region,chunks,blocks,roadDist);cc37Suburbs(region,chunks,blocks,roadDist);cc30Country(region,chunks,blocks,roadDist);", 1),
+    ("if(desert(X,Z)||forest(X,Z)&&i%5!==0||coast(X,Z)", "if((region===0&&cc37Hash(X,Z,17)>cc37Density(X,Z))||desert(X,Z)||forest(X,Z)&&i%5!==0||coast(X,Z)", 1),
+    ("Math.hypot(X,Z)<115?rnd(15,48):rnd(4,8)", "rnd(3+cc37Density(X,Z)*2,7+Math.pow(Math.max(0,1-Math.hypot(X+25,Z)/205),2)*43)", 1),
+    ("else if(n===3&&roadDist(X,Z)>15&&roadDist(X,Z)<55)", "else if(n===3&&cc37Hash(X,Z,29)<cc37Density(X,Z)*.72&&roadDist(X,Z)>15&&roadDist(X,Z)<55)", 1),
+    ("if(!cc34Land(x,z)||x>175&&x<390||Math.abs(x+1370)<100&&Math.abs(z-30)<190||roadDist(x,z)<11||roadDist(x,z)>65", "if(cc37Hash(x,z,41)>cc37Density(x,z)*.68||!cc34Land(x,z)||x>175&&x<390||Math.abs(x+1370)<100&&Math.abs(z-30)<190||roadDist(x,z)<11||roadDist(x,z)>65", 1),
+    ("let cap=quality===2?2600:1450;let dpr=quality===2?Math.min(2,window.devicePixelRatio||1):1;", "let cap=quality===2?1800:1250;let dpr=quality===2?Math.min(1.45,window.devicePixelRatio||1):1;", 1),
+    ("if(ft>2){fps=frames/ft;if(!quality||quality===2)scale=clamp(scale+(fps<25?-.055:fps>48?.025:0),quality===2?.66:.45,1);frames=ft=0}", "if(ft>1){fps=frames/ft;if(!mapOpen&&(!quality||quality===2))scale=clamp(scale+(fps<18?-.16:fps<29?-.09:fps>52?.035:0),.43,1);frames=ft=0}", 1),
+    ("quality===1||!shadowGPU||(!quality&&fps<23)", "quality===1||!shadowGPU||fps<34||scale<.64", 1),
+    ("now-shadowStamp>(fps<28?145:83)||D(p,shadowCenter)>2.0", "now-shadowStamp>(fps<45?230:115)||D(p,shadowCenter)>4.5", 1),
+    ("for(let o of detailChunks)if(Math.hypot(o.x-c.e[0],o.z-c.e[2])<58)draw(o.m);", "for(let o of detailChunks)if(fps>30&&cc37Visible(o,c,fps>48?58:34))draw(o.m);", 1),
+    ("for(let o of chunks)if(o.farScenery||o.allEntries||Math.hypot(o.x-c.e[0],o.z-c.e[2])<(o.skyline?320:185))draw(o.m);", "for(let o of chunks)if(o.farScenery||o.allEntries||cc37Visible(o,c,o.skyline?Math.max(180,cc37DrawDistance()+100):cc37DrawDistance()+(o.cc37Suburb?40:0)))draw(o.m);", 1),
+    ("gl.uniform1f(U.fogFar,scene==='flight'?1450:350);", "gl.uniform1f(U.fogFar,scene==='flight'?1450:Math.min(350,cc37DrawDistance()+125));", 1),
+    ("for(let o of cars)if(D(o,p)<130||scene==='cut')drawCarDamage(o);", "for(let o of cars)if(D(o,p)<(fps<27?82:130)||scene==='cut')drawCarDamage(o);", 1),
+    ("for(let o of people)if(D(o,p)<65)human(o,o.phase,o.kind,fallTilt(o));", "for(let o of people)if(D(o,p)<(fps<27?38:65))human(o,o.phase,o.kind,fallTilt(o));", 1),
+    ("if(!mapOpen||!window.cc36LastRender||now-window.cc36LastRender>180){render();window.cc36LastRender=now;}", "if(!mapOpen){render();window.cc36LastRender=now;}", 1),
+    ("if(mini&&D(o,p)>125)continue;zone(o.x-o.w/2", "if(mini&&D(o,p)>125)continue;if(!mini&&o.cc33House&&cc33Map.zoom<2.8)continue;zone(o.x-o.w/2", 1),
+    ("cc33Map.zoom>=4", "cc33Map.zoom>=3.5", 1),
+    ("Coast City 36 · World Polish", "Coast City 37 · Living World", 2),
+]:
+    _a37,_b37=_a37.encode('utf-8'),_b37.encode('utf-8')
+    if HTML.count(_a37)!=_n37:raise RuntimeError('37 polish patch mismatch: '+repr(_a37[:100]))
+    HTML=HTML.replace(_a37,_b37,_n37)
 HTML_GZIP=gzip.compress(HTML,compresslevel=6,mtime=0)
 HTML_ETAG='"'+hashlib.sha256(HTML).hexdigest()+'"'
 HTML_GZIP_ETAG='"'+hashlib.sha256(HTML_GZIP).hexdigest()+'"'
@@ -1449,7 +1474,7 @@ class Handler(BaseHTTPRequestHandler):
         if path in ('/peaceful','/peaceful/'):self.game_html(peaceful=True)
         elif path in ('/','/index.html','/dot','/dot/'):self.game_html()
         elif self.path.split('?')[0] in ('/dot-map','/dot-map/'):self.respond(200,DOT_HTML,'text/html; charset=utf-8')
-        elif path=='/health':self.respond(200,{'ok':True,'version':'36.0-classic','maxPlayers':MAX_PLAYERS,'htmlBytes':len(HTML),'gzipBytes':len(HTML_GZIP)})
+        elif path=='/health':self.respond(200,{'ok':True,'version':'37.0-classic','maxPlayers':MAX_PLAYERS,'htmlBytes':len(HTML),'gzipBytes':len(HTML_GZIP)})
         else:self.respond(404,{'error':'Nicht gefunden.'})
     def do_POST(self):
         if not self.allowed():return
