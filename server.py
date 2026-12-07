@@ -1290,16 +1290,33 @@ PEACEFUL_GZIP_ETAG='"'+hashlib.sha256(PEACEFUL_GZIP).hexdigest()+'"'
 import re
 CC50_ASSETS={}
 def cc50_split(source):
+    # The first document paints before the browser starts downloading the engine.
+    source=source.replace(b"fail('3D-Initialisierung nicht abgeschlossen.');},25000)",b"fail('3D-Initialisierung nicht abgeschlossen.');},120000)",1)
     matches=list(re.finditer(br'<script>([\s\S]*?)</script>',source))
     first=next((i for i,m in enumerate(matches) if len(m.group(1))>500000),None)
     if first is None:
-        print('50 bundle fallback: main script not found',flush=True)
+        print('55 bundle fallback: main script not found',flush=True)
         return source
     selected=matches[first:]
-    payload=json.dumps([m.group(1).decode('utf-8') for m in selected],ensure_ascii=False,separators=(',',':')).encode('utf-8')
-    path='/assets/coast-'+hashlib.sha256(payload).hexdigest()[:24]+'.json'
+    main=selected[0].group(1).decode('utf-8')
+    def require(old,new):
+        nonlocal main
+        if main.count(old)!=1:
+            raise RuntimeError('55 startup anchor mismatch: '+old[:100])
+        main=main.replace(old,new,1)
+    require("function makeRegion(region){","function makeRegion(region){const it=cc55RegionSteps(region);let q;do{q=it.next();}while(!q.done);return q.value;}\nasync function cc55BuildInitial(region){const it=cc55RegionSteps(region);for(;;){const q=it.next();if(q.done)return q.value;await window.cc55Paint();}}\nfunction* cc55RegionSteps(region){")
+    for p,label in [(5,'Straßen werden berechnet'),(20,'Straßennetz erstellt'),(35,'Gelände und Küsten erstellt'),(50,'Gebäude erstellt'),(62,'Straßenobjekte erstellt'),(95,'Stadtviertel erstellt'),(100,'Welt erstellt')]:
+        stage="window.cc50RegionStage("+str(p)+",'"+label+"');"
+        require(stage,stage+"yield;")
+    require("cc41Build(region,chunks,blocks,roadDist);cc51Build(region,chunks,blocks,roadDist,edges,sample);","window.cc50RegionStage(75,'Stadtviertel werden gebaut');yield;cc41Build(region,chunks,blocks,roadDist);window.cc50RegionStage(85,'Wohnviertel werden gebaut');yield;cc51Build(region,chunks,blocks,roadDist,edges,sample);")
+    require("let regionIndex=0,regionWorld=makeRegion(0);","let regionIndex=0,regionWorld=await cc55BuildInitial(0);")
+    require("window.cc50BootStage(90,'Spiel wird gestartet');init(true);","window.cc50BootStage(90,'Spiel wird gestartet');await window.cc55Paint();init(true);")
+    # Keep one shared game scope, but yield to Safari between real world-build stages.
+    rest=";\n".join(m.group(1).decode('utf-8') for m in selected[1:])
+    payload=("window.cc55BootPromise=(async function(){\n'use strict';\nwindow.cc50BootStage(40,'Spieldaten geladen · Grafik wird gestartet');await window.cc55Paint();\n"+main+"\n;\n"+rest+"\n})();window.cc55BootPromise.catch(function(){});\n").encode('utf-8')
+    path='/assets/coast-'+hashlib.sha256(payload).hexdigest()[:24]+'.js'
     CC50_ASSETS[path]=(payload,gzip.compress(payload,compresslevel=6,mtime=0))
-    loader="<script>(async function(){window.cc50ExternalBoot=true;let failed=false;const error=e=>{failed=true;window.ccBootFail(e.message||'Spielskript konnte nicht gestartet werden');};window.addEventListener('error',error);const paint=()=>new Promise(r=>{let done=false;const finish=()=>{if(!done){done=true;r();}};setTimeout(finish,80);if(!document.hidden)requestAnimationFrame(()=>requestAnimationFrame(finish));});try{window.cc50BootStage(0,'Spieldaten werden geladen');const r=await fetch('__ASSET__');if(!r.ok)throw Error('Spieldaten: HTTP '+r.status);const total=__SIZE__,decoder=new TextDecoder();let raw='',got=0;if(r.body&&r.body.getReader){const reader=r.body.getReader();for(;;){const q=await reader.read();if(q.done)break;got+=q.value.byteLength;raw+=decoder.decode(q.value,{stream:true});window.cc50BootStage(Math.min(39,Math.floor(got/total*40)),'Spieldaten werden geladen');}raw+=decoder.decode();}else raw=await r.text();const scripts=JSON.parse(raw);raw='';window.cc50BootStage(40,'Spieldaten geladen · Welt wird aufgebaut');await paint();for(let i=0;i<scripts.length;i++){if(failed)break;const node=document.createElement('script');node.text=scripts[i];scripts[i]='';document.head.appendChild(node);node.remove();if(i>0)window.cc50BootStage(90+Math.floor(10*i/scripts.length),'Spielmodule werden gestartet');await paint();}if(failed)return;if(!window.ccReady)throw Error('Spiel wurde nicht initialisiert');window.cc50BootStage(100,'Bereit');await paint();document.getElementById('bootmsg').style.display='none';}catch(e){window.ccBootFail(e.message);}finally{window.cc50ExternalBoot=false;window.removeEventListener('error',error);}})();</script>".replace('__ASSET__',path).replace('__SIZE__',str(len(payload))).encode('utf-8')
+    loader="""<style>#bootmsg{background-image:linear-gradient(160deg,#102638 0%,#1d4050 48%,#bd895a 100%);background-size:cover}#bootmsg.cc52Cover{background-image:linear-gradient(115deg,#08131bdc,#101c2945),var(--cc52cover)}#bootmsg h2{color:#fff3dc}#cc50BootTrack{flex-shrink:0}#cc50BootFill{transition:none!important}</style><script>(async function(){window.cc50ExternalBoot=true;window.cc55Paint=()=>new Promise(resolve=>{let done=false;const finish=()=>{if(!done){done=true;resolve();}};setTimeout(finish,100);if(!document.hidden)requestAnimationFrame(()=>requestAnimationFrame(finish));});try{window.cc50BootStage(0,'Spiel wird geladen');await window.cc55Paint();await new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='__ASSET__';script.onload=resolve;script.onerror=()=>reject(Error('Spieldaten konnten nicht geladen werden.'));document.head.appendChild(script);});if(!window.cc55BootPromise)throw Error('Spielskript konnte nicht gestartet werden');await window.cc55BootPromise;if(!window.ccReady)throw Error('Spiel wurde nicht initialisiert');window.cc50BootStage(100,'Bereit');await window.cc55Paint();document.getElementById('bootmsg').style.display='none';}catch(e){window.ccBootFail(e.message||String(e));}finally{window.cc50ExternalBoot=false;}})();</script>""".replace('__ASSET__',path).encode('utf-8')
     for i,m in reversed(list(enumerate(selected))):
         source=source[:m.start()]+(loader if i==0 else b'')+source[m.end():]
     return source
@@ -1843,7 +1860,7 @@ class Handler(BaseHTTPRequestHandler):
             use_gzip='gzip' in self.headers.get('Accept-Encoding','').lower()
             body=zipped if use_gzip else raw
             self.send_response(200)
-            self.send_header('Content-Type','application/json; charset=utf-8')
+            self.send_header('Content-Type','application/javascript; charset=utf-8' if path.endswith('.js') else 'application/json; charset=utf-8')
             self.send_header('Cache-Control','private, max-age=31536000, immutable')
             self.send_header('Vary','Accept-Encoding')
             if use_gzip:self.send_header('Content-Encoding','gzip')
