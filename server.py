@@ -655,6 +655,21 @@ for _a38,_b38,_n38 in [
     _a38,_b38=_a38.encode('utf-8'),_b38.encode('utf-8')
     if HTML.count(_a38)!=_n38:raise RuntimeError('38 GPS patch mismatch: '+repr(_a38[:100]))
     HTML=HTML.replace(_a38,_b38,_n38)
+# 39: city display name; retain game name, region code and network compatibility.
+for _a39,_b39 in [
+    ("{name:'Coast City',code:'COA',distance:1250}", "{name:'San Velora',code:'COA',distance:1250}"),
+    ("COAST CITY – STADTKARTE", "SAN VELORA – STADTKARTE"),
+    ("COAST CITY • FREIES SPIEL", "SAN VELORA • FREIES SPIEL"),
+    ("COAST AIRPORT", "SAN VELORA AIRPORT"),
+    ("Willkommen in Coast City", "Willkommen in San Velora"),
+    ("Ein neuer Tag in Coast City.", "Ein neuer Tag in San Velora."),
+    ("COAST CITY • 07:30", "SAN VELORA • 07:30"),
+    ("const expRegions=['Coast City'", "const expRegions=['San Velora'"),
+    ("['COAST CITY','CORAL ISLAND','PALM BAY','SKYPORT']", "['SAN VELORA','CORAL ISLAND','PALM BAY','SKYPORT']"),
+    ("22.0 · COAST CITY — UNLIMITED", "SAN VELORA · OPEN WORLD"),
+    ("Coast City 38 · Smart GPS", "Coast City 39 · San Velora"),
+]:
+    HTML=HTML.replace(_a39.encode('utf-8'),_b39.encode('utf-8'))
 HTML_GZIP=gzip.compress(HTML,compresslevel=6,mtime=0)
 HTML_ETAG='"'+hashlib.sha256(HTML).hexdigest()+'"'
 HTML_GZIP_ETAG='"'+hashlib.sha256(HTML_GZIP).hexdigest()+'"'
@@ -1483,7 +1498,7 @@ class Handler(BaseHTTPRequestHandler):
         if path in ('/peaceful','/peaceful/'):self.game_html(peaceful=True)
         elif path in ('/','/index.html','/dot','/dot/'):self.game_html()
         elif self.path.split('?')[0] in ('/dot-map','/dot-map/'):self.respond(200,DOT_HTML,'text/html; charset=utf-8')
-        elif path=='/health':self.respond(200,{'ok':True,'version':'38.0-classic','maxPlayers':MAX_PLAYERS,'htmlBytes':len(HTML),'gzipBytes':len(HTML_GZIP)})
+        elif path=='/health':self.respond(200,{'ok':True,'version':'39.0-classic','maxPlayers':MAX_PLAYERS,'htmlBytes':len(HTML),'gzipBytes':len(HTML_GZIP)})
         else:self.respond(404,{'error':'Nicht gefunden.'})
     def do_POST(self):
         if not self.allowed():return
