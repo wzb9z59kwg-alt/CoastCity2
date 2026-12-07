@@ -764,7 +764,7 @@ _CC45_PATCHES = [
     ("uniform float fogFar;", "uniform float fogFar;uniform vec2 cc45Fade;"),
     ("'fogFar','scuff'", "'fogFar','cc45Fade','scuff'"),
     ("void main(){if(shadowPass>.5)", "void main(){if(shadowPass<.5&&cc45Fade.y>0.){float vis=1.-smoothstep(cc45Fade.x,cc45Fade.y,length(P.xz-eye.xz));float pattern=fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))));if(vis<=pattern)discard;}if(shadowPass>.5)"),
-    ("function cc37DrawDistance(){const tier=cc43Quality(null,quality);return quality===3?[125,190,290][tier]:[110,155,205][tier];}", "let cc45Dist=0,cc45Last=0,cc45Region=-1;\nfunction cc37DrawDistance(){const now=performance.now(),tier=cc43Quality(null,quality),target=(quality===3?[180,235,310]:[150,195,245])[tier]+Math.min(35,Math.abs(car?.v||0)*.20);\n if(!cc45Dist||cc45Region!==regionIndex){cc45Dist=target;cc45Region=regionIndex;cc45Last=now;}\n const dt=Math.min(.1,Math.max(0,(now-cc45Last)/1000));cc45Last=now;cc45Dist+=(target-cc45Dist)*(1-Math.exp(-dt*.65));return cc45Dist;}\nfunction cc45Range(a=0,b=0){gl.uniform2f(U.cc45Fade,a,b);}\nfunction cc45Chunk(o,c,r,pad){const dx=o.x-c.e[0],dz=o.z-c.e[2],d2=dx*dx+dz*dz;if(d2>(r+pad)**2)return false;if(d2<120**2)return true;const fx=c.t[0]-c.e[0],fz=c.t[2]-c.e[2],l=Math.hypot(fx,fz);return l<.01||(dx*fx+dz*fz)/l>-.55*Math.sqrt(d2)-pad;}"),
+    ("function cc37DrawDistance(){const tier=cc43Quality(null,quality);return quality===3?[125,190,290][tier]:[110,155,205][tier];}", "function cc37DrawDistance(){const now=performance.now(),tier=cc43Quality(null,quality),target=(quality===3?[180,235,310]:[150,195,245])[tier]+Math.min(35,Math.abs(car?.v||0)*.20);\n const q=cc37DrawDistance.state||(cc37DrawDistance.state={dist:target,last:now,region:regionIndex});\n if(q.region!==regionIndex){q.dist=target;q.region=regionIndex;q.last=now;}\n const dt=Math.min(.1,Math.max(0,(now-q.last)/1000));q.last=now;q.dist+=(target-q.dist)*(1-Math.exp(-dt*.65));return q.dist;}\nfunction cc45Range(a=0,b=0){gl.uniform2f(U.cc45Fade,a,b);}\nfunction cc45Chunk(o,c,r,pad){const dx=o.x-c.e[0],dz=o.z-c.e[2],d2=dx*dx+dz*dz;if(d2>(r+pad)**2)return false;if(d2<120**2)return true;const fx=c.t[0]-c.e[0],fz=c.t[2]-c.e[2],l=Math.hypot(fx,fz);return l<.01||(dx*fx+dz*fz)/l>-.55*Math.sqrt(d2)-pad;}"),
     ("for(let o of detailChunks)if(cc43GrassVisible(o,c))draw(o.m);", "cc45Range(42,82);for(let o of detailChunks)if(cc45Chunk(o,c,82,32))draw(o.m);cc45Range();"),
     ("for(let o of chunks)if(o.farScenery||o.allEntries||cc37Visible(o,c,o.skyline?Math.max(180,cc37DrawDistance()+100):cc37DrawDistance()+(o.cc37Suburb?40:0)))draw(o.m);", "{const r=cc37DrawDistance();for(let o of chunks){if(o.farScenery||o.allEntries){cc45Range();draw(o.m);continue;}const far=r+(o.skyline?125:o.cc37Suburb?40:0);if(!cc45Chunk(o,c,far,100))continue;cc45Range(Math.max(80,far-85),far);draw(o.m);}cc45Range();}"),
     ("for(let o of cars)if(D(o,p)<(cc43Quality(null,quality)===0?100:130)||scene==='cut')drawCarDamage(o);", "if(scene!=='cut')cc45Range(105,165);for(let o of cars)if(D(o,p)<180||scene==='cut')drawCarDamage(o);cc45Range();"),
@@ -782,6 +782,15 @@ for _a45,_b45 in _CC45_PATCHES:
         print('45 optional patch not applied:',repr(_a45[:100]),flush=True)
         continue
     HTML=HTML.replace(_a45,_b45)
+
+# 45.1: initialize fade state lazily and use a conservative mobile GL path.
+for _a451,_b451 in [
+    ("function cc44ChooseContext(){\n const attrs={alpha:false,antialias:true,depth:true,powerPreference:'high-performance'};", "function cc44ChooseContext(){\n const attrs={alpha:false,antialias:false,depth:true,powerPreference:'high-performance'};\n const mode=new URLSearchParams(location.search).get('gpu');\n const mobile=/iPad|iPhone|iPod|Android/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);\n if(mode==='1'||(mobile&&mode!=='2'))return {gl:cv.getContext('webgl',attrs)||cv.getContext('experimental-webgl',attrs),modern:false};"),
+    ("if(!window.ccReady)fail('3D-Initialisierung nicht abgeschlossen.');},25000)", "if(!window.ccReady&&document.getElementById('bootretry').style.display!=='block')fail('3D-Initialisierung nicht abgeschlossen.');},60000)"),
+    ("Coast City 45 · Smooth World", "Coast City 45.1 · Smooth World"),
+    ("document.title=dot3D?'COAST CITY · DOT 7.0':'COAST CITY – OneWorld 7.0'", "document.title=dot3D?'COAST CITY · DOT 45.1':'COAST CITY – OneWorld 45.1'"),
+]:
+    HTML=HTML.replace(_a451.encode('utf-8'),_b451.encode('utf-8'))
 HTML_GZIP=gzip.compress(HTML,compresslevel=6,mtime=0)
 HTML_ETAG='"'+hashlib.sha256(HTML).hexdigest()+'"'
 HTML_GZIP_ETAG='"'+hashlib.sha256(HTML_GZIP).hexdigest()+'"'
@@ -1610,7 +1619,7 @@ class Handler(BaseHTTPRequestHandler):
         if path in ('/peaceful','/peaceful/'):self.game_html(peaceful=True)
         elif path in ('/','/index.html','/dot','/dot/'):self.game_html()
         elif self.path.split('?')[0] in ('/dot-map','/dot-map/'):self.respond(200,DOT_HTML,'text/html; charset=utf-8')
-        elif path=='/health':self.respond(200,{'ok':True,'version':'45.0-classic','maxPlayers':MAX_PLAYERS,'htmlBytes':len(HTML),'gzipBytes':len(HTML_GZIP)})
+        elif path=='/health':self.respond(200,{'ok':True,'version':'45.1-classic','maxPlayers':MAX_PLAYERS,'htmlBytes':len(HTML),'gzipBytes':len(HTML_GZIP)})
         else:self.respond(404,{'error':'Nicht gefunden.'})
     def do_POST(self):
         if not self.allowed():return
