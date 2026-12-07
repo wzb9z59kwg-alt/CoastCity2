@@ -1113,6 +1113,7 @@ class LobbyServer(ThreadingHTTPServer):
 
 
 # Real Miami has its own lobby; the Classic game uses a separate world.
+import coast_accounts
 MIAMI_LOCK=threading.Lock()
 MIAMI_PLAYERS={}
 MIAMI_MAX=30
@@ -1129,24 +1130,30 @@ def miami_process(action,d):
         for k,r in list(MIAMI_PLAYERS.items()):
             if now-r['seen']>MIAMI_TTL:del MIAMI_PLAYERS[k]
         if action=='join':
+            account=coast_accounts.identity(d.get('account_token'))
+            if not account:return 403,{'error':'Bitte zuerst ein Coast-Konto anmelden.'}
+            if any(r.get('account')==account for r in MIAMI_PLAYERS.values()):return 409,{'error':'Konto bereits online.'}
             if len(MIAMI_PLAYERS)>=MIAMI_MAX:return 409,{'error':'Miami ist voll (30/30).'}
             slot=next(i for i in range(1,MIAMI_MAX+1) if all(r['slot']!=i for r in MIAMI_PLAYERS.values()))
             name=d.get('name','')
             name=''.join(ch for ch in name if ch.isprintable()).strip()[:20] if isinstance(name,str) else ''
             token=secrets.token_urlsafe(32)
-            MIAMI_PLAYERS[token]={'slot':slot,'name':name or 'Spieler '+str(slot),'seen':now,'last':0,'lon':-80.1301,'lat':25.7806,'heading':10,'v':0,'drive':False}
+            MIAMI_PLAYERS[token]={'account':account,'account_token':d.get('account_token'),'slot':slot,'name':account,'alt':0,'seen':now,'last':0,'lon':-80.1301,'lat':25.7806,'heading':10,'v':0,'drive':False}
             return 200,{'token':token,'slot':slot,'count':len(MIAMI_PLAYERS),'max':MIAMI_MAX}
         token=d.get('token')
         r=MIAMI_PLAYERS.get(token) if isinstance(token,str) else None
         if not r:return 403,{'error':'Verbindung beendet. Bitte erneut online starten.'}
+        if action!='leave' and not coast_accounts.identity(r.get('account_token')):
+            MIAMI_PLAYERS.pop(token,None)
+            return 403,{'error':'Konto gesperrt oder Sitzung beendet.'}
         if action=='leave':
             del MIAMI_PLAYERS[token]
             return 200,{'ok':True}
         if action!='state':return 404,{'error':'Unbekannte Aktion'}
         if now-r['last']<.06:return 429,{'error':'Zu viele Anfragen'}
         r['seen']=r['last']=now
-        r.update(lon=miami_number(d.get('lon'),-80.42,-79.96,r['lon']),lat=miami_number(d.get('lat'),25.58,26.06,r['lat']),heading=miami_number(d.get('heading'),0,360,r['heading']),v=miami_number(d.get('v'),-10,40,0),drive=d.get('drive') is True)
-        peers=[{k:q[k] for k in ('slot','name','lon','lat','heading','v','drive')} for t,q in MIAMI_PLAYERS.items() if t!=token]
+        r.update(lon=miami_number(d.get('lon'),-80.42,-79.96,r['lon']),lat=miami_number(d.get('lat'),25.58,26.06,r['lat']),heading=miami_number(d.get('heading'),0,360,r['heading']),v=miami_number(d.get('v'),-10,40,0),drive=d.get('drive') is True,alt=miami_number(d.get('alt'),0,250,0))
+        peers=[{k:q[k] for k in ('slot','name','lon','lat','heading','v','drive','alt')} for t,q in MIAMI_PLAYERS.items() if t!=token]
         return 200,{'peers':peers,'count':len(MIAMI_PLAYERS),'max':MIAMI_MAX}
 
 
@@ -1256,10 +1263,19 @@ class Handler(BaseHTTPRequestHandler):
         if path in ('/peaceful','/peaceful/'):self.game_html(peaceful=True)
         elif path in ('/','/index.html','/dot','/dot/'):self.game_html()
         elif self.path.split('?')[0] in ('/dot-map','/dot-map/'):self.respond(200,DOT_HTML,'text/html; charset=utf-8')
-        elif path=='/health':self.respond(200,{'ok':True,'version':'16.0','maxPlayers':MAX_PLAYERS,'htmlBytes':len(HTML),'gzipBytes':len(HTML_GZIP)})
+        elif path=='/health':self.respond(200,{'ok':True,'version':'17.0','maxPlayers':MAX_PLAYERS,'htmlBytes':len(HTML),'gzipBytes':len(HTML_GZIP)})
         else:self.respond(404,{'error':'Nicht gefunden.'})
     def do_POST(self):
         if not self.allowed():return
+        if self.path in tuple('/api/account/'+a for a in ('register','login','profile','logout','pay','buy','admin')):
+            try:
+                n=int(self.headers.get('Content-Length','0'));self.connection.settimeout(8)
+                if not 0<n<=4096:raise ValueError()
+                d=json.loads(self.rfile.read(n))
+                if not isinstance(d,dict):raise ValueError()
+            except (ValueError,OSError):return self.respond(400,{'error':'Ungültige Anfrage.'})
+            status,body=coast_accounts.process(self.path.rsplit('/',1)[1],d,self.client_address[0])
+            return self.respond(status,body)
         if self.path in ('/api/miami/join','/api/miami/state','/api/miami/leave'):
             try:
                 n=int(self.headers.get('Content-Length','0'));self.connection.settimeout(8)
