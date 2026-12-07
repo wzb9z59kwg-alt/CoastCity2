@@ -357,6 +357,18 @@ for _old, _new, _count in [
     if HTML.count(_old) != _count: raise RuntimeError('10.0 patch mismatch: '+repr(_old[:100]))
     HTML=HTML.replace(_old,_new,_count)
 
+
+# Coast City 10.1 collision escape.
+for _old, _new, _count in [
+    ("wall=blocks.find(o=>overlaps(test,o)),other=cars.find(o=>o!==c&&overlaps(test,o));", "wall=blocks.find(o=>(o.h??1)>.18&&cc101Blocks(c,test,o,impact)),other=cars.find(o=>o!==c&&cc101Blocks(c,test,o,impact));", 1),
+    ("if(!impact||Math.abs(c.v)<2.5)return false;", "if(impact&&cc101Retreat(c,test,p))continue;if(!impact||Math.abs(c.v)<.15)return false;", 1),
+    ("Coast City OneWorld 10.0 – 3D-Open-World-Spiel", "Coast City OneWorld 10.1 – 3D-Open-World-Spiel", 1),
+    ("requestAnimationFrame(frame);\n</script>", "\n/* 10.1 — escape existing contacts without disabling solid collisions. */\nfunction cc101Depth(a,b){\n if(!a||!b||![a.x,a.z,b.x,b.z,a.w,a.d,b.w,b.d].every(Number.isFinite))return 0;\n const axes=o=>{const t=o.a||0;return [[Math.cos(t),-Math.sin(t)],[Math.sin(t),Math.cos(t)]];};\n const A=axes(a),B=axes(b),d=[b.x-a.x,b.z-a.z];let depth=Infinity;\n for(const q of [...A,...B]){\n  const ar=a.w*.5*Math.abs(dot(A[0],q))+a.d*.5*Math.abs(dot(A[1],q)),br=b.w*.5*Math.abs(dot(B[0],q))+b.d*.5*Math.abs(dot(B[1],q)),t=ar+br-Math.abs(dot(d,q));\n  if(t<=0)return 0;depth=Math.min(depth,t);\n }return depth;\n}\nfunction cc101Retreat(c,test,o){\n const now=cc101Depth(c,o);if(now<=0)return false;const next=cc101Depth(test,o);\n if(next<now-1e-5)return true;\n return next<=now+1e-5&&Math.hypot(test.x-o.x,test.z-o.z)>Math.hypot(c.x-o.x,c.z-o.z)+1e-5;\n}\nfunction cc101Blocks(c,test,o,impact){\n if(!overlaps(test,o))return false;\n if(c===car&&impact&&cc101Retreat(c,test,o))return false;\n return true;\n}\nfunction cc101PropShape(o){\n if(o.fixed||o.kind==='tree')return {x:o.x,z:o.z,a:o.a,w:o.w,d:o.d};\n const lean=Math.min(1,Math.hypot(Math.sin(o.pitch||0),Math.sin(o.roll||0)));\n return {x:o.x,z:o.z,a:o.a,w:o.w+Math.min(.55,o.h*lean*.32),d:o.d+Math.min(.55,o.h*lean*.32)};\n}\nfunction cc101SolidProps(test){return localProps(test.x,test.z,6).filter(o=>o.y<1.6&&!cc801LooseLamp(o)&&overlaps(test,cc101PropShape(o)));}\nconst cc101OriginalProps=hitStreetProps;\nhitStreetProps=function(c,test){\n if(c!==car)return cc101OriginalProps(c,test);\n const hits=cc101SolidProps(test).filter(o=>!cc101Retreat(c,test,cc101PropShape(o)));\n if(hits.some(o=>o.fixed||o.kind==='tree'))return false;\n for(const o of hits){\n  const speed=Math.abs(c.v);\n  if(speed<.04&&D(c,test)<.001)continue;\n  if(!o.moving||performance.now()-(o.cc101PushAt||0)>100){\n   o.cc101PushAt=performance.now();knockProp(o,c,Math.max(1.2,speed));\n   c.v*=o.kind==='lamp'?.80:o.kind==='bench'?.87:.97;\n  }\n }\n return true;\n};\npropHits=function(test){return cc101SolidProps(test);};\nfunction cc101Embedded(c,test=c){\n return blocks.some(o=>(o.h??1)>.18&&overlaps(test,o))||cars.some(o=>o!==c&&overlaps(test,o))||cc101SolidProps(test).some(o=>o.fixed||o.kind==='tree')||ccSignals().placed.some(o=>o.brokenAt===null&&overlaps(test,o));\n}\nfunction cc101Recover(c,dt,th){\n if(c!==car||mpPassenger||race||c.cc93Wreck||c.airborne||c.loop||(c.airY||0)>.2||Math.abs(th)<.1||!cc93Land(c.x,c.z)){c.cc101Stuck=0;return;}\n if(!cc101Embedded(c)){c.cc101Stuck=0;return;}\n c.cc101Stuck=(c.cc101Stuck||0)+dt;\n if(c.cc101Stuck<.40||Math.abs(c.v)>1.3)return;\n const a=c.a+(th<0?Math.PI:0);\n for(const r of [.12,.24,.4,.6,.85,1.15,1.5,2,2.5])for(const d of [0,.45,-.45,.9,-.9,1.57,-1.57,2.35,-2.35,Math.PI]){\n  const x=c.x+Math.sin(a+d)*r,z=c.z+Math.cos(a+d)*r,test={...c,x,z};\n  if(!cc93Land(x,z)||cc101Embedded(c,test))continue;\n  c.x=x;c.z=z;c.v=0;c.cc77Heading=c.a;c.cc101Stuck=0;return;\n }\n}\nconst cc101Drive=driveStep;driveStep=function(c,dt,th){cc101Recover(c,dt,th);return cc101Drive(c,dt,th);};\n\nrequestAnimationFrame(frame);\n</script>", 1),
+]:
+    _old, _new = _old.encode('utf-8'), _new.encode('utf-8')
+    if HTML.count(_old) != _count: raise RuntimeError('10.1 patch mismatch: '+repr(_old[:100]))
+    HTML=HTML.replace(_old,_new,_count)
+
 HTML_GZIP=gzip.compress(HTML,compresslevel=6,mtime=0)
 HTML_ETAG='"'+hashlib.sha256(HTML).hexdigest()+'"'
 HTML_GZIP_ETAG='"'+hashlib.sha256(HTML_GZIP).hexdigest()+'"'
@@ -1067,7 +1079,7 @@ class Handler(BaseHTTPRequestHandler):
         if path in ('/peaceful','/peaceful/'):self.game_html(peaceful=True)
         elif path in ('/','/index.html','/dot','/dot/'):self.game_html()
         elif self.path.split('?')[0] in ('/dot-map','/dot-map/'):self.respond(200,DOT_HTML,'text/html; charset=utf-8')
-        elif path=='/health':self.respond(200,{'ok':True,'version':'10.0','maxPlayers':MAX_PLAYERS,'htmlBytes':len(HTML),'gzipBytes':len(HTML_GZIP)})
+        elif path=='/health':self.respond(200,{'ok':True,'version':'10.1','maxPlayers':MAX_PLAYERS,'htmlBytes':len(HTML),'gzipBytes':len(HTML_GZIP)})
         else:self.respond(404,{'error':'Nicht gefunden.'})
     def do_POST(self):
         if not self.allowed():return
