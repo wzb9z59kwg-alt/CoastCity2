@@ -881,27 +881,84 @@ _ccCharJS=r"""
   });
  }
  function dispose(){for(const m of models)if(m.gpu){gl.deleteBuffer(m.gpu.b);gl.deleteBuffer(m.gpu.i);}bound=null;}
- function install(buffer){const next=parse(buffer);dispose();models=next;failed=false;if(selection<0&&localStorage.getItem('ccchar-choice')===null)selection=0;updateChoice();status.textContent=models.every(m=>m.clips.aim&&m.clips.recoil)?'3 Figuren mit Arm-Animationen bereit.':'3 Figuren bereit. Für Arm-Animationen bitte das Pack 48.5 importieren.';refresh();}
+ function install(buffer){const next=parse(buffer);dispose();models=next;failed=false;if(selection<0&&localStorage.getItem('ccchar-choice')===null)selection=0;updateChoice();status.textContent=models.every(m=>m.clips.aim&&m.clips.recoil)?'3 Figuren mit Arm-Animationen bereit.':'3 Figuren bereit. Zusätzliche Armposen werden automatisch geladen.';refresh();}
  function updateChoice(){try{localStorage.setItem('ccchar-choice',String(selection));}catch(_){}if(selection>=0&&expansion)expansion.avatar=3+selection;}
  function gpu(m){if(m.gpu)return m.gpu;const b=gl.createBuffer(),i=gl.createBuffer(),verts=new Float32Array(m.n*10);if(!b||!i)throw Error('Grafikspeicher fehlt.');for(let j=0;j<m.n;j++){const k=j*10;verts[k+6]=m.colors[j*3]/255;verts[k+7]=m.colors[j*3+1]/255;verts[k+8]=m.colors[j*3+2]/255;verts[k+9]=0;}
  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,i);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,m.ix,gl.STATIC_DRAW);gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,verts.byteLength,gl.DYNAMIC_DRAW);bound=null;return m.gpu={b,i,verts};}
- function drawModel(m,clip,phase,x,y,z,a,tilt,gesture=0,recoil=0){
-  const g=gpu(m),c=m.clips[clip],f=((phase%1)+1)%1*c.count,step=Math.floor(f),frac=f-step,blend=Math.floor(frac*4)/4,pose=m.clips.aim?.data,fx=m.clips.recoil;gesture=pose?Math.round(clamp(gesture,0,1)*16)/16:0;const ri=fx?Math.min(fx.count-1,Math.floor(clamp(recoil,0,1)*(fx.count-1))):0,k=clip+':'+step+':'+blend+':'+gesture+':'+ri;
-  gl.bindBuffer(gl.ARRAY_BUFFER,g.b);if(m.frame!==k){const v=g.verts,data=c.data,start=step*m.n*6,next=((step+1)%c.count)*m.n*6;for(let j=0;j<m.n;j++){const o=j*10,p=start+j*6,q=next+j*6;for(let a=0;a<6;a++){let n=data[p+a]*(1-blend)+data[q+a]*blend;if(gesture){const i=j*6+a,base=m.clips.idle.data[i],delta=pose[i]-base;const kick=fx?fx.data[ri*m.n*6+i]-pose[i]:0;n+=gesture*(delta+kick);}v[o+a]=n/(a<3?1000:32767);}}gl.bufferSubData(gl.ARRAY_BUFFER,0,v);m.frame=k;}
+ function drawModel(m,clip,phase,x,y,z,a,tilt,gesture=0,recoil=0,poseMode='stand',size=unit,action=0,roll=0){
+  const g=gpu(m),c=m.clips[clip],f=((phase%1)+1)%1*c.count,step=Math.floor(f),frac=f-step,blend=Math.floor(frac*4)/4,pose=m.clips.aim?.data,fx=m.clips.recoil;gesture=pose?Math.round(clamp(gesture,0,1)*16)/16:0;const ri=fx?Math.min(fx.count-1,Math.floor(clamp(recoil,0,1)*(fx.count-1))):0,k=clip+':'+step+':'+blend+':'+gesture+':'+ri+':'+poseMode+':'+Math.round(action*12);
+  gl.bindBuffer(gl.ARRAY_BUFFER,g.b);if(m.frame!==k){const v=g.verts,data=c.data,start=step*m.n*6,next=((step+1)%c.count)*m.n*6;for(let j=0;j<m.n;j++){const o=j*10,p=start+j*6,q=next+j*6;for(let a=0;a<6;a++){let n=data[p+a]*(1-blend)+data[q+a]*blend;if(gesture){const i=j*6+a,base=m.clips.idle.data[i],delta=pose[i]-base;const kick=fx?fx.data[ri*m.n*6+i]-pose[i]:0;n+=gesture*(delta+kick);}v[o+a]=n/(a<3?1000:32767);}
+   // Approximate whole-body action poses on the imported mesh, never switch character.
+   let X=v[o],Y=v[o+1],Z=v[o+2],N=v[o+4],F=v[o+5];
+   if(poseMode==='seat'||poseMode==='entry'){
+    const b=poseMode==='seat'?1:clamp(action,0,1),hip=.86,weight=clamp((hip+.08-Y)/.16,0,1)*b;
+    if(weight>0){const u=Math.max(0,hip-Y),fy=hip-Math.max(0,u-.39),fz=Z+Math.min(u,.39);v[o+1]=mix(Y,fy,weight)-.36*b;v[o+2]=mix(Z,fz,weight);v[o+4]=mix(N,Math.abs(F),weight);v[o+5]=mix(F,-N,weight);}else v[o+1]-=.36*b;
+   }else if(poseMode==='action'||poseMode==='swim'){
+    const arm=clamp((Math.abs(X)-.16)/.12,0,1)*clamp((Y-.72)/.25,0,1)*clamp((1.57-Y)/.15,0,1),k=arm*action;
+    v[o+1]+=k*.19;v[o+2]+=k*.19;
+   }else if(poseMode==='lie'){
+    v[o+1]=Y*Math.cos(action)-Z*Math.sin(action);v[o+2]=Y*Math.sin(action)+Z*Math.cos(action);v[o+4]=N*Math.cos(action)-F*Math.sin(action);v[o+5]=N*Math.sin(action)+F*Math.cos(action);
+   }
+   }gl.bufferSubData(gl.ARRAY_BUFFER,0,v);m.frame=k;}
   for(const [k,n,o] of [['p',3,0],['n',3,12],['c',3,24],['m',1,36]])gl.vertexAttribPointer(A[k],n,gl.FLOAT,false,40,o);
-  gl.uniform4f(U.pose,x,y,z,a);gl.uniform3fv(U.scale,unit);gl.uniform3fv(U.tint,white);gl.uniform2f(U.bend,tilt||0,0);gl.uniform4f(U.character,0,0,0,0);gl.uniform4f(U.joints,0,0,0,0);gl.uniform4f(U.face,0,0,0,0);
+  gl.uniform4f(U.pose,x,y,z,a);gl.uniform3fv(U.scale,size);gl.uniform3fv(U.tint,white);gl.uniform2f(U.bend,tilt||0,roll||0);gl.uniform4f(U.character,0,0,0,0);gl.uniform4f(U.joints,0,0,0,0);gl.uniform4f(U.face,0,0,0,0);
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,g.i);gl.drawElements(gl.TRIANGLES,m.ix.length,gl.UNSIGNED_SHORT,0);bound=null;
  }
- let gestureAmount=0,gestureAt=0,recoilAt=-Infinity,previousShot=0;const oldHuman=human;
+
+ let gestureAmount=0,gestureAt=0,recoilAt=-Infinity,previousShot=0;
+ const oldHuman=human;
+ let flashMesh=null;
+ function effectMesh(){if(flashMesh)return flashMesh;const b=new Mesh();b.ell(0,0,0,.045,.045,.11,[1,.82,.30],6,4);b.ell(0,0,.05,.024,.025,.13,[1,.98,.70],5,3);for(let i=9;i<b.v.length;i+=10)b.v[i]=5;return flashMesh=b.upload();}
+ function handPosition(m,gesture){
+  // Track the forward hand using the currently rendered vertex positions.
+  const v=m.gpu.verts;let max=-Infinity,sx=0,sy=0,sz=0,n=0;
+  if(gesture>.5){for(let i=0;i<v.length;i+=10){if(v[i]>.015&&v[i+1]>.8&&v[i+1]<1.6)max=Math.max(max,v[i+2]);}for(let i=0;i<v.length;i+=10){if(v[i]>.015&&v[i+1]>.8&&v[i+1]<1.6&&v[i+2]>max-.08){sx+=v[i];sy+=v[i+1];sz+=v[i+2];n++;}}}
+  if(!n){for(let i=0;i<v.length;i+=10){if(v[i]>.19&&v[i+1]>.65&&v[i+1]<1.12){sx+=v[i];sy+=v[i+1];sz+=v[i+2];n++;}}}
+  return n?[sx/n,sy/n,sz/n]:[.25,.95,.15];
+ }
+ function showEquipment(m,p,x,y,z,a,amount,elapsed,drawFn){
+  if(!(weapon>0&&weapon<4&&carriedEquipment[weapon]))return;
+  const h=handPosition(m,amount),c=Math.cos(a),q=Math.sin(a);
+  // Use the existing fictional in-game equipment mesh, positioned at the animated hand.
+  const tx=x+c*(h[0]-.265)+q*(h[2]-.055),tz=z-q*(h[0]-.265)+c*(h[2]-.055);
+  drawFn(carriedEquipment[weapon],tx,y+h[1]-.82,tz,a,white,unit,0,[0,0,0,0],[0,0,0,0]);
+  if(amount>.3&&elapsed>=0&&elapsed<95){
+   const f=.23,k=1-elapsed/95;drawFn(effectMesh(),x+c*h[0]+q*(h[2]+f),y+h[1],z-q*h[0]+c*(h[2]+f),a,white,[k,k,k]);
+  }
+ }
+ function renderPose(m,x,y,z,a,size,tilt,character,joints,roll,face,own,p){
+  const mode=character?.[3]??0,move=mode>=0&&mode<1.5&&Math.abs(mode)>.10;
+  const speed=own?(player.walkSpeed||0):Math.max(0,((p?.humanGait||0)-.19)/.15);
+  let clip=move?(speed>3.7?'run':'walk'):'idle',phase=move?(character[0]||0)/TAU:0,poseMode='stand',action=0;
+  if(mode< -2.5){poseMode='lie';action=face?.[0]||0;}
+  else if(mode<-.5){poseMode='seat';action=1;}
+  else if(own&&vehicleEntry){if(vehicleEntry.t<vehicleEntry.walkTime){clip='walk';phase=vehicleEntry.t*1.6;}else{poseMode='entry';action=clamp((vehicleEntry.t-vehicleEntry.walkTime)/1.5,0,1);}}
+  else if(own&&!car&&cc94Swim(player)){poseMode='swim';action=.5+.5*Math.sin(clock*5);}
+  else if(mode>1.5||mode<0){poseMode='action';action=clamp(Math.max(Math.abs(joints?.[2]||0),Math.abs(joints?.[3]||0),.35),0,1);}
+  const now=performance.now(),amount=own?gestureAmount:0,elapsed=now-recoilAt;
+  // Older packs still render the imported model if an optional arm clip is missing.
+  if(amount>.1&&!m.clips.aim&&poseMode==='stand'){poseMode='action';action=amount;}
+  let fall=character?.[2]||tilt||0,yy=y;if(fall)yy-=Math.sin(Math.min(Math.abs(fall),Math.PI/2))*.55;
+  drawModel(m,clip,phase,x,yy,z,a,fall,amount,clamp(elapsed/240,0,1),poseMode,size,action,roll);
+ }
  human=function(p,phase=0,kind=0,tilt=0){
-  const own=p===player,peer=!own&&p&&Number.isInteger(p.slot),id=own?selection:(peer&&Number.isInteger(p.avatar)?p.avatar-3:-1);
-  // Animation-only overlay on the imported mesh; the gameplay actions are unchanged.
-  const model=models[id],isAiming=own&&!!aim&&!!weapon&&weapon<4,now=performance.now();
-  if(own){const dt=Math.min(.05,Math.max(0,(now-gestureAt)/1000));gestureAt=now;gestureAmount+=((isAiming?1:0)-gestureAmount)*(1-Math.exp(-dt*20));if(isAiming&&shot>previousShot+.015)recoilAt=now;previousShot=shot;}
-  if(!failed&&models[id]&&(own||peer)&&!tilt&&!vehicleEntry&&!p.motion&&!(own&&(car||(aim&&(!isAiming||!model.clips.aim))||jump>0||p.melee&&p.melee.until>clock||cc94Swim(player)))&&!(peer&&(p.dead||p.seat&&p.seat!=='foot'))&&(!peer||D(p,actor())<35)&&scene==='play'){
-   try{const speed=own?(player.walkSpeed||0):Math.max(0,((p.humanGait||0)-.19)/.15),clip=speed<.18?'idle':speed>3.7?'run':'walk';drawModel(models[id],clip,clip==='idle'?0:phase/TAU,p.x,own?jump:(p.motion?.y||0),p.z,p.a||0,tilt,own?gestureAmount:0,own?clamp((now-recoilAt)/240,0,1):1);return;}
-   catch(e){failed=true;bound=null;console.warn('Character pack fallback:',e);status.textContent='Grafikfehler. Standardfiguren aktiv.';}
-  }return oldHuman(p,phase,kind,tilt);
+  const own=p===player,peer=!own&&p&&Number.isInteger(p.slot),id=own?selection:(peer&&Number.isInteger(p.avatar)?p.avatar-3:-1),model=models[id];
+  if(own){const now=performance.now(),isAiming=!!aim&&!!weapon,dt=Math.min(.05,Math.max(0,(now-gestureAt)/1000));gestureAt=now;gestureAmount+=((isAiming?1:0)-gestureAmount)*(1-Math.exp(-dt*20));if(isAiming&&shot>previousShot+.015)recoilAt=now;previousShot=shot;}
+  if(!model||failed)return oldHuman(p,phase,kind,tilt);
+  const oldDraw=draw;let seen=false;
+  try{
+   draw=function(mesh,x=0,y=0,z=0,a=0,t=white,size=unit,bend=0,character=[0,0,0,0],joints=[0,0,0,0],roll=0,face=[0,0,0,0]){
+    if(!seen){seen=true;renderPose(model,x,y,z,a,size,bend,character,joints,roll,face,own,p);if(own&&!vehicleEntry&&!car&&!tilt)showEquipment(model,p,x,y,z,a,gestureAmount,performance.now()-recoilAt,oldDraw);return;}
+    if(own&&carriedEquipment.includes(mesh))return;
+    return oldDraw.apply(this,arguments);
+   };
+   return oldHuman(p,phase,kind,tilt);
+  }catch(e){bound=null;console.warn('Character action fallback:',e);failed=true;draw=oldDraw;return oldHuman(p,phase,kind,tilt);}
+  finally{draw=oldDraw;}
+ };
+ window.ccCharPlayerDraw=function(mesh,x=0,y=0,z=0,a=0,t=white,size=unit,tilt=0,character=[0,0,0,0],joints=[0,0,0,0],roll=0,face=[0,0,0,0]){
+  const m=models[selection];if(!m||failed)return draw.apply(this,arguments);
+  try{return renderPose(m,x,y,z,a,size,tilt,character,joints,roll,face,false,player);}catch(e){bound=null;return draw.apply(this,arguments);}
  };
  const mpBase=mpStateExtras;mpStateExtras=function(s){const out=mpBase(s);if(models[selection]&&!failed)out.avatar=3+selection;return out;};
  const menu=document.getElementById('menu'),btn=document.createElement('button');btn.textContent='3D-FIGUREN';btn.type='button';menu.append(btn);
@@ -925,7 +982,7 @@ _ccCharJS=r"""
    if(!models.length){try{const b=await restore();if(b&&!loading)install(b);}catch(_){}}
    if(models.length&&models.every(m=>m.clips.aim&&m.clips.recoil))return;
    status.textContent='3D-Figuren werden automatisch geladen …';
-   const response=await fetch('/assets/characters.ccpack?v=48.6',{cache:'force-cache'});
+   const response=await fetch('/assets/characters.ccpack?v=48.7',{cache:'force-cache'});
    if(!response.ok)throw Error('Figurenpaket noch nicht auf dem Server.');
    const b=await response.arrayBuffer();if(!loading){install(b);try{await store(b);}catch(_){}}
   }catch(e){if(!models.length)status.textContent='Figuren derzeit noch nicht verfügbar. Standardfiguren bleiben aktiv.';console.warn('Character assets:',e);}
@@ -937,6 +994,10 @@ _ccCharJS=r"""
 if _geo_anchor not in HTML:
     raise RuntimeError('48.4 character hook missing')
 HTML=HTML.replace(_geo_anchor,_ccCharJS.encode('utf-8')+b'\n'+_geo_anchor,1)
+# All direct player-body draws (seats, sleep, outdoor activities) use the imported model too.
+HTML=HTML.replace(b'draw(characterHigh[0],',b'window.ccCharPlayerDraw(characterHigh[0],')
+HTML=HTML.replace(b'draw(model,p.x,0,p.z,p.a,white,unit,0,[social.t,m.sip',b'(i===0?window.ccCharPlayerDraw:draw)(model,p.x,0,p.z,p.a,white,unit,0,[social.t,m.sip')
+
 
 HTML_GZIP=gzip.compress(HTML,compresslevel=6,mtime=0)
 HTML_ETAG='"'+hashlib.sha256(HTML).hexdigest()+'"'
