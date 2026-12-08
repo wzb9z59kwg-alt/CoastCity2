@@ -1196,6 +1196,9 @@ HTML=HTML.replace("Math.abs(v.tx-tx)>4||Math.abs(v.tz-tz)>4".encode('utf-8'),"Ma
 HTML=HTML.replace("if(!store.pending?.length)return;\n const [ix,iz]".encode('utf-8'),"if(!store.pending?.length)return;\n const tick=performance.now();if(tick-(store.lastBuild||0)<22)return;store.lastBuild=tick;\n const [ix,iz]".encode('utf-8'),1)
 HTML=HTML.replace("document.title='Coast City 57 - Quick Start';".encode('utf-8'),"document.title='Coast City 58 - Chunk Streaming';".encode('utf-8'),1)
 
+# 58.1: re-evaluate look direction even if the player stands still.
+HTML=HTML.replace("const key=(x,z)=>x+','+z;\n if(store.center===key(tx,tz)&&store.pending?.length===0)return;\n if(store.center!==key(tx,tz)){\n  store.center=key(tx,tz);store.pending=[];".encode('utf-8'),"const key=(x,z)=>x+','+z;\n const heading=car?(car.a||0)+(gameLookYaw||0):yaw,sector=((Math.round(heading/(Math.PI/4))%8)+8)%8,center=key(tx,tz)+':'+sector;\n if(store.center===center&&store.pending?.length===0)return;\n if(store.center!==center){\n  store.center=center;store.pending=[];".encode('utf-8'),1)
+HTML=HTML.replace("store.pending.sort((a,b)=>Math.hypot(a[0]-tx,a[1]-tz)-Math.hypot(b[0]-tx,b[1]-tz));".encode('utf-8'),"const priority=q=>{const x=q[0]-tx,z=q[1]-tz;return Math.hypot(x,z)-.35*(x*Math.sin(heading)+z*Math.cos(heading));};store.pending.sort((a,b)=>priority(a)-priority(b));".encode('utf-8'),1)
 HTML_GZIP=gzip.compress(HTML,compresslevel=1,mtime=0)
 HTML_ETAG='"'+hashlib.sha256(HTML).hexdigest()+'"'
 HTML_GZIP_ETAG='"'+hashlib.sha256(HTML_GZIP).hexdigest()+'"'
