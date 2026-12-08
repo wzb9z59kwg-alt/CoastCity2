@@ -896,9 +896,9 @@ _ccCharJS=r"""
  human=function(p,phase=0,kind=0,tilt=0){
   const own=p===player,peer=!own&&p&&Number.isInteger(p.slot),id=own?selection:(peer&&Number.isInteger(p.avatar)?p.avatar-3:-1);
   // Animation-only overlay on the imported mesh; the gameplay actions are unchanged.
-  const model=models[id],isAiming=own&&!!aim&&!!weapon&&weapon<4,now=performance.now();
+  const model=models[id],isAiming=own&&!!aim&&!!weapon,now=performance.now();
   if(own){const dt=Math.min(.05,Math.max(0,(now-gestureAt)/1000));gestureAt=now;gestureAmount+=((isAiming?1:0)-gestureAmount)*(1-Math.exp(-dt*20));if(isAiming&&shot>previousShot+.015)recoilAt=now;previousShot=shot;}
-  if(!failed&&models[id]&&(own||peer)&&!tilt&&!vehicleEntry&&!p.motion&&!(own&&(car||(aim&&(!isAiming||!model.clips.aim))||jump>0||p.melee&&p.melee.until>clock||cc94Swim(player)))&&!(peer&&(p.dead||p.seat&&p.seat!=='foot'))&&(!peer||D(p,actor())<35)&&scene==='play'){
+  if(!failed&&models[id]&&(own||peer)&&!tilt&&!vehicleEntry&&!p.motion&&!(own&&(car||jump>0||p.melee&&p.melee.until>clock||cc94Swim(player)))&&!(peer&&(p.dead||p.seat&&p.seat!=='foot'))&&(!peer||D(p,actor())<35)&&scene==='play'){
    try{const speed=own?(player.walkSpeed||0):Math.max(0,((p.humanGait||0)-.19)/.15),clip=speed<.18?'idle':speed>3.7?'run':'walk';drawModel(models[id],clip,clip==='idle'?0:phase/TAU,p.x,own?jump:(p.motion?.y||0),p.z,p.a||0,tilt,own?gestureAmount:0,own?clamp((now-recoilAt)/240,0,1):1);return;}
    catch(e){failed=true;bound=null;console.warn('Character pack fallback:',e);status.textContent='Grafikfehler. Standardfiguren aktiv.';}
   }return oldHuman(p,phase,kind,tilt);
