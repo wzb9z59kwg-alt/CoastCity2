@@ -1264,8 +1264,22 @@ HTML=HTML.replace(b"document.title='Coast City 58 - Chunk Streaming';",b"documen
 # 60: start local gameplay while the existing lobby request completes.
 HTML=HTML.replace(b'requestAnimationFrame(frame);\n</script>', "(function(){if(new URLSearchParams(location.search).get('world')==='miami')return;const old=onlineConnect;onlineConnect=async function(...args){if(onlineSession||onlineBusy)return;const pending=old.apply(this,args);try{p2pStartGame();onlineGoPlay();notice('Server verbindet im Hintergrund');}catch(e){console.warn(e);}await pending;if(onlineSession){notice('Online verbunden');}else{notice('Offline – Serververbindung fehlgeschlagen. Erneut Online wählen.');}};document.title='Coast City 60 - Fast Connect';})();\nrequestAnimationFrame(frame);\n</script>".encode('utf-8'),1)
 # 61: cached repeat launch and parallel network warmup
-_CC_START_SW="const C='coast-start-61';self.addEventListener('install',e=>{self.skipWaiting();});self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));self.addEventListener('fetch',e=>{const u=new URL(e.request.url);if(e.request.mode!=='navigate'||u.origin!==self.location.origin||u.pathname!=='/'||u.searchParams.has('world'))return;e.respondWith((async()=>{const c=await caches.open(C),k=new Request(u.origin+'/'),cached=await c.match(k);const fresh=fetch(e.request).then(async r=>{if(r.ok)await c.put(k,r.clone());return r;});if(cached){e.waitUntil(fresh.catch(()=>{}));return cached;}return fresh;})());});".encode('utf-8')
+_CC_START_SW="const C='coast-start-63';self.addEventListener('install',e=>{self.skipWaiting();});self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));self.addEventListener('fetch',e=>{const u=new URL(e.request.url);if(e.request.mode!=='navigate'||u.origin!==self.location.origin||u.pathname!=='/'||u.searchParams.has('world'))return;e.respondWith((async()=>{const c=await caches.open(C),k=new Request(u.origin+'/'),cached=await c.match(k);const fresh=fetch(e.request).then(async r=>{if(r.ok)await c.put(k,r.clone());return r;});if(cached){e.waitUntil(fresh.catch(()=>{}));return cached;}return fresh;})());});".encode('utf-8')
 HTML=HTML.replace(b'</head>',"<script>if('serviceWorker' in navigator){navigator.serviceWorker.register('/cc-start-sw.js').catch(()=>{});}fetch('/health',{cache:'no-store'}).catch(()=>{});</script></head>".encode('utf-8'),1)
+# 63: halve archipelago dimensions and map viewport consistently
+HTML=HTML.replace("100000/1177".encode(),"50000/1177".encode())
+HTML=HTML.replace("40000/522".encode(),"20000/522".encode())
+HTML=HTML.replace("W/100000,H/40000".encode(),"W/50000,H/20000".encode())
+HTML=HTML.replace("canvas.width/100000,canvas.height/40000".encode(),"canvas.width/50000,canvas.height/20000".encode())
+HTML=HTML.replace("MAPSPAN=100000, MAPCENTER=16087".encode(),"MAPSPAN=50000, MAPCENTER=8043".encode())
+HTML=HTML.replace("regionIndex===0?100000:1000".encode(),"regionIndex===0?50000:1000".encode())
+HTML=HTML.replace("regionIndex===0?16087:-125".encode(),"regionIndex===0?8043:-125".encode())
+HTML=HTML.replace("regionIndex===0?4897:0".encode(),"regionIndex===0?2448:0".encode())
+HTML=HTML.replace("regionIndex===0?-34000:-360".encode(),"regionIndex===0?-17000:-360".encode())
+HTML=HTML.replace("regionIndex===0?66200:195".encode(),"regionIndex===0?33100:195".encode())
+HTML=HTML.replace("regionIndex===0?-16000:-360".encode(),"regionIndex===0?-8000:-360".encode())
+HTML=HTML.replace("regionIndex===0?27000:360".encode(),"regionIndex===0?13500:360".encode())
+HTML=HTML.replace("m.floor(-35000,-20000,68000,33000".encode(),"m.floor(-17500,-10000,34000,16500".encode())
 HTML_GZIP=gzip.compress(HTML,compresslevel=1,mtime=0)
 HTML_ETAG='"'+hashlib.sha256(HTML).hexdigest()+'"'
 HTML_GZIP_ETAG='"'+hashlib.sha256(HTML_GZIP).hexdigest()+'"'
@@ -2121,7 +2135,7 @@ class Handler(BaseHTTPRequestHandler):
         if path in ('/peaceful','/peaceful/'):self.game_html(peaceful=True)
         elif path in ('/','/index.html','/dot','/dot/'):self.game_html()
         elif self.path.split('?')[0] in ('/dot-map','/dot-map/'):self.respond(200,DOT_HTML,'text/html; charset=utf-8')
-        elif path=='/health':self.respond(200,{'ok':True,'version':'62.0-classic','maxPlayers':MAX_PLAYERS,'htmlBytes':len(HTML),'gzipBytes':len(HTML_GZIP)})
+        elif path=='/health':self.respond(200,{'ok':True,'version':'63.0-classic','maxPlayers':MAX_PLAYERS,'htmlBytes':len(HTML),'gzipBytes':len(HTML_GZIP)})
         else:self.respond(404,{'error':'Nicht gefunden.'})
     def do_POST(self):
         if not self.allowed():return
