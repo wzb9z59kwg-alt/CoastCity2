@@ -881,7 +881,7 @@ _ccCharJS=r"""
   });
  }
  function dispose(){for(const m of models)if(m.gpu){gl.deleteBuffer(m.gpu.b);gl.deleteBuffer(m.gpu.i);}bound=null;}
- function install(buffer){const next=parse(buffer);dispose();models=next;failed=false;if(selection<0)selection=0;updateChoice();status.textContent=models.every(m=>m.clips.aim&&m.clips.recoil)?'3 Figuren mit Arm-Animationen bereit.':'3 Figuren bereit. Für Arm-Animationen bitte das Pack 48.5 importieren.';refresh();}
+ function install(buffer){const next=parse(buffer);dispose();models=next;failed=false;if(selection<0&&localStorage.getItem('ccchar-choice')===null)selection=0;updateChoice();status.textContent=models.every(m=>m.clips.aim&&m.clips.recoil)?'3 Figuren mit Arm-Animationen bereit.':'3 Figuren bereit. Für Arm-Animationen bitte das Pack 48.5 importieren.';refresh();}
  function updateChoice(){try{localStorage.setItem('ccchar-choice',String(selection));}catch(_){}if(selection>=0&&expansion)expansion.avatar=3+selection;}
  function gpu(m){if(m.gpu)return m.gpu;const b=gl.createBuffer(),i=gl.createBuffer(),verts=new Float32Array(m.n*10);if(!b||!i)throw Error('Grafikspeicher fehlt.');for(let j=0;j<m.n;j++){const k=j*10;verts[k+6]=m.colors[j*3]/255;verts[k+7]=m.colors[j*3+1]/255;verts[k+8]=m.colors[j*3+2]/255;verts[k+9]=0;}
  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,i);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,m.ix,gl.STATIC_DRAW);gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,verts.byteLength,gl.DYNAMIC_DRAW);bound=null;return m.gpu={b,i,verts};}
@@ -908,17 +908,30 @@ _ccCharJS=r"""
  const panel=document.createElement('div');panel.style.cssText='display:none;position:fixed;inset:0;z-index:20000;background:#101b25f5;align-items:center;justify-content:center;padding:18px;pointer-events:auto;';
  const body=document.createElement('div');body.style.cssText='width:min(440px,100%);max-height:90vh;overflow:auto;display:flex;flex-direction:column;gap:12px;padding:20px;background:#1a2938;border:1px solid #788894;border-radius:16px;';panel.append(body);document.body.append(panel);
  const title=document.createElement('h2');title.textContent='COAST CITY · 3D-FIGUREN';body.append(title);
- const status=document.createElement('p');status.style.cssText='font-size:14px;line-height:1.4;margin:0;color:#d4e4ee;';status.textContent='Importiere das optimierte Character Pack 48.5 für Arm-Animationen.';body.append(status);
+ const status=document.createElement('p');status.style.cssText='font-size:14px;line-height:1.4;margin:0;color:#d4e4ee;';status.textContent='Die Figuren werden automatisch geladen. Kein Dateiimport erforderlich.';body.append(status);
  const file=document.createElement('input');file.type='file';file.accept='.ccpack,application/octet-stream';file.hidden=true;body.append(file);
  function button(label,fn){const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=fn;body.append(b);return b;}
- button('CHARACTER PACK IMPORTIEREN',()=>{if(!loading)file.click();});
+ button('FIGUREN AUTOMATISCH LADEN',()=>automatic());
  const choices=names.map((name,i)=>button(name,()=>{if(!models[i])return;selection=i;updateChoice();refresh();}));
  button('ORIGINALE FIGUR',()=>{selection=-1;try{localStorage.setItem('ccchar-choice','-1');}catch(_){}if(expansion&&expansion.avatar>=3)expansion.avatar=0;refresh();});
  button('ZURÜCK',()=>{panel.style.display='none';});
  function refresh(){choices.forEach((b,i)=>{b.disabled=!models[i];b.textContent=(selection===i&&models[i]?'✓ ':'')+names[i];});}
  btn.onclick=()=>{refresh();panel.style.display='flex';};
  file.onchange=async()=>{const f=file.files&&file.files[0];if(!f||loading)return;loading=true;try{status.textContent='Figuren werden importiert …';const b=await f.arrayBuffer();install(b);try{await store(b);}catch(e){status.textContent='Figuren bereit. Safari konnte sie nicht dauerhaft speichern.';}}catch(e){status.textContent=e.message||String(e);}finally{loading=false;file.value='';}};
- refresh();setTimeout(async()=>{try{const b=await restore();if(b&&!loading)install(b);}catch(e){console.warn('Character pack cache:',e);}},1200);
+ let automaticBusy=false;
+ async function automatic(){
+  if(automaticBusy||loading)return;automaticBusy=true;
+  try{
+   if(!models.length){try{const b=await restore();if(b&&!loading)install(b);}catch(_){}}
+   if(models.length&&models.every(m=>m.clips.aim&&m.clips.recoil))return;
+   status.textContent='3D-Figuren werden automatisch geladen …';
+   const response=await fetch('/assets/characters.ccpack?v=48.6',{cache:'force-cache'});
+   if(!response.ok)throw Error('Figurenpaket noch nicht auf dem Server.');
+   const b=await response.arrayBuffer();if(!loading){install(b);try{await store(b);}catch(_){}}
+  }catch(e){if(!models.length)status.textContent='Figuren derzeit noch nicht verfügbar. Standardfiguren bleiben aktiv.';console.warn('Character assets:',e);}
+  finally{automaticBusy=false;}
+ }
+ refresh();setTimeout(automatic,1200);btn.addEventListener('click',automatic);
 })();
 """
 if _geo_anchor not in HTML:
@@ -1739,6 +1752,10 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if not self.allowed():return
         path=self.path.split('?')[0]
+        if path=='/assets/characters.ccpack':
+            p=Path(__file__).with_name('characters.ccpack')
+            if not p.is_file():return self.respond(503,{'error':'Character pack not published yet'})
+            return self.respond(200,p.read_bytes(),'application/octet-stream')
         if path=='/api/miami/buildings':
             try:
                 q=urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)

@@ -1,0 +1,32 @@
+name: Build Coast City characters
+on:
+  push:
+    branches: [classic-10-3]
+    paths: ['build_characters.py', '.github/workflows/characters.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: coast-characters
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: classic-10-3
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install numpy scipy pillow
+      - run: python build_characters.py
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add characters.ccpack
+          git diff --cached --quiet && exit 0
+          git commit -m "Publish optimized Coast City character pack"
+          git pull --rebase origin classic-10-3
+          git push origin HEAD:classic-10-3
