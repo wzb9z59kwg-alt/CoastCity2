@@ -885,12 +885,61 @@ _ccCharJS=r"""
  function updateChoice(){try{localStorage.setItem('ccchar-choice',String(selection));}catch(_){}if(selection>=0&&expansion)expansion.avatar=3+selection;}
  function gpu(m){if(m.gpu)return m.gpu;const b=gl.createBuffer(),i=gl.createBuffer(),verts=new Float32Array(m.n*10);if(!b||!i)throw Error('Grafikspeicher fehlt.');for(let j=0;j<m.n;j++){const k=j*10;verts[k+6]=m.colors[j*3]/255;verts[k+7]=m.colors[j*3+1]/255;verts[k+8]=m.colors[j*3+2]/255;verts[k+9]=0;}
  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,i);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,m.ix,gl.STATIC_DRAW);gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,verts.byteLength,gl.DYNAMIC_DRAW);bound=null;return m.gpu={b,i,verts};}
+
+ // Coast Dance: manually keyed from the 9.9-second reference video.
+ const ccDanceKeys=[[0,-15,-125,12,-75,45,-.04],[.5,15,-25,10,-65,35,.05],[1,65,112,8,-75,25,-.06],[1.5,-25,-130,10,-80,45,.05],[2,65,132,10,-70,25,-.07],[2.5,-20,-125,12,-70,45,.05],[3,20,78,-15,-100,45,-.03],[3.5,-65,-150,115,145,35,.06],[4,125,155,130,165,18,-.045],[4.5,145,165,155,175,10,.05],[5,105,112,-135,-120,18,-.065],[5.5,100,105,115,120,12,.06],[6,91,94,91,95,5,-.05],[6.5,91,90,90,92,5,.05],[7,56,145,94,105,12,-.05],[7.5,97,105,82,92,8,.06],[8,-12,-80,8,-75,42,-.03],[8.5,22,10,5,-65,32,.05],[9,-20,-125,12,-75,45,-.05],[9.5,60,100,10,-70,28,.04],[9.9,-15,-125,12,-75,45,-.04]];
+ const ccDanceDuration=9.9;
+ let ccDanceStart=-1;
+ function ccDancePhase(){
+  if(ccDanceStart<0)return 0;
+  if(scene!=='play'||car||vehicleEntry||roomAt||mpDead||aim||jump>.10||(player.walkSpeed||0)>.65){ccDanceStart=-1;return 0;}
+  return ((performance.now()-ccDanceStart)/1000)%ccDanceDuration+.001;
+ }
+ window.ccDanceToggle=function(){
+  if(ccDanceStart>=0){ccDanceStart=-1;notice('Tanz beendet');return;}
+  if(scene!=='play'||car||vehicleEntry||roomAt||mpDead||cc94Swim(player)){notice('Du kannst nur zu Fuß an Land tanzen.');return;}
+  if(!models[selection]||failed){notice('Wähle zuerst eine der geladenen 3D-Figuren.');return;}
+  resetInput();aim=false;ccDanceStart=performance.now();notice('COAST DANCE · Zum Beenden laufen oder erneut Tanz wählen');
+ };
+ window.ccDanceActive=()=>ccDanceStart>=0;
+ function ccDanceDir(side,angle,pitch){const a=angle*Math.PI/180,b=pitch*Math.PI/180;return [side*Math.sin(a)*Math.cos(b),-Math.cos(a)*Math.cos(b),Math.sin(b)];}
+ function ccDanceMatrix(a,b){
+  const al=Math.hypot(...a),bl=Math.hypot(...b);a=a.map(v=>v/al);b=b.map(v=>v/bl);
+  const x=a[1]*b[2]-a[2]*b[1],y=a[2]*b[0]-a[0]*b[2],z=a[0]*b[1]-a[1]*b[0],dot=clamp(a[0]*b[0]+a[1]*b[1]+a[2]*b[2],-1,1);
+  if(dot<-.9999)return [-1,0,0,0,-1,0,0,0,1];
+  const k=1/(1+dot);return [1-k*(y*y+z*z),-z+k*x*y,y+k*x*z,z+k*x*y,1-k*(x*x+z*z),-x+k*y*z,-y+k*x*z,x+k*y*z,1-k*(x*x+y*y)];
+ }
+ function ccDancePose(t){
+  t=((t%ccDanceDuration)+ccDanceDuration)%ccDanceDuration;
+  let i=0;while(i<ccDanceKeys.length-2&&t>=ccDanceKeys[i+1][0])i++;
+  const a=ccDanceKeys[i],b=ccDanceKeys[i+1],f=clamp((t-a[0])/(b[0]-a[0]),0,1),k=f*f*(3-2*f),v=a.map((n,j)=>mix(n,b[j],k));
+  const arms=[1,-1].map((side,j)=>{
+   const sh=[side*.19,1.43,0],el=[side*.255,1.12,0],wr=[side*.27,.87,.04],u=ccDanceDir(side,v[1+j*2],v[5]*.55),l=ccDanceDir(side,v[2+j*2],v[5]),d0=el.map((n,k)=>n-sh[k]),d1=wr.map((n,k)=>n-el[k]),len=Math.hypot(...d0);
+   return {sh,el,to:sh.map((n,k)=>n+len*u[k]),A:ccDanceMatrix(d0,u),B:ccDanceMatrix(d1,l)};
+  });return {arms,sway:v[6],bounce:.024*(1-Math.cos(t*Math.PI*4))};
+ }
+ function ccDanceVertex(v,o,m,j,p){
+  const X=v[o],Y=v[o+1],Z=v[o+2],nx=v[o+3],ny=v[o+4],nz=v[o+5],side=X>=0?1:-1,arm=p.arms[side===1?0:1],idle=m.clips.idle.data,aimData=m.clips.aim?.data,idx=j*6;
+  const motion=aimData?Math.hypot(aimData[idx]-idle[idx],aimData[idx+1]-idle[idx+1],aimData[idx+2]-idle[idx+2])/1000:0;
+  const spatial=clamp((Math.abs(X)-.155)/.105,0,1)*clamp((Y-.74)/.12,0,1)*clamp((1.53-Y)/.12,0,1),w=aimData?Math.max(spatial*.55,clamp((motion-.025)/.16,0,1)*spatial):spatial;
+  if(w>.001){
+   const f=clamp((1.19-Y)/.14,0,1),A=arm.A,B=arm.B,sh=arm.sh,el=arm.el,to=arm.to,x=X-sh[0],y=Y-sh[1],z=Z-sh[2],u=X-el[0],q=Y-el[1],r=Z-el[2];
+   v[o]=mix(X,mix(sh[0]+A[0]*x+A[1]*y+A[2]*z,to[0]+B[0]*u+B[1]*q+B[2]*r,f),w);
+   v[o+1]=mix(Y,mix(sh[1]+A[3]*x+A[4]*y+A[5]*z,to[1]+B[3]*u+B[4]*q+B[5]*r,f),w);
+   v[o+2]=mix(Z,mix(sh[2]+A[6]*x+A[7]*y+A[8]*z,to[2]+B[6]*u+B[7]*q+B[8]*r,f),w);
+   for(let h=0;h<3;h++){const k=h*3;v[o+3+h]=mix(h===0?nx:h===1?ny:nz,mix(A[k]*nx+A[k+1]*ny+A[k+2]*nz,B[k]*nx+B[k+1]*ny+B[k+2]*nz,f),w);}
+  }
+  const leg=clamp((.88-Y)/.83,0,1),body=clamp(Y/.86,0,1);
+  v[o]+=side*.11*leg+p.sway*body;v[o+1]-=p.bounce*body;v[o+2]+=Math.sin(Y*Math.PI/.87)*p.bounce*1.6*clamp((.9-Y)/.24,0,1);
+ }
  function drawModel(m,clip,phase,x,y,z,a,tilt,gesture=0,recoil=0,poseMode='stand',size=unit,action=0,roll=0){
-  const g=gpu(m),c=m.clips[clip],f=((phase%1)+1)%1*c.count,step=Math.floor(f),frac=f-step,blend=Math.floor(frac*4)/4,pose=m.clips.aim?.data,fx=m.clips.recoil;gesture=pose?Math.round(clamp(gesture,0,1)*16)/16:0;const ri=fx?Math.min(fx.count-1,Math.floor(clamp(recoil,0,1)*(fx.count-1))):0,k=clip+':'+step+':'+blend+':'+gesture+':'+ri+':'+poseMode+':'+Math.round(action*12);
+  const g=gpu(m),c=m.clips[clip],f=((phase%1)+1)%1*c.count,step=Math.floor(f),frac=f-step,blend=Math.floor(frac*4)/4,pose=m.clips.aim?.data,fx=m.clips.recoil;gesture=pose?Math.round(clamp(gesture,0,1)*16)/16:0;const ri=fx?Math.min(fx.count-1,Math.floor(clamp(recoil,0,1)*(fx.count-1))):0,k=clip+':'+step+':'+blend+':'+gesture+':'+ri+':'+poseMode+':'+Math.round(action*(poseMode==='dance'?24:12));
+  const dancePose=poseMode==='dance'?ccDancePose(Math.round(action*24)/24):null;
   gl.bindBuffer(gl.ARRAY_BUFFER,g.b);if(m.frame!==k){const v=g.verts,data=c.data,start=step*m.n*6,next=((step+1)%c.count)*m.n*6;for(let j=0;j<m.n;j++){const o=j*10,p=start+j*6,q=next+j*6;for(let a=0;a<6;a++){let n=data[p+a]*(1-blend)+data[q+a]*blend;if(gesture){const i=j*6+a,base=m.clips.idle.data[i],delta=pose[i]-base;const kick=fx?fx.data[ri*m.n*6+i]-pose[i]:0;n+=gesture*(delta+kick);}v[o+a]=n/(a<3?1000:32767);}
    // Approximate whole-body action poses on the imported mesh, never switch character.
    let X=v[o],Y=v[o+1],Z=v[o+2],N=v[o+4],F=v[o+5];
-   if(poseMode==='seat'||poseMode==='entry'){
+   if(dancePose){ccDanceVertex(v,o,m,j,dancePose);}
+   else if(poseMode==='seat'||poseMode==='entry'){
     const b=poseMode==='seat'?1:clamp(action,0,1),hip=.86,weight=clamp((hip+.08-Y)/.16,0,1)*b;
     if(weight>0){const u=Math.max(0,hip-Y),fy=hip-Math.max(0,u-.39),fz=Z+Math.min(u,.39);v[o+1]=mix(Y,fy,weight)-.36*b;v[o+2]=mix(Z,fz,weight);v[o+4]=mix(N,Math.abs(F),weight);v[o+5]=mix(F,-N,weight);}else v[o+1]-=.36*b;
    }else if(poseMode==='action'||poseMode==='swim'){
@@ -935,7 +984,9 @@ _ccCharJS=r"""
   else if(own&&vehicleEntry){if(vehicleEntry.t<vehicleEntry.walkTime){clip='walk';phase=vehicleEntry.t*1.6;}else{poseMode='entry';action=clamp((vehicleEntry.t-vehicleEntry.walkTime)/1.5,0,1);}}
   else if(own&&!car&&cc94Swim(player)){poseMode='swim';action=.5+.5*Math.sin(clock*5);}
   else if(mode>1.5||mode<0){poseMode='action';action=clamp(Math.max(Math.abs(joints?.[2]||0),Math.abs(joints?.[3]||0),.35),0,1);}
-  const now=performance.now(),amount=own?gestureAmount:0,elapsed=now-recoilAt;
+  const now=performance.now();const dancePhase=own?ccDancePhase():(p?.ccDanceSince!=null?((now-p.ccDanceSince)/1000%ccDanceDuration+ccDanceDuration)%ccDanceDuration+.001:0);
+  if(dancePhase&&poseMode==='stand'&&!move){clip='idle';phase=0;poseMode='dance';action=dancePhase-.001;}
+  const amount=poseMode==='dance'?0:own?gestureAmount:0,elapsed=now-recoilAt;
   // Older packs still render the imported model if an optional arm clip is missing.
   if(amount>.1&&!m.clips.aim&&poseMode==='stand'){poseMode='action';action=amount;}
   let fall=character?.[2]||tilt||0,yy=y;if(fall)yy-=Math.sin(Math.min(Math.abs(fall),Math.PI/2))*.55;
@@ -948,7 +999,7 @@ _ccCharJS=r"""
   const oldDraw=draw;let seen=false;
   try{
    draw=function(mesh,x=0,y=0,z=0,a=0,t=white,size=unit,bend=0,character=[0,0,0,0],joints=[0,0,0,0],roll=0,face=[0,0,0,0]){
-    if(!seen){seen=true;renderPose(model,x,y,z,a,size,bend,character,joints,roll,face,own,p);if(own&&!vehicleEntry&&!car&&!tilt)showEquipment(model,p,x,y,z,a,gestureAmount,performance.now()-recoilAt,oldDraw);return;}
+    if(!seen){seen=true;renderPose(model,x,y,z,a,size,bend,character,joints,roll,face,own,p);if(own&&!vehicleEntry&&!car&&!tilt&&!ccDancePhase())showEquipment(model,p,x,y,z,a,gestureAmount,performance.now()-recoilAt,oldDraw);return;}
     if(own&&carriedEquipment.includes(mesh))return;
     return oldDraw.apply(this,arguments);
    };
@@ -960,7 +1011,9 @@ _ccCharJS=r"""
   const m=models[selection];if(!m||failed)return draw.apply(this,arguments);
   try{return renderPose(m,x,y,z,a,size,tilt,character,joints,roll,face,false,player);}catch(e){bound=null;return draw.apply(this,arguments);}
  };
- const mpBase=mpStateExtras;mpStateExtras=function(s){const out=mpBase(s);if(models[selection]&&!failed)out.avatar=3+selection;return out;};
+ const mpBase=mpStateExtras;mpStateExtras=function(s){const out=mpBase(s);if(models[selection]&&!failed)out.avatar=3+selection;out.dance=ccDancePhase();return out;};
+ const ccDanceClean=mpCleanExtra;mpCleanExtra=function(s,d){const o=ccDanceClean(s,d);o.dance=Number.isFinite(d.dance)?clamp(d.dance,0,ccDanceDuration+.001):0;return o;};
+ const ccDanceApply=onlineApply;onlineApply=function(list){const result=ccDanceApply(list);for(const d of list){const p=onlinePeers.get(d.slot);if(!p)continue;if(d.dance>0&&!d.car&&!d.dead){const now=performance.now(),target=now-(d.dance-.001)*1000,delta=p.ccDanceSince==null?Infinity:Math.abs(((now-p.ccDanceSince)/1000%ccDanceDuration+ccDanceDuration)%ccDanceDuration-(d.dance-.001));if(delta>.45&&delta<ccDanceDuration-.45||p.ccDanceSince==null)p.ccDanceSince=target;}else p.ccDanceSince=null;}return result;};
  const menu=document.getElementById('menu'),btn=document.createElement('button');btn.textContent='3D-FIGUREN';btn.type='button';menu.append(btn);
  const panel=document.createElement('div');panel.style.cssText='display:none;position:fixed;inset:0;z-index:20000;background:#101b25f5;align-items:center;justify-content:center;padding:18px;pointer-events:auto;';
  const body=document.createElement('div');body.style.cssText='width:min(440px,100%);max-height:90vh;overflow:auto;display:flex;flex-direction:column;gap:12px;padding:20px;background:#1a2938;border:1px solid #788894;border-radius:16px;';panel.append(body);document.body.append(panel);
@@ -1199,6 +1252,15 @@ HTML=HTML.replace("document.title='Coast City 57 - Quick Start';".encode('utf-8'
 # 58.1: re-evaluate look direction even if the player stands still.
 HTML=HTML.replace("const key=(x,z)=>x+','+z;\n if(store.center===key(tx,tz)&&store.pending?.length===0)return;\n if(store.center!==key(tx,tz)){\n  store.center=key(tx,tz);store.pending=[];".encode('utf-8'),"const key=(x,z)=>x+','+z;\n const heading=car?(car.a||0)+(gameLookYaw||0):yaw,sector=((Math.round(heading/(Math.PI/4))%8)+8)%8,center=key(tx,tz)+':'+sector;\n if(store.center===center&&store.pending?.length===0)return;\n if(store.center!==center){\n  store.center=center;store.pending=[];".encode('utf-8'),1)
 HTML=HTML.replace("store.pending.sort((a,b)=>Math.hypot(a[0]-tx,a[1]-tz)-Math.hypot(b[0]-tx,b[1]-tz));".encode('utf-8'),"const priority=q=>{const x=q[0]-tx,z=q[1]-tz;return Math.hypot(x,z)-.35*(x*Math.sin(heading)+z*Math.cos(heading));};store.pending.sort((a,b)=>priority(a)-priority(b));".encode('utf-8'),1)
+# 59: video-inspired player dance; no additional asset download.
+_cc_dance_menu="if(!car){add(null,'cc7pace');add('Ausrüstung','weapons');}".encode('utf-8')
+_cc_dance_menu_new="if(!car){add(null,'cc7pace');add('Ausrüstung','weapons');if(window.ccDanceToggle)add(window.ccDanceActive?.()?'Tanz beenden':'Tanzen · Coast Dance',null,window.ccDanceToggle);}".encode('utf-8')
+if _cc_dance_menu in HTML:
+    HTML=HTML.replace(_cc_dance_menu,_cc_dance_menu_new,1)
+else:
+    _cc_dance_fallback=b"<script>(function(){const b=document.createElement('button');b.type='button';b.textContent='TANZ';b.style.cssText='position:fixed;right:12px;top:125px;z-index:111;pointer-events:auto';b.onclick=()=>window.ccDanceToggle?.();document.getElementById('hud')?.append(b);})();</script>"
+    HTML=HTML.replace(b'</body>',_cc_dance_fallback+b'</body>',1)
+HTML=HTML.replace(b"document.title='Coast City 58 - Chunk Streaming';",b"document.title='Coast City 59 - Coast Dance';",1)
 HTML_GZIP=gzip.compress(HTML,compresslevel=1,mtime=0)
 HTML_ETAG='"'+hashlib.sha256(HTML).hexdigest()+'"'
 HTML_GZIP_ETAG='"'+hashlib.sha256(HTML_GZIP).hexdigest()+'"'
@@ -1570,7 +1632,7 @@ def clean_look(d):
     return out
 def state(d):
     d=d if isinstance(d,dict) else {}
-    return dict(name=txt(d.get('name'),20),x=num(d.get('x'),-100000,100000),z=num(d.get('z'),-100000,100000),a=num(d.get('a'),-1e6,1e6)%(2*math.pi),region=int(num(d.get('region'),0,3)),visible=d.get('visible') is True,car=d.get('car') is True,kind=int(num(d.get('kind'),0,1)),color=color(d.get('color')),phase=num(d.get('phase'),-1e7,1e7),room=txt(d.get('room'),120),seat=d.get('seat') if d.get('seat') in ('driver','passenger','foot') else 'foot',carId=txt(d.get('carId'),29),seatIndex=int(num(d.get('seatIndex'),-1,3,-1)),hp=num(d.get('hp'),0,100,100),dead=d.get('dead') is True,weapon=int(num(d.get('weapon'),0,4)),meal=d.get('meal') is True,look=clean_look(d.get('look')),avatar=int(num(d.get('avatar'),0,5)),aiming=d.get('aiming') is True,lookYaw=num(d.get('lookYaw'),-1e6,1e6)%(2*math.pi),ownedCars=[v for row in d.get('ownedCars',[])[:6] if (v:=car(row))] if isinstance(d.get('ownedCars'),list) else [],drive=car(d.get('drive')))
+    return dict(name=txt(d.get('name'),20),x=num(d.get('x'),-100000,100000),z=num(d.get('z'),-100000,100000),a=num(d.get('a'),-1e6,1e6)%(2*math.pi),region=int(num(d.get('region'),0,3)),visible=d.get('visible') is True,car=d.get('car') is True,kind=int(num(d.get('kind'),0,1)),color=color(d.get('color')),phase=num(d.get('phase'),-1e7,1e7),room=txt(d.get('room'),120),seat=d.get('seat') if d.get('seat') in ('driver','passenger','foot') else 'foot',carId=txt(d.get('carId'),29),seatIndex=int(num(d.get('seatIndex'),-1,3,-1)),hp=num(d.get('hp'),0,100,100),dead=d.get('dead') is True,weapon=int(num(d.get('weapon'),0,4)),meal=d.get('meal') is True,look=clean_look(d.get('look')),avatar=int(num(d.get('avatar'),0,5)),aiming=d.get('aiming') is True,dance=num(d.get('dance'),0,9.901),lookYaw=num(d.get('lookYaw'),-1e6,1e6)%(2*math.pi),ownedCars=[v for row in d.get('ownedCars',[])[:6] if (v:=car(row))] if isinstance(d.get('ownedCars'),list) else [],drive=car(d.get('drive')))
 def tidy(now):
     global LEADER,WORLD,NAV
     for token,p in list(PLAYERS.items()):
@@ -2051,7 +2113,7 @@ class Handler(BaseHTTPRequestHandler):
         if path in ('/peaceful','/peaceful/'):self.game_html(peaceful=True)
         elif path in ('/','/index.html','/dot','/dot/'):self.game_html()
         elif self.path.split('?')[0] in ('/dot-map','/dot-map/'):self.respond(200,DOT_HTML,'text/html; charset=utf-8')
-        elif path=='/health':self.respond(200,{'ok':True,'version':'58.0-classic','maxPlayers':MAX_PLAYERS,'htmlBytes':len(HTML),'gzipBytes':len(HTML_GZIP)})
+        elif path=='/health':self.respond(200,{'ok':True,'version':'59.0-classic','maxPlayers':MAX_PLAYERS,'htmlBytes':len(HTML),'gzipBytes':len(HTML_GZIP)})
         else:self.respond(404,{'error':'Nicht gefunden.'})
     def do_POST(self):
         if not self.allowed():return
