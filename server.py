@@ -1067,6 +1067,32 @@ HTML=HTML.replace(b'if(!o.cc48Blocked&&regionWorld.roadDist(o.x,o.z)>=.55&&D(o,p
 HTML=HTML.replace(b'</body>',b"""<script>(function(){const b=document.createElement('button');b.textContent='TANZ';b.style.cssText='position:fixed;right:16px;top:32%;z-index:9999;pointer-events:auto;background:#182c42;color:white;padding:10px;border-radius:12px';b.onclick=()=>window.ccDanceToggle?.();document.body.append(b);function tick(){b.hidden=!window.ccDanceVisible?.();b.textContent=window.ccDanceActive?.()?'STOP':'TANZ';requestAnimationFrame(tick);}requestAnimationFrame(tick);})();</script></body>""",1)
 HTML=HTML.replace(b'let s=rnd(11,e.L-11),q=sample(e,s),d=D(q,center);if(d<minDist||d>maxDist)continue;',b'let s=rnd(11,e.L-11);if(e.L>maxDist*2){let best=Infinity,at=s;for(let j=0;j<=32;j++){let t=11+(e.L-22)*j/32,d=D(sample(e,t),center);if(d<best){best=d;at=t;}}s=clamp(at+rnd(-maxDist,maxDist),11,e.L-11);}let q=sample(e,s),d=D(q,center);if(d<minDist||d>maxDist)continue;',1)
 HTML=HTML.replace(b'for(let i=0;i<10;i++)trafficSpawn(center,14,140);',b'for(let i=0;i<18;i++)trafficSpawn(center,14,220);',1)
+_cc69_roads=r"""
+function cc69RoadDetail(p){
+ if(!p||roomAt||regionIndex!==0)return;
+ if(!cc69RoadDetail.mesh){
+ const m=new Mesh();
+ for(const side of [-1,1]){
+ m.floor(side*5.2-.08,-5,side*5.2+.08,5,.075,[.94,.94,.88],1);
+ m.floor(side*6.1-.48,-5,side*6.1+.48,5,.065,[.48,.49,.48],1);
+ }
+ m.floor(-.075,-2,.075,2,.08,[.96,.89,.65],1);
+ cc69RoadDetail.mesh=m.upload();
+ }
+ let count=0;
+ for(const e of cc40LocalEdges(p,100)){
+ if(count>=90)break;
+ let best=0,dist=Infinity;
+ for(let j=0;j<=24;j++){const t=e.L*j/24,q=sample(e,t,0),d=D(q,p);if(d<dist){dist=d;best=t;}}
+ for(let t=Math.max(8,Math.floor((best-85)/10)*10);t<Math.min(e.L-8,best+85);t+=10){
+ const q=sample(e,t,0);if(D(q,p)>95)continue;
+ draw(cc69RoadDetail.mesh,q.x,0,q.z,q.a);if(++count>=90)break;
+ }
+ }
+}
+"""
+HTML=HTML.replace(b'function makeRegion(region){',_cc69_roads.encode()+b'\nfunction makeRegion(region){',1)
+HTML=HTML.replace(b'cc52RoadFeatures(p);',b'cc52RoadFeatures(p);cc69RoadDetail(p);',1)
 HTML_GZIP=gzip.compress(HTML,compresslevel=6,mtime=0)
 HTML_ETAG='"'+hashlib.sha256(HTML).hexdigest()+'"'
 HTML_GZIP_ETAG='"'+hashlib.sha256(HTML_GZIP).hexdigest()+'"'
