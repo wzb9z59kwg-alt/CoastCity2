@@ -1171,10 +1171,11 @@ HTML=HTML.replace(b'cash=Math.max(0,d.cash);',b'cash=Number.isFinite(d.cash)?d.c
 # Classic 74: bank rooms, underground hangar, local jet controls and police job.
 _cc74_game=r"""
 const cc74={region:-1,bakery:null,banks:[],base:null,gate:0,gateUntil:0,gateMesh:null,shopHold:0,roomKey:'',robbed:new WeakMap(),busy:false,poll:0,job:null,ui:null,joyX:0,joyY:0};
+function cc74Approach(value,target,step){return value+Math.sign(target-value)*Math.min(Math.abs(target-value),Math.max(0,step));}
 function cc74Sites(){
  if(cc74.region===regionIndex&&cc74.buildings===extraBuildings)return;
  cc74.buildings=extraBuildings;cc74.region=regionIndex;cc74.base=null;cc74.job=null;cc74.gateUntil=0;cc74.gate=0;
- const a=shops.find(s=>s.type==='airport');
+ const a=shops.find(s=>s.type==='airport');if(!a||!a.door)return;
  const all=extraBuildings.filter(s=>s.door&&Number.isFinite(s.id));
  const bakeries=all.filter(s=>s.lifeType==='life_bakery');
  cc74.bakery=(bakeries.length?bakeries:all.filter(s=>s.style==='shop')).sort((x,y)=>D(x.door,a.door)-D(y.door,a.door))[0]||null;
@@ -1227,7 +1228,7 @@ function cc74FlightUI(on){
 function cc74JetTick(dt){
  const f=flight;clock+=dt;f.t+=dt;f.launch+=dt;
  if(f.launch<5.5){const k=smooth(clamp((f.launch-1.6)/3.9,0,1));f.h=-9+k*12;f.z=airfield.z-30+k*55;f.v=28*k;$('airguide').textContent='STARTBAHN OEFFNET • '+Math.round(clamp(f.launch/5.5,0,1)*100)+'%';}
- else{const x=cc74.joyX||Number(airHeld.has('airright'))-Number(airHeld.has('airleft')),y=cc74.joyY||Number(airHeld.has('pitchup'))-Number(airHeld.has('pitchdown'));f.throttle=clamp(f.throttle+dt*.5*(Number(airHeld.has('throttleplus'))-Number(airHeld.has('throttleminus'))),0,1);f.v=approach(f.v,f.throttle*145,dt*22);f.bank=approach(f.bank,-x*.8,dt*2);f.pitch=approach(f.pitch,y*.45,dt*1.1);f.a+=x*dt*.8*clamp(f.v/20,.1,1);f.h=clamp(f.h+Math.sin(f.pitch)*f.v*dt,2,500);f.x+=Math.sin(f.a)*f.v*dt;f.z+=Math.cos(f.a)*f.v*dt;f.airborne=true;player.x=f.x;player.z=f.z;$('airguide').textContent='KAMPFJET • Joystick / Schubhebel';}
+ else{const x=cc74.joyX||Number(airHeld.has('airright'))-Number(airHeld.has('airleft')),y=cc74.joyY||Number(airHeld.has('pitchup'))-Number(airHeld.has('pitchdown'));f.throttle=clamp(f.throttle+dt*.5*(Number(airHeld.has('throttleplus'))-Number(airHeld.has('throttleminus'))),0,1);f.v=cc74Approach(f.v,f.throttle*145,dt*22);f.bank=cc74Approach(f.bank,-x*.8,dt*2);f.pitch=cc74Approach(f.pitch,y*.45,dt*1.1);f.a+=x*dt*.8*clamp(f.v/20,.1,1);f.h=clamp(f.h+Math.sin(f.pitch)*f.v*dt,2,500);f.x+=Math.sin(f.a)*f.v*dt;f.z+=Math.cos(f.a)*f.v*dt;f.airborne=true;player.x=f.x;player.z=f.z;$('airguide').textContent='KAMPFJET • Joystick / Schubhebel';}
  $('airread').textContent='JET | '+Math.round(f.v*3.6)+' km/h | '+Math.round(f.h)+' m | SCHUB '+Math.round(f.throttle*100)+'%';$('flightstatus').textContent=f.launch<5.5?'STARTFREIGABE':'FREIER FLUG';
 }
 function cc74JetDraw(){
@@ -1271,7 +1272,7 @@ function cc74DoorVisual(){
  if(!roomAt)return;
  if(!cc74.doorMesh){const m=new Mesh();m.box(0,0,0,1.05,2.4,.13,[.22,.31,.36],4);m.box(0,0,0,1.07,.08,.17,[.62,.65,.68]);cc74.doorMesh=m.upload();}
  const near=clamp(1-(Math.hypot(player.x,player.z+5.9)-.65)/2.3,0,1);
- cc74.doorOpen=approach(cc74.doorOpen||0,near,.07);
+ cc74.doorOpen=cc74Approach(cc74.doorOpen||0,near,.07);
  for(const side of [-1,1])draw(cc74.doorMesh,side*(.56+cc74.doorOpen*1.1),0,-6.84);
  if(roomAt===cc74.bakery){const b=clamp(1-(Math.hypot(player.x,player.z-5.8)-.6)/2.4,0,1);for(const side of [-1,1])draw(cc74.doorMesh,side*(.56+b*1.1),0,6.70);}
 }
@@ -1284,7 +1285,7 @@ function cc74Tick(dt){
  if(onlineSession?.token&&performance.now()>cc74.poll){cc74.poll=performance.now()+2000;cc74Request('poll');}
  if(cc74.job&&clock%1<dt)notice('FLUECHTIGER • '+Math.round(D(actor(),cc74.job))+' m');
 }
-function cc74GateTick(dt){cc74.gate=approach(cc74.gate,performance.now()<cc74.gateUntil?1:0,dt*.35);}
+function cc74GateTick(dt){cc74.gate=cc74Approach(cc74.gate,performance.now()<cc74.gateUntil?1:0,dt*.35);}
 """
 HTML=HTML.replace(b'function pursuit(dt){',_cc74_game.encode()+b'\nfunction pursuit(dt){',1)
 HTML=HTML.replace(b'function movePerson(p,dx,dz){',b'function movePerson(p,dx,dz){if(cc74Door(p,dx,dz))return;',1)
