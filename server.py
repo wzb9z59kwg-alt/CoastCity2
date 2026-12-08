@@ -899,7 +899,7 @@ _ccCharJS=r"""
   if(!models[selection]||failed){notice('Wähle zuerst eine der geladenen 3D-Figuren.');return;}
   resetInput();aim=false;ccDanceStart=performance.now();notice('COAST DANCE · Zum Beenden laufen oder erneut Tanz wählen');
  };
- window.ccDanceActive=()=>ccDanceStart>=0;
+ window.ccDanceActive=()=>ccDanceStart>=0; window.ccDanceVisible=()=>scene==='play'&&!car;
  function ccDanceDir(side,angle,pitch){const a=angle*Math.PI/180,b=pitch*Math.PI/180;return [side*Math.sin(a)*Math.cos(b),-Math.cos(a)*Math.cos(b),Math.sin(b)];}
  function ccDanceMatrix(a,b){
   const al=Math.hypot(...a),bl=Math.hypot(...b);a=a.map(v=>v/al);b=b.map(v=>v/bl);
@@ -1064,7 +1064,9 @@ HTML=HTML.replace(b"let models=[],selection=-1,failed=false,loading=false;",b"le
 HTML=HTML.replace(b"const own=p===player,peer=!own&&p&&Number.isInteger(p.slot),id=own?selection:(peer&&Number.isInteger(p.avatar)?p.avatar-3:-1),model=models[id];",b"const own=p===player,peer=!own&&p&&Number.isInteger(p.slot),civil=!own&&!peer&&p&&(p.civilian||people.includes(p)),id=own?selection:(peer&&Number.isInteger(p.avatar)?p.avatar-3:-1),npcId=civil?Math.abs(Number(p.kind)||0)%5:0,model=civil&&D(p,actor())<38?(npcModels[npcId]||models[npcId%3]):models[id];",1)
 HTML=HTML.replace(b"const speed=own?(player.walkSpeed||0):Math.max(0,((p?.humanGait||0)-.19)/.15);",b"const speed=own?(player.walkSpeed||0):p&&people.includes(p)?Math.max(0,((personProfile(p).walk||0)-.19)/.22):Math.max(0,((p?.humanGait||0)-.19)/.15);",1)
 HTML=HTML.replace(b'if(!o.cc48Blocked&&regionWorld.roadDist(o.x,o.z)>=.55&&D(o,p)<100)',b'if(D(o,p)<85)')
-HTML=HTML.replace(b'</body>',b"""<script>(function(){const b=document.createElement('button');b.textContent='TANZ';b.style.cssText='position:fixed;right:12px;top:125px;z-index:111;pointer-events:auto';b.onclick=()=>window.ccDanceToggle?.();document.body.append(b);function tick(){b.hidden=typeof scene==='undefined'||scene!=='play'||!!car;b.textContent=window.ccDanceActive?.()?'STOP':'TANZ';requestAnimationFrame(tick);}requestAnimationFrame(tick);})();</script></body>""",1)
+HTML=HTML.replace(b'</body>',b"""<script>(function(){const b=document.createElement('button');b.textContent='TANZ';b.style.cssText='position:fixed;right:16px;top:32%;z-index:9999;pointer-events:auto;background:#182c42;color:white;padding:10px;border-radius:12px';b.onclick=()=>window.ccDanceToggle?.();document.body.append(b);function tick(){b.hidden=!window.ccDanceVisible?.();b.textContent=window.ccDanceActive?.()?'STOP':'TANZ';requestAnimationFrame(tick);}requestAnimationFrame(tick);})();</script></body>""",1)
+HTML=HTML.replace(b'let s=rnd(11,e.L-11),q=sample(e,s),d=D(q,center);if(d<minDist||d>maxDist)continue;',b'let s=rnd(11,e.L-11);if(e.L>maxDist*2){let best=Infinity,at=s;for(let j=0;j<=32;j++){let t=11+(e.L-22)*j/32,d=D(sample(e,t),center);if(d<best){best=d;at=t;}}s=clamp(at+rnd(-maxDist,maxDist),11,e.L-11);}let q=sample(e,s),d=D(q,center);if(d<minDist||d>maxDist)continue;',1)
+HTML=HTML.replace(b'for(let i=0;i<10;i++)trafficSpawn(center,14,140);',b'for(let i=0;i<18;i++)trafficSpawn(center,14,220);',1)
 HTML_GZIP=gzip.compress(HTML,compresslevel=6,mtime=0)
 HTML_ETAG='"'+hashlib.sha256(HTML).hexdigest()+'"'
 HTML_GZIP_ETAG='"'+hashlib.sha256(HTML_GZIP).hexdigest()+'"'
