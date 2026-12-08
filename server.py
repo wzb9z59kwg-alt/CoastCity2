@@ -1173,8 +1173,8 @@ HTML=HTML.replace(b'cash=Math.max(0,d.cash);',b'cash=Number.isFinite(d.cash)?d.c
 _cc74_game=r"""
 const cc74={region:-1,bakery:null,banks:[],base:null,gate:0,gateUntil:0,gateMesh:null,shopHold:0,roomKey:'',robbed:new WeakMap(),busy:false,poll:0,job:null,ui:null,joyX:0,joyY:0};
 function cc74Sites(){
- if(cc74.region===regionIndex)return;
- cc74.region=regionIndex;cc74.base=null;cc74.job=null;cc74.gateUntil=0;cc74.gate=0;
+ if(cc74.region===regionIndex&&cc74.buildings===extraBuildings)return;
+ cc74.buildings=extraBuildings;cc74.region=regionIndex;cc74.base=null;cc74.job=null;cc74.gateUntil=0;cc74.gate=0;
  const a=shops.find(s=>s.type==='airport');
  const all=extraBuildings.filter(s=>s.door&&Number.isFinite(s.id));
  const bakeries=all.filter(s=>s.lifeType==='life_bakery');
@@ -1227,18 +1227,18 @@ function cc74FlightUI(on){
 }
 function cc74JetTick(dt){
  const f=flight;clock+=dt;f.t+=dt;f.launch+=dt;
- if(f.launch<5.5){f.h=-9+smooth(clamp((f.launch-2)/3.5,0,1))*12;f.v=0;$('airguide').textContent='STARTBAHN OEFFNET • '+Math.round(clamp(f.launch/5.5,0,1)*100)+'%';}
+ if(f.launch<5.5){const k=smooth(clamp((f.launch-1.6)/3.9,0,1));f.h=-9+k*12;f.z=airfield.z-30+k*55;f.v=28*k;$('airguide').textContent='STARTBAHN OEFFNET • '+Math.round(clamp(f.launch/5.5,0,1)*100)+'%';}
  else{const x=cc74.joyX||Number(airHeld.has('airright'))-Number(airHeld.has('airleft')),y=cc74.joyY||Number(airHeld.has('pitchup'))-Number(airHeld.has('pitchdown'));f.throttle=clamp(f.throttle+dt*.5*(Number(airHeld.has('throttleplus'))-Number(airHeld.has('throttleminus'))),0,1);f.v=approach(f.v,f.throttle*145,dt*22);f.bank=approach(f.bank,-x*.8,dt*2);f.pitch=approach(f.pitch,y*.45,dt*1.1);f.a+=x*dt*.8*clamp(f.v/20,.1,1);f.h=clamp(f.h+Math.sin(f.pitch)*f.v*dt,2,500);f.x+=Math.sin(f.a)*f.v*dt;f.z+=Math.cos(f.a)*f.v*dt;f.airborne=true;player.x=f.x;player.z=f.z;$('airguide').textContent='KAMPFJET • Joystick / Schubhebel';}
  $('airread').textContent='JET | '+Math.round(f.v*3.6)+' km/h | '+Math.round(f.h)+' m | SCHUB '+Math.round(f.throttle*100)+'%';$('flightstatus').textContent=f.launch<5.5?'STARTFREIGABE':'FREIER FLUG';
 }
 function cc74JetDraw(){
  const f=flight,m=cc73Meshes();
- if(f.h<0){draw(cc74.base.room.m,223,-10,airfield.z-20);cc74GateDraw();}else{draw(ground);draw(airfield.m);cc74GateDraw();for(const o of chunks)if(Math.hypot(o.x-f.x,o.z-f.z)<220)draw(o.m);}
+ if(f.h<0){if(!cc74.tunnel){const t=new Mesh();t.floor(-14,-38,14,38,0,[.18,.21,.23]);for(const x of [-14,14]){t.box(x,0,0,.4,10,76,[.32,.36,.38]);for(let z=-34;z<36;z+=8)t.box(x*.98,7,z,.14,.22,2,[.8,.9,1],5);}for(let z=-34;z<35;z+=5)t.floor(-.2,z,.2,z+2,.025,[.9,.85,.7],1);cc74.tunnel=t.upload();}draw(cc74.tunnel,223,-10,airfield.z);cc74GateDraw();}else{draw(ground);draw(airfield.m);cc74GateDraw();for(const o of chunks)if(Math.hypot(o.x-f.x,o.z-f.z)<220)draw(o.m);}
  if(airView!==1)draw(m.jet,f.x,f.h,f.z,f.a,white,unit,-f.pitch,[0,0,0,0],[0,0,0,0],f.bank);
 }
 function cc74JetEnd(){const f=flight;if(!f?.cc74Jet)return false;cc74FlightUI(false);flight=null;airHeld.clear();$('airhud').style.display='none';scene='play';player.x=airportShop.door.x;player.z=airportShop.door.z;player.a=yaw=0;showHUD();protectDoorTransition();return true;}
 async function cc74Request(action){
- const token=onlineSession?.token;if(!token||cc74.busy)return null;cc74.busy=true;
+ const token=onlineSession?.token;if(!token)return null;if(cc74.busy){if(action!=='poll')cc74.queued=action;return null;}cc74.busy=true;
  try{const response=await fetch('/api/cc74',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token,action})});if(!response.ok)return null;const q=await response.json();if(q.gate>0)cc74.gateUntil=Math.max(cc74.gateUntil,performance.now()+q.gate*1000);if(Number.isFinite(q.pay)){cash+=q.pay;if(q.pay>0)notice('BANK • +(HTML,compresslevel=6,mtime=0)
 HTML_ETAG='"'+hashlib.sha256(HTML).hexdigest()+'"'
 HTML_GZIP_ETAG='"'+hashlib.sha256(HTML_GZIP).hexdigest()+'"'
@@ -2167,7 +2167,7 @@ def cc74_process(d):
     with LOCK:
         p=PLAYERS.get(token)
         if not p:return 403,{'error':'session'}
-        st=p.get('state',{});region=st.get('region',0);room=st.get('room','');now=time.monotonic()
+        st=latest_player(p);region=st.get('region',0);room=st.get('room','');now=time.monotonic()
         action=d.get('action')
         if action=='gate':
             CC74_GATE[region]=now+12
@@ -2176,14 +2176,14 @@ def cc74_process(d):
             if CC74_BANK_COOLDOWN.get(key,0)<=now:
                 CC74_BANK_COOLDOWN[key]=now+90
                 for q in PLAYERS.values():
-                    other=q.get('state',{})
+                    other=latest_player(q)
                     if other.get('region')==region and other.get('room')==room and other.get('visible') and not other.get('dead'):
                         q['cc74_pay']=q.get('cc74_pay',0)+secrets.randbelow(1001)
         return 200,{'pay':p.pop('cc74_pay',0),'gate':max(0,CC74_GATE.get(region,0)-now)}
 
 if __name__=='__main__':
     port=int(os.environ.get('PORT','8080'));print(f'COAST CITY OneWorld: port {port}',flush=True);LobbyServer((os.environ.get('HOST','0.0.0.0' if 'PORT' in os.environ else '127.0.0.1'),port),Handler).serve_forever()
-+q.pay);}return q;}catch(e){return null;}finally{cc74.busy=false;}
++q.pay);}return q;}catch(e){return null;}finally{cc74.busy=false;const next=cc74.queued;cc74.queued=null;if(next)cc74Request(next);}
 }
 function cc74Rob(dt){
  if(!roomAt||!aim||!weapon||roomAt===home||roomAt.cc74Base||(!roomAt.cc74Bank&&!worldShop(roomAt))){cc74.shopHold=0;return;}
@@ -4028,7 +4028,7 @@ function cc74JobTick(dt){
  const j=cc74.job;if(!j)return;if(mpDead||wanted||roomAt){cc74.job=null;return;}
  const p=actor(),d=D(j,p);if(d>240){cc74.job=null;notice('FLUECHTIGER ENTWISCHT');return;}
  if(!j.foot){j.a=turn(j.a,angle(p,j)+Math.sin(clock*.85)*.8,dt*2);let moved=false;for(const off of [0,.9,-.9,1.7,-1.7]){const a=j.a+off,x=j.x+Math.sin(a)*23*dt,z=j.z+Math.cos(a)*23*dt;if(clearWalk(x,z)){j.x=x;j.z=z;moved=true;break;}}j.stuck=moved?Math.max(0,j.stuck-dt):j.stuck+dt;if(j.stuck>1.2||j.hp<=50||d<4&&car){j.foot=true;j.hp=Math.max(j.hp,25);notice('FLUECHTIGER AUSGESTIEGEN');}}
- else{j.a=turn(j.a,angle(j,p),dt*4);if(d>13){let x=j.x+Math.sin(j.a)*dt*3,z=j.z+Math.cos(j.a)*dt*3;if(clearWalk(x,z)){j.x=x;j.z=z;}}if(d<18&&clock>=j.next){j.next=clock+.5;hp=Math.max(0,hp-3);damageFlash=.55;if(!hp)mpDown();}}
+ else{j.a=turn(j.a,angle(j,p),dt*4);if(d>13){let x=j.x+Math.sin(j.a)*dt*3,z=j.z+Math.cos(j.a)*dt*3;if(clearWalk(x,z)){j.x=x;j.z=z;}}if(d<18&&clock>=j.next){j.next=clock+.5;hp=Math.max(0,hp-3);damageFlash=.55;impactFX(p.x,1,p.z,2,'dust');if(!hp)mpDown();}}
 }
 function cc74JobShot(){
  const j=cc74.job;if(!j||!active()||car||!aim||!weapon||shot>0)return false;
@@ -4037,6 +4037,16 @@ function cc74JobShot(){
  if(clock<j.shotAt)return true;j.shotAt=clock+2/3;shot=2/3;soundEvent('shot');impactFX(j.x,j.foot?1:.7,j.z,5,'dust');j.hp-=20;
  if(j.hp<=0){cc74.job=null;cash+=750;notice('POLIZEIJOB ERFOLGREICH • +$750');}return true;
 }
+
+function cc74DoorVisual(){
+ if(!roomAt)return;
+ if(!cc74.doorMesh){const m=new Mesh();m.box(0,0,0,1.05,2.4,.13,[.22,.31,.36],4);m.box(0,0,0,1.07,.08,.17,[.62,.65,.68]);cc74.doorMesh=m.upload();}
+ const near=clamp(1-(Math.hypot(player.x,player.z+5.9)-.65)/2.3,0,1);
+ cc74.doorOpen=approach(cc74.doorOpen||0,near,.07);
+ for(const side of [-1,1])draw(cc74.doorMesh,side*(.56+cc74.doorOpen*1.1),0,-6.84);
+ if(roomAt===cc74.bakery){const b=clamp(1-(Math.hypot(player.x,player.z-5.8)-.6)/2.4,0,1);for(const side of [-1,1])draw(cc74.doorMesh,side*(.56+b*1.1),0,6.70);}
+}
+
 function cc74JobDraw(){const j=cc74.job;if(!j||roomAt)return;if(j.foot)human(j,clock*5,1);else draw(carModels[0],j.x,0,j.z,j.a,[.78,.23,.17]);}
 function cc74Tick(dt){
  cc74Sites();cc74GateTick(dt);cc74Rob(dt);cc74JobTick(dt);
@@ -4064,6 +4074,13 @@ HTML=HTML.replace(b'cc73Draw();',b'cc73Draw();cc74JobDraw();',1)
 HTML=HTML.replace(b"notice('6 STERNE - MILITAERALARM');f.spawn=0;",b"notice('6 STERNE - MILITAERALARM');f.spawn=0;cc74GateOpen();",1)
 HTML=HTML.replace(b'b.floor(209,z-145,237,z+145,.085,[.22,.25,.27],1);',b'b.floor(209,z-145,237,z-36,.085,[.22,.25,.27],1);b.floor(209,z+36,237,z+145,.085,[.22,.25,.27],1);',1)
 HTML=HTML.replace(b'if(d<6&&u.wait<=0){u.wait=2;cc73Damage',b'if(d<4.2&&car&&u.wait<=0){car.v=-Math.sign(car.v||1)*Math.min(7,Math.abs(car.v)*.35);damageFlash=.85;}if(d<6&&u.wait<=0){u.wait=2;cc73Damage',1)
+
+HTML=HTML.replace(b"b.floor(177,z-155,272,z+155,.075,[.54,.56,.52],1);",b"b.floor(177,z-155,209,z+155,.075,[.54,.56,.52],1);b.floor(237,z-155,272,z+155,.075,[.54,.56,.52],1);b.floor(209,z-155,237,z-36,.075,[.54,.56,.52],1);b.floor(209,z+36,237,z+155,.075,[.54,.56,.52],1);",1)
+HTML=HTML.replace(b"for(let i=-135;i<140;i+=12)b.floor(222.6,z+i,223.4,z+i+5,.095,[.96,.96,.91]);",b"for(let i=-135;i<140;i+=12)if(Math.abs(i)>40)b.floor(222.6,z+i,223.4,z+i+5,.095,[.96,.96,.91]);",1)
+HTML=HTML.replace(b"if(!mini||D(s.door,p)<65){if(s.landmark",b"if(!mini||D(s.door,p)<65){if(s.cc74Bank||s===cc74.bakery){point(s.door,s.cc74Bank?'#8bf7b2':'#ffe6a0',5);if(!mini){let q=project(s.x,s.z);ctx.fillStyle='#fff';ctx.font='bold 11px Arial';ctx.fillText(s.name,q[0]+5,q[1]-5);}}if(s.landmark",1)
+HTML=HTML.replace(b"if(!hp){mpDown();break}}}}",b"if(!hp){cash-=200+Math.floor(Math.random()*101);mpDown();break}}}}",1)
+HTML=HTML.replace(b"function gamePolishFrame(now,dt){",b"function gamePolishFrame(now,dt){if(cc74.jobButton&&scene!=='play')cc74.jobButton.hidden=true;",1)
+HTML=HTML.replace(b"function worldDrawRoom(){if(roomAt?.cc74Base)",b"function worldDrawRoom(){cc74DoorVisual();if(roomAt?.cc74Base)",1)
 HTML_GZIP=gzip.compress(HTML,compresslevel=6,mtime=0)
 HTML_ETAG='"'+hashlib.sha256(HTML).hexdigest()+'"'
 HTML_GZIP_ETAG='"'+hashlib.sha256(HTML_GZIP).hexdigest()+'"'
