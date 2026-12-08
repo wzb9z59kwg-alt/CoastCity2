@@ -1168,6 +1168,2902 @@ function cc73Draw(){
 HTML=HTML.replace(b'function pursuit(dt){tickPoliceAir(dt);',_cc73_pursuit.encode()+b'\nfunction pursuit(dt){tickPoliceAir(dt);cc73Tick(dt);if(mpDead)return;',1)
 HTML=HTML.replace(b'airTraffic();drawPoliceAir();',b'airTraffic();drawPoliceAir();cc73Draw();',1)
 HTML=HTML.replace(b'cash=Math.max(0,d.cash);',b'cash=Number.isFinite(d.cash)?d.cash:0;',1)
+
+# Classic 74: bank rooms, underground hangar, local jet controls and police job.
+_cc74_game=r"""
+const cc74={region:-1,bakery:null,banks:[],base:null,gate:0,gateUntil:0,gateMesh:null,shopHold:0,roomKey:'',robbed:new WeakMap(),busy:false,poll:0,job:null,ui:null,joyX:0,joyY:0};
+function cc74Sites(){
+ if(cc74.region===regionIndex)return;
+ cc74.region=regionIndex;cc74.base=null;cc74.job=null;cc74.gateUntil=0;cc74.gate=0;
+ const a=shops.find(s=>s.type==='airport');
+ const all=extraBuildings.filter(s=>s.door&&Number.isFinite(s.id));
+ const bakeries=all.filter(s=>s.lifeType==='life_bakery');
+ cc74.bakery=(bakeries.length?bakeries:all.filter(s=>s.style==='shop')).sort((x,y)=>D(x.door,a.door)-D(y.door,a.door))[0]||null;
+ if(cc74.bakery){cc74.bakery.name='AIRPORT BAKERY';cc74.bakery.style='shop';}
+ cc74.banks=all.filter(s=>s!==cc74.bakery&&(s.style==='office'||s.style==='shop')&&!s.lifeType).sort((x,y)=>D(x.door,a.door)-D(y.door,a.door)).filter((s,i)=>i%5===0).slice(0,4);
+ if(!cc74.banks.length)cc74.banks=all.filter(s=>s!==cc74.bakery&&s.style==='shop').slice(0,2);
+ for(const b of cc74.banks){b.cc74Bank=true;b.name='COAST BANK';b.style='shop';}
+}
+function cc74BaseEnter(){
+ if(roomAt!==cc74.bakery)return;
+ if(!cc74.base){
+  const m=new Mesh();m.floor(-8,-7,8,7,0,[.28,.30,.32]);m.box(-8,0,0,.25,5,14,[.36,.40,.42]);m.box(8,0,0,.25,5,14,[.36,.40,.42]);m.box(0,0,7,16,5,.25,[.28,.31,.33]);m.box(0,5,0,16,.22,14,[.28,.30,.33]);m.box(-4.6,0,-7,6.8,5,.2,[.36,.40,.42]);m.box(4.6,0,-7,6.8,5,.2,[.36,.40,.42]);
+  for(let z=-5;z<=5;z+=2)m.floor(-.08,z,.08,z+1,.02,[.9,.76,.2],1);
+  for(const x of [-6,6]){m.box(x,4.7,0,.3,.1,12,[.8,.85,.9],5);m.box(x,0,4,1.3,1.5,2,[.31,.35,.30]);}
+  cc74.base={id:'cc74-base-'+regionIndex,name:'MILITAERBASIS',type:'military',cc74Base:true,door:cc74.bakery.door,room:{m:m.upload(),obs:[]}};
+ }
+ worldLeave();roomAt=cc74.base;player.x=0;player.z=-5.4;player.a=yaw=0;aim=false;protectDoorTransition();friendTransition();notice('GEHEIME MILITAERBASIS');
+}
+function cc74BaseExit(){if(roomAt!==cc74.base)return;roomAt=null;enter(cc74.bakery);player.x=0;player.z=3.5;player.a=yaw=PI;}
+function cc74Door(p,dx,dz){
+ if(p!==player||car||!active()||performance.now()<=doorFireUntil)return false;
+ cc74Sites();
+ if(roomAt===cc74.bakery&&roomAt&&p.z>5.0&&Math.abs(p.x)<1.5&&dz>0){cc74BaseEnter();return true;}
+ if(roomAt===cc74.base&&roomAt){if(p.z<-4.8&&Math.abs(p.x)<1.5&&dz<0){cc74BaseExit();return true;}if(p.z>0&&Math.abs(p.x)<2.2&&dz>0){cc74JetStart();return true;}}
+ return false;
+}
+function cc74GateOpen(){cc74.gateUntil=Math.max(cc74.gateUntil,performance.now()+12000);if(onlineSession?.token)cc74Request('gate');}
+function cc74GateDraw(dt=0){
+ if(!cc74.gateMesh){const m=new Mesh();m.box(7,0,0,14,.22,72,[.23,.25,.27]);for(let z=-33;z<36;z+=9)m.floor(13.45,z,13.85,z+4,.24,[.9,.9,.87]);cc74.gateMesh=m.upload();}
+ const g=cc74.gate,angle=g*1.35;draw(cc74.gateMesh,209,.1,airfield.z,0,white,unit,0,[0,0,0,0],[0,0,0,0],angle);draw(cc74.gateMesh,237,.1,airfield.z,PI,white,unit,0,[0,0,0,0],[0,0,0,0],angle);
+}
+function cc74JetStart(){
+ if(roomAt!==cc74.base||scene!=='play')return;
+ cc74GateOpen();const d=airDestinations[regionIndex];
+ flight={cc74Jet:true,mode:'pilot',d,destIndex:regionIndex,origin:regionIndex,x:223,z:airfield.z-20,h:-9,v:0,a:0,pitch:0,bank:0,throttle:0,gear:true,airborne:false,t:0,vertical:0,arrival:airfield.z,result:false,launch:0};
+ roomAt=null;player.x=223;player.z=airfield.z-20;resetInput();$('hud').style.display='none';beginFlight();cc74FlightUI(true);notice('STARTBAHN OEFFNET');
+}
+function cc74FlightUI(on){
+ if(!cc74.ui){
+  const root=document.createElement('div');root.style.cssText='position:fixed;inset:0;pointer-events:none;z-index:155;display:none';
+  const joy=document.createElement('div');joy.style.cssText='position:absolute;left:20px;bottom:22px;width:124px;height:124px;border-radius:50%;background:#172630aa;border:2px solid #fff9;pointer-events:auto;touch-action:none';
+  const knob=document.createElement('div');knob.style.cssText='position:absolute;left:42px;top:42px;width:40px;height:40px;background:#d8e1e9;border-radius:50%';joy.append(knob);
+  let pointer=null;function move(e){const r=joy.getBoundingClientRect();cc74.joyX=clamp((e.clientX-r.left-r.width/2)/45,-1,1);cc74.joyY=clamp((r.top+r.height/2-e.clientY)/45,-1,1);knob.style.transform='translate('+cc74.joyX*35+'px,'+(-cc74.joyY*35)+'px)';}
+  joy.onpointerdown=e=>{pointer=e.pointerId;joy.setPointerCapture(pointer);move(e);};joy.onpointermove=e=>{if(pointer===e.pointerId)move(e);};joy.onpointerup=joy.onpointercancel=()=>{pointer=null;cc74.joyX=cc74.joyY=0;knob.style.transform='';};
+  const label=document.createElement('label');label.style.cssText='position:absolute;right:25px;bottom:22px;color:white;background:#172630bb;padding:10px;border-radius:10px;pointer-events:auto;font:700 12px system-ui';label.textContent='SCHUB ';
+  const throttle=document.createElement('input');throttle.type='range';throttle.min=0;throttle.max=100;throttle.value=0;throttle.style.cssText='width:120px;touch-action:auto';throttle.oninput=()=>{if(flight?.cc74Jet)flight.throttle=Number(throttle.value)/100;};label.append(throttle);root.append(joy,label);document.body.append(root);cc74.ui={root,throttle};
+ }
+ cc74.ui.root.style.display=on?'block':'none';if(on){cc74.ui.throttle.value=0;cc74.joyX=cc74.joyY=0;}
+}
+function cc74JetTick(dt){
+ const f=flight;clock+=dt;f.t+=dt;f.launch+=dt;
+ if(f.launch<5.5){f.h=-9+smooth(clamp((f.launch-2)/3.5,0,1))*12;f.v=0;$('airguide').textContent='STARTBAHN OEFFNET • '+Math.round(clamp(f.launch/5.5,0,1)*100)+'%';}
+ else{const x=cc74.joyX||Number(airHeld.has('airright'))-Number(airHeld.has('airleft')),y=cc74.joyY||Number(airHeld.has('pitchup'))-Number(airHeld.has('pitchdown'));f.throttle=clamp(f.throttle+dt*.5*(Number(airHeld.has('throttleplus'))-Number(airHeld.has('throttleminus'))),0,1);f.v=approach(f.v,f.throttle*145,dt*22);f.bank=approach(f.bank,-x*.8,dt*2);f.pitch=approach(f.pitch,y*.45,dt*1.1);f.a+=x*dt*.8*clamp(f.v/20,.1,1);f.h=clamp(f.h+Math.sin(f.pitch)*f.v*dt,2,500);f.x+=Math.sin(f.a)*f.v*dt;f.z+=Math.cos(f.a)*f.v*dt;f.airborne=true;player.x=f.x;player.z=f.z;$('airguide').textContent='KAMPFJET • Joystick / Schubhebel';}
+ $('airread').textContent='JET | '+Math.round(f.v*3.6)+' km/h | '+Math.round(f.h)+' m | SCHUB '+Math.round(f.throttle*100)+'%';$('flightstatus').textContent=f.launch<5.5?'STARTFREIGABE':'FREIER FLUG';
+}
+function cc74JetDraw(){
+ const f=flight,m=cc73Meshes();
+ if(f.h<0){draw(cc74.base.room.m,223,-10,airfield.z-20);cc74GateDraw();}else{draw(ground);draw(airfield.m);cc74GateDraw();for(const o of chunks)if(Math.hypot(o.x-f.x,o.z-f.z)<220)draw(o.m);}
+ if(airView!==1)draw(m.jet,f.x,f.h,f.z,f.a,white,unit,-f.pitch,[0,0,0,0],[0,0,0,0],f.bank);
+}
+function cc74JetEnd(){const f=flight;if(!f?.cc74Jet)return false;cc74FlightUI(false);flight=null;airHeld.clear();$('airhud').style.display='none';scene='play';player.x=airportShop.door.x;player.z=airportShop.door.z;player.a=yaw=0;showHUD();protectDoorTransition();return true;}
+async function cc74Request(action){
+ const token=onlineSession?.token;if(!token||cc74.busy)return null;cc74.busy=true;
+ try{const response=await fetch('/api/cc74',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token,action})});if(!response.ok)return null;const q=await response.json();if(q.gate>0)cc74.gateUntil=Math.max(cc74.gateUntil,performance.now()+q.gate*1000);if(Number.isFinite(q.pay)){cash+=q.pay;if(q.pay>0)notice('BANK • +(HTML,compresslevel=6,mtime=0)
+HTML_ETAG='"'+hashlib.sha256(HTML).hexdigest()+'"'
+HTML_GZIP_ETAG='"'+hashlib.sha256(HTML_GZIP).hexdigest()+'"'
+
+# The peaceful edition is derived from the same world, without weapon gameplay.
+def peaceful_html(source):
+    changes = [
+        (b"heading('Spiel');add('Handy','phonebtn');", b"heading('Spiel');add('Coast Life / Hauptstory',null,ccPeaceOpen);add('Handy','phonebtn');"),
+        (b"add('Ausr\xc3\xbcstung','weapons');", b""),
+        (b"const context=['storyAction','lifebtn','worldAction','airlaunch','outdoorpick','cc7ride','socialbtn','talkbtn','animalbtn','propAction','pushbtn'];", b"const context=['storyAction','lifebtn','worldAction','airlaunch','outdoorpick','cc7ride','socialbtn','talkbtn','animalbtn','propAction'];"),
+        (b"aimButton.textContent=weapon?'ZIELEN':'BOXEN';aimButton.setAttribute('aria-pressed',String(!!aim&&!!weapon));", b"aimButton.textContent=ccPeacePhotoMode?'KAMERA AUS':'KAMERA';aimButton.setAttribute('aria-pressed',String(ccPeacePhotoMode));"),
+        (b"if(window.cc76Compact||dot3D)return;", b"if(window.cc76Compact)return;"),
+        (b'coast-city-save-v1', b'coast-city-peaceful-save-v1'),
+        (b'function active(){return ', b'function active(){return !window.ccPeaceMenuOpen&&'),
+        (b"function clearCar(c,x,z,a,impact=false){", b"function ccPeaceDepth(a,b){let axes=o=>{let h=o.a||0;return [[Math.cos(h),-Math.sin(h)],[Math.sin(h),Math.cos(h)]]},A=axes(a),B=axes(b),d=[b.x-a.x,b.z-a.z],depth=Infinity;for(let q of [...A,...B]){let n=a.w/2*Math.abs(dot(A[0],q))+a.d/2*Math.abs(dot(A[1],q))+b.w/2*Math.abs(dot(B[0],q))+b.d/2*Math.abs(dot(B[1],q))-Math.abs(dot(d,q));if(n<=0)return 0;depth=Math.min(depth,n);}return depth;} function ccPeaceBlocks(c,test,o){if(!overlaps(test,o))return false;if(c===car){let before=ccPeaceDepth(c,o);if(before>0&&ccPeaceDepth(test,o)<before-.00001)return false;}return true;} function clearCar(c,x,z,a,impact=false){"),
+        (b"wall=blocks.find(o=>overlaps(test,o)),other=cars.find(o=>o!==c&&overlaps(test,o));", b"wall=blocks.find(o=>(o.h??1)>.18&&ccPeaceBlocks(c,test,o)),other=cars.find(o=>o!==c&&ccPeaceBlocks(c,test,o));"),
+        (b"if(!impact||Math.abs(c.v)<2.5)return false;", b"if(overlaps(c,p)&&ccPeaceDepth(test,p)<ccPeaceDepth(c,p))continue;if(!impact)return false;"),
+        (b"if(hits.some(o=>o.fixed||(o.kind==='lamp'&&!o.moving&&Math.abs(c.v)<5)))return false;for(let o of hits){if(Math.abs(c.v)<.7)return false;knockProp(o,c,Math.abs(c.v));", b"hits=hits.filter(o=>!overlaps(c,propShape(o))||ccPeaceDepth(test,propShape(o))>=ccPeaceDepth(c,propShape(o))-.00001);if(hits.some(o=>o.fixed))return false;for(let o of hits){knockProp(o,c,Math.max(1.2,Math.abs(c.v)));"),
+        (b".find(p=>boxHit(p.x,p.z,.4,{...car,x,z,a}))", b".find(p=>p.hp>0&&!p.dead&&boxHit(p.x,p.z,.4,{...car,x,z,a}))"),
+        (b"if(!p.stun&&speed>3){npcHit(p,25,'vehicle');", b"if(false){npcHit(p,25,'vehicle');"),
+        (b'weapon=1', b'weapon=0'),
+        (b'weapon=i;closeWheel()', b'weapon=0;closeWheel()'),
+        (b'weapon=(weapon+d+6)%6;openWheel()', b'weapon=0;closeWheel()'),
+        (b'function shoot(){', b'function shoot(){ccPeaceTakePhoto();return;'),
+        (b'function openWheel(){', b'function openWheel(){return;'),
+        (b'function playerPunch(){', b'function playerPunch(){return false;'),
+        (b'function playerShove(){', b'function playerShove(){return false;'),
+        (b'function combatNPC(p,dt){', b'function combatNPC(p,dt){return false;'),
+        (b'function pursuit(dt){', b'function pursuit(dt){wanted=0;guards=[];policeHeli=null;return;'),
+        (b'function mpReceiveHit(d){', b'function mpReceiveHit(d){return;'),
+        (b'weapon:d.weapon', b'weapon:0'),
+        (b's.weapon=clamp(Number(d.weapon)||0,0,4)', b's.weapon=0'),
+    ]
+    for old,new in changes:
+        source=source.replace(old,new)
+    style=b'<style>#weapons,#wheel,#cross,#punchbtn,#pushbtn{display:none!important}#ccPeaceFinder[hidden],#ccPeaceShutter[hidden]{display:none!important}#ccPeaceHub,#ccPeaceTourButton,#ccPeaceTask,#ccPeaceStoryBar,#ccPeaceShutter{display:none!important}body.ccPeacePlaying #sideActions,body.ccPeacePlaying #cc7tools,body.ccPeacePlaying #cc5HUD,body.ccPeacePlaying #gameSpeed,body.ccPeacePlaying #lock,body.ccPeacePlaying #recover,body.ccPeacePlaying #camera,body.ccPeacePlaying #phonebtn,body.ccPeacePlaying #ccChatToggle,body.ccPeacePlaying #cc6open,body.ccPeacePlaying #speed,body.ccPeacePlaying #releaseRank{display:none!important}#ccPeacePanel{touch-action:pan-y!important;-webkit-overflow-scrolling:touch}body.ccPeacePlaying #cc76mission{max-width:100%;overflow-wrap:break-word}</style>'
+    script=b"""<script>
+    document.title='Coast City - Peaceful Edition';
+    (function(){
+      function peacefulFrame(){
+        weapon=0;shot=0;input.fire=false;wanted=0;
+        if(wheelOpen)closeWheel();
+        if(typeof onlinePeers!=='undefined')for(const peer of onlinePeers.values())peer.weapon=0;
+        requestAnimationFrame(peacefulFrame);
+      }
+      requestAnimationFrame(peacefulFrame);
+    })();
+    </script>"""
+    tour=b"""
+const ccPeaceTour={points:[],index:0,region:-1,vehicle:null,done:0};
+const ccPeaceTourButton=document.createElement('button');
+ccPeaceTourButton.id='ccPeaceTourButton';
+ccPeaceTourButton.textContent='ROADTRIP';
+ccPeaceTourButton.style.cssText='position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:615;pointer-events:auto;background:#173b39;color:#fff;border:1px solid #78d6b7;border-radius:12px;padding:8px 13px;font:700 12px system-ui;max-width:48vw';
+ccPeaceTourButton.hidden=true;
+document.body.append(ccPeaceTourButton);
+ccPeaceTourButton.addEventListener('pointerdown',e=>e.stopPropagation());
+ccPeaceTourButton.onclick=()=>{
+ if(!active()||!car||race||roomAt||ccPeaceJob.kind)return;
+ if(ccPeaceTour.points.length){extraGPS(ccPeaceTour.points[ccPeaceTour.index]);notice('ROADTRIP: Folge dem GPS');return;}
+ const pts=expPoints(actor(),4,35);
+ if(!pts){notice('Hier keine Tour verfuegbar.');return;}
+ Object.assign(ccPeaceTour,{points:pts.map(p=>p.road),index:0,region:regionIndex,vehicle:car});
+ extraGPS(ccPeaceTour.points[0]);notice('ROADTRIP gestartet: 4 Stationen, $600 Belohnung');
+};
+function ccPeaceTourTick(){
+ const t=ccPeaceTour,show=scene==='play'&&!!car&&!race&&!mapOpen&&!phoneOpen&&!roomAt&&!vehicleEntry&&active();
+ ccPeaceTourButton.hidden=true;
+ if(!t.points.length){ccPeaceTourButton.textContent='ROADTRIP';return;}
+ if(t.region!==regionIndex){t.points=[];way=null;return;}
+ const target=t.points[t.index],distance=Math.round(D(actor(),target));
+ ccPeaceTourButton.textContent='TOUR '+(t.index+1)+'/4 | '+distance+' m';
+ if(!show||D(car,target)>9||Math.abs(car.v)>3)return;
+ t.index++;cash+=150;
+ if(t.index===t.points.length){t.done++;t.points=[];way=null;ccPeaceAward(100,'tours');notice('ROADTRIP beendet! $600 verdient');return;}
+ extraGPS(t.points[t.index]);notice('Station '+t.index+'/4 erreicht | +$150');
+}
+
+let ccPeacePhotoMode=false,ccPeacePhotoAt=-10000,ccPeacePhotoCount=0;
+const ccPeaceSubjects=new Set();
+const ccPeaceFinder=document.createElement('div'),ccPeaceShutter=document.createElement('button');
+ccPeaceFinder.id='ccPeaceFinder';ccPeaceShutter.id='ccPeaceShutter';
+ccPeaceFinder.hidden=ccPeaceShutter.hidden=true;
+ccPeaceFinder.style.cssText='position:fixed;inset:23% 26%;z-index:610;border:2px solid #ffffffb0;border-radius:12px;pointer-events:none;color:white;text-shadow:0 1px 5px black;text-align:center;display:flex;align-items:flex-end;justify-content:center;padding:8px;font:700 13px system-ui';
+ccPeaceShutter.style.cssText='position:fixed;z-index:616;right:calc(var(--right,18px) + var(--u,60px) + 10px);bottom:calc(var(--bottom,18px) + var(--u,60px) + 10px);width:clamp(54px,11dvh,72px);height:clamp(54px,11dvh,72px);border:3px solid white;border-radius:50%;background:#167f70;color:white;font:700 11px system-ui;touch-action:none';
+ccPeaceShutter.textContent='FOTO';
+document.body.append(ccPeaceFinder,ccPeaceShutter);
+const ccPeacePhotoButton=$('aim');
+ccPeacePhotoButton.addEventListener('click',e=>{
+ e.preventDefault();e.stopImmediatePropagation();
+ if(!active()||car)return;
+ ccPeacePhotoMode=!ccPeacePhotoMode;aim=ccPeacePhotoMode;input.fire=false;
+ if(ccPeacePhotoMode)notice('FOTOMODUS: Motiv anvisieren und auf das Bild tippen');
+},true);
+ccPeaceShutter.addEventListener('pointerdown',e=>e.stopPropagation());
+ccPeaceShutter.onclick=e=>{e.stopPropagation();ccPeaceTakePhoto();};
+function ccPeaceSubject(){
+ if(roomAt)return {name:roomAt.name||'Innenraum',key:regionIndex+':room:'+roomAt.type+':'+roomAt.x+':'+roomAt.z};
+ const cam=camera(),f=norm(sub(cam.t,cam.e)),items=[];
+ for(const o of shops)items.push({o,y:Math.max(1,(o.h||2)*.5),name:o.name||'Stadtmotiv',key:'place:'+o.x+':'+o.z});
+ for(const o of cars)if(o!==car)items.push({o,y:1,name:'Auto',key:'car:'+Math.round(o.x/35)+':'+Math.round(o.z/35)+':'+o.kind});
+ for(const o of (regionWorld.animals||[]))items.push({o,y:.65,name:o.name||'Tier',key:'animal:'+o.type+':'+Math.round(o.x/45)+':'+Math.round(o.z/45)});
+ let best=null,score=0;
+ for(const i of items){
+   const v=sub([i.o.x,i.y,i.o.z],cam.e),d=Math.hypot(...v);if(d<2||d>65)continue;
+   const alignment=dot(f,v)/d;if(alignment<.96)continue;
+   if(blocks.some(b=>b!==i.o&&b.h>1&&[.25,.5,.75].some(k=>cam.e[1]+v[1]*k<b.h&&boxHit(cam.e[0]+v[0]*k,cam.e[2]+v[2]*k,.05,b))))continue;
+   const value=alignment-.001*d;if(value>score){score=value;best=i;}
+ }
+ return best?{name:best.name,key:regionIndex+':'+best.key}:null;
+}
+function ccPeaceTakePhoto(){
+ if(!ccPeacePhotoMode||!active()||car||performance.now()-ccPeacePhotoAt<850)return;
+ ccPeacePhotoAt=performance.now();
+ const subject=ccPeaceSubject(),name=subject?.name||'Freies Stadtfoto';
+ if(!lifeCapture(name+' #'+(ccPeacePhotoCount+1))){notice('Foto konnte nicht gespeichert werden');return;}
+ ccPeacePhotoCount++;
+ ccPeaceFinder.animate([{background:'rgba(255,255,255,.9)'},{background:'transparent'}],{duration:240});
+ if(subject&&!ccPeaceSubjects.has(subject.key)){
+   ccPeaceSubjects.add(subject.key);cash+=75;ccPeaceAward(35,'photos');
+   let bonus=ccPeaceSubjects.size%5===0?250:0;cash+=bonus;
+   notice('NEUES MOTIV: '+name+' | +$75'+(bonus?' + $250 Fotobonus':''));
+ }else notice('Foto gespeichert - Handy / Galerie');
+}
+let ccPeaceLastScan=0;
+function ccPeacePhotoTick(){
+ const show=active()&&!car&&!vehicleEntry;
+ if(!show)ccPeacePhotoMode=false;
+ aim=show&&ccPeacePhotoMode;
+ ccPeacePhotoButton.textContent=ccPeacePhotoMode?'KAMERA AUS':'KAMERA';
+ ccPeacePhotoButton.setAttribute('aria-pressed',String(ccPeacePhotoMode));
+ ccPeaceFinder.hidden=!show||!ccPeacePhotoMode;ccPeaceShutter.hidden=true;
+ if(show&&ccPeacePhotoMode&&performance.now()-ccPeaceLastScan>180){
+   ccPeaceLastScan=performance.now();const s=ccPeaceSubject();ccPeaceFinder.textContent=s?(ccPeaceSubjects.has(s.key)?s.name+' | fotografiert':s.name+' | neues Motiv +$75'):'Motiv suchen | '+ccPeaceSubjects.size+' entdeckt';
+   ccPeaceFinder.style.borderColor=s?'#70efad':'#ffffffb0';
+ }
+}
+
+
+window.ccPeaceMenuOpen=false;
+const ccPeaceProfile={xp:0,photos:0,tours:0,deliveries:0,walks:0,places:[],chapter:0,festival:false};
+try{const saved=JSON.parse(localStorage.getItem('cc-peaceful-career-v2')||'null');if(saved){for(const k of ['xp','photos','tours','deliveries','walks'])ccPeaceProfile[k]=Math.max(0,Number(saved[k])||0);ccPeaceProfile.chapter=Math.max(0,Math.min(6,Math.floor(Number(saved.chapter)||0)));ccPeaceProfile.festival=saved.festival===true;ccPeaceProfile.places=Array.isArray(saved.places)?saved.places.filter(v=>typeof v==='string').slice(0,100):[];for(const k of (Array.isArray(saved.subjects)?saved.subjects:[]).slice(0,500))if(typeof k==='string')ccPeaceSubjects.add(k);}}catch(e){}
+function ccPeaceSave(){try{localStorage.setItem('cc-peaceful-career-v2',JSON.stringify({...ccPeaceProfile,subjects:[...ccPeaceSubjects].slice(-500)}));}catch(e){}}
+function ccPeaceLevel(){return 1+Math.floor(ccPeaceProfile.xp/200);}
+function ccPeaceAward(xp,kind){const old=ccPeaceLevel();ccPeaceProfile.xp+=xp;if(kind)ccPeaceProfile[kind]=(ccPeaceProfile[kind]||0)+1;ccPeaceSave();if(ccPeaceLevel()>old)notice('NEUES LEVEL: '+ccPeaceLevel());}
+const ccPeaceJob={kind:'',points:[],index:0,region:-1,paid:0};
+const ccPeaceHub=document.createElement('button'),ccPeacePanel=document.createElement('section'),ccPeaceTask=document.createElement('div');
+ccPeaceHub.id='ccPeaceHub';ccPeacePanel.id='ccPeacePanel';ccPeaceTask.id='ccPeaceTask';
+ccPeaceHub.hidden=ccPeacePanel.hidden=ccPeaceTask.hidden=true;
+const ccPeaceCSS=document.createElement('style');ccPeaceCSS.textContent='#ccPeaceHub[hidden],#ccPeacePanel[hidden],#ccPeaceTask[hidden],#ccPeaceTourButton[hidden]{display:none!important}#ccPeaceHub{position:fixed;z-index:616;left:50%;bottom:max(10px,env(safe-area-inset-bottom));transform:translateX(-50%);border:1px solid #70d5b6;border-radius:12px;padding:8px 13px;background:#102e35ed;color:#effffb;font:700 12px system-ui;touch-action:manipulation}#ccPeaceTask{position:fixed;z-index:600;top:44px;left:50%;transform:translateX(-50%);max-width:48vw;text-align:center;padding:6px 10px;background:#102e35d9;color:white;border-radius:8px;font:600 11px system-ui;pointer-events:none}#ccPeacePanel{position:fixed;z-index:1500;inset:5% max(8%,12px);max-width:620px;margin:auto;background:#10232df5;color:#f0fff9;border:1px solid #507a78;border-radius:18px;padding:16px;overflow:auto;touch-action:pan-y;overscroll-behavior:contain;font:14px system-ui;box-sizing:border-box}#ccPeacePanel h2{margin:0 0 8px}#ccPeacePanel p{color:#c1d9d4;line-height:1.4;margin:8px 0}#ccPeacePanel button{display:block;width:100%;margin:7px 0;padding:12px;text-align:left;border-radius:9px;border:1px solid #426964;background:#1a3b43;color:white;font:600 14px system-ui}#ccPeacePanel button:disabled{opacity:.42}#ccPeacePanel progress{width:100%;height:12px;accent-color:#68dbac}';
+document.head.append(ccPeaceCSS);document.body.append(ccPeaceHub,ccPeacePanel,ccPeaceTask);
+for(const el of [ccPeaceHub,ccPeacePanel]){el.addEventListener('pointerdown',e=>e.stopPropagation());el.addEventListener('wheel',e=>e.stopPropagation(),{passive:true});}
+function ccPeaceClose(){window.ccPeaceMenuOpen=false;ccPeacePanel.hidden=true;resetInput();}
+function ccPeaceOpen(){if(!active())return;resetInput();unlock();ccPeacePhotoMode=false;aim=false;window.ccPeaceMenuOpen=true;ccPeacePanel.hidden=false;ccPeaceBuildHub();}
+ccPeaceHub.onclick=ccPeaceOpen;
+window.addEventListener('keydown',e=>{if(window.ccPeaceMenuOpen&&e.key==='Escape'){e.stopImmediatePropagation();ccPeaceClose();}},true);
+function ccPeaceStartJob(kind){
+ if(ccPeaceJob.kind||ccPeaceTour.points.length||roomAt||race||scene!=='play')return;
+ if(kind==='delivery'&&!car)return;
+ if(kind==='walk'&&car)return;
+ const pts=expPoints(actor(),kind==='delivery'?3:4,kind==='delivery'?35:18);
+ if(!pts){ccPeaceClose();notice('Keine passenden Ziele in der Umgebung');return;}
+ Object.assign(ccPeaceJob,{kind,points:pts.map(p=>kind==='delivery'?p.road:p),index:0,region:regionIndex,paid:0});
+ extraGPS(ccPeaceJob.points[0]);ccPeaceClose();notice(kind==='delivery'?'Kurierdienst gestartet':'Entdeckungstour gestartet');
+}
+function ccPeaceRescue(){
+ if(!car||roomAt||race)return false;
+ const c=car,old={x:c.x,z:c.z,a:c.a};
+ for(const radius of [1.5,2.5,4,6,9,12]){
+  for(const off of [Math.PI,0,Math.PI/2,-Math.PI/2,.7,-.7,2.4,-2.4]){
+   const x=old.x+Math.sin(old.a+off)*radius,z=old.z+Math.cos(old.a+off)*radius;
+   const test={x,z,a:old.a,w:c.w,d:c.d};
+   if(x<=-360||x>=172||Math.abs(z)>=360||blocks.some(o=>(o.h??1)>.18&&overlaps(test,o))||cars.some(o=>o!==c&&overlaps(test,o))||propHits(test).length||ccSignals().placed.some(o=>o.brokenAt===null&&overlaps(test,o)))continue;
+   c.x=x;c.z=z;c.v=0;c.steer=0;c.cc77Heading=c.a;resetInput();return true;
+  }
+ }
+ return false;
+}
+
+function ccPeaceGallery(){
+ ccPeacePanel.replaceChildren();
+ const back=document.createElement('button');back.textContent='ZURUECK ZU COAST LIFE';back.onclick=ccPeaceBuildHub;ccPeacePanel.append(back);
+ const h=document.createElement('h2');h.textContent='DEINE FOTOS';ccPeacePanel.append(h);
+ if(!lifeState.photos.length){const p=document.createElement('p');p.textContent='Noch keine Fotos. Benutze die Kamera beim Herumlaufen.';ccPeacePanel.append(p);return;}
+ const grid=document.createElement('div');grid.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px';
+ for(const item of [...lifeState.photos].reverse()){const card=document.createElement('div'),image=document.createElement('img'),label=document.createElement('p');image.src=item.src;image.alt=item.name;image.style.cssText='display:block;width:100%;border-radius:8px';label.textContent=item.name;card.append(image,label);grid.append(card);}
+ ccPeacePanel.append(grid);
+}
+
+function ccPeaceBuildHub(){
+ ccPeacePanel.replaceChildren();
+ const add=(tag,t)=>{const e=document.createElement(tag);e.textContent=t;ccPeacePanel.append(e);return e;};
+ const button=(t,fn,disabled=false)=>{const b=add('button',t);b.disabled=disabled;b.onclick=fn;};
+ add('h2','COAST LIFE | LEVEL '+ccPeaceLevel());
+ add('p','Dein Stadtleben. Keine Waffen, keine Kampfpunkte.');
+ const progress=add('progress','');progress.max=200;progress.value=ccPeaceProfile.xp%200;
+ add('p',ccPeaceProfile.xp+' XP | '+ccPeaceProfile.places.length+' Orte entdeckt | '+ccPeaceProfile.photos+' Fotomotive');
+ button('ZURUECK ZUM SPIEL',ccPeaceClose);
+ button('HAUPTSTORY | '+(ccPeaceProfile.festival?'ABGESCHLOSSEN':(ccPeaceProfile.chapter+1)+'/6'),ccPeaceStoryPage);
+ button('KURIERDIENST | 3 Stopps | $450 + XP',()=>ccPeaceStartJob('delivery'),!car||!!ccPeaceJob.kind||!!ccPeaceTour.points.length||!!roomAt||!!race);
+ button('STADTWANDERUNG | 4 Ziele | $320 + XP',()=>ccPeaceStartJob('walk'),!!car||!!ccPeaceJob.kind||!!ccPeaceTour.points.length||!!roomAt||!!race);
+ button('ROADTRIP | 4 Stationen | $600',()=>{ccPeaceClose();ccPeaceTourButton.click();},!car||!!ccPeaceJob.kind||!!race);
+ if(ccPeaceJob.kind||ccPeaceTour.points.length)button('GPS-AUFTRAG ABBRECHEN',()=>{ccPeaceJob.kind='';ccPeaceJob.points=[];ccPeaceTour.points=[];way=null;ccPeaceClose();notice('Auftrag beendet');});
+ button('FOTOGALERIE | '+lifeState.photos.length+' Bilder',ccPeaceGallery);
+ button('PANNENHILFE | Auto aus Hindernis befreien',()=>{ccPeaceClose();notice(ccPeaceRescue()?'Fahrzeug befreit':'Kein freier Platz in der Naehe');},!car||!!race);
+ add('p','PASS: '+ccPeaceProfile.deliveries+' Lieferungen | '+ccPeaceProfile.walks+' Wanderungen | '+ccPeaceProfile.tours+' Roadtrips');
+ const missing=['residential','downtown','industrial','coast','forest','desert'].filter(k=>!ccPeaceProfile.places.includes(regionIndex+':'+k));
+ add('p',missing.length?'Noch zu entdecken: '+missing.map(k=>realDistrictLabel(k)||k).join(', '):'Alle sechs Stadtviertel dieser Region entdeckt!');
+}
+let ccPeaceDiscoverAt=0;
+function ccPeaceLifeTick(now){
+ const show=active()&&!race&&!vehicleEntry;
+ ccPeaceHub.hidden=true;ccPeaceHub.textContent='COAST LIFE | LV '+ccPeaceLevel();
+ ccPeaceTask.hidden=true;
+ if(window.ccPeaceMenuOpen)return;
+ if(!show)return;
+ if(!roomAt&&now-ccPeaceDiscoverAt>1500){
+  ccPeaceDiscoverAt=now;const a=actor(),d=realDistrict(a.x,a.z),key=regionIndex+':'+d;
+  if(d&&!ccPeaceProfile.places.includes(key)){ccPeaceProfile.places.push(key);ccPeaceAward(40);notice('NEUER ORT: '+realDistrictLabel(d)+' | +40 XP');}
+ }
+ const j=ccPeaceJob;if(!j.kind)return;
+ if(j.region!==regionIndex){j.kind='';j.points=[];way=null;return;}
+ const goal=j.points[j.index],distance=D(actor(),goal);
+ ccPeaceTask.hidden=false;ccPeaceTask.textContent=(j.kind==='delivery'?'KURIER':'WANDERUNG')+' '+(j.index+1)+'/'+j.points.length+' | '+Math.round(distance)+' m';
+ if(roomAt||j.kind==='delivery'&&(!car||Math.abs(car.v)>3)||j.kind==='walk'&&car||distance>(j.kind==='delivery'?9:5))return;
+ const reward=j.kind==='delivery'?150:80;cash+=reward;j.index++;j.paid+=reward;
+ if(j.index>=j.points.length){const kind=j.kind;ccPeaceAward(kind==='delivery'?120:90,kind==='delivery'?'deliveries':'walks');j.kind='';j.points=[];way=null;notice('AUFTRAG FERTIG | $'+j.paid+' verdient');return;}
+ extraGPS(j.points[j.index]);notice('Station erreicht | +$'+reward);
+}
+
+
+const ccPeaceChapters=[
+ {name:'Ankunft an der Kueste',story:'Mia braucht Hilfe: Das grosse Stadtfest am Luna Pier soll wieder stattfinden. Melde dich zuerst im Hafenbuero, um das Projekt zu starten.',goal:'Zum Harbor Office gehen',visit:'harbor',reward:250},
+ {name:'Die Vorbereitungen',story:'Die Stadt braucht Material fuer das Fest. Liefere die Pakete aus und baue dir einen Ruf als zuverlaessiger Kurier auf.',goal:'2 Kurierauftraege abschliessen',stat:'deliveries',need:2,job:'delivery',reward:400},
+ {name:'Eine Stadt im Rampenlicht',story:'Mia moechte Bilder fuer die Einladung zum Fest. Fotografiere verschiedene Motive in der Stadt.',goal:'5 verschiedene Fotomotive entdecken',stat:'photos',need:5,reward:500},
+ {name:'Die Menschen der Stadt',story:'Das Fest soll alle Viertel zusammenbringen. Erkunde die Stadt und lerne ihre Umgebung kennen.',goal:'4 Stadtviertel in Coast City entdecken',stat:'districts',need:4,job:'walk',reward:600},
+ {name:'Die letzte Probefahrt',story:'Die Vorbereitungen laufen. Pruefe die Feststrecke und erledige einen Roadtrip sowie eine Stadtwanderung.',goal:'1 Roadtrip und 1 Stadtwanderung abschliessen',stat:'routes',need:2,reward:750},
+ {name:'Das grosse Stadtfest',story:'Alle Vorbereitungen sind geschafft. Kehre zum Luna Pier Park zurueck und eroeffne das Stadtfest.',goal:'Zu Fuss zum Luna Pier Park gehen',visit:'park',reward:5000}
+];
+const ccPeaceStoryBar=document.createElement('div');ccPeaceStoryBar.id='ccPeaceStoryBar';ccPeaceStoryBar.hidden=true;
+ccPeaceStoryBar.style.cssText='position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:598;background:#102e35e8;border:1px solid #477f74;border-radius:10px;padding:6px 12px;color:#effffb;font:600 11px system-ui;text-align:center;max-width:48vw;pointer-events:none';
+document.body.append(ccPeaceStoryBar);
+function ccPeaceStoryProgress(c){if(c.stat==='districts')return ccPeaceProfile.places.filter(k=>k.startsWith('0:')).length;if(c.stat==='routes')return Number(ccPeaceProfile.tours>0)+Number(ccPeaceProfile.walks>0);return ccPeaceProfile[c.stat]||0;}
+function ccPeaceStoryLocation(c){return regionIndex===0?shops.find(o=>o.type===c.visit)?.door:null;}
+function ccPeaceStoryPage(){
+ ccPeacePanel.replaceChildren();
+ const add=(tag,t)=>{const e=document.createElement(tag);e.textContent=t;ccPeacePanel.append(e);return e;};
+ const button=(t,fn,disabled=false)=>{const b=add('button',t);b.disabled=disabled;b.onclick=fn;};
+ button('ZURUECK ZU COAST LIFE',ccPeaceBuildHub);
+ add('h2','COAST CITY | DAS STADTFEST');
+ const prog=add('progress','');prog.max=6;prog.value=ccPeaceProfile.chapter;
+ add('p',ccPeaceProfile.chapter+' von 6 Kapiteln abgeschlossen');
+ if(ccPeaceProfile.festival){
+  add('h2','STORY ABGESCHLOSSEN');
+  add('p','Du hast das Stadtfest ermoeglicht und bist Ehrenbuerger von Coast City. Dein Abenteuer geht im freien Spiel weiter.');
+  button('FREI WEITERSPIELEN',ccPeaceClose);return;
+ }
+ const c=ccPeaceChapters[ccPeaceProfile.chapter];if(!c)return;
+ add('h3','KAPITEL '+(ccPeaceProfile.chapter+1)+' | '+c.name);
+ add('p',c.story);add('p','ZIEL: '+c.goal+(c.stat?' | '+Math.min(c.need,ccPeaceStoryProgress(c))+'/'+c.need:''));
+ add('p','Belohnung: $'+c.reward);
+ if(c.visit){
+  const pos=ccPeaceStoryLocation(c);
+  button(pos?'GPS ZUM ZIEL':'ZUERST NACH COAST CITY ZURUECKKEHREN',()=>{if(pos){extraGPS(pos);ccPeaceClose();}},!pos||!!ccPeaceJob.kind||!!ccPeaceTour.points.length);
+ }
+ if(c.job)button(c.job==='delivery'?'KURIER STARTEN (IM AUTO)':'STADTWANDERUNG STARTEN (ZU FUSS)',()=>ccPeaceStartJob(c.job),!!ccPeaceJob.kind||!!ccPeaceTour.points.length||!!roomAt||(c.job==='delivery'?!car:!!car));
+ if(c.stat==='photos')button('KAMERA BENUTZEN',()=>{ccPeaceClose();notice('Tippe auf KAMERA und fotografiere neue Motive');});
+ if(c.stat==='routes'){
+  button('ROADTRIP STARTEN (IM AUTO)',()=>{ccPeaceClose();ccPeaceTourButton.click();},!car||!!ccPeaceJob.kind||!!roomAt);
+  button('STADTWANDERUNG STARTEN',()=>ccPeaceStartJob('walk'),!!car||!!ccPeaceJob.kind||!!ccPeaceTour.points.length||!!roomAt);
+ }
+ add('h3','DEIN WEG ZUM FEST');
+ for(let i=0;i<ccPeaceChapters.length;i++)add('p',(i<ccPeaceProfile.chapter?'[FERTIG] ':i===ccPeaceProfile.chapter?'[AKTIV] ':'[GESPERRT] ')+(i+1)+'. '+ccPeaceChapters[i].name);
+ button('WEITERSPIELEN',ccPeaceClose);
+}
+function ccPeaceStoryFinish(c){
+ if(ccPeaceProfile.festival)return;
+ ccPeaceProfile.chapter++;cash+=c.reward;
+ if(ccPeaceProfile.chapter>=6){ccPeaceProfile.festival=true;ccPeaceProfile.chapter=6;}
+ ccPeaceAward(ccPeaceProfile.festival?500:100);
+ ccPeaceSave();
+ notice(ccPeaceProfile.festival?'STORY ABGESCHLOSSEN | EHRENBUERGER | +$5000':'KAPITEL ABGESCHLOSSEN | +$'+c.reward);
+ if(ccPeaceProfile.festival){
+  releaseSave();
+  resetInput();unlock();window.ccPeaceMenuOpen=true;ccPeacePanel.hidden=false;ccPeacePanel.replaceChildren();
+  const h=document.createElement('h2');h.textContent='STADTFEST EROEFFNET!';
+  const t=document.createElement('p');t.textContent='Du hast Coast City zusammengebracht. Das Fest am Luna Pier ist bereit. Alle sechs Kapitel geschafft: $5.000, 500 XP und der Titel Ehrenbuerger. Danke, dass du diese Stadt zu einem besseren Ort gemacht hast.';
+  const b=document.createElement('button');b.textContent='FREI WEITERSPIELEN';b.onclick=ccPeaceClose;ccPeacePanel.append(h,t,b);
+ }
+}
+let ccPeaceStoryAt=0;
+function ccPeaceStoryTick(now){
+ const show=active()&&!race&&!ccPeacePhotoMode&&!ccPeaceJob.kind&&!ccPeaceTour.points.length;
+ ccPeaceStoryBar.hidden=!show||ccPeaceProfile.festival;
+ if(!show||ccPeaceProfile.festival||now-ccPeaceStoryAt<600)return;
+ ccPeaceStoryAt=now;const c=ccPeaceChapters[ccPeaceProfile.chapter];if(!c)return;
+ const pos=c.visit?ccPeaceStoryLocation(c):null;
+ ccPeaceStoryBar.textContent='STORY '+(ccPeaceProfile.chapter+1)+'/6 | '+c.goal+(c.stat?' '+Math.min(c.need,ccPeaceStoryProgress(c))+'/'+c.need:pos?' | '+Math.round(D(actor(),pos))+' m':'');
+ if(c.visit){
+  if(pos&&!roomAt&&!way)extraGPS(pos);
+  if(pos&&!roomAt&&!car&&D(player,pos)<7){way=null;ccPeaceStoryFinish(c);}
+ }else if(ccPeaceStoryProgress(c)>=c.need)ccPeaceStoryFinish(c);
+}
+const ccPeaceOriginalStart=$('start').onclick;
+$('start').onclick=function(){
+ if(scene==='pause')return ccPeaceOriginalStart.call(this);
+ init(true);notice('HAUPTSTORY: Hilf Mia, das Stadtfest am Luna Pier zu ermoeglichen');
+ if(active()){ccPeaceOpen();ccPeaceStoryPage();}
+};
+if(scene==='menu')$('start').textContent='HAUPTSTORY STARTEN';
+
+
+function ccPeaceCompactTick(){
+ const playing=scene==='play'&&!mapOpen&&!phoneOpen&&$('hud').style.display!=='none';
+ document.body.classList.toggle('ccPeacePlaying',playing);
+ if(!playing)return;
+ if($('cc76more')){
+  document.body.classList.add('cc76clean');
+  document.body.classList.toggle('cc76driving',!!car);
+ }
+ const aimButton=$('aim');aimButton.textContent=ccPeacePhotoMode?'KAMERA AUS':'KAMERA';
+ aimButton.setAttribute('aria-pressed',String(ccPeacePhotoMode));
+ const mission=$('cc76mission');
+ if(mission){
+  if(ccPeaceJob.kind)mission.textContent=ccPeaceTask.textContent;
+  else if(ccPeaceTour.points.length)mission.textContent=ccPeaceTourButton.textContent;
+  else if(!ccPeaceProfile.festival)mission.textContent=ccPeaceStoryBar.textContent;
+  else mission.textContent='EHRENBUERGER | LEVEL '+ccPeaceLevel();
+ }
+}
+
+const ccPeaceBaseFrame=gamePolishFrame;
+gamePolishFrame=function(now,dt){ccPeaceBaseFrame(now,dt);ccPeaceTourTick();ccPeacePhotoTick();ccPeaceLifeTick(now);ccPeaceStoryTick(now);ccPeaceCompactTick();};
+"""
+    source=source.replace(b'requestAnimationFrame(frame);\n</script>',tour+b'\nrequestAnimationFrame(frame);\n</script>',1)
+    return source.replace(b'</body>',style+script+b'</body>',1)
+
+PEACEFUL_HTML=peaceful_html(HTML)
+PEACEFUL_GZIP=gzip.compress(PEACEFUL_HTML,compresslevel=6,mtime=0)
+PEACEFUL_ETAG='"'+hashlib.sha256(PEACEFUL_HTML).hexdigest()+'"'
+PEACEFUL_GZIP_ETAG='"'+hashlib.sha256(PEACEFUL_GZIP).hexdigest()+'"'
+
+LOCK=threading.Lock(); PLAYERS={}; MAX_PLAYERS=30; TTL=60
+WORLD=None; LEADER=None; NAV=None; CHAT=[]; CHAT_ID=0
+ISLAND_WORLDS={}
+def island_leader(region):
+    return next((k for k,p in PLAYERS.items() if not p.get('agent') and p['state']['region']==region),None)
+
+def num(v,lo,hi,default=0):
+    return max(lo,min(hi,v)) if type(v) is int or (type(v) is float and math.isfinite(v)) else default
+
+def txt(v,n): return v[:n] if isinstance(v,str) else ''
+def color(v): return [num(x,0,1,.5) for x in v] if isinstance(v,list) and len(v)==3 else [.18,.52,.78]
+def car(d):
+    if not isinstance(d,dict) or not txt(d.get('id'),29): return None
+    return dict(airY=num(d.get('airY'),0,100),airPitch=num(d.get('airPitch'),-100,100),airRoll=num(d.get('airRoll'),-100,100),id=txt(d['id'],29),sport=d.get('sport') if d.get('sport') in ('coast-lambo','coast-bolide') else '',x=num(d.get('x'),-5200,5200),z=num(d.get('z'),-5200,5200),a=num(d.get('a'),-1e6,1e6)%(2*math.pi),v=num(d.get('v'),-185,185),kind=int(num(d.get('kind'),0,1)),t=color(d.get('t')),damage=num(d.get('damage'),0,100),panels=[num(x,0,100) for x in d.get('panels',[])[:4]] if isinstance(d.get('panels'),list) and len(d['panels'])==4 else [0]*4,driver=int(num(d.get('driver'),0,MAX_PLAYERS)))
+LOOK_LIMITS={'skin':5,'hair':6,'shirt':8,'pants':5}
+LOOK_OPTIONS={'haircut':('short','long','curl','bun','bald'),'wear':('tee','hoodie','jacket','coat'),'cap':('0','1'),'glasses':('0','1'),'pack':('0','1'),'shorts':('0','1'),'build':('0.88','1','1.14')}
+LOOK_DEFAULT={'skin':2,'hair':0,'shirt':0,'pants':0,'haircut':'short','wear':'tee','cap':'0','glasses':'0','pack':'0','shorts':'0','build':'1'}
+def clean_look(d):
+    if not isinstance(d,dict):return None
+    out=LOOK_DEFAULT.copy()
+    for k,n in LOOK_LIMITS.items():
+        v=d.get(k)
+        if type(v) is int and 0<=v<n:out[k]=v
+    for k,options in LOOK_OPTIONS.items():
+        v=d.get(k)
+        if isinstance(v,str) and v in options:out[k]=v
+    return out
+def state(d):
+    d=d if isinstance(d,dict) else {}
+    return dict(name=txt(d.get('name'),20),x=num(d.get('x'),-5200,5200),z=num(d.get('z'),-5200,5200),a=num(d.get('a'),-1e6,1e6)%(2*math.pi),region=int(num(d.get('region'),0,3)),visible=d.get('visible') is True,car=d.get('car') is True,kind=int(num(d.get('kind'),0,1)),color=color(d.get('color')),phase=num(d.get('phase'),-1e7,1e7),room=txt(d.get('room'),120),seat=d.get('seat') if d.get('seat') in ('driver','passenger','foot') else 'foot',carId=txt(d.get('carId'),29),seatIndex=int(num(d.get('seatIndex'),-1,3,-1)),hp=num(d.get('hp'),0,100,100),dead=d.get('dead') is True,weapon=int(num(d.get('weapon'),0,4)),meal=d.get('meal') is True,look=clean_look(d.get('look')),avatar=int(num(d.get('avatar'),0,5)),drive=car(d.get('drive')))
+def tidy(now):
+    global LEADER,WORLD,NAV
+    for token,p in list(PLAYERS.items()):
+        if now-p['seen']>TTL: del PLAYERS[token]
+    if LEADER not in PLAYERS:
+        LEADER=next((k for k,p in PLAYERS.items() if not p.get('agent')),None)
+        if LEADER is None:
+            WORLD=None; NAV=None; CHAT.clear(); ISLAND_WORLDS.clear(); DAMAGE_WORLDS.clear(); SEAT_BOOK.clear(); NPC_WORLDS.clear()
+            for k,q in list(PLAYERS.items()):
+                if q.get('agent'): del PLAYERS[k]
+        else: NAV=None
+
+
+DAMAGE_WORLDS={}
+def sync_damage(token,p,region,d,now):
+    world=DAMAGE_WORLDS.setdefault(region,{'rev':0,'objects':{},'hits':{}})
+    objects=world['objects'];hits=world['hits']
+    for k,v in list(hits.items()):
+        if now-v['at']>12:del hits[k]
+    incoming=d.get('damage')
+    for item in incoming[:48] if isinstance(incoming,list) else []:
+        if not isinstance(item,dict):continue
+        key=txt(item.get('id'),60);gen=int(num(item.get('g'),1,1000000000));claim=item.get('claim') is True
+        if not key or not gen:continue
+        kind=key[0];old=objects.get(key)
+        row={'id':key,'g':gen,'owner':p['slot'],'at':now}
+        if kind in ('p','s'):
+            if not key[1:].isdigit() or int(key[1:])>100000:continue
+            if old and old['token']==token and gen<old['g']:continue
+            if not claim and (not old or old['token']!=token or old['g']!=gen):continue
+            if kind=='p':
+                v=item.get('values')
+                if not isinstance(v,list) or len(v)!=12:continue
+                row.update(values=[num(x,-1000,1000) for x in v],moving=item.get('moving') is True,knocked=item.get('knocked') is True)
+            else:
+                if old:continue
+                row.update(fallA=num(item.get('fallA'),-100,100))
+            if len(objects)>=5000 and not old:continue
+            world['rev']+=1;row.update(rev=world['rev'],token=token);objects[key]=row
+        elif kind=='e' and claim:
+            cid=txt(item.get('carId'),29);phase=int(num(item.get('phase'),1,2))
+            if not cid or key!='e'+cid or old and old['phase']>=phase:continue
+            row.update(carId=cid,phase=phase,x=num(item.get('x'),-1000,1000),z=num(item.get('z'),-1000,1000),a=num(item.get('a'),-100,100),wet=item.get('wet') is True,launched=item.get('launched') is True,panels=[num(v,0,100) for v in item['panels']] if isinstance(item.get('panels'),list) and len(item['panels'])==4 else [65,35,30,30],flight={k:num(item['flight'].get(k),-1000 if k in ('x','z') else -20,1000 if k in ('x','z') else 20) for k in ('x','z','a','vx','vz','vy','spin','roll','pitch')} if isinstance(item.get('flight'),dict) else None)
+            if len(objects)>=5000 and not old:continue
+            world['rev']+=1;row.update(rev=world['rev'],token=token);objects[key]=row
+        elif kind=='h' and claim:
+            if old or len(objects)>=5000:continue
+            cid=txt(item.get('carId'),29);prop=int(num(item.get('prop'),-1,100000,-1))
+            if not cid and prop<0:continue
+            row.update(carId=cid,prop=prop,u=num(item.get('u'),-3,3),v=num(item.get('v'),-3,3),y=num(item.get('y'),-1,4),tire=int(num(item.get('tire'),-1,3,-1)),glass=int(num(item.get('glass'),-1,3,-1)))
+            world['rev']+=1;row.update(rev=world['rev'],token=token);objects[key]=row
+        elif kind=='g' and claim:
+            hitkey=(token,gen)
+            if hitkey in hits:continue
+            row.update(x=num(item.get('x'),-1000,1000),z=num(item.get('z'),-1000,1000));world['rev']+=1;row['rev']=world['rev'];hits[hitkey]=row
+        elif kind=='c' and claim:
+            hitkey=(token,gen)
+            if hitkey in hits:continue
+            target=int(num(item.get('target'),1,MAX_PLAYERS));cid=txt(item.get('carId'),29)
+            if not cid or not any(q['slot']==target and q['state']['region']==region for q in PLAYERS.values()):continue
+            row.update(target=target,carId=cid,amount=num(item.get('amount'),0,100),zone=int(num(item.get('zone'),0,3)))
+            world['rev']+=1;row['rev']=world['rev'];hits[hitkey]=row
+    cursor=int(num(d.get('damageCursor'),0,world['rev']))
+    changes=sorted((v for v in [*objects.values(),*hits.values()] if v['rev']>cursor),key=lambda v:v['rev'])[:100]
+    out=[dict({k:x for k,x in v.items() if k not in ('token','at')},age=max(0,now-v['at'])) for v in changes]
+    return out, changes[-1]['rev'] if changes else world['rev']
+
+
+SEAT_BOOK={}
+def latest_player(p):
+    return p.get('motion',p['state']) if p.get('motionAt',0)>=p['last'] else p['state']
+def seat_cleanup(now):
+    for key,res in list(SEAT_BOOK.items()):
+        token,region,cid,idx=res['token'],key[0],key[1],key[2]
+        p=PLAYERS.get(token)
+        if p is None:
+            del SEAT_BOOK[key];continue
+        s=latest_player(p)
+        if s['region']==region and s['seat']=='passenger' and s['carId']==cid and s.get('seatIndex')==idx and not s['dead']:
+            res['until']=now+5
+        elif now>res['until']:
+            del SEAT_BOOK[key]
+def seat_request(token,p,d,now):
+    seat_cleanup(now)
+    cid=txt(d.get('carId'),29);region=int(num(d.get('region'),0,3))
+    if d.get('op')=='leave':
+        for k,r in list(SEAT_BOOK.items()):
+            if r['token']==token and k[:2]==(region,cid):del SEAT_BOOK[k]
+        return 200,{'ok':True}
+    if not cid or d.get('op')!='board':return 400,{'error':'Ungültiger Sitzplatz.'}
+    s=latest_player(p)
+    if s['region']!=region or s['dead'] or s['room'] or s['seat']!='foot':return 409,{'error':'Du musst neben dem Auto stehen.'}
+    driver=next((v for k,q in PLAYERS.items() if k!=token and (v:=latest_player(q))['region']==region and v['visible'] and not v['dead'] and v['seat']=='driver' and v['carId']==cid),None)
+    if driver is None:return 409,{'error':'Fahrer nicht verfügbar.'}
+    pose=driver['drive'] or driver
+    if math.hypot(s['x']-pose['x'],s['z']-pose['z'])>9 or abs(pose.get('v',0))>4 or pose.get('airY',0)>.7:return 409,{'error':'Das Auto muss in deiner Nähe stehen.'}
+    for k,r in list(SEAT_BOOK.items()):
+        if r['token']==token:
+            if k[:2]==(region,cid):return 200,{'seatIndex':k[2]}
+            del SEAT_BOOK[k]
+    taken={k[2] for k in SEAT_BOOK if k[:2]==(region,cid)}
+    for q in PLAYERS.values():
+        v=latest_player(q)
+        if v['region']==region and v['seat']=='passenger' and v['carId']==cid and not v['dead']:taken.add(v.get('seatIndex',-1))
+    idx=next((i for i in (1,2,3) if i not in taken),None)
+    if idx is None:return 409,{'error':'Auto voll (4/4).'}
+    SEAT_BOOK[(region,cid,idx)]={'token':token,'until':now+5}
+    return 200,{'seatIndex':idx}
+
+
+NPC_WORLDS={}
+def sync_npcs(token,p,region,d,now):
+    w=NPC_WORLDS.setdefault(region,{'rev':0,'rows':{},'shots':[],'seq':0})
+    rows=w['rows'];host=island_leader(region)
+    incoming=d.get('npcRows')
+    if token==host and isinstance(incoming,list):
+        nxt={}
+        for r in incoming[:140]:
+            if not isinstance(r,list) or len(r)!=16:continue
+            key=txt(r[0],40)
+            if not key:continue
+            h=num(r[5],0,100)
+            if key in rows:h=min(h,rows[key][5])
+            nxt[key]=[key,num(r[1],-1000,1000),num(r[2],-1000,1000),num(r[3],-100,100),int(num(r[4],0,100)),h,int(num(r[6],0,100)),num(r[7],-100,100),num(r[8],0,1),num(r[9],-2,2),num(r[10],0,20),int(num(r[11],0,10000)),num(r[12],0,1000),-1 if r[13]==-1 else 1,num(r[14],-100,100),int(h<=0)]
+        w['rows']=rows=nxt;w['rev']+=1
+    ev=d.get('npcEvents')
+    for e in ev[:32] if isinstance(ev,list) else []:
+        if not isinstance(e,list) or len(e)!=4 or type(e[0]) is not int or e[0]<=p.get('npcSeq',0):continue
+        p['npcSeq']=e[0]
+        if e[1]=='hit' and token!=host:
+            key=txt(e[2],40);r=rows.get(key);s=p.get('motion',p['state'])
+            if r is not None and math.hypot(s['x']-r[1],s['z']-r[2])<70:
+                r[5]=max(0,r[5]-num(e[3],0,25));r[15]=int(r[5]<=0);w['rev']+=1
+        elif e[1]=='shot':
+            s=p.get('motion',p['state']);x=num(e[2],-1000,1000);z=num(e[3],-1000,1000)
+            if math.hypot(s['x']-x,s['z']-z)<8:
+                w['seq']+=1;w['shots'].append([w['seq'],p['slot'],x,z,now])
+    w['shots']=[v for v in w['shots'][-100:] if now-v[4]<3]
+    return {'npcRev':w['rev'],'npcRows':list(rows.values()) if d.get('npcKnown')!=w['rev'] else None,'npcShots':[v[:4] for v in w['shots'] if v[0]>num(d.get('npcShotAt'),0,1e12)]}
+
+def process(action,d):
+    global WORLD,LEADER,NAV,CHAT_ID
+    now=time.monotonic()
+    with LOCK:
+        tidy(now)
+        if action in ('join','dot/join','dot3d/join'):
+            agent=action!='join'; legacy=action=='dot/join'
+            name=d.get('name','')
+            account=''.join(c for c in name if c.isascii() and (c.isalnum() or c in '_-'))[:20] if isinstance(name,str) and not agent else None
+            if not agent and (not account or len(account)<2):return 400,{'error':'Bitte einen Spielnamen eingeben.'}
+            if account and any((q.get('account') or '').lower()==account.lower() for q in PLAYERS.values()):return 409,{'error':'Name bereits online.'}
+            if agent and (LEADER is None or WORLD is None or (legacy and NAV is None) or not PLAYERS[LEADER]['state']['visible']):return 409,{'error':'Zuerst muss ein Mensch im 3D-Spiel online sein.'}
+            if len(PLAYERS)>=MAX_PLAYERS:return 409,{'error':f'Die gemeinsame Welt ist voll ({MAX_PLAYERS}/{MAX_PLAYERS}).'}
+            slot=next(i for i in range(1,MAX_PLAYERS+1) if all(p['slot']!=i for p in PLAYERS.values()))
+            token=secrets.token_urlsafe(32);PLAYERS[token]={'slot':slot,'seen':now,'state':state({}),'events':[],'last':0,'agent':agent,'legacy':legacy,'follow':False,'stepAt':now,'chatSeq':0,'chatAt':-1e9,'account':account,'account_token':d.get('account_token'),'accountChecked':now}
+            if LEADER is None:LEADER=token
+            if legacy: dot_spawn(PLAYERS[token])
+            return 200,{'token':token,'slot':slot,'leader':PLAYERS[LEADER]['slot']}
+        if action=='admin-cheat':
+            token=d.get('token'); p=PLAYERS.get(token) if isinstance(token,str) else None
+            # Public game-only cheat code, never used for account or server administration.
+            if token and not p:return 403,{'error':'Sitzung beendet.'}
+            code='537300'
+            given=d.get('code')
+            if not isinstance(given,str) or not secrets.compare_digest(code,given.strip()):return 403,{'error':'Admin-Code falsch.'}
+            cmd=d.get('cmd');amount=d.get('amount')
+            if cmd=='tank':
+                if p:
+                    region=latest_player(p)['region'];host=island_leader(region)
+                    if host and host!=token:
+                        if len(PLAYERS[host]['events'])>=80:return 409,{'error':'Welt beschäftigt. Bitte erneut versuchen.'}
+                        PLAYERS[host]['events'].append({'type':'adminTank','from':p['slot']})
+                        return 200,{'ok':True,'queued':True}
+                return 200,{'ok':True}
+            if cmd=='grant' and type(amount)==int and 1<=amount<=1000000000:return 200,{'ok':True,'amount':amount}
+            return 400,{'error':'Ungültiger Betrag.'}
+        token=d.get('token');p=PLAYERS.get(token) if isinstance(token,str) else None
+        if p is None:return 403,{'error':'Sitzung beendet. Erneut Online spielen drücken.'}
+        if action=='leave':del PLAYERS[token];tidy(now);return 200,{'ok':True}
+        if action=='dot/step':
+            if not p.get('legacy'):return 403,{'error':'Nur Dot-Client'}
+            if now-p['last']<.18:return 429,{'error':'Bitte langsamer.'}
+            p['last']=p['seen']=now
+            return 200,dot_step(p,d,now)
+        if p.get('legacy'):return 403,{'error':'Dot verwendet die Agentensteuerung.'}
+        if action=='seat':return seat_request(token,p,d,now)
+        if action=='motion':
+            if now-p.get('motionAt',0)<.035:return 429,{'error':'Zu viele Bewegungsanfragen'}
+            p['motionAt']=p['seen']=now;p['motion']=state(d.get('state'))
+            region=p['motion']['region']; peers=[]
+            for k,q in PLAYERS.items():
+                if k==token:continue
+                stamp=q.get('motionAt',0);s=q.get('motion') if stamp>=q['last'] else q['state']
+                if s is None:s=q['state'];stamp=q['last']
+                if s['region']!=region:continue
+                peers.append(dict(slot=q['slot'],netAt=max(stamp,q['last']),x=s['x'],z=s['z'],a=s['a'],region=s['region'],room=s['room'],seat=s['seat'],drive=s['drive']))
+            damage,cursor=sync_damage(token,p,region,d,now)
+            return 200,{'players':peers,'damage':damage,'damageCursor':cursor,**sync_npcs(token,p,region,d,now)}
+        if LEADER is None: return 409,{'error':'Kein aktiver menschlicher Spieler.'}
+        if action!='state':return 404,{'error':'Unbekannte Aktion'}
+        if now-p['last']<.06:return 429,{'error':'Zu viele Anfragen'}
+        p['last']=p['seen']=now;p['state']=state(d.get('state'))
+        if p.get('account'):p['state']['name']=p['account']
+        region=p['state']['region']
+        regional_leader=island_leader(region)
+        # Agents initially meet the lobby host; human players stay on their own island.
+        if regional_leader is None and p.get('agent'):
+            regional_leader=LEADER
+            region=PLAYERS[LEADER]['state']['region']
+        if regional_leader is None: regional_leader=LEADER
+        if token==regional_leader:
+            w=d.get('world')
+            if isinstance(w,dict):
+                weather=w.get('weather');weather=weather if isinstance(weather,dict) else {}
+                world={'region':region,'netAt':now,'weather':{'time':num(weather.get('time'),0,1e10),'mode':int(num(weather.get('mode'),0,3,3))},'cars':[c for a in w.get('cars',[])[:160] if (c:=car(a))] if isinstance(w.get('cars'),list) else []}
+                ISLAND_WORLDS[region]=(token,world)
+                if token==LEADER:
+                    if isinstance(w.get('nav'),dict):NAV=clean_nav(w['nav'],region)
+                    WORLD=world
+        cached=ISLAND_WORLDS.get(region)
+        regional_world=cached[1] if cached and cached[0]==regional_leader else None
+        for e in (d.get('events',[])[:12] if isinstance(d.get('events'),list) else []):
+            if not isinstance(e,dict):continue
+            target=next((q for q in PLAYERS.values() if q['slot']==e.get('to') and q is not p),None)
+            typ=e.get('type')
+            if target is None or target.get('legacy') or typ not in ('claim','claimResult','release','hit','mealInvite','mealAccept'):continue
+            if target['state']['region']!=p['state']['region']:continue
+            if typ in ('claim','release') and target is not PLAYERS[regional_leader]:continue
+            if typ=='claimResult' and token!=regional_leader:continue
+            event={'type':typ,'from':p['slot'],'id':txt(e.get('id'),29),'ok':e.get('ok') is True,'kind':e.get('kind') if e.get('kind') in ('shot','punch') else '', 'seq':int(num(e.get('seq'),0,1e9))}
+            if len(target['events'])<80:target['events'].append(event)
+        # At-least-once delivery with per-session duplicate suppression.
+        msg=d.get('chat')
+        if isinstance(msg,dict):
+            seq=msg.get('seq'); body=' '.join(txt(msg.get('text'),400).split())
+            if type(seq) is int and p['chatSeq']<seq<=1000000000 and body and now-p['chatAt']>=.5:
+                p['chatSeq']=seq;p['chatAt']=now;CHAT_ID+=1
+                CHAT.append({'id':CHAT_ID,'slot':p['slot'],'agent':bool(p['agent']),'text':body})
+                del CHAT[:-80]
+        since=int(num(d.get('chatSince'),0,1000000000))
+        events=p['events'];p['events']=[]
+        return 200,{'leader':PLAYERS[regional_leader]['slot'],'players':[dict(q['state'],slot=q['slot'],agent=bool(q.get('agent')),netAt=q['last']) for k,q in PLAYERS.items() if k!=token],'world':({k:v for k,v in regional_world.items() if k!='cars'} if regional_world and d.get('knownWorld')==regional_world.get('netAt') else regional_world),'events':events,'count':len(PLAYERS),'chatAck':p['chatSeq'],'chat':[m for m in CHAT if m['id']>since][:40]}
+
+DOT_HTML=Path(__file__).with_name('dot.html').read_bytes()
+
+def clean_nav(n,region):
+    def rows(key,size,limit):
+        a=n.get(key,[])
+        return [[num(v,-1000,1000) for v in x] for x in a[:limit] if isinstance(x,list) and len(x)==size] if isinstance(a,list) else []
+    return {'region':region,'blocks':rows('blocks',5,1800),'roads':rows('roads',4,1800)}
+
+def dot_clear(x,z):
+    if not NAV or not WORLD or NAV['region']!=WORLD['region'] or not (-360<x<174 and abs(z)<360):return False
+    obstacles=NAV['blocks']+[[c['x'],c['z'],2.3,4.7,c['a']] for c in WORLD['cars']]
+    for X,Z,w,d,a in obstacles:
+        dx=x-X;dz=z-Z;u=math.cos(a)*dx-math.sin(a)*dz;v=math.sin(a)*dx+math.cos(a)*dz
+        if math.hypot(max(0,abs(u)-w/2),max(0,abs(v)-d/2))<.4:return False
+    return True
+
+def dot_spawn(p):
+    leader=PLAYERS.get(LEADER,{}).get('state',{})
+    if not leader.get('visible') or leader.get('room') or not WORLD or not NAV or NAV['region']!=WORLD['region']:return False
+    x,z=leader['x'],leader['z']
+    for r in (3,5,8,12,20,35):
+        for i in range(24):
+            a=i*math.tau/24;X=x+math.sin(a)*r;Z=z+math.cos(a)*r
+            if dot_clear(X,Z):
+                p['state']=state({'x':X,'z':Z,'a':leader['a'],'region':leader['region'],'visible':True,'hp':100,'color':[.65,.3,.9]});return True
+    return False
+
+def dot_step(p,d,now):
+    dt=min(.65,max(0,now-p['stepAt']));p['stepAt']=now
+    q=p['state'];host=PLAYERS.get(LEADER,{}).get('state',{});cmd=d.get('cmd','idle');message='Bereit'
+    if cmd=='follow':p['follow']=True
+    elif cmd in ('stop','north','south','east','west'):p['follow']=False
+    if not WORLD or not NAV or NAV['region']!=WORLD['region']:
+        q['visible']=False;message='Warte auf die Spielwelt.'
+    else:
+        if not q['visible'] or q['region']!=WORLD['region']:
+            if not dot_spawn(p):message='Warte auf einen Mitspieler im Freien.'
+            q=p['state']
+        if q['visible']:
+            dx,dz={'north':(0,1),'south':(0,-1),'east':(1,0),'west':(-1,0)}.get(cmd,(0,0))
+            if p['follow'] and host.get('visible') and not host.get('room') and host.get('region')==q['region']:
+                dx=host['x']-q['x'];dz=host['z']-q['z']
+                if math.hypot(dx,dz)<4:dx=dz=0;message='Beim Mitspieler.'
+            elif p['follow']:message='Warte auf deinen Mitspieler im Freien.'
+            length=math.hypot(dx,dz)
+            if length>0:
+                a=math.atan2(dx,dz);step=min(3.2*dt,length);moved=0
+                for _ in range(max(1,math.ceil(step/.25))):
+                    ds=step/max(1,math.ceil(step/.25));found=False
+                    for da in ([0,.65,-.65,1.3,-1.3] if p['follow'] else [0]):
+                        b=a+da;X=q['x']+math.sin(b)*ds;Z=q['z']+math.cos(b)*ds
+                        if dot_clear(X,Z):q['x']=X;q['z']=Z;q['a']=b;moved+=ds;found=True;break
+                    if not found:break
+                q['phase']=(q['phase']+moved*3.1)%math.tau
+                message='Unterwegs' if moved else 'Hindernis – andere Richtung wählen.'
+    return {'self':dict(q,slot=p['slot']),'players':[dict(a['state'],slot=a['slot'],agent=bool(a.get('agent'))) for a in PLAYERS.values() if a is not p], 'follow':p['follow'],'message':message,'roads':NAV['roads'] if NAV else [],'region':WORLD['region'] if WORLD else None,'weather':WORLD['weather'] if WORLD else None}
+
+class LobbyServer(ThreadingHTTPServer):
+    request_queue_size=128
+    daemon_threads=True
+
+
+# Real Miami has its own lobby; the Classic game uses a separate world.
+import coast_accounts
+MIAMI_LOCK=threading.Lock()
+MIAMI_PLAYERS={}
+MIAMI_MAX=30
+MIAMI_TTL=18
+def miami_number(v,lo,hi,default=0):
+    try:
+        n=float(v)
+        return max(lo,min(hi,n)) if math.isfinite(n) else default
+    except (TypeError,ValueError,OverflowError):
+        return default
+def miami_process(action,d):
+    now=time.monotonic()
+    with MIAMI_LOCK:
+        for k,r in list(MIAMI_PLAYERS.items()):
+            if now-r['seen']>MIAMI_TTL:del MIAMI_PLAYERS[k]
+        if action=='join':
+            account=coast_accounts.identity(d.get('account_token'))
+            if not account:return 403,{'error':'Bitte zuerst ein Coast-Konto anmelden.'}
+            if any(r.get('account')==account for r in MIAMI_PLAYERS.values()):return 409,{'error':'Konto bereits online.'}
+            if len(MIAMI_PLAYERS)>=MIAMI_MAX:return 409,{'error':'Miami ist voll (30/30).'}
+            slot=next(i for i in range(1,MIAMI_MAX+1) if all(r['slot']!=i for r in MIAMI_PLAYERS.values()))
+            name=d.get('name','')
+            name=''.join(ch for ch in name if ch.isprintable()).strip()[:20] if isinstance(name,str) else ''
+            token=secrets.token_urlsafe(32)
+            MIAMI_PLAYERS[token]={'account':account,'account_token':d.get('account_token'),'slot':slot,'name':account,'alt':0,'seen':now,'last':0,'lon':-80.1301,'lat':25.7806,'heading':10,'v':0,'drive':False}
+            return 200,{'token':token,'slot':slot,'count':len(MIAMI_PLAYERS),'max':MIAMI_MAX}
+        token=d.get('token')
+        r=MIAMI_PLAYERS.get(token) if isinstance(token,str) else None
+        if not r:return 403,{'error':'Verbindung beendet. Bitte erneut online starten.'}
+        if action!='leave' and not coast_accounts.identity(r.get('account_token')):
+            MIAMI_PLAYERS.pop(token,None)
+            return 403,{'error':'Konto gesperrt oder Sitzung beendet.'}
+        if action=='leave':
+            del MIAMI_PLAYERS[token]
+            return 200,{'ok':True}
+        if action!='state':return 404,{'error':'Unbekannte Aktion'}
+        if now-r['last']<.06:return 429,{'error':'Zu viele Anfragen'}
+        r['seen']=r['last']=now
+        r.update(lon=miami_number(d.get('lon'),-80.42,-79.96,r['lon']),lat=miami_number(d.get('lat'),25.58,26.06,r['lat']),heading=miami_number(d.get('heading'),0,360,r['heading']),v=miami_number(d.get('v'),-10,40,0),drive=d.get('drive') is True,alt=miami_number(d.get('alt'),0,250,0))
+        peers=[{k:q[k] for k in ('slot','name','lon','lat','heading','v','drive','alt')} for t,q in MIAMI_PLAYERS.items() if t!=token]
+        return 200,{'peers':peers,'count':len(MIAMI_PLAYERS),'max':MIAMI_MAX}
+
+
+# County GIS building data. Fixed provider, bounded tiles, short-lived server cache.
+import urllib.request, urllib.parse
+from collections import OrderedDict
+MIAMI_BUILDINGS_URL='https://services.arcgis.com/8Pc9XBTAsYuxx9Ny/arcgis/rest/services/BuildingFootprint2D_gdb/FeatureServer/0/query'
+MIAMI_BUILDINGS_CACHE=OrderedDict()
+MIAMI_BUILDINGS_LOCK=threading.Lock()
+def miami_buildings(ix,iz):
+    if not (-9<=ix<=5 and -8<=iz<=7):return 400,{'error':'Kachel ausserhalb der Karte'}
+    k=(ix,iz)
+    with MIAMI_BUILDINGS_LOCK:
+        if k in MIAMI_BUILDINGS_CACHE:
+            MIAMI_BUILDINGS_CACHE.move_to_end(k)
+            return 200,MIAMI_BUILDINGS_CACHE[k]
+    # The existing gameplay map is compressed, not 1:1 geographically.
+    lon=lambda x:-80.214+x/4200
+    lat=lambda z:25.780-z/4650
+    x,z=ix*96,iz*96
+    bounds=(lon(x),lat(z+96),lon(x+96),lat(z))
+    p={'f':'geojson','where':'1=1','geometry':','.join(map(str,bounds)),'geometryType':'esriGeometryEnvelope','inSR':'4326','outSR':'4326','spatialRel':'esriSpatialRelIntersects','returnGeometry':'true','outFields':'OBJECTID,HEIGHT,TYPE','orderByFields':'OBJECTID','resultRecordCount':'1000','geometryPrecision':'6'}
+    features=[]
+    try:
+        # Paginate instead of silently treating the first page as a complete tile.
+        for off in range(0,6000,1000):
+            p['resultOffset']=str(off)
+            req=urllib.request.Request(MIAMI_BUILDINGS_URL+'?'+urllib.parse.urlencode(p),headers={'User-Agent':'CoastCity/15 (public building footprint visualization)','Accept':'application/json'})
+            with urllib.request.urlopen(req,timeout=12) as res:
+                page=json.loads(res.read(8000000))
+            if page.get('error'):raise ValueError(str(page['error'])[:200])
+            batch=page.get('features',[])
+            if not isinstance(batch,list):raise ValueError('invalid features')
+            features.extend(batch)
+            if len(batch)<1000:break
+        result={'features':features,'partial':len(features)>=6000,'source':'Miami-Dade County BuildingFootprint2D'}
+        with MIAMI_BUILDINGS_LOCK:
+            MIAMI_BUILDINGS_CACHE[k]=result
+            while len(MIAMI_BUILDINGS_CACHE)>64:MIAMI_BUILDINGS_CACHE.popitem(last=False)
+        return 200,result
+    except Exception as e:
+        print('Miami GIS tile',k,str(e)[:200],flush=True)
+        return 502,{'error':'Gebäudedaten vorübergehend nicht verfügbar'}
+
+class Handler(BaseHTTPRequestHandler):
+    protocol_version='HTTP/1.1'
+    def game_html(self, peaceful=False):
+        # Precompressed once at process start; API responses remain uncached.
+        accepted={}
+        for value in self.headers.get('Accept-Encoding','').lower().split(','):
+            parts=value.strip().split(';'); coding=parts[0].strip(); q=1.0
+            for param in parts[1:]:
+                key,sep,val=param.strip().partition('=')
+                if sep and key.strip()=='q':
+                    try:q=float(val.strip())
+                    except ValueError:q=0.0
+            accepted[coding]=q
+        zipped=accepted.get('gzip',accepted.get('*',0))>0
+        body,etag=((PEACEFUL_GZIP,PEACEFUL_GZIP_ETAG) if zipped else (PEACEFUL_HTML,PEACEFUL_ETAG)) if peaceful else ((HTML_GZIP,HTML_GZIP_ETAG) if zipped else (HTML,HTML_ETAG))
+        validators=[v.strip().removeprefix('W/') for v in self.headers.get('If-None-Match','').split(',')]
+        unchanged=etag in validators or '*' in validators
+        self.send_response(304 if unchanged else 200)
+        self.send_header('Content-Type','text/html; charset=utf-8')
+        self.send_header('Cache-Control','private, no-cache')
+        self.send_header('Vary','Accept-Encoding')
+        self.send_header('ETag',etag)
+        self.send_header('X-Content-Type-Options','nosniff')
+        self.send_header('Referrer-Policy','no-referrer')
+        if self.path.split('?')[0] in ('/dot','/dot/'):self.send_header('X-Robots-Tag','noindex')
+        if zipped:self.send_header('Content-Encoding','gzip')
+        if not unchanged:self.send_header('Content-Length',str(len(body)))
+        self.end_headers()
+        if not unchanged:
+            try:self.wfile.write(body)
+            except (BrokenPipeError,ConnectionResetError):pass
+    def respond(self,status,body,mime='application/json; charset=utf-8'):
+        if not isinstance(body,bytes):body=json.dumps(body,ensure_ascii=False,allow_nan=False,separators=(',',':')).encode()
+        zipped=mime.startswith('application/json') and len(body)>1024 and 'gzip' in self.headers.get('Accept-Encoding','').lower()
+        if zipped:body=gzip.compress(body,compresslevel=1,mtime=0)
+        self.send_response(status);self.send_header('Content-Type',mime);self.send_header('Content-Length',str(len(body)));self.send_header('Cache-Control','no-store');self.send_header('X-Content-Type-Options','nosniff');self.send_header('Referrer-Policy','no-referrer');
+        if zipped:self.send_header('Content-Encoding','gzip');self.send_header('Vary','Accept-Encoding')
+        if self.path.split('?')[0] in ('/dot','/dot/','/dot-map','/dot-map/','/health'):self.send_header('X-Robots-Tag','noindex')
+        self.end_headers()
+        try:self.wfile.write(body)
+        except (BrokenPipeError,ConnectionResetError):pass
+    def allowed(self):
+        pw=os.environ.get('LOBBY_PASSWORD','')
+        if not pw or self.path=='/health':return True
+        try:given=base64.b64decode(self.headers.get('Authorization','').split(' ',1)[1],validate=True).split(b':',1)[1]
+        except (IndexError,ValueError):given=b''
+        if secrets.compare_digest(given,pw.encode()):return True
+        self.send_response(401);self.send_header('WWW-Authenticate','Basic realm="Coast City", charset="UTF-8"');self.send_header('Content-Length','0');self.end_headers();return False
+    def do_GET(self):
+        if not self.allowed():return
+        path=self.path.split('?')[0]
+        if path.startswith('/assets/npc/') and path.endswith('.glb'):
+            name=path.rsplit('/',1)[1][:-4]
+            if name not in ('woman-in-sweater','mechanic','teacher','mrs-claus','fisherman','man-in-t-shirt'):
+                return self.respond(404,{'error':'NPC not found'})
+            try:
+                cache=Path('/tmp')/('cc50-'+name+'.glb')
+                if cache.is_file(): data=cache.read_bytes()
+                else:
+                    url='https://grab3d.com/dl/'+name+'-rigged/'+name+'-rigged.glb'
+                    req=urllib.request.Request(url,headers={'User-Agent':'CoastCity/50'})
+                    with urllib.request.urlopen(req,timeout=25) as f: data=f.read(25000001)
+                    if len(data)>25000000 or data[:4]!=b'glTF':raise ValueError('invalid GLB')
+                    tmp=cache.with_name(cache.name+'.'+secrets.token_hex(4))
+                    tmp.write_bytes(data);tmp.replace(cache)
+                return self.respond(200,data,'model/gltf-binary')
+            except Exception as e:
+                print('NPC asset unavailable',name,str(e),flush=True)
+                return self.respond(503,{'error':'NPC asset unavailable'})
+        if path=='/dance':return self.respond(200,"<!doctype html><html lang=\"de\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Coast Dance</title><style>body{margin:0;background:#182332;color:white;font:16px system-ui;text-align:center}canvas{display:block;width:100%;height:72vh;touch-action:none}button{padding:12px 20px;margin:5px;border:0;border-radius:12px}#status{padding:8px}</style><h2>Coast Dance</h2><div id=\"view\"></div><div id=\"status\">3D-Modell wird geladen…</div><button id=\"play\">Start</button><button id=\"pause\">Pause</button><button id=\"reset\">Neustart</button><script type=\"importmap\">{\"imports\":{\"three\":\"https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js\",\"three/addons/\":\"https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/\"}}</script><script type=\"module\">\nimport * as T from 'three';import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';import {OrbitControls} from 'three/addons/controls/OrbitControls.js';\nconst status=document.querySelector('#status');try{const scene=new T.Scene();scene.background=new T.Color(0x26374a);const camera=new T.PerspectiveCamera(38,1,.01,100);const renderer=new T.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));document.querySelector('#view').append(renderer.domElement);const controls=new OrbitControls(camera,renderer.domElement);scene.add(new T.HemisphereLight(0xffffff,0x777777,2.4));const light=new T.DirectionalLight(0xffffff,3);light.position.set(3,5,4);scene.add(light);function resize(){const w=innerWidth,h=innerHeight*.72;renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix()}resize();addEventListener('resize',resize);\nconst g=await new GLTFLoader().loadAsync('/assets/npc/man-in-t-shirt.glb',e=>{if(e.total)status.textContent='Laden: '+Math.round(e.loaded/e.total*100)+'%'});const model=g.scene;scene.add(model);const box=new T.Box3().setFromObject(model),size=box.getSize(new T.Vector3()),center=box.getCenter(new T.Vector3());const scale=1.8/size.y;model.scale.multiplyScalar(scale);model.position.sub(center.multiplyScalar(scale));model.position.y+=.9;camera.position.set(0,1.15,3.8);controls.target.set(0,.9,0);controls.update();\nconst frames=[[-15,-125,12,-75,45,-.04],[15,-25,10,-65,35,.05],[65,112,8,-75,25,-.06],[-25,-130,10,-80,45,.05],[65,132,10,-70,25,-.07],[-20,-125,12,-70,45,.05],[20,78,-15,-100,45,-.03],[-65,-150,115,145,35,.06],[125,155,130,165,18,-.045],[145,165,155,175,10,.05],[105,112,-135,-120,18,-.065],[100,105,115,120,12,.06],[91,94,91,95,5,-.05],[91,90,90,92,5,.05],[56,145,94,105,12,-.05],[97,105,82,92,8,.06],[-12,-80,8,-75,42,-.03],[22,10,5,-65,32,.05],[-20,-125,12,-75,45,-.05],[60,100,10,-70,28,.04]];frames.push(frames[0]);const times=frames.map((_,i)=>i*9.9/20),tracks=[];const bones={};model.traverse(o=>{if(o.isBone)bones[o.name.replace(/^.*[:|]/,'').replace(/^mixamorig/,'')]=o});const rad=Math.PI/180;function direction(side,a,p){return new T.Vector3(side*Math.sin(a*rad)*Math.cos(p*rad),-Math.cos(a*rad)*Math.cos(p*rad),Math.sin(p*rad))}function armTrack(side,name,fore){const upper=bones[name+'Arm'],lower=bones[name+'ForeArm'],hand=bones[name+'Hand'];if(!upper||!lower||!hand)return;model.updateMatrixWorld(true);const uq=upper.getWorldQuaternion(new T.Quaternion()),lq=lower.getWorldQuaternion(new T.Quaternion()),pq=upper.parent.getWorldQuaternion(new T.Quaternion()),ud=lower.getWorldPosition(new T.Vector3()).sub(upper.getWorldPosition(new T.Vector3())).normalize(),ld=hand.getWorldPosition(new T.Vector3()).sub(lower.getWorldPosition(new T.Vector3())).normalize();const uv=[],lv=[];for(const f of frames){const j=side===1?0:2,du=direction(side,f[j],f[4]*.55),dl=direction(side,f[j+1],f[4]);const u=new T.Quaternion().setFromUnitVectors(ud,du).multiply(uq),l=new T.Quaternion().setFromUnitVectors(ld,dl).multiply(lq);uv.push(...pq.clone().invert().multiply(u).toArray());lv.push(...u.clone().invert().multiply(l).toArray())}tracks.push(new T.QuaternionKeyframeTrack(upper.uuid+'.quaternion',times,uv),new T.QuaternionKeyframeTrack(lower.uuid+'.quaternion',times,lv))}armTrack(1,'Left');armTrack(-1,'Right');for(const name of ['LeftUpLeg','RightUpLeg','LeftLeg','RightLeg','Spine','Head']){const bone=bones[name];if(!bone)continue;const q=bone.quaternion.clone(),side=name.startsWith('Left')?1:-1;const values=frames.flatMap((f,i)=>{const sway=f[5],leg=name.includes('Leg'),upper=name.includes('UpLeg');const e=new T.Euler(leg?(upper?-.12:.20)+Math.abs(sway)*1.5:0,leg?0:sway*.8,upper?side*.52+sway*.35:leg?0:sway*1.5);return q.clone().multiply(new T.Quaternion().setFromEuler(e)).toArray()});tracks.push(new T.QuaternionKeyframeTrack(bone.uuid+'.quaternion',times,values))}if(!tracks.length)throw Error('Skelett nicht gefunden');const mixer=new T.AnimationMixer(model),action=mixer.clipAction(new T.AnimationClip('Coast Dance',9.9,tracks));action.play();const clock=new T.Clock();document.querySelector('#play').onclick=()=>action.paused=false;document.querySelector('#pause').onclick=()=>action.paused=true;document.querySelector('#reset').onclick=()=>{action.reset().play();action.paused=false};status.textContent='Mit dem Finger drehen und zoomen';renderer.setAnimationLoop(()=>{mixer.update(Math.min(clock.getDelta(),.05));controls.update();renderer.render(scene,camera)});}catch(e){status.textContent='Fehler: '+e.message}\n</script></html>".encode('utf-8'),'text/html; charset=utf-8')
+        if path=='/api/miami/buildings':
+            try:
+                q=urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+                ix,iz=int(q['x'][0]),int(q['z'][0])
+            except (ValueError,KeyError,IndexError):return self.respond(400,{'error':'Ungültige Kachel'})
+            status,body=miami_buildings(ix,iz)
+            return self.respond(status,body)
+        if path in ('/miami','/miami/','/miami.html'):return self.respond(200,Path(__file__).with_name('miami.html').read_bytes(),'text/html; charset=utf-8')
+        if path=='/robots.txt':return self.respond(200,"User-agent: *\nAllow: /\nDisallow: /api/\nSitemap: https://coast-city.onrender.com/sitemap.xml\n".encode('utf-8'),'text/plain; charset=utf-8')
+        if path=='/sitemap.xml':return self.respond(200,"<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\"><url><loc>https://coast-city.onrender.com/</loc></url><url><loc>https://coast-city.onrender.com/spielinfo</loc></url></urlset>\n".encode('utf-8'),'application/xml; charset=utf-8')
+        if path in ('/spielinfo','/spielinfo/'):return self.respond(200,"<!doctype html>\n<html lang=\"de\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>Über Coast City OneWorld – 3D-Browserspiel</title><meta name=\"description\" content=\"Coast City OneWorld ist ein eigenständiges 3D-Open-World-Browserspiel mit Autos, Missionen, Charaktereditor, Multiplayer für bis zu 30 Spieler und Dot-Koop. Direkt im Browser spielen.\"><meta name=\"robots\" content=\"index,follow,max-snippet:-1\"><link rel=\"canonical\" href=\"https://coast-city.onrender.com/spielinfo\"><meta property=\"og:type\" content=\"website\"><meta property=\"og:title\" content=\"Über Coast City OneWorld – 3D-Browserspiel\"><meta property=\"og:description\" content=\"Coast City OneWorld ist ein eigenständiges 3D-Open-World-Browserspiel mit Autos, Missionen, Charaktereditor, Multiplayer für bis zu 30 Spieler und Dot-Koop. Direkt im Browser spielen.\"><meta property=\"og:url\" content=\"https://coast-city.onrender.com/spielinfo\"><meta property=\"og:site_name\" content=\"Coast City OneWorld\"><meta name=\"twitter:card\" content=\"summary\">\n<style>\n*{box-sizing:border-box}body{margin:0;background:#101b27;color:#edf4fa;font:16px/1.65 system-ui,sans-serif}main{max-width:800px;margin:auto;padding:36px 22px 60px}header{border-bottom:1px solid #53677a;padding-bottom:24px}h1{font-size:clamp(34px,7vw,64px);line-height:1.1;margin:8px 0 16px}h2{font-size:23px;margin-top:30px}a{color:#a8defa}.play{display:inline-block;background:#a5e6ca;color:#10271f;border-radius:10px;padding:12px 20px;text-decoration:none;font-weight:700}small,footer{color:#aabfce}footer{margin-top:32px;border-top:1px solid #53677a;padding-top:16px}li{margin:6px 0}\n</style>\n<script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"VideoGame\",\"name\":\"Coast City OneWorld\",\"alternateName\":\"Coast City – OneWorld\",\"url\":\"https://coast-city.onrender.com/\",\"description\":\"Coast City OneWorld ist ein eigenständiges 3D-Open-World-Browserspiel mit Autos, Missionen, Charaktereditor, Multiplayer für bis zu 30 Spieler und Dot-Koop. Direkt im Browser spielen.\",\"genre\":[\"Open World\",\"Action\",\"Driving\"],\"gamePlatform\":\"Web browser\",\"inLanguage\":\"de\",\"isAccessibleForFree\":true,\"applicationCategory\":\"GameApplication\",\"operatingSystem\":\"Web browser\",\"offers\":{\"@type\":\"Offer\",\"price\":\"0\",\"priceCurrency\":\"EUR\",\"url\":\"https://coast-city.onrender.com/\"}}</script>\n</head><body><main><header><small>Eigenständiges Browser-Spiel · In Entwicklung</small><h1>Coast City OneWorld</h1><p>Coast City OneWorld ist ein eigenständiges 3D-Open-World-Browserspiel mit Autos, Missionen, Charaktereditor, Multiplayer für bis zu 30 Spieler und Dot-Koop. Direkt im Browser spielen.</p><a class=\"play\" href=\"/\">Kostenlos spielen</a></header>\n<section><h2>Was ist Coast City OneWorld?</h2><p>Coast City OneWorld ist ein selbst entwickeltes, von urbanen Open-World-Spielen inspiriertes 3D-Spiel. Die fiktive Welt bietet Straßen, Wohnviertel, ein Stadtzentrum, Küstenbereiche und weitere Regionen. Spieler können die Umgebung erkunden, Fahrzeuge fahren, Aufgaben erledigen und ihre Figur gestalten.</p></section>\n<section><h2>Spielfunktionen</h2><ul><li>Freies Spiel, Story und Missionen.</li><li>Autos, Rennen und dynamisches Wetter mit Tag-Nacht-Wechsel.</li><li>Charaktereditor, Gebäude und Innenräume sowie Freizeitaktivitäten.</li><li>Mehrere Kameraperspektiven und Touch-Steuerung.</li><li>Eine gemeinsame Online-Lobby für bis zu 30 Spieler mit Live-Chat und einem Dot-Koop-Modus.</li></ul></section>\n<section><h2>So spielst du</h2><p>Öffne die <a href=\"/\">Spielseite</a> in einem Browser mit WebGL-Unterstützung. Wähle freies Spiel, Story oder Multiplayer. Auf Mobilgeräten ist das Querformat empfehlenswert. Die Leistung hängt vom Gerät ab.</p></section>\n<section><h2>Entwicklungsstand</h2><p>Das Projekt wird laufend weiterentwickelt. Version 7.4 ergänzt umfahrbare Ampeln und lokale Störungen der Verkehrssteuerung. Einige Funktionen und Effekte sind noch experimentell.</p></section>\n<footer>Coast City OneWorld ist ein unabhängiges Spiel und steht in keiner Verbindung zu Rockstar Games oder DC Comics. Es ist nicht die gleichnamige Stadt aus dem DC-Universum. <a href=\"/\">Zur Spielseite</a>.</footer></main></body></html>".encode('utf-8'),'text/html; charset=utf-8')
+        if path in ('/peaceful','/peaceful/'):self.game_html(peaceful=True)
+        elif path in ('/','/index.html','/dot','/dot/'):self.game_html()
+        elif self.path.split('?')[0] in ('/dot-map','/dot-map/'):self.respond(200,DOT_HTML,'text/html; charset=utf-8')
+        elif path=='/health':self.respond(200,{'ok':True,'version':'48.0-classic','maxPlayers':MAX_PLAYERS,'htmlBytes':len(HTML),'gzipBytes':len(HTML_GZIP)})
+        else:self.respond(404,{'error':'Nicht gefunden.'})
+    def do_POST(self):
+        if not self.allowed():return
+        if self.path=='/api/cc74':
+            try:
+                n=int(self.headers.get('Content-Length','0'))
+                if not 0<n<=4096:raise ValueError()
+                d=json.loads(self.rfile.read(n))
+                if not isinstance(d,dict):raise ValueError()
+                status,body=cc74_process(d);return self.respond(status,body)
+            except (ValueError,TypeError,OSError):return self.respond(400,{'error':'invalid request'})
+        if self.path=='/api/public-stats':
+            try:
+                n=int(self.headers.get('Content-Length','0'))
+                if not 0<n<=1024:raise ValueError()
+                d=json.loads(self.rfile.read(n));return self.respond(200,cc_public_stats(d))
+            except (ValueError,TypeError,OSError):return self.respond(400,{'error':'invalid request'})
+        if self.path in tuple('/api/account/'+a for a in ('register','login','profile','logout','pay','buy','admin')):
+            try:
+                n=int(self.headers.get('Content-Length','0'));self.connection.settimeout(8)
+                if not 0<n<=4096:raise ValueError()
+                d=json.loads(self.rfile.read(n))
+                if not isinstance(d,dict):raise ValueError()
+            except (ValueError,OSError):return self.respond(400,{'error':'Ungültige Anfrage.'})
+            status,body=coast_accounts.process(self.path.rsplit('/',1)[1],d,self.client_address[0])
+            return self.respond(status,body)
+        if self.path in ('/api/miami/join','/api/miami/state','/api/miami/leave'):
+            try:
+                n=int(self.headers.get('Content-Length','0'));self.connection.settimeout(8)
+                if not 0<n<=4096:raise ValueError()
+                d=json.loads(self.rfile.read(n))
+                if not isinstance(d,dict):raise ValueError()
+            except (ValueError,OSError):return self.respond(400,{'error':'Ungültige Anfrage.'})
+            status,body=miami_process(self.path.rsplit('/',1)[1],d)
+            return self.respond(status,body)
+        if self.path not in ('/api/join','/api/state','/api/motion','/api/seat','/api/leave','/api/dot/join','/api/dot/step','/api/dot3d/join','/api/admin-cheat'):return self.respond(404,{'error':'Nicht gefunden.'})
+        try:
+            n=int(self.headers.get('Content-Length','0'));self.connection.settimeout(8)
+            if not 0<n<=131072:raise ValueError()
+            d=json.loads(self.rfile.read(n))
+            if not isinstance(d,dict):raise ValueError()
+        except (ValueError,OSError):return self.respond(400,{'error':'Ungültige Anfrage.'})
+        status,body=process(self.path[5:],d);self.respond(status,body)
+    def log_message(self,*args):pass
+import threading as _stats_threading
+_cc_stats_lock=_stats_threading.Lock()
+_cc_stats_path=Path(os.environ.get('COAST_STATS_PATH','/tmp/coast-public-stats.json'))
+try:
+    _cc_stats=json.loads(_cc_stats_path.read_text())
+except (OSError,ValueError):
+    _cc_stats={'views':0,'seconds':0,'liked':[]}
+_cc_stats_ticks={}
+def cc_public_stats(d):
+    ident=str(d.get('id',''))[:80]
+    if not ident:raise ValueError()
+    action=d.get('action')
+    with _cc_stats_lock:
+        now=time.time()
+        if action=='view':_cc_stats['views']+=1
+        elif action=='like':
+            if ident in _cc_stats['liked']:_cc_stats['liked'].remove(ident)
+            else:_cc_stats['liked'].append(ident)
+        elif action=='tick':
+            last=_cc_stats_ticks.get(ident,now-15)
+            if now-last>=12:
+                _cc_stats['seconds']+=15
+                _cc_stats_ticks[ident]=now
+        if action in ('view','like','tick'):
+            try:_cc_stats_path.write_text(json.dumps(_cc_stats))
+            except OSError:pass
+        return {'views':_cc_stats['views'],'seconds':_cc_stats['seconds'],'likes':len(_cc_stats['liked']),'liked':ident in _cc_stats['liked']}
+
+CC74_BANK_COOLDOWN={}
+CC74_GATE={}
+def cc74_process(d):
+    token=d.get('token')
+    if not isinstance(token,str):return 403,{'error':'session'}
+    with LOCK:
+        p=PLAYERS.get(token)
+        if not p:return 403,{'error':'session'}
+        st=p.get('state',{});region=st.get('region',0);room=st.get('room','');now=time.monotonic()
+        action=d.get('action')
+        if action=='gate':
+            CC74_GATE[region]=now+12
+        if action=='rob' and isinstance(room,str) and room.startswith('bank:') and st.get('visible') and not st.get('dead'):
+            key=(region,room)
+            if CC74_BANK_COOLDOWN.get(key,0)<=now:
+                CC74_BANK_COOLDOWN[key]=now+90
+                for q in PLAYERS.values():
+                    other=q.get('state',{})
+                    if other.get('region')==region and other.get('room')==room and other.get('visible') and not other.get('dead'):
+                        q['cc74_pay']=q.get('cc74_pay',0)+secrets.randbelow(1001)
+        return 200,{'pay':p.pop('cc74_pay',0),'gate':max(0,CC74_GATE.get(region,0)-now)}
+
+if __name__=='__main__':
+    port=int(os.environ.get('PORT','8080'));print(f'COAST CITY OneWorld: port {port}',flush=True);LobbyServer((os.environ.get('HOST','0.0.0.0' if 'PORT' in os.environ else '127.0.0.1'),port),Handler).serve_forever()
++q.pay);}return q;}catch(e){return null;}finally{cc74.busy=false;}
+}
+function cc74Rob(dt){
+ if(!roomAt||!aim||!weapon||roomAt===home||roomAt.cc74Base||(!roomAt.cc74Bank&&!worldShop(roomAt))){cc74.shopHold=0;return;}
+ const st=worldRoom(),o=st?.objects.find(q=>q.kind==='register'),target=o?{x:o.x,z:Math.min(6.38,o.z+o.d/2+.43)}:{x:0,z:3.3};
+ if(D(player,target)>8||Math.abs(Math.atan2(Math.sin(yaw-angle(player,target)),Math.cos(yaw-angle(player,target))))>.38){cc74.shopHold=0;return;}
+ if((cc74.robbed.get(roomAt)||0)>clock)return;
+ cc74.shopHold+=dt;if(cc74.shopHold<1.2)return;cc74.shopHold=0;cc74.robbed.set(roomAt,clock+90);pending=null;
+ if(roomAt.cc74Bank){wanted=Math.max(wanted,5);cool=24;if(onlineSession?.token){cc74Request('rob');}else{const pay=Math.floor(Math.random()*1001);cash+=pay;notice('BANK • +(HTML,compresslevel=6,mtime=0)
+HTML_ETAG='"'+hashlib.sha256(HTML).hexdigest()+'"'
+HTML_GZIP_ETAG='"'+hashlib.sha256(HTML_GZIP).hexdigest()+'"'
+
+# The peaceful edition is derived from the same world, without weapon gameplay.
+def peaceful_html(source):
+    changes = [
+        (b"heading('Spiel');add('Handy','phonebtn');", b"heading('Spiel');add('Coast Life / Hauptstory',null,ccPeaceOpen);add('Handy','phonebtn');"),
+        (b"add('Ausr\xc3\xbcstung','weapons');", b""),
+        (b"const context=['storyAction','lifebtn','worldAction','airlaunch','outdoorpick','cc7ride','socialbtn','talkbtn','animalbtn','propAction','pushbtn'];", b"const context=['storyAction','lifebtn','worldAction','airlaunch','outdoorpick','cc7ride','socialbtn','talkbtn','animalbtn','propAction'];"),
+        (b"aimButton.textContent=weapon?'ZIELEN':'BOXEN';aimButton.setAttribute('aria-pressed',String(!!aim&&!!weapon));", b"aimButton.textContent=ccPeacePhotoMode?'KAMERA AUS':'KAMERA';aimButton.setAttribute('aria-pressed',String(ccPeacePhotoMode));"),
+        (b"if(window.cc76Compact||dot3D)return;", b"if(window.cc76Compact)return;"),
+        (b'coast-city-save-v1', b'coast-city-peaceful-save-v1'),
+        (b'function active(){return ', b'function active(){return !window.ccPeaceMenuOpen&&'),
+        (b"function clearCar(c,x,z,a,impact=false){", b"function ccPeaceDepth(a,b){let axes=o=>{let h=o.a||0;return [[Math.cos(h),-Math.sin(h)],[Math.sin(h),Math.cos(h)]]},A=axes(a),B=axes(b),d=[b.x-a.x,b.z-a.z],depth=Infinity;for(let q of [...A,...B]){let n=a.w/2*Math.abs(dot(A[0],q))+a.d/2*Math.abs(dot(A[1],q))+b.w/2*Math.abs(dot(B[0],q))+b.d/2*Math.abs(dot(B[1],q))-Math.abs(dot(d,q));if(n<=0)return 0;depth=Math.min(depth,n);}return depth;} function ccPeaceBlocks(c,test,o){if(!overlaps(test,o))return false;if(c===car){let before=ccPeaceDepth(c,o);if(before>0&&ccPeaceDepth(test,o)<before-.00001)return false;}return true;} function clearCar(c,x,z,a,impact=false){"),
+        (b"wall=blocks.find(o=>overlaps(test,o)),other=cars.find(o=>o!==c&&overlaps(test,o));", b"wall=blocks.find(o=>(o.h??1)>.18&&ccPeaceBlocks(c,test,o)),other=cars.find(o=>o!==c&&ccPeaceBlocks(c,test,o));"),
+        (b"if(!impact||Math.abs(c.v)<2.5)return false;", b"if(overlaps(c,p)&&ccPeaceDepth(test,p)<ccPeaceDepth(c,p))continue;if(!impact)return false;"),
+        (b"if(hits.some(o=>o.fixed||(o.kind==='lamp'&&!o.moving&&Math.abs(c.v)<5)))return false;for(let o of hits){if(Math.abs(c.v)<.7)return false;knockProp(o,c,Math.abs(c.v));", b"hits=hits.filter(o=>!overlaps(c,propShape(o))||ccPeaceDepth(test,propShape(o))>=ccPeaceDepth(c,propShape(o))-.00001);if(hits.some(o=>o.fixed))return false;for(let o of hits){knockProp(o,c,Math.max(1.2,Math.abs(c.v)));"),
+        (b".find(p=>boxHit(p.x,p.z,.4,{...car,x,z,a}))", b".find(p=>p.hp>0&&!p.dead&&boxHit(p.x,p.z,.4,{...car,x,z,a}))"),
+        (b"if(!p.stun&&speed>3){npcHit(p,25,'vehicle');", b"if(false){npcHit(p,25,'vehicle');"),
+        (b'weapon=1', b'weapon=0'),
+        (b'weapon=i;closeWheel()', b'weapon=0;closeWheel()'),
+        (b'weapon=(weapon+d+6)%6;openWheel()', b'weapon=0;closeWheel()'),
+        (b'function shoot(){', b'function shoot(){ccPeaceTakePhoto();return;'),
+        (b'function openWheel(){', b'function openWheel(){return;'),
+        (b'function playerPunch(){', b'function playerPunch(){return false;'),
+        (b'function playerShove(){', b'function playerShove(){return false;'),
+        (b'function combatNPC(p,dt){', b'function combatNPC(p,dt){return false;'),
+        (b'function pursuit(dt){', b'function pursuit(dt){wanted=0;guards=[];policeHeli=null;return;'),
+        (b'function mpReceiveHit(d){', b'function mpReceiveHit(d){return;'),
+        (b'weapon:d.weapon', b'weapon:0'),
+        (b's.weapon=clamp(Number(d.weapon)||0,0,4)', b's.weapon=0'),
+    ]
+    for old,new in changes:
+        source=source.replace(old,new)
+    style=b'<style>#weapons,#wheel,#cross,#punchbtn,#pushbtn{display:none!important}#ccPeaceFinder[hidden],#ccPeaceShutter[hidden]{display:none!important}#ccPeaceHub,#ccPeaceTourButton,#ccPeaceTask,#ccPeaceStoryBar,#ccPeaceShutter{display:none!important}body.ccPeacePlaying #sideActions,body.ccPeacePlaying #cc7tools,body.ccPeacePlaying #cc5HUD,body.ccPeacePlaying #gameSpeed,body.ccPeacePlaying #lock,body.ccPeacePlaying #recover,body.ccPeacePlaying #camera,body.ccPeacePlaying #phonebtn,body.ccPeacePlaying #ccChatToggle,body.ccPeacePlaying #cc6open,body.ccPeacePlaying #speed,body.ccPeacePlaying #releaseRank{display:none!important}#ccPeacePanel{touch-action:pan-y!important;-webkit-overflow-scrolling:touch}body.ccPeacePlaying #cc76mission{max-width:100%;overflow-wrap:break-word}</style>'
+    script=b"""<script>
+    document.title='Coast City - Peaceful Edition';
+    (function(){
+      function peacefulFrame(){
+        weapon=0;shot=0;input.fire=false;wanted=0;
+        if(wheelOpen)closeWheel();
+        if(typeof onlinePeers!=='undefined')for(const peer of onlinePeers.values())peer.weapon=0;
+        requestAnimationFrame(peacefulFrame);
+      }
+      requestAnimationFrame(peacefulFrame);
+    })();
+    </script>"""
+    tour=b"""
+const ccPeaceTour={points:[],index:0,region:-1,vehicle:null,done:0};
+const ccPeaceTourButton=document.createElement('button');
+ccPeaceTourButton.id='ccPeaceTourButton';
+ccPeaceTourButton.textContent='ROADTRIP';
+ccPeaceTourButton.style.cssText='position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:615;pointer-events:auto;background:#173b39;color:#fff;border:1px solid #78d6b7;border-radius:12px;padding:8px 13px;font:700 12px system-ui;max-width:48vw';
+ccPeaceTourButton.hidden=true;
+document.body.append(ccPeaceTourButton);
+ccPeaceTourButton.addEventListener('pointerdown',e=>e.stopPropagation());
+ccPeaceTourButton.onclick=()=>{
+ if(!active()||!car||race||roomAt||ccPeaceJob.kind)return;
+ if(ccPeaceTour.points.length){extraGPS(ccPeaceTour.points[ccPeaceTour.index]);notice('ROADTRIP: Folge dem GPS');return;}
+ const pts=expPoints(actor(),4,35);
+ if(!pts){notice('Hier keine Tour verfuegbar.');return;}
+ Object.assign(ccPeaceTour,{points:pts.map(p=>p.road),index:0,region:regionIndex,vehicle:car});
+ extraGPS(ccPeaceTour.points[0]);notice('ROADTRIP gestartet: 4 Stationen, $600 Belohnung');
+};
+function ccPeaceTourTick(){
+ const t=ccPeaceTour,show=scene==='play'&&!!car&&!race&&!mapOpen&&!phoneOpen&&!roomAt&&!vehicleEntry&&active();
+ ccPeaceTourButton.hidden=true;
+ if(!t.points.length){ccPeaceTourButton.textContent='ROADTRIP';return;}
+ if(t.region!==regionIndex){t.points=[];way=null;return;}
+ const target=t.points[t.index],distance=Math.round(D(actor(),target));
+ ccPeaceTourButton.textContent='TOUR '+(t.index+1)+'/4 | '+distance+' m';
+ if(!show||D(car,target)>9||Math.abs(car.v)>3)return;
+ t.index++;cash+=150;
+ if(t.index===t.points.length){t.done++;t.points=[];way=null;ccPeaceAward(100,'tours');notice('ROADTRIP beendet! $600 verdient');return;}
+ extraGPS(t.points[t.index]);notice('Station '+t.index+'/4 erreicht | +$150');
+}
+
+let ccPeacePhotoMode=false,ccPeacePhotoAt=-10000,ccPeacePhotoCount=0;
+const ccPeaceSubjects=new Set();
+const ccPeaceFinder=document.createElement('div'),ccPeaceShutter=document.createElement('button');
+ccPeaceFinder.id='ccPeaceFinder';ccPeaceShutter.id='ccPeaceShutter';
+ccPeaceFinder.hidden=ccPeaceShutter.hidden=true;
+ccPeaceFinder.style.cssText='position:fixed;inset:23% 26%;z-index:610;border:2px solid #ffffffb0;border-radius:12px;pointer-events:none;color:white;text-shadow:0 1px 5px black;text-align:center;display:flex;align-items:flex-end;justify-content:center;padding:8px;font:700 13px system-ui';
+ccPeaceShutter.style.cssText='position:fixed;z-index:616;right:calc(var(--right,18px) + var(--u,60px) + 10px);bottom:calc(var(--bottom,18px) + var(--u,60px) + 10px);width:clamp(54px,11dvh,72px);height:clamp(54px,11dvh,72px);border:3px solid white;border-radius:50%;background:#167f70;color:white;font:700 11px system-ui;touch-action:none';
+ccPeaceShutter.textContent='FOTO';
+document.body.append(ccPeaceFinder,ccPeaceShutter);
+const ccPeacePhotoButton=$('aim');
+ccPeacePhotoButton.addEventListener('click',e=>{
+ e.preventDefault();e.stopImmediatePropagation();
+ if(!active()||car)return;
+ ccPeacePhotoMode=!ccPeacePhotoMode;aim=ccPeacePhotoMode;input.fire=false;
+ if(ccPeacePhotoMode)notice('FOTOMODUS: Motiv anvisieren und auf das Bild tippen');
+},true);
+ccPeaceShutter.addEventListener('pointerdown',e=>e.stopPropagation());
+ccPeaceShutter.onclick=e=>{e.stopPropagation();ccPeaceTakePhoto();};
+function ccPeaceSubject(){
+ if(roomAt)return {name:roomAt.name||'Innenraum',key:regionIndex+':room:'+roomAt.type+':'+roomAt.x+':'+roomAt.z};
+ const cam=camera(),f=norm(sub(cam.t,cam.e)),items=[];
+ for(const o of shops)items.push({o,y:Math.max(1,(o.h||2)*.5),name:o.name||'Stadtmotiv',key:'place:'+o.x+':'+o.z});
+ for(const o of cars)if(o!==car)items.push({o,y:1,name:'Auto',key:'car:'+Math.round(o.x/35)+':'+Math.round(o.z/35)+':'+o.kind});
+ for(const o of (regionWorld.animals||[]))items.push({o,y:.65,name:o.name||'Tier',key:'animal:'+o.type+':'+Math.round(o.x/45)+':'+Math.round(o.z/45)});
+ let best=null,score=0;
+ for(const i of items){
+   const v=sub([i.o.x,i.y,i.o.z],cam.e),d=Math.hypot(...v);if(d<2||d>65)continue;
+   const alignment=dot(f,v)/d;if(alignment<.96)continue;
+   if(blocks.some(b=>b!==i.o&&b.h>1&&[.25,.5,.75].some(k=>cam.e[1]+v[1]*k<b.h&&boxHit(cam.e[0]+v[0]*k,cam.e[2]+v[2]*k,.05,b))))continue;
+   const value=alignment-.001*d;if(value>score){score=value;best=i;}
+ }
+ return best?{name:best.name,key:regionIndex+':'+best.key}:null;
+}
+function ccPeaceTakePhoto(){
+ if(!ccPeacePhotoMode||!active()||car||performance.now()-ccPeacePhotoAt<850)return;
+ ccPeacePhotoAt=performance.now();
+ const subject=ccPeaceSubject(),name=subject?.name||'Freies Stadtfoto';
+ if(!lifeCapture(name+' #'+(ccPeacePhotoCount+1))){notice('Foto konnte nicht gespeichert werden');return;}
+ ccPeacePhotoCount++;
+ ccPeaceFinder.animate([{background:'rgba(255,255,255,.9)'},{background:'transparent'}],{duration:240});
+ if(subject&&!ccPeaceSubjects.has(subject.key)){
+   ccPeaceSubjects.add(subject.key);cash+=75;ccPeaceAward(35,'photos');
+   let bonus=ccPeaceSubjects.size%5===0?250:0;cash+=bonus;
+   notice('NEUES MOTIV: '+name+' | +$75'+(bonus?' + $250 Fotobonus':''));
+ }else notice('Foto gespeichert - Handy / Galerie');
+}
+let ccPeaceLastScan=0;
+function ccPeacePhotoTick(){
+ const show=active()&&!car&&!vehicleEntry;
+ if(!show)ccPeacePhotoMode=false;
+ aim=show&&ccPeacePhotoMode;
+ ccPeacePhotoButton.textContent=ccPeacePhotoMode?'KAMERA AUS':'KAMERA';
+ ccPeacePhotoButton.setAttribute('aria-pressed',String(ccPeacePhotoMode));
+ ccPeaceFinder.hidden=!show||!ccPeacePhotoMode;ccPeaceShutter.hidden=true;
+ if(show&&ccPeacePhotoMode&&performance.now()-ccPeaceLastScan>180){
+   ccPeaceLastScan=performance.now();const s=ccPeaceSubject();ccPeaceFinder.textContent=s?(ccPeaceSubjects.has(s.key)?s.name+' | fotografiert':s.name+' | neues Motiv +$75'):'Motiv suchen | '+ccPeaceSubjects.size+' entdeckt';
+   ccPeaceFinder.style.borderColor=s?'#70efad':'#ffffffb0';
+ }
+}
+
+
+window.ccPeaceMenuOpen=false;
+const ccPeaceProfile={xp:0,photos:0,tours:0,deliveries:0,walks:0,places:[],chapter:0,festival:false};
+try{const saved=JSON.parse(localStorage.getItem('cc-peaceful-career-v2')||'null');if(saved){for(const k of ['xp','photos','tours','deliveries','walks'])ccPeaceProfile[k]=Math.max(0,Number(saved[k])||0);ccPeaceProfile.chapter=Math.max(0,Math.min(6,Math.floor(Number(saved.chapter)||0)));ccPeaceProfile.festival=saved.festival===true;ccPeaceProfile.places=Array.isArray(saved.places)?saved.places.filter(v=>typeof v==='string').slice(0,100):[];for(const k of (Array.isArray(saved.subjects)?saved.subjects:[]).slice(0,500))if(typeof k==='string')ccPeaceSubjects.add(k);}}catch(e){}
+function ccPeaceSave(){try{localStorage.setItem('cc-peaceful-career-v2',JSON.stringify({...ccPeaceProfile,subjects:[...ccPeaceSubjects].slice(-500)}));}catch(e){}}
+function ccPeaceLevel(){return 1+Math.floor(ccPeaceProfile.xp/200);}
+function ccPeaceAward(xp,kind){const old=ccPeaceLevel();ccPeaceProfile.xp+=xp;if(kind)ccPeaceProfile[kind]=(ccPeaceProfile[kind]||0)+1;ccPeaceSave();if(ccPeaceLevel()>old)notice('NEUES LEVEL: '+ccPeaceLevel());}
+const ccPeaceJob={kind:'',points:[],index:0,region:-1,paid:0};
+const ccPeaceHub=document.createElement('button'),ccPeacePanel=document.createElement('section'),ccPeaceTask=document.createElement('div');
+ccPeaceHub.id='ccPeaceHub';ccPeacePanel.id='ccPeacePanel';ccPeaceTask.id='ccPeaceTask';
+ccPeaceHub.hidden=ccPeacePanel.hidden=ccPeaceTask.hidden=true;
+const ccPeaceCSS=document.createElement('style');ccPeaceCSS.textContent='#ccPeaceHub[hidden],#ccPeacePanel[hidden],#ccPeaceTask[hidden],#ccPeaceTourButton[hidden]{display:none!important}#ccPeaceHub{position:fixed;z-index:616;left:50%;bottom:max(10px,env(safe-area-inset-bottom));transform:translateX(-50%);border:1px solid #70d5b6;border-radius:12px;padding:8px 13px;background:#102e35ed;color:#effffb;font:700 12px system-ui;touch-action:manipulation}#ccPeaceTask{position:fixed;z-index:600;top:44px;left:50%;transform:translateX(-50%);max-width:48vw;text-align:center;padding:6px 10px;background:#102e35d9;color:white;border-radius:8px;font:600 11px system-ui;pointer-events:none}#ccPeacePanel{position:fixed;z-index:1500;inset:5% max(8%,12px);max-width:620px;margin:auto;background:#10232df5;color:#f0fff9;border:1px solid #507a78;border-radius:18px;padding:16px;overflow:auto;touch-action:pan-y;overscroll-behavior:contain;font:14px system-ui;box-sizing:border-box}#ccPeacePanel h2{margin:0 0 8px}#ccPeacePanel p{color:#c1d9d4;line-height:1.4;margin:8px 0}#ccPeacePanel button{display:block;width:100%;margin:7px 0;padding:12px;text-align:left;border-radius:9px;border:1px solid #426964;background:#1a3b43;color:white;font:600 14px system-ui}#ccPeacePanel button:disabled{opacity:.42}#ccPeacePanel progress{width:100%;height:12px;accent-color:#68dbac}';
+document.head.append(ccPeaceCSS);document.body.append(ccPeaceHub,ccPeacePanel,ccPeaceTask);
+for(const el of [ccPeaceHub,ccPeacePanel]){el.addEventListener('pointerdown',e=>e.stopPropagation());el.addEventListener('wheel',e=>e.stopPropagation(),{passive:true});}
+function ccPeaceClose(){window.ccPeaceMenuOpen=false;ccPeacePanel.hidden=true;resetInput();}
+function ccPeaceOpen(){if(!active())return;resetInput();unlock();ccPeacePhotoMode=false;aim=false;window.ccPeaceMenuOpen=true;ccPeacePanel.hidden=false;ccPeaceBuildHub();}
+ccPeaceHub.onclick=ccPeaceOpen;
+window.addEventListener('keydown',e=>{if(window.ccPeaceMenuOpen&&e.key==='Escape'){e.stopImmediatePropagation();ccPeaceClose();}},true);
+function ccPeaceStartJob(kind){
+ if(ccPeaceJob.kind||ccPeaceTour.points.length||roomAt||race||scene!=='play')return;
+ if(kind==='delivery'&&!car)return;
+ if(kind==='walk'&&car)return;
+ const pts=expPoints(actor(),kind==='delivery'?3:4,kind==='delivery'?35:18);
+ if(!pts){ccPeaceClose();notice('Keine passenden Ziele in der Umgebung');return;}
+ Object.assign(ccPeaceJob,{kind,points:pts.map(p=>kind==='delivery'?p.road:p),index:0,region:regionIndex,paid:0});
+ extraGPS(ccPeaceJob.points[0]);ccPeaceClose();notice(kind==='delivery'?'Kurierdienst gestartet':'Entdeckungstour gestartet');
+}
+function ccPeaceRescue(){
+ if(!car||roomAt||race)return false;
+ const c=car,old={x:c.x,z:c.z,a:c.a};
+ for(const radius of [1.5,2.5,4,6,9,12]){
+  for(const off of [Math.PI,0,Math.PI/2,-Math.PI/2,.7,-.7,2.4,-2.4]){
+   const x=old.x+Math.sin(old.a+off)*radius,z=old.z+Math.cos(old.a+off)*radius;
+   const test={x,z,a:old.a,w:c.w,d:c.d};
+   if(x<=-360||x>=172||Math.abs(z)>=360||blocks.some(o=>(o.h??1)>.18&&overlaps(test,o))||cars.some(o=>o!==c&&overlaps(test,o))||propHits(test).length||ccSignals().placed.some(o=>o.brokenAt===null&&overlaps(test,o)))continue;
+   c.x=x;c.z=z;c.v=0;c.steer=0;c.cc77Heading=c.a;resetInput();return true;
+  }
+ }
+ return false;
+}
+
+function ccPeaceGallery(){
+ ccPeacePanel.replaceChildren();
+ const back=document.createElement('button');back.textContent='ZURUECK ZU COAST LIFE';back.onclick=ccPeaceBuildHub;ccPeacePanel.append(back);
+ const h=document.createElement('h2');h.textContent='DEINE FOTOS';ccPeacePanel.append(h);
+ if(!lifeState.photos.length){const p=document.createElement('p');p.textContent='Noch keine Fotos. Benutze die Kamera beim Herumlaufen.';ccPeacePanel.append(p);return;}
+ const grid=document.createElement('div');grid.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px';
+ for(const item of [...lifeState.photos].reverse()){const card=document.createElement('div'),image=document.createElement('img'),label=document.createElement('p');image.src=item.src;image.alt=item.name;image.style.cssText='display:block;width:100%;border-radius:8px';label.textContent=item.name;card.append(image,label);grid.append(card);}
+ ccPeacePanel.append(grid);
+}
+
+function ccPeaceBuildHub(){
+ ccPeacePanel.replaceChildren();
+ const add=(tag,t)=>{const e=document.createElement(tag);e.textContent=t;ccPeacePanel.append(e);return e;};
+ const button=(t,fn,disabled=false)=>{const b=add('button',t);b.disabled=disabled;b.onclick=fn;};
+ add('h2','COAST LIFE | LEVEL '+ccPeaceLevel());
+ add('p','Dein Stadtleben. Keine Waffen, keine Kampfpunkte.');
+ const progress=add('progress','');progress.max=200;progress.value=ccPeaceProfile.xp%200;
+ add('p',ccPeaceProfile.xp+' XP | '+ccPeaceProfile.places.length+' Orte entdeckt | '+ccPeaceProfile.photos+' Fotomotive');
+ button('ZURUECK ZUM SPIEL',ccPeaceClose);
+ button('HAUPTSTORY | '+(ccPeaceProfile.festival?'ABGESCHLOSSEN':(ccPeaceProfile.chapter+1)+'/6'),ccPeaceStoryPage);
+ button('KURIERDIENST | 3 Stopps | $450 + XP',()=>ccPeaceStartJob('delivery'),!car||!!ccPeaceJob.kind||!!ccPeaceTour.points.length||!!roomAt||!!race);
+ button('STADTWANDERUNG | 4 Ziele | $320 + XP',()=>ccPeaceStartJob('walk'),!!car||!!ccPeaceJob.kind||!!ccPeaceTour.points.length||!!roomAt||!!race);
+ button('ROADTRIP | 4 Stationen | $600',()=>{ccPeaceClose();ccPeaceTourButton.click();},!car||!!ccPeaceJob.kind||!!race);
+ if(ccPeaceJob.kind||ccPeaceTour.points.length)button('GPS-AUFTRAG ABBRECHEN',()=>{ccPeaceJob.kind='';ccPeaceJob.points=[];ccPeaceTour.points=[];way=null;ccPeaceClose();notice('Auftrag beendet');});
+ button('FOTOGALERIE | '+lifeState.photos.length+' Bilder',ccPeaceGallery);
+ button('PANNENHILFE | Auto aus Hindernis befreien',()=>{ccPeaceClose();notice(ccPeaceRescue()?'Fahrzeug befreit':'Kein freier Platz in der Naehe');},!car||!!race);
+ add('p','PASS: '+ccPeaceProfile.deliveries+' Lieferungen | '+ccPeaceProfile.walks+' Wanderungen | '+ccPeaceProfile.tours+' Roadtrips');
+ const missing=['residential','downtown','industrial','coast','forest','desert'].filter(k=>!ccPeaceProfile.places.includes(regionIndex+':'+k));
+ add('p',missing.length?'Noch zu entdecken: '+missing.map(k=>realDistrictLabel(k)||k).join(', '):'Alle sechs Stadtviertel dieser Region entdeckt!');
+}
+let ccPeaceDiscoverAt=0;
+function ccPeaceLifeTick(now){
+ const show=active()&&!race&&!vehicleEntry;
+ ccPeaceHub.hidden=true;ccPeaceHub.textContent='COAST LIFE | LV '+ccPeaceLevel();
+ ccPeaceTask.hidden=true;
+ if(window.ccPeaceMenuOpen)return;
+ if(!show)return;
+ if(!roomAt&&now-ccPeaceDiscoverAt>1500){
+  ccPeaceDiscoverAt=now;const a=actor(),d=realDistrict(a.x,a.z),key=regionIndex+':'+d;
+  if(d&&!ccPeaceProfile.places.includes(key)){ccPeaceProfile.places.push(key);ccPeaceAward(40);notice('NEUER ORT: '+realDistrictLabel(d)+' | +40 XP');}
+ }
+ const j=ccPeaceJob;if(!j.kind)return;
+ if(j.region!==regionIndex){j.kind='';j.points=[];way=null;return;}
+ const goal=j.points[j.index],distance=D(actor(),goal);
+ ccPeaceTask.hidden=false;ccPeaceTask.textContent=(j.kind==='delivery'?'KURIER':'WANDERUNG')+' '+(j.index+1)+'/'+j.points.length+' | '+Math.round(distance)+' m';
+ if(roomAt||j.kind==='delivery'&&(!car||Math.abs(car.v)>3)||j.kind==='walk'&&car||distance>(j.kind==='delivery'?9:5))return;
+ const reward=j.kind==='delivery'?150:80;cash+=reward;j.index++;j.paid+=reward;
+ if(j.index>=j.points.length){const kind=j.kind;ccPeaceAward(kind==='delivery'?120:90,kind==='delivery'?'deliveries':'walks');j.kind='';j.points=[];way=null;notice('AUFTRAG FERTIG | $'+j.paid+' verdient');return;}
+ extraGPS(j.points[j.index]);notice('Station erreicht | +$'+reward);
+}
+
+
+const ccPeaceChapters=[
+ {name:'Ankunft an der Kueste',story:'Mia braucht Hilfe: Das grosse Stadtfest am Luna Pier soll wieder stattfinden. Melde dich zuerst im Hafenbuero, um das Projekt zu starten.',goal:'Zum Harbor Office gehen',visit:'harbor',reward:250},
+ {name:'Die Vorbereitungen',story:'Die Stadt braucht Material fuer das Fest. Liefere die Pakete aus und baue dir einen Ruf als zuverlaessiger Kurier auf.',goal:'2 Kurierauftraege abschliessen',stat:'deliveries',need:2,job:'delivery',reward:400},
+ {name:'Eine Stadt im Rampenlicht',story:'Mia moechte Bilder fuer die Einladung zum Fest. Fotografiere verschiedene Motive in der Stadt.',goal:'5 verschiedene Fotomotive entdecken',stat:'photos',need:5,reward:500},
+ {name:'Die Menschen der Stadt',story:'Das Fest soll alle Viertel zusammenbringen. Erkunde die Stadt und lerne ihre Umgebung kennen.',goal:'4 Stadtviertel in Coast City entdecken',stat:'districts',need:4,job:'walk',reward:600},
+ {name:'Die letzte Probefahrt',story:'Die Vorbereitungen laufen. Pruefe die Feststrecke und erledige einen Roadtrip sowie eine Stadtwanderung.',goal:'1 Roadtrip und 1 Stadtwanderung abschliessen',stat:'routes',need:2,reward:750},
+ {name:'Das grosse Stadtfest',story:'Alle Vorbereitungen sind geschafft. Kehre zum Luna Pier Park zurueck und eroeffne das Stadtfest.',goal:'Zu Fuss zum Luna Pier Park gehen',visit:'park',reward:5000}
+];
+const ccPeaceStoryBar=document.createElement('div');ccPeaceStoryBar.id='ccPeaceStoryBar';ccPeaceStoryBar.hidden=true;
+ccPeaceStoryBar.style.cssText='position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:598;background:#102e35e8;border:1px solid #477f74;border-radius:10px;padding:6px 12px;color:#effffb;font:600 11px system-ui;text-align:center;max-width:48vw;pointer-events:none';
+document.body.append(ccPeaceStoryBar);
+function ccPeaceStoryProgress(c){if(c.stat==='districts')return ccPeaceProfile.places.filter(k=>k.startsWith('0:')).length;if(c.stat==='routes')return Number(ccPeaceProfile.tours>0)+Number(ccPeaceProfile.walks>0);return ccPeaceProfile[c.stat]||0;}
+function ccPeaceStoryLocation(c){return regionIndex===0?shops.find(o=>o.type===c.visit)?.door:null;}
+function ccPeaceStoryPage(){
+ ccPeacePanel.replaceChildren();
+ const add=(tag,t)=>{const e=document.createElement(tag);e.textContent=t;ccPeacePanel.append(e);return e;};
+ const button=(t,fn,disabled=false)=>{const b=add('button',t);b.disabled=disabled;b.onclick=fn;};
+ button('ZURUECK ZU COAST LIFE',ccPeaceBuildHub);
+ add('h2','COAST CITY | DAS STADTFEST');
+ const prog=add('progress','');prog.max=6;prog.value=ccPeaceProfile.chapter;
+ add('p',ccPeaceProfile.chapter+' von 6 Kapiteln abgeschlossen');
+ if(ccPeaceProfile.festival){
+  add('h2','STORY ABGESCHLOSSEN');
+  add('p','Du hast das Stadtfest ermoeglicht und bist Ehrenbuerger von Coast City. Dein Abenteuer geht im freien Spiel weiter.');
+  button('FREI WEITERSPIELEN',ccPeaceClose);return;
+ }
+ const c=ccPeaceChapters[ccPeaceProfile.chapter];if(!c)return;
+ add('h3','KAPITEL '+(ccPeaceProfile.chapter+1)+' | '+c.name);
+ add('p',c.story);add('p','ZIEL: '+c.goal+(c.stat?' | '+Math.min(c.need,ccPeaceStoryProgress(c))+'/'+c.need:''));
+ add('p','Belohnung: $'+c.reward);
+ if(c.visit){
+  const pos=ccPeaceStoryLocation(c);
+  button(pos?'GPS ZUM ZIEL':'ZUERST NACH COAST CITY ZURUECKKEHREN',()=>{if(pos){extraGPS(pos);ccPeaceClose();}},!pos||!!ccPeaceJob.kind||!!ccPeaceTour.points.length);
+ }
+ if(c.job)button(c.job==='delivery'?'KURIER STARTEN (IM AUTO)':'STADTWANDERUNG STARTEN (ZU FUSS)',()=>ccPeaceStartJob(c.job),!!ccPeaceJob.kind||!!ccPeaceTour.points.length||!!roomAt||(c.job==='delivery'?!car:!!car));
+ if(c.stat==='photos')button('KAMERA BENUTZEN',()=>{ccPeaceClose();notice('Tippe auf KAMERA und fotografiere neue Motive');});
+ if(c.stat==='routes'){
+  button('ROADTRIP STARTEN (IM AUTO)',()=>{ccPeaceClose();ccPeaceTourButton.click();},!car||!!ccPeaceJob.kind||!!roomAt);
+  button('STADTWANDERUNG STARTEN',()=>ccPeaceStartJob('walk'),!!car||!!ccPeaceJob.kind||!!ccPeaceTour.points.length||!!roomAt);
+ }
+ add('h3','DEIN WEG ZUM FEST');
+ for(let i=0;i<ccPeaceChapters.length;i++)add('p',(i<ccPeaceProfile.chapter?'[FERTIG] ':i===ccPeaceProfile.chapter?'[AKTIV] ':'[GESPERRT] ')+(i+1)+'. '+ccPeaceChapters[i].name);
+ button('WEITERSPIELEN',ccPeaceClose);
+}
+function ccPeaceStoryFinish(c){
+ if(ccPeaceProfile.festival)return;
+ ccPeaceProfile.chapter++;cash+=c.reward;
+ if(ccPeaceProfile.chapter>=6){ccPeaceProfile.festival=true;ccPeaceProfile.chapter=6;}
+ ccPeaceAward(ccPeaceProfile.festival?500:100);
+ ccPeaceSave();
+ notice(ccPeaceProfile.festival?'STORY ABGESCHLOSSEN | EHRENBUERGER | +$5000':'KAPITEL ABGESCHLOSSEN | +$'+c.reward);
+ if(ccPeaceProfile.festival){
+  releaseSave();
+  resetInput();unlock();window.ccPeaceMenuOpen=true;ccPeacePanel.hidden=false;ccPeacePanel.replaceChildren();
+  const h=document.createElement('h2');h.textContent='STADTFEST EROEFFNET!';
+  const t=document.createElement('p');t.textContent='Du hast Coast City zusammengebracht. Das Fest am Luna Pier ist bereit. Alle sechs Kapitel geschafft: $5.000, 500 XP und der Titel Ehrenbuerger. Danke, dass du diese Stadt zu einem besseren Ort gemacht hast.';
+  const b=document.createElement('button');b.textContent='FREI WEITERSPIELEN';b.onclick=ccPeaceClose;ccPeacePanel.append(h,t,b);
+ }
+}
+let ccPeaceStoryAt=0;
+function ccPeaceStoryTick(now){
+ const show=active()&&!race&&!ccPeacePhotoMode&&!ccPeaceJob.kind&&!ccPeaceTour.points.length;
+ ccPeaceStoryBar.hidden=!show||ccPeaceProfile.festival;
+ if(!show||ccPeaceProfile.festival||now-ccPeaceStoryAt<600)return;
+ ccPeaceStoryAt=now;const c=ccPeaceChapters[ccPeaceProfile.chapter];if(!c)return;
+ const pos=c.visit?ccPeaceStoryLocation(c):null;
+ ccPeaceStoryBar.textContent='STORY '+(ccPeaceProfile.chapter+1)+'/6 | '+c.goal+(c.stat?' '+Math.min(c.need,ccPeaceStoryProgress(c))+'/'+c.need:pos?' | '+Math.round(D(actor(),pos))+' m':'');
+ if(c.visit){
+  if(pos&&!roomAt&&!way)extraGPS(pos);
+  if(pos&&!roomAt&&!car&&D(player,pos)<7){way=null;ccPeaceStoryFinish(c);}
+ }else if(ccPeaceStoryProgress(c)>=c.need)ccPeaceStoryFinish(c);
+}
+const ccPeaceOriginalStart=$('start').onclick;
+$('start').onclick=function(){
+ if(scene==='pause')return ccPeaceOriginalStart.call(this);
+ init(true);notice('HAUPTSTORY: Hilf Mia, das Stadtfest am Luna Pier zu ermoeglichen');
+ if(active()){ccPeaceOpen();ccPeaceStoryPage();}
+};
+if(scene==='menu')$('start').textContent='HAUPTSTORY STARTEN';
+
+
+function ccPeaceCompactTick(){
+ const playing=scene==='play'&&!mapOpen&&!phoneOpen&&$('hud').style.display!=='none';
+ document.body.classList.toggle('ccPeacePlaying',playing);
+ if(!playing)return;
+ if($('cc76more')){
+  document.body.classList.add('cc76clean');
+  document.body.classList.toggle('cc76driving',!!car);
+ }
+ const aimButton=$('aim');aimButton.textContent=ccPeacePhotoMode?'KAMERA AUS':'KAMERA';
+ aimButton.setAttribute('aria-pressed',String(ccPeacePhotoMode));
+ const mission=$('cc76mission');
+ if(mission){
+  if(ccPeaceJob.kind)mission.textContent=ccPeaceTask.textContent;
+  else if(ccPeaceTour.points.length)mission.textContent=ccPeaceTourButton.textContent;
+  else if(!ccPeaceProfile.festival)mission.textContent=ccPeaceStoryBar.textContent;
+  else mission.textContent='EHRENBUERGER | LEVEL '+ccPeaceLevel();
+ }
+}
+
+const ccPeaceBaseFrame=gamePolishFrame;
+gamePolishFrame=function(now,dt){ccPeaceBaseFrame(now,dt);ccPeaceTourTick();ccPeacePhotoTick();ccPeaceLifeTick(now);ccPeaceStoryTick(now);ccPeaceCompactTick();};
+"""
+    source=source.replace(b'requestAnimationFrame(frame);\n</script>',tour+b'\nrequestAnimationFrame(frame);\n</script>',1)
+    return source.replace(b'</body>',style+script+b'</body>',1)
+
+PEACEFUL_HTML=peaceful_html(HTML)
+PEACEFUL_GZIP=gzip.compress(PEACEFUL_HTML,compresslevel=6,mtime=0)
+PEACEFUL_ETAG='"'+hashlib.sha256(PEACEFUL_HTML).hexdigest()+'"'
+PEACEFUL_GZIP_ETAG='"'+hashlib.sha256(PEACEFUL_GZIP).hexdigest()+'"'
+
+LOCK=threading.Lock(); PLAYERS={}; MAX_PLAYERS=30; TTL=60
+WORLD=None; LEADER=None; NAV=None; CHAT=[]; CHAT_ID=0
+ISLAND_WORLDS={}
+def island_leader(region):
+    return next((k for k,p in PLAYERS.items() if not p.get('agent') and p['state']['region']==region),None)
+
+def num(v,lo,hi,default=0):
+    return max(lo,min(hi,v)) if type(v) is int or (type(v) is float and math.isfinite(v)) else default
+
+def txt(v,n): return v[:n] if isinstance(v,str) else ''
+def color(v): return [num(x,0,1,.5) for x in v] if isinstance(v,list) and len(v)==3 else [.18,.52,.78]
+def car(d):
+    if not isinstance(d,dict) or not txt(d.get('id'),29): return None
+    return dict(airY=num(d.get('airY'),0,100),airPitch=num(d.get('airPitch'),-100,100),airRoll=num(d.get('airRoll'),-100,100),id=txt(d['id'],29),sport=d.get('sport') if d.get('sport') in ('coast-lambo','coast-bolide') else '',x=num(d.get('x'),-5200,5200),z=num(d.get('z'),-5200,5200),a=num(d.get('a'),-1e6,1e6)%(2*math.pi),v=num(d.get('v'),-185,185),kind=int(num(d.get('kind'),0,1)),t=color(d.get('t')),damage=num(d.get('damage'),0,100),panels=[num(x,0,100) for x in d.get('panels',[])[:4]] if isinstance(d.get('panels'),list) and len(d['panels'])==4 else [0]*4,driver=int(num(d.get('driver'),0,MAX_PLAYERS)))
+LOOK_LIMITS={'skin':5,'hair':6,'shirt':8,'pants':5}
+LOOK_OPTIONS={'haircut':('short','long','curl','bun','bald'),'wear':('tee','hoodie','jacket','coat'),'cap':('0','1'),'glasses':('0','1'),'pack':('0','1'),'shorts':('0','1'),'build':('0.88','1','1.14')}
+LOOK_DEFAULT={'skin':2,'hair':0,'shirt':0,'pants':0,'haircut':'short','wear':'tee','cap':'0','glasses':'0','pack':'0','shorts':'0','build':'1'}
+def clean_look(d):
+    if not isinstance(d,dict):return None
+    out=LOOK_DEFAULT.copy()
+    for k,n in LOOK_LIMITS.items():
+        v=d.get(k)
+        if type(v) is int and 0<=v<n:out[k]=v
+    for k,options in LOOK_OPTIONS.items():
+        v=d.get(k)
+        if isinstance(v,str) and v in options:out[k]=v
+    return out
+def state(d):
+    d=d if isinstance(d,dict) else {}
+    return dict(name=txt(d.get('name'),20),x=num(d.get('x'),-5200,5200),z=num(d.get('z'),-5200,5200),a=num(d.get('a'),-1e6,1e6)%(2*math.pi),region=int(num(d.get('region'),0,3)),visible=d.get('visible') is True,car=d.get('car') is True,kind=int(num(d.get('kind'),0,1)),color=color(d.get('color')),phase=num(d.get('phase'),-1e7,1e7),room=txt(d.get('room'),120),seat=d.get('seat') if d.get('seat') in ('driver','passenger','foot') else 'foot',carId=txt(d.get('carId'),29),seatIndex=int(num(d.get('seatIndex'),-1,3,-1)),hp=num(d.get('hp'),0,100,100),dead=d.get('dead') is True,weapon=int(num(d.get('weapon'),0,4)),meal=d.get('meal') is True,look=clean_look(d.get('look')),avatar=int(num(d.get('avatar'),0,5)),drive=car(d.get('drive')))
+def tidy(now):
+    global LEADER,WORLD,NAV
+    for token,p in list(PLAYERS.items()):
+        if now-p['seen']>TTL: del PLAYERS[token]
+    if LEADER not in PLAYERS:
+        LEADER=next((k for k,p in PLAYERS.items() if not p.get('agent')),None)
+        if LEADER is None:
+            WORLD=None; NAV=None; CHAT.clear(); ISLAND_WORLDS.clear(); DAMAGE_WORLDS.clear(); SEAT_BOOK.clear(); NPC_WORLDS.clear()
+            for k,q in list(PLAYERS.items()):
+                if q.get('agent'): del PLAYERS[k]
+        else: NAV=None
+
+
+DAMAGE_WORLDS={}
+def sync_damage(token,p,region,d,now):
+    world=DAMAGE_WORLDS.setdefault(region,{'rev':0,'objects':{},'hits':{}})
+    objects=world['objects'];hits=world['hits']
+    for k,v in list(hits.items()):
+        if now-v['at']>12:del hits[k]
+    incoming=d.get('damage')
+    for item in incoming[:48] if isinstance(incoming,list) else []:
+        if not isinstance(item,dict):continue
+        key=txt(item.get('id'),60);gen=int(num(item.get('g'),1,1000000000));claim=item.get('claim') is True
+        if not key or not gen:continue
+        kind=key[0];old=objects.get(key)
+        row={'id':key,'g':gen,'owner':p['slot'],'at':now}
+        if kind in ('p','s'):
+            if not key[1:].isdigit() or int(key[1:])>100000:continue
+            if old and old['token']==token and gen<old['g']:continue
+            if not claim and (not old or old['token']!=token or old['g']!=gen):continue
+            if kind=='p':
+                v=item.get('values')
+                if not isinstance(v,list) or len(v)!=12:continue
+                row.update(values=[num(x,-1000,1000) for x in v],moving=item.get('moving') is True,knocked=item.get('knocked') is True)
+            else:
+                if old:continue
+                row.update(fallA=num(item.get('fallA'),-100,100))
+            if len(objects)>=5000 and not old:continue
+            world['rev']+=1;row.update(rev=world['rev'],token=token);objects[key]=row
+        elif kind=='e' and claim:
+            cid=txt(item.get('carId'),29);phase=int(num(item.get('phase'),1,2))
+            if not cid or key!='e'+cid or old and old['phase']>=phase:continue
+            row.update(carId=cid,phase=phase,x=num(item.get('x'),-1000,1000),z=num(item.get('z'),-1000,1000),a=num(item.get('a'),-100,100),wet=item.get('wet') is True,launched=item.get('launched') is True,panels=[num(v,0,100) for v in item['panels']] if isinstance(item.get('panels'),list) and len(item['panels'])==4 else [65,35,30,30],flight={k:num(item['flight'].get(k),-1000 if k in ('x','z') else -20,1000 if k in ('x','z') else 20) for k in ('x','z','a','vx','vz','vy','spin','roll','pitch')} if isinstance(item.get('flight'),dict) else None)
+            if len(objects)>=5000 and not old:continue
+            world['rev']+=1;row.update(rev=world['rev'],token=token);objects[key]=row
+        elif kind=='h' and claim:
+            if old or len(objects)>=5000:continue
+            cid=txt(item.get('carId'),29);prop=int(num(item.get('prop'),-1,100000,-1))
+            if not cid and prop<0:continue
+            row.update(carId=cid,prop=prop,u=num(item.get('u'),-3,3),v=num(item.get('v'),-3,3),y=num(item.get('y'),-1,4),tire=int(num(item.get('tire'),-1,3,-1)),glass=int(num(item.get('glass'),-1,3,-1)))
+            world['rev']+=1;row.update(rev=world['rev'],token=token);objects[key]=row
+        elif kind=='g' and claim:
+            hitkey=(token,gen)
+            if hitkey in hits:continue
+            row.update(x=num(item.get('x'),-1000,1000),z=num(item.get('z'),-1000,1000));world['rev']+=1;row['rev']=world['rev'];hits[hitkey]=row
+        elif kind=='c' and claim:
+            hitkey=(token,gen)
+            if hitkey in hits:continue
+            target=int(num(item.get('target'),1,MAX_PLAYERS));cid=txt(item.get('carId'),29)
+            if not cid or not any(q['slot']==target and q['state']['region']==region for q in PLAYERS.values()):continue
+            row.update(target=target,carId=cid,amount=num(item.get('amount'),0,100),zone=int(num(item.get('zone'),0,3)))
+            world['rev']+=1;row['rev']=world['rev'];hits[hitkey]=row
+    cursor=int(num(d.get('damageCursor'),0,world['rev']))
+    changes=sorted((v for v in [*objects.values(),*hits.values()] if v['rev']>cursor),key=lambda v:v['rev'])[:100]
+    out=[dict({k:x for k,x in v.items() if k not in ('token','at')},age=max(0,now-v['at'])) for v in changes]
+    return out, changes[-1]['rev'] if changes else world['rev']
+
+
+SEAT_BOOK={}
+def latest_player(p):
+    return p.get('motion',p['state']) if p.get('motionAt',0)>=p['last'] else p['state']
+def seat_cleanup(now):
+    for key,res in list(SEAT_BOOK.items()):
+        token,region,cid,idx=res['token'],key[0],key[1],key[2]
+        p=PLAYERS.get(token)
+        if p is None:
+            del SEAT_BOOK[key];continue
+        s=latest_player(p)
+        if s['region']==region and s['seat']=='passenger' and s['carId']==cid and s.get('seatIndex')==idx and not s['dead']:
+            res['until']=now+5
+        elif now>res['until']:
+            del SEAT_BOOK[key]
+def seat_request(token,p,d,now):
+    seat_cleanup(now)
+    cid=txt(d.get('carId'),29);region=int(num(d.get('region'),0,3))
+    if d.get('op')=='leave':
+        for k,r in list(SEAT_BOOK.items()):
+            if r['token']==token and k[:2]==(region,cid):del SEAT_BOOK[k]
+        return 200,{'ok':True}
+    if not cid or d.get('op')!='board':return 400,{'error':'Ungültiger Sitzplatz.'}
+    s=latest_player(p)
+    if s['region']!=region or s['dead'] or s['room'] or s['seat']!='foot':return 409,{'error':'Du musst neben dem Auto stehen.'}
+    driver=next((v for k,q in PLAYERS.items() if k!=token and (v:=latest_player(q))['region']==region and v['visible'] and not v['dead'] and v['seat']=='driver' and v['carId']==cid),None)
+    if driver is None:return 409,{'error':'Fahrer nicht verfügbar.'}
+    pose=driver['drive'] or driver
+    if math.hypot(s['x']-pose['x'],s['z']-pose['z'])>9 or abs(pose.get('v',0))>4 or pose.get('airY',0)>.7:return 409,{'error':'Das Auto muss in deiner Nähe stehen.'}
+    for k,r in list(SEAT_BOOK.items()):
+        if r['token']==token:
+            if k[:2]==(region,cid):return 200,{'seatIndex':k[2]}
+            del SEAT_BOOK[k]
+    taken={k[2] for k in SEAT_BOOK if k[:2]==(region,cid)}
+    for q in PLAYERS.values():
+        v=latest_player(q)
+        if v['region']==region and v['seat']=='passenger' and v['carId']==cid and not v['dead']:taken.add(v.get('seatIndex',-1))
+    idx=next((i for i in (1,2,3) if i not in taken),None)
+    if idx is None:return 409,{'error':'Auto voll (4/4).'}
+    SEAT_BOOK[(region,cid,idx)]={'token':token,'until':now+5}
+    return 200,{'seatIndex':idx}
+
+
+NPC_WORLDS={}
+def sync_npcs(token,p,region,d,now):
+    w=NPC_WORLDS.setdefault(region,{'rev':0,'rows':{},'shots':[],'seq':0})
+    rows=w['rows'];host=island_leader(region)
+    incoming=d.get('npcRows')
+    if token==host and isinstance(incoming,list):
+        nxt={}
+        for r in incoming[:140]:
+            if not isinstance(r,list) or len(r)!=16:continue
+            key=txt(r[0],40)
+            if not key:continue
+            h=num(r[5],0,100)
+            if key in rows:h=min(h,rows[key][5])
+            nxt[key]=[key,num(r[1],-1000,1000),num(r[2],-1000,1000),num(r[3],-100,100),int(num(r[4],0,100)),h,int(num(r[6],0,100)),num(r[7],-100,100),num(r[8],0,1),num(r[9],-2,2),num(r[10],0,20),int(num(r[11],0,10000)),num(r[12],0,1000),-1 if r[13]==-1 else 1,num(r[14],-100,100),int(h<=0)]
+        w['rows']=rows=nxt;w['rev']+=1
+    ev=d.get('npcEvents')
+    for e in ev[:32] if isinstance(ev,list) else []:
+        if not isinstance(e,list) or len(e)!=4 or type(e[0]) is not int or e[0]<=p.get('npcSeq',0):continue
+        p['npcSeq']=e[0]
+        if e[1]=='hit' and token!=host:
+            key=txt(e[2],40);r=rows.get(key);s=p.get('motion',p['state'])
+            if r is not None and math.hypot(s['x']-r[1],s['z']-r[2])<70:
+                r[5]=max(0,r[5]-num(e[3],0,25));r[15]=int(r[5]<=0);w['rev']+=1
+        elif e[1]=='shot':
+            s=p.get('motion',p['state']);x=num(e[2],-1000,1000);z=num(e[3],-1000,1000)
+            if math.hypot(s['x']-x,s['z']-z)<8:
+                w['seq']+=1;w['shots'].append([w['seq'],p['slot'],x,z,now])
+    w['shots']=[v for v in w['shots'][-100:] if now-v[4]<3]
+    return {'npcRev':w['rev'],'npcRows':list(rows.values()) if d.get('npcKnown')!=w['rev'] else None,'npcShots':[v[:4] for v in w['shots'] if v[0]>num(d.get('npcShotAt'),0,1e12)]}
+
+def process(action,d):
+    global WORLD,LEADER,NAV,CHAT_ID
+    now=time.monotonic()
+    with LOCK:
+        tidy(now)
+        if action in ('join','dot/join','dot3d/join'):
+            agent=action!='join'; legacy=action=='dot/join'
+            name=d.get('name','')
+            account=''.join(c for c in name if c.isascii() and (c.isalnum() or c in '_-'))[:20] if isinstance(name,str) and not agent else None
+            if not agent and (not account or len(account)<2):return 400,{'error':'Bitte einen Spielnamen eingeben.'}
+            if account and any((q.get('account') or '').lower()==account.lower() for q in PLAYERS.values()):return 409,{'error':'Name bereits online.'}
+            if agent and (LEADER is None or WORLD is None or (legacy and NAV is None) or not PLAYERS[LEADER]['state']['visible']):return 409,{'error':'Zuerst muss ein Mensch im 3D-Spiel online sein.'}
+            if len(PLAYERS)>=MAX_PLAYERS:return 409,{'error':f'Die gemeinsame Welt ist voll ({MAX_PLAYERS}/{MAX_PLAYERS}).'}
+            slot=next(i for i in range(1,MAX_PLAYERS+1) if all(p['slot']!=i for p in PLAYERS.values()))
+            token=secrets.token_urlsafe(32);PLAYERS[token]={'slot':slot,'seen':now,'state':state({}),'events':[],'last':0,'agent':agent,'legacy':legacy,'follow':False,'stepAt':now,'chatSeq':0,'chatAt':-1e9,'account':account,'account_token':d.get('account_token'),'accountChecked':now}
+            if LEADER is None:LEADER=token
+            if legacy: dot_spawn(PLAYERS[token])
+            return 200,{'token':token,'slot':slot,'leader':PLAYERS[LEADER]['slot']}
+        if action=='admin-cheat':
+            token=d.get('token'); p=PLAYERS.get(token) if isinstance(token,str) else None
+            # Public game-only cheat code, never used for account or server administration.
+            if token and not p:return 403,{'error':'Sitzung beendet.'}
+            code='537300'
+            given=d.get('code')
+            if not isinstance(given,str) or not secrets.compare_digest(code,given.strip()):return 403,{'error':'Admin-Code falsch.'}
+            cmd=d.get('cmd');amount=d.get('amount')
+            if cmd=='tank':
+                if p:
+                    region=latest_player(p)['region'];host=island_leader(region)
+                    if host and host!=token:
+                        if len(PLAYERS[host]['events'])>=80:return 409,{'error':'Welt beschäftigt. Bitte erneut versuchen.'}
+                        PLAYERS[host]['events'].append({'type':'adminTank','from':p['slot']})
+                        return 200,{'ok':True,'queued':True}
+                return 200,{'ok':True}
+            if cmd=='grant' and type(amount)==int and 1<=amount<=1000000000:return 200,{'ok':True,'amount':amount}
+            return 400,{'error':'Ungültiger Betrag.'}
+        token=d.get('token');p=PLAYERS.get(token) if isinstance(token,str) else None
+        if p is None:return 403,{'error':'Sitzung beendet. Erneut Online spielen drücken.'}
+        if action=='leave':del PLAYERS[token];tidy(now);return 200,{'ok':True}
+        if action=='dot/step':
+            if not p.get('legacy'):return 403,{'error':'Nur Dot-Client'}
+            if now-p['last']<.18:return 429,{'error':'Bitte langsamer.'}
+            p['last']=p['seen']=now
+            return 200,dot_step(p,d,now)
+        if p.get('legacy'):return 403,{'error':'Dot verwendet die Agentensteuerung.'}
+        if action=='seat':return seat_request(token,p,d,now)
+        if action=='motion':
+            if now-p.get('motionAt',0)<.035:return 429,{'error':'Zu viele Bewegungsanfragen'}
+            p['motionAt']=p['seen']=now;p['motion']=state(d.get('state'))
+            region=p['motion']['region']; peers=[]
+            for k,q in PLAYERS.items():
+                if k==token:continue
+                stamp=q.get('motionAt',0);s=q.get('motion') if stamp>=q['last'] else q['state']
+                if s is None:s=q['state'];stamp=q['last']
+                if s['region']!=region:continue
+                peers.append(dict(slot=q['slot'],netAt=max(stamp,q['last']),x=s['x'],z=s['z'],a=s['a'],region=s['region'],room=s['room'],seat=s['seat'],drive=s['drive']))
+            damage,cursor=sync_damage(token,p,region,d,now)
+            return 200,{'players':peers,'damage':damage,'damageCursor':cursor,**sync_npcs(token,p,region,d,now)}
+        if LEADER is None: return 409,{'error':'Kein aktiver menschlicher Spieler.'}
+        if action!='state':return 404,{'error':'Unbekannte Aktion'}
+        if now-p['last']<.06:return 429,{'error':'Zu viele Anfragen'}
+        p['last']=p['seen']=now;p['state']=state(d.get('state'))
+        if p.get('account'):p['state']['name']=p['account']
+        region=p['state']['region']
+        regional_leader=island_leader(region)
+        # Agents initially meet the lobby host; human players stay on their own island.
+        if regional_leader is None and p.get('agent'):
+            regional_leader=LEADER
+            region=PLAYERS[LEADER]['state']['region']
+        if regional_leader is None: regional_leader=LEADER
+        if token==regional_leader:
+            w=d.get('world')
+            if isinstance(w,dict):
+                weather=w.get('weather');weather=weather if isinstance(weather,dict) else {}
+                world={'region':region,'netAt':now,'weather':{'time':num(weather.get('time'),0,1e10),'mode':int(num(weather.get('mode'),0,3,3))},'cars':[c for a in w.get('cars',[])[:160] if (c:=car(a))] if isinstance(w.get('cars'),list) else []}
+                ISLAND_WORLDS[region]=(token,world)
+                if token==LEADER:
+                    if isinstance(w.get('nav'),dict):NAV=clean_nav(w['nav'],region)
+                    WORLD=world
+        cached=ISLAND_WORLDS.get(region)
+        regional_world=cached[1] if cached and cached[0]==regional_leader else None
+        for e in (d.get('events',[])[:12] if isinstance(d.get('events'),list) else []):
+            if not isinstance(e,dict):continue
+            target=next((q for q in PLAYERS.values() if q['slot']==e.get('to') and q is not p),None)
+            typ=e.get('type')
+            if target is None or target.get('legacy') or typ not in ('claim','claimResult','release','hit','mealInvite','mealAccept'):continue
+            if target['state']['region']!=p['state']['region']:continue
+            if typ in ('claim','release') and target is not PLAYERS[regional_leader]:continue
+            if typ=='claimResult' and token!=regional_leader:continue
+            event={'type':typ,'from':p['slot'],'id':txt(e.get('id'),29),'ok':e.get('ok') is True,'kind':e.get('kind') if e.get('kind') in ('shot','punch') else '', 'seq':int(num(e.get('seq'),0,1e9))}
+            if len(target['events'])<80:target['events'].append(event)
+        # At-least-once delivery with per-session duplicate suppression.
+        msg=d.get('chat')
+        if isinstance(msg,dict):
+            seq=msg.get('seq'); body=' '.join(txt(msg.get('text'),400).split())
+            if type(seq) is int and p['chatSeq']<seq<=1000000000 and body and now-p['chatAt']>=.5:
+                p['chatSeq']=seq;p['chatAt']=now;CHAT_ID+=1
+                CHAT.append({'id':CHAT_ID,'slot':p['slot'],'agent':bool(p['agent']),'text':body})
+                del CHAT[:-80]
+        since=int(num(d.get('chatSince'),0,1000000000))
+        events=p['events'];p['events']=[]
+        return 200,{'leader':PLAYERS[regional_leader]['slot'],'players':[dict(q['state'],slot=q['slot'],agent=bool(q.get('agent')),netAt=q['last']) for k,q in PLAYERS.items() if k!=token],'world':({k:v for k,v in regional_world.items() if k!='cars'} if regional_world and d.get('knownWorld')==regional_world.get('netAt') else regional_world),'events':events,'count':len(PLAYERS),'chatAck':p['chatSeq'],'chat':[m for m in CHAT if m['id']>since][:40]}
+
+DOT_HTML=Path(__file__).with_name('dot.html').read_bytes()
+
+def clean_nav(n,region):
+    def rows(key,size,limit):
+        a=n.get(key,[])
+        return [[num(v,-1000,1000) for v in x] for x in a[:limit] if isinstance(x,list) and len(x)==size] if isinstance(a,list) else []
+    return {'region':region,'blocks':rows('blocks',5,1800),'roads':rows('roads',4,1800)}
+
+def dot_clear(x,z):
+    if not NAV or not WORLD or NAV['region']!=WORLD['region'] or not (-360<x<174 and abs(z)<360):return False
+    obstacles=NAV['blocks']+[[c['x'],c['z'],2.3,4.7,c['a']] for c in WORLD['cars']]
+    for X,Z,w,d,a in obstacles:
+        dx=x-X;dz=z-Z;u=math.cos(a)*dx-math.sin(a)*dz;v=math.sin(a)*dx+math.cos(a)*dz
+        if math.hypot(max(0,abs(u)-w/2),max(0,abs(v)-d/2))<.4:return False
+    return True
+
+def dot_spawn(p):
+    leader=PLAYERS.get(LEADER,{}).get('state',{})
+    if not leader.get('visible') or leader.get('room') or not WORLD or not NAV or NAV['region']!=WORLD['region']:return False
+    x,z=leader['x'],leader['z']
+    for r in (3,5,8,12,20,35):
+        for i in range(24):
+            a=i*math.tau/24;X=x+math.sin(a)*r;Z=z+math.cos(a)*r
+            if dot_clear(X,Z):
+                p['state']=state({'x':X,'z':Z,'a':leader['a'],'region':leader['region'],'visible':True,'hp':100,'color':[.65,.3,.9]});return True
+    return False
+
+def dot_step(p,d,now):
+    dt=min(.65,max(0,now-p['stepAt']));p['stepAt']=now
+    q=p['state'];host=PLAYERS.get(LEADER,{}).get('state',{});cmd=d.get('cmd','idle');message='Bereit'
+    if cmd=='follow':p['follow']=True
+    elif cmd in ('stop','north','south','east','west'):p['follow']=False
+    if not WORLD or not NAV or NAV['region']!=WORLD['region']:
+        q['visible']=False;message='Warte auf die Spielwelt.'
+    else:
+        if not q['visible'] or q['region']!=WORLD['region']:
+            if not dot_spawn(p):message='Warte auf einen Mitspieler im Freien.'
+            q=p['state']
+        if q['visible']:
+            dx,dz={'north':(0,1),'south':(0,-1),'east':(1,0),'west':(-1,0)}.get(cmd,(0,0))
+            if p['follow'] and host.get('visible') and not host.get('room') and host.get('region')==q['region']:
+                dx=host['x']-q['x'];dz=host['z']-q['z']
+                if math.hypot(dx,dz)<4:dx=dz=0;message='Beim Mitspieler.'
+            elif p['follow']:message='Warte auf deinen Mitspieler im Freien.'
+            length=math.hypot(dx,dz)
+            if length>0:
+                a=math.atan2(dx,dz);step=min(3.2*dt,length);moved=0
+                for _ in range(max(1,math.ceil(step/.25))):
+                    ds=step/max(1,math.ceil(step/.25));found=False
+                    for da in ([0,.65,-.65,1.3,-1.3] if p['follow'] else [0]):
+                        b=a+da;X=q['x']+math.sin(b)*ds;Z=q['z']+math.cos(b)*ds
+                        if dot_clear(X,Z):q['x']=X;q['z']=Z;q['a']=b;moved+=ds;found=True;break
+                    if not found:break
+                q['phase']=(q['phase']+moved*3.1)%math.tau
+                message='Unterwegs' if moved else 'Hindernis – andere Richtung wählen.'
+    return {'self':dict(q,slot=p['slot']),'players':[dict(a['state'],slot=a['slot'],agent=bool(a.get('agent'))) for a in PLAYERS.values() if a is not p], 'follow':p['follow'],'message':message,'roads':NAV['roads'] if NAV else [],'region':WORLD['region'] if WORLD else None,'weather':WORLD['weather'] if WORLD else None}
+
+class LobbyServer(ThreadingHTTPServer):
+    request_queue_size=128
+    daemon_threads=True
+
+
+# Real Miami has its own lobby; the Classic game uses a separate world.
+import coast_accounts
+MIAMI_LOCK=threading.Lock()
+MIAMI_PLAYERS={}
+MIAMI_MAX=30
+MIAMI_TTL=18
+def miami_number(v,lo,hi,default=0):
+    try:
+        n=float(v)
+        return max(lo,min(hi,n)) if math.isfinite(n) else default
+    except (TypeError,ValueError,OverflowError):
+        return default
+def miami_process(action,d):
+    now=time.monotonic()
+    with MIAMI_LOCK:
+        for k,r in list(MIAMI_PLAYERS.items()):
+            if now-r['seen']>MIAMI_TTL:del MIAMI_PLAYERS[k]
+        if action=='join':
+            account=coast_accounts.identity(d.get('account_token'))
+            if not account:return 403,{'error':'Bitte zuerst ein Coast-Konto anmelden.'}
+            if any(r.get('account')==account for r in MIAMI_PLAYERS.values()):return 409,{'error':'Konto bereits online.'}
+            if len(MIAMI_PLAYERS)>=MIAMI_MAX:return 409,{'error':'Miami ist voll (30/30).'}
+            slot=next(i for i in range(1,MIAMI_MAX+1) if all(r['slot']!=i for r in MIAMI_PLAYERS.values()))
+            name=d.get('name','')
+            name=''.join(ch for ch in name if ch.isprintable()).strip()[:20] if isinstance(name,str) else ''
+            token=secrets.token_urlsafe(32)
+            MIAMI_PLAYERS[token]={'account':account,'account_token':d.get('account_token'),'slot':slot,'name':account,'alt':0,'seen':now,'last':0,'lon':-80.1301,'lat':25.7806,'heading':10,'v':0,'drive':False}
+            return 200,{'token':token,'slot':slot,'count':len(MIAMI_PLAYERS),'max':MIAMI_MAX}
+        token=d.get('token')
+        r=MIAMI_PLAYERS.get(token) if isinstance(token,str) else None
+        if not r:return 403,{'error':'Verbindung beendet. Bitte erneut online starten.'}
+        if action!='leave' and not coast_accounts.identity(r.get('account_token')):
+            MIAMI_PLAYERS.pop(token,None)
+            return 403,{'error':'Konto gesperrt oder Sitzung beendet.'}
+        if action=='leave':
+            del MIAMI_PLAYERS[token]
+            return 200,{'ok':True}
+        if action!='state':return 404,{'error':'Unbekannte Aktion'}
+        if now-r['last']<.06:return 429,{'error':'Zu viele Anfragen'}
+        r['seen']=r['last']=now
+        r.update(lon=miami_number(d.get('lon'),-80.42,-79.96,r['lon']),lat=miami_number(d.get('lat'),25.58,26.06,r['lat']),heading=miami_number(d.get('heading'),0,360,r['heading']),v=miami_number(d.get('v'),-10,40,0),drive=d.get('drive') is True,alt=miami_number(d.get('alt'),0,250,0))
+        peers=[{k:q[k] for k in ('slot','name','lon','lat','heading','v','drive','alt')} for t,q in MIAMI_PLAYERS.items() if t!=token]
+        return 200,{'peers':peers,'count':len(MIAMI_PLAYERS),'max':MIAMI_MAX}
+
+
+# County GIS building data. Fixed provider, bounded tiles, short-lived server cache.
+import urllib.request, urllib.parse
+from collections import OrderedDict
+MIAMI_BUILDINGS_URL='https://services.arcgis.com/8Pc9XBTAsYuxx9Ny/arcgis/rest/services/BuildingFootprint2D_gdb/FeatureServer/0/query'
+MIAMI_BUILDINGS_CACHE=OrderedDict()
+MIAMI_BUILDINGS_LOCK=threading.Lock()
+def miami_buildings(ix,iz):
+    if not (-9<=ix<=5 and -8<=iz<=7):return 400,{'error':'Kachel ausserhalb der Karte'}
+    k=(ix,iz)
+    with MIAMI_BUILDINGS_LOCK:
+        if k in MIAMI_BUILDINGS_CACHE:
+            MIAMI_BUILDINGS_CACHE.move_to_end(k)
+            return 200,MIAMI_BUILDINGS_CACHE[k]
+    # The existing gameplay map is compressed, not 1:1 geographically.
+    lon=lambda x:-80.214+x/4200
+    lat=lambda z:25.780-z/4650
+    x,z=ix*96,iz*96
+    bounds=(lon(x),lat(z+96),lon(x+96),lat(z))
+    p={'f':'geojson','where':'1=1','geometry':','.join(map(str,bounds)),'geometryType':'esriGeometryEnvelope','inSR':'4326','outSR':'4326','spatialRel':'esriSpatialRelIntersects','returnGeometry':'true','outFields':'OBJECTID,HEIGHT,TYPE','orderByFields':'OBJECTID','resultRecordCount':'1000','geometryPrecision':'6'}
+    features=[]
+    try:
+        # Paginate instead of silently treating the first page as a complete tile.
+        for off in range(0,6000,1000):
+            p['resultOffset']=str(off)
+            req=urllib.request.Request(MIAMI_BUILDINGS_URL+'?'+urllib.parse.urlencode(p),headers={'User-Agent':'CoastCity/15 (public building footprint visualization)','Accept':'application/json'})
+            with urllib.request.urlopen(req,timeout=12) as res:
+                page=json.loads(res.read(8000000))
+            if page.get('error'):raise ValueError(str(page['error'])[:200])
+            batch=page.get('features',[])
+            if not isinstance(batch,list):raise ValueError('invalid features')
+            features.extend(batch)
+            if len(batch)<1000:break
+        result={'features':features,'partial':len(features)>=6000,'source':'Miami-Dade County BuildingFootprint2D'}
+        with MIAMI_BUILDINGS_LOCK:
+            MIAMI_BUILDINGS_CACHE[k]=result
+            while len(MIAMI_BUILDINGS_CACHE)>64:MIAMI_BUILDINGS_CACHE.popitem(last=False)
+        return 200,result
+    except Exception as e:
+        print('Miami GIS tile',k,str(e)[:200],flush=True)
+        return 502,{'error':'Gebäudedaten vorübergehend nicht verfügbar'}
+
+class Handler(BaseHTTPRequestHandler):
+    protocol_version='HTTP/1.1'
+    def game_html(self, peaceful=False):
+        # Precompressed once at process start; API responses remain uncached.
+        accepted={}
+        for value in self.headers.get('Accept-Encoding','').lower().split(','):
+            parts=value.strip().split(';'); coding=parts[0].strip(); q=1.0
+            for param in parts[1:]:
+                key,sep,val=param.strip().partition('=')
+                if sep and key.strip()=='q':
+                    try:q=float(val.strip())
+                    except ValueError:q=0.0
+            accepted[coding]=q
+        zipped=accepted.get('gzip',accepted.get('*',0))>0
+        body,etag=((PEACEFUL_GZIP,PEACEFUL_GZIP_ETAG) if zipped else (PEACEFUL_HTML,PEACEFUL_ETAG)) if peaceful else ((HTML_GZIP,HTML_GZIP_ETAG) if zipped else (HTML,HTML_ETAG))
+        validators=[v.strip().removeprefix('W/') for v in self.headers.get('If-None-Match','').split(',')]
+        unchanged=etag in validators or '*' in validators
+        self.send_response(304 if unchanged else 200)
+        self.send_header('Content-Type','text/html; charset=utf-8')
+        self.send_header('Cache-Control','private, no-cache')
+        self.send_header('Vary','Accept-Encoding')
+        self.send_header('ETag',etag)
+        self.send_header('X-Content-Type-Options','nosniff')
+        self.send_header('Referrer-Policy','no-referrer')
+        if self.path.split('?')[0] in ('/dot','/dot/'):self.send_header('X-Robots-Tag','noindex')
+        if zipped:self.send_header('Content-Encoding','gzip')
+        if not unchanged:self.send_header('Content-Length',str(len(body)))
+        self.end_headers()
+        if not unchanged:
+            try:self.wfile.write(body)
+            except (BrokenPipeError,ConnectionResetError):pass
+    def respond(self,status,body,mime='application/json; charset=utf-8'):
+        if not isinstance(body,bytes):body=json.dumps(body,ensure_ascii=False,allow_nan=False,separators=(',',':')).encode()
+        zipped=mime.startswith('application/json') and len(body)>1024 and 'gzip' in self.headers.get('Accept-Encoding','').lower()
+        if zipped:body=gzip.compress(body,compresslevel=1,mtime=0)
+        self.send_response(status);self.send_header('Content-Type',mime);self.send_header('Content-Length',str(len(body)));self.send_header('Cache-Control','no-store');self.send_header('X-Content-Type-Options','nosniff');self.send_header('Referrer-Policy','no-referrer');
+        if zipped:self.send_header('Content-Encoding','gzip');self.send_header('Vary','Accept-Encoding')
+        if self.path.split('?')[0] in ('/dot','/dot/','/dot-map','/dot-map/','/health'):self.send_header('X-Robots-Tag','noindex')
+        self.end_headers()
+        try:self.wfile.write(body)
+        except (BrokenPipeError,ConnectionResetError):pass
+    def allowed(self):
+        pw=os.environ.get('LOBBY_PASSWORD','')
+        if not pw or self.path=='/health':return True
+        try:given=base64.b64decode(self.headers.get('Authorization','').split(' ',1)[1],validate=True).split(b':',1)[1]
+        except (IndexError,ValueError):given=b''
+        if secrets.compare_digest(given,pw.encode()):return True
+        self.send_response(401);self.send_header('WWW-Authenticate','Basic realm="Coast City", charset="UTF-8"');self.send_header('Content-Length','0');self.end_headers();return False
+    def do_GET(self):
+        if not self.allowed():return
+        path=self.path.split('?')[0]
+        if path.startswith('/assets/npc/') and path.endswith('.glb'):
+            name=path.rsplit('/',1)[1][:-4]
+            if name not in ('woman-in-sweater','mechanic','teacher','mrs-claus','fisherman','man-in-t-shirt'):
+                return self.respond(404,{'error':'NPC not found'})
+            try:
+                cache=Path('/tmp')/('cc50-'+name+'.glb')
+                if cache.is_file(): data=cache.read_bytes()
+                else:
+                    url='https://grab3d.com/dl/'+name+'-rigged/'+name+'-rigged.glb'
+                    req=urllib.request.Request(url,headers={'User-Agent':'CoastCity/50'})
+                    with urllib.request.urlopen(req,timeout=25) as f: data=f.read(25000001)
+                    if len(data)>25000000 or data[:4]!=b'glTF':raise ValueError('invalid GLB')
+                    tmp=cache.with_name(cache.name+'.'+secrets.token_hex(4))
+                    tmp.write_bytes(data);tmp.replace(cache)
+                return self.respond(200,data,'model/gltf-binary')
+            except Exception as e:
+                print('NPC asset unavailable',name,str(e),flush=True)
+                return self.respond(503,{'error':'NPC asset unavailable'})
+        if path=='/dance':return self.respond(200,"<!doctype html><html lang=\"de\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Coast Dance</title><style>body{margin:0;background:#182332;color:white;font:16px system-ui;text-align:center}canvas{display:block;width:100%;height:72vh;touch-action:none}button{padding:12px 20px;margin:5px;border:0;border-radius:12px}#status{padding:8px}</style><h2>Coast Dance</h2><div id=\"view\"></div><div id=\"status\">3D-Modell wird geladen…</div><button id=\"play\">Start</button><button id=\"pause\">Pause</button><button id=\"reset\">Neustart</button><script type=\"importmap\">{\"imports\":{\"three\":\"https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js\",\"three/addons/\":\"https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/\"}}</script><script type=\"module\">\nimport * as T from 'three';import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';import {OrbitControls} from 'three/addons/controls/OrbitControls.js';\nconst status=document.querySelector('#status');try{const scene=new T.Scene();scene.background=new T.Color(0x26374a);const camera=new T.PerspectiveCamera(38,1,.01,100);const renderer=new T.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));document.querySelector('#view').append(renderer.domElement);const controls=new OrbitControls(camera,renderer.domElement);scene.add(new T.HemisphereLight(0xffffff,0x777777,2.4));const light=new T.DirectionalLight(0xffffff,3);light.position.set(3,5,4);scene.add(light);function resize(){const w=innerWidth,h=innerHeight*.72;renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix()}resize();addEventListener('resize',resize);\nconst g=await new GLTFLoader().loadAsync('/assets/npc/man-in-t-shirt.glb',e=>{if(e.total)status.textContent='Laden: '+Math.round(e.loaded/e.total*100)+'%'});const model=g.scene;scene.add(model);const box=new T.Box3().setFromObject(model),size=box.getSize(new T.Vector3()),center=box.getCenter(new T.Vector3());const scale=1.8/size.y;model.scale.multiplyScalar(scale);model.position.sub(center.multiplyScalar(scale));model.position.y+=.9;camera.position.set(0,1.15,3.8);controls.target.set(0,.9,0);controls.update();\nconst frames=[[-15,-125,12,-75,45,-.04],[15,-25,10,-65,35,.05],[65,112,8,-75,25,-.06],[-25,-130,10,-80,45,.05],[65,132,10,-70,25,-.07],[-20,-125,12,-70,45,.05],[20,78,-15,-100,45,-.03],[-65,-150,115,145,35,.06],[125,155,130,165,18,-.045],[145,165,155,175,10,.05],[105,112,-135,-120,18,-.065],[100,105,115,120,12,.06],[91,94,91,95,5,-.05],[91,90,90,92,5,.05],[56,145,94,105,12,-.05],[97,105,82,92,8,.06],[-12,-80,8,-75,42,-.03],[22,10,5,-65,32,.05],[-20,-125,12,-75,45,-.05],[60,100,10,-70,28,.04]];frames.push(frames[0]);const times=frames.map((_,i)=>i*9.9/20),tracks=[];const bones={};model.traverse(o=>{if(o.isBone)bones[o.name.replace(/^.*[:|]/,'').replace(/^mixamorig/,'')]=o});const rad=Math.PI/180;function direction(side,a,p){return new T.Vector3(side*Math.sin(a*rad)*Math.cos(p*rad),-Math.cos(a*rad)*Math.cos(p*rad),Math.sin(p*rad))}function armTrack(side,name,fore){const upper=bones[name+'Arm'],lower=bones[name+'ForeArm'],hand=bones[name+'Hand'];if(!upper||!lower||!hand)return;model.updateMatrixWorld(true);const uq=upper.getWorldQuaternion(new T.Quaternion()),lq=lower.getWorldQuaternion(new T.Quaternion()),pq=upper.parent.getWorldQuaternion(new T.Quaternion()),ud=lower.getWorldPosition(new T.Vector3()).sub(upper.getWorldPosition(new T.Vector3())).normalize(),ld=hand.getWorldPosition(new T.Vector3()).sub(lower.getWorldPosition(new T.Vector3())).normalize();const uv=[],lv=[];for(const f of frames){const j=side===1?0:2,du=direction(side,f[j],f[4]*.55),dl=direction(side,f[j+1],f[4]);const u=new T.Quaternion().setFromUnitVectors(ud,du).multiply(uq),l=new T.Quaternion().setFromUnitVectors(ld,dl).multiply(lq);uv.push(...pq.clone().invert().multiply(u).toArray());lv.push(...u.clone().invert().multiply(l).toArray())}tracks.push(new T.QuaternionKeyframeTrack(upper.uuid+'.quaternion',times,uv),new T.QuaternionKeyframeTrack(lower.uuid+'.quaternion',times,lv))}armTrack(1,'Left');armTrack(-1,'Right');for(const name of ['LeftUpLeg','RightUpLeg','LeftLeg','RightLeg','Spine','Head']){const bone=bones[name];if(!bone)continue;const q=bone.quaternion.clone(),side=name.startsWith('Left')?1:-1;const values=frames.flatMap((f,i)=>{const sway=f[5],leg=name.includes('Leg'),upper=name.includes('UpLeg');const e=new T.Euler(leg?(upper?-.12:.20)+Math.abs(sway)*1.5:0,leg?0:sway*.8,upper?side*.52+sway*.35:leg?0:sway*1.5);return q.clone().multiply(new T.Quaternion().setFromEuler(e)).toArray()});tracks.push(new T.QuaternionKeyframeTrack(bone.uuid+'.quaternion',times,values))}if(!tracks.length)throw Error('Skelett nicht gefunden');const mixer=new T.AnimationMixer(model),action=mixer.clipAction(new T.AnimationClip('Coast Dance',9.9,tracks));action.play();const clock=new T.Clock();document.querySelector('#play').onclick=()=>action.paused=false;document.querySelector('#pause').onclick=()=>action.paused=true;document.querySelector('#reset').onclick=()=>{action.reset().play();action.paused=false};status.textContent='Mit dem Finger drehen und zoomen';renderer.setAnimationLoop(()=>{mixer.update(Math.min(clock.getDelta(),.05));controls.update();renderer.render(scene,camera)});}catch(e){status.textContent='Fehler: '+e.message}\n</script></html>".encode('utf-8'),'text/html; charset=utf-8')
+        if path=='/api/miami/buildings':
+            try:
+                q=urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+                ix,iz=int(q['x'][0]),int(q['z'][0])
+            except (ValueError,KeyError,IndexError):return self.respond(400,{'error':'Ungültige Kachel'})
+            status,body=miami_buildings(ix,iz)
+            return self.respond(status,body)
+        if path in ('/miami','/miami/','/miami.html'):return self.respond(200,Path(__file__).with_name('miami.html').read_bytes(),'text/html; charset=utf-8')
+        if path=='/robots.txt':return self.respond(200,"User-agent: *\nAllow: /\nDisallow: /api/\nSitemap: https://coast-city.onrender.com/sitemap.xml\n".encode('utf-8'),'text/plain; charset=utf-8')
+        if path=='/sitemap.xml':return self.respond(200,"<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\"><url><loc>https://coast-city.onrender.com/</loc></url><url><loc>https://coast-city.onrender.com/spielinfo</loc></url></urlset>\n".encode('utf-8'),'application/xml; charset=utf-8')
+        if path in ('/spielinfo','/spielinfo/'):return self.respond(200,"<!doctype html>\n<html lang=\"de\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>Über Coast City OneWorld – 3D-Browserspiel</title><meta name=\"description\" content=\"Coast City OneWorld ist ein eigenständiges 3D-Open-World-Browserspiel mit Autos, Missionen, Charaktereditor, Multiplayer für bis zu 30 Spieler und Dot-Koop. Direkt im Browser spielen.\"><meta name=\"robots\" content=\"index,follow,max-snippet:-1\"><link rel=\"canonical\" href=\"https://coast-city.onrender.com/spielinfo\"><meta property=\"og:type\" content=\"website\"><meta property=\"og:title\" content=\"Über Coast City OneWorld – 3D-Browserspiel\"><meta property=\"og:description\" content=\"Coast City OneWorld ist ein eigenständiges 3D-Open-World-Browserspiel mit Autos, Missionen, Charaktereditor, Multiplayer für bis zu 30 Spieler und Dot-Koop. Direkt im Browser spielen.\"><meta property=\"og:url\" content=\"https://coast-city.onrender.com/spielinfo\"><meta property=\"og:site_name\" content=\"Coast City OneWorld\"><meta name=\"twitter:card\" content=\"summary\">\n<style>\n*{box-sizing:border-box}body{margin:0;background:#101b27;color:#edf4fa;font:16px/1.65 system-ui,sans-serif}main{max-width:800px;margin:auto;padding:36px 22px 60px}header{border-bottom:1px solid #53677a;padding-bottom:24px}h1{font-size:clamp(34px,7vw,64px);line-height:1.1;margin:8px 0 16px}h2{font-size:23px;margin-top:30px}a{color:#a8defa}.play{display:inline-block;background:#a5e6ca;color:#10271f;border-radius:10px;padding:12px 20px;text-decoration:none;font-weight:700}small,footer{color:#aabfce}footer{margin-top:32px;border-top:1px solid #53677a;padding-top:16px}li{margin:6px 0}\n</style>\n<script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"VideoGame\",\"name\":\"Coast City OneWorld\",\"alternateName\":\"Coast City – OneWorld\",\"url\":\"https://coast-city.onrender.com/\",\"description\":\"Coast City OneWorld ist ein eigenständiges 3D-Open-World-Browserspiel mit Autos, Missionen, Charaktereditor, Multiplayer für bis zu 30 Spieler und Dot-Koop. Direkt im Browser spielen.\",\"genre\":[\"Open World\",\"Action\",\"Driving\"],\"gamePlatform\":\"Web browser\",\"inLanguage\":\"de\",\"isAccessibleForFree\":true,\"applicationCategory\":\"GameApplication\",\"operatingSystem\":\"Web browser\",\"offers\":{\"@type\":\"Offer\",\"price\":\"0\",\"priceCurrency\":\"EUR\",\"url\":\"https://coast-city.onrender.com/\"}}</script>\n</head><body><main><header><small>Eigenständiges Browser-Spiel · In Entwicklung</small><h1>Coast City OneWorld</h1><p>Coast City OneWorld ist ein eigenständiges 3D-Open-World-Browserspiel mit Autos, Missionen, Charaktereditor, Multiplayer für bis zu 30 Spieler und Dot-Koop. Direkt im Browser spielen.</p><a class=\"play\" href=\"/\">Kostenlos spielen</a></header>\n<section><h2>Was ist Coast City OneWorld?</h2><p>Coast City OneWorld ist ein selbst entwickeltes, von urbanen Open-World-Spielen inspiriertes 3D-Spiel. Die fiktive Welt bietet Straßen, Wohnviertel, ein Stadtzentrum, Küstenbereiche und weitere Regionen. Spieler können die Umgebung erkunden, Fahrzeuge fahren, Aufgaben erledigen und ihre Figur gestalten.</p></section>\n<section><h2>Spielfunktionen</h2><ul><li>Freies Spiel, Story und Missionen.</li><li>Autos, Rennen und dynamisches Wetter mit Tag-Nacht-Wechsel.</li><li>Charaktereditor, Gebäude und Innenräume sowie Freizeitaktivitäten.</li><li>Mehrere Kameraperspektiven und Touch-Steuerung.</li><li>Eine gemeinsame Online-Lobby für bis zu 30 Spieler mit Live-Chat und einem Dot-Koop-Modus.</li></ul></section>\n<section><h2>So spielst du</h2><p>Öffne die <a href=\"/\">Spielseite</a> in einem Browser mit WebGL-Unterstützung. Wähle freies Spiel, Story oder Multiplayer. Auf Mobilgeräten ist das Querformat empfehlenswert. Die Leistung hängt vom Gerät ab.</p></section>\n<section><h2>Entwicklungsstand</h2><p>Das Projekt wird laufend weiterentwickelt. Version 7.4 ergänzt umfahrbare Ampeln und lokale Störungen der Verkehrssteuerung. Einige Funktionen und Effekte sind noch experimentell.</p></section>\n<footer>Coast City OneWorld ist ein unabhängiges Spiel und steht in keiner Verbindung zu Rockstar Games oder DC Comics. Es ist nicht die gleichnamige Stadt aus dem DC-Universum. <a href=\"/\">Zur Spielseite</a>.</footer></main></body></html>".encode('utf-8'),'text/html; charset=utf-8')
+        if path in ('/peaceful','/peaceful/'):self.game_html(peaceful=True)
+        elif path in ('/','/index.html','/dot','/dot/'):self.game_html()
+        elif self.path.split('?')[0] in ('/dot-map','/dot-map/'):self.respond(200,DOT_HTML,'text/html; charset=utf-8')
+        elif path=='/health':self.respond(200,{'ok':True,'version':'48.0-classic','maxPlayers':MAX_PLAYERS,'htmlBytes':len(HTML),'gzipBytes':len(HTML_GZIP)})
+        else:self.respond(404,{'error':'Nicht gefunden.'})
+    def do_POST(self):
+        if not self.allowed():return
+        if self.path=='/api/public-stats':
+            try:
+                n=int(self.headers.get('Content-Length','0'))
+                if not 0<n<=1024:raise ValueError()
+                d=json.loads(self.rfile.read(n));return self.respond(200,cc_public_stats(d))
+            except (ValueError,TypeError,OSError):return self.respond(400,{'error':'invalid request'})
+        if self.path in tuple('/api/account/'+a for a in ('register','login','profile','logout','pay','buy','admin')):
+            try:
+                n=int(self.headers.get('Content-Length','0'));self.connection.settimeout(8)
+                if not 0<n<=4096:raise ValueError()
+                d=json.loads(self.rfile.read(n))
+                if not isinstance(d,dict):raise ValueError()
+            except (ValueError,OSError):return self.respond(400,{'error':'Ungültige Anfrage.'})
+            status,body=coast_accounts.process(self.path.rsplit('/',1)[1],d,self.client_address[0])
+            return self.respond(status,body)
+        if self.path in ('/api/miami/join','/api/miami/state','/api/miami/leave'):
+            try:
+                n=int(self.headers.get('Content-Length','0'));self.connection.settimeout(8)
+                if not 0<n<=4096:raise ValueError()
+                d=json.loads(self.rfile.read(n))
+                if not isinstance(d,dict):raise ValueError()
+            except (ValueError,OSError):return self.respond(400,{'error':'Ungültige Anfrage.'})
+            status,body=miami_process(self.path.rsplit('/',1)[1],d)
+            return self.respond(status,body)
+        if self.path not in ('/api/join','/api/state','/api/motion','/api/seat','/api/leave','/api/dot/join','/api/dot/step','/api/dot3d/join','/api/admin-cheat'):return self.respond(404,{'error':'Nicht gefunden.'})
+        try:
+            n=int(self.headers.get('Content-Length','0'));self.connection.settimeout(8)
+            if not 0<n<=131072:raise ValueError()
+            d=json.loads(self.rfile.read(n))
+            if not isinstance(d,dict):raise ValueError()
+        except (ValueError,OSError):return self.respond(400,{'error':'Ungültige Anfrage.'})
+        status,body=process(self.path[5:],d);self.respond(status,body)
+    def log_message(self,*args):pass
+import threading as _stats_threading
+_cc_stats_lock=_stats_threading.Lock()
+_cc_stats_path=Path(os.environ.get('COAST_STATS_PATH','/tmp/coast-public-stats.json'))
+try:
+    _cc_stats=json.loads(_cc_stats_path.read_text())
+except (OSError,ValueError):
+    _cc_stats={'views':0,'seconds':0,'liked':[]}
+_cc_stats_ticks={}
+def cc_public_stats(d):
+    ident=str(d.get('id',''))[:80]
+    if not ident:raise ValueError()
+    action=d.get('action')
+    with _cc_stats_lock:
+        now=time.time()
+        if action=='view':_cc_stats['views']+=1
+        elif action=='like':
+            if ident in _cc_stats['liked']:_cc_stats['liked'].remove(ident)
+            else:_cc_stats['liked'].append(ident)
+        elif action=='tick':
+            last=_cc_stats_ticks.get(ident,now-15)
+            if now-last>=12:
+                _cc_stats['seconds']+=15
+                _cc_stats_ticks[ident]=now
+        if action in ('view','like','tick'):
+            try:_cc_stats_path.write_text(json.dumps(_cc_stats))
+            except OSError:pass
+        return {'views':_cc_stats['views'],'seconds':_cc_stats['seconds'],'likes':len(_cc_stats['liked']),'liked':ident in _cc_stats['liked']}
+if __name__=='__main__':
+    port=int(os.environ.get('PORT','8080'));print(f'COAST CITY OneWorld: port {port}',flush=True);LobbyServer((os.environ.get('HOST','0.0.0.0' if 'PORT' in os.environ else '127.0.0.1'),port),Handler).serve_forever()
++pay+' • 5 STERNE');}}
+ else{const pay=100+Math.floor(Math.random()*401);cash+=pay;wanted=Math.max(wanted,2);cool=20;notice('LADEN • +(HTML,compresslevel=6,mtime=0)
+HTML_ETAG='"'+hashlib.sha256(HTML).hexdigest()+'"'
+HTML_GZIP_ETAG='"'+hashlib.sha256(HTML_GZIP).hexdigest()+'"'
+
+# The peaceful edition is derived from the same world, without weapon gameplay.
+def peaceful_html(source):
+    changes = [
+        (b"heading('Spiel');add('Handy','phonebtn');", b"heading('Spiel');add('Coast Life / Hauptstory',null,ccPeaceOpen);add('Handy','phonebtn');"),
+        (b"add('Ausr\xc3\xbcstung','weapons');", b""),
+        (b"const context=['storyAction','lifebtn','worldAction','airlaunch','outdoorpick','cc7ride','socialbtn','talkbtn','animalbtn','propAction','pushbtn'];", b"const context=['storyAction','lifebtn','worldAction','airlaunch','outdoorpick','cc7ride','socialbtn','talkbtn','animalbtn','propAction'];"),
+        (b"aimButton.textContent=weapon?'ZIELEN':'BOXEN';aimButton.setAttribute('aria-pressed',String(!!aim&&!!weapon));", b"aimButton.textContent=ccPeacePhotoMode?'KAMERA AUS':'KAMERA';aimButton.setAttribute('aria-pressed',String(ccPeacePhotoMode));"),
+        (b"if(window.cc76Compact||dot3D)return;", b"if(window.cc76Compact)return;"),
+        (b'coast-city-save-v1', b'coast-city-peaceful-save-v1'),
+        (b'function active(){return ', b'function active(){return !window.ccPeaceMenuOpen&&'),
+        (b"function clearCar(c,x,z,a,impact=false){", b"function ccPeaceDepth(a,b){let axes=o=>{let h=o.a||0;return [[Math.cos(h),-Math.sin(h)],[Math.sin(h),Math.cos(h)]]},A=axes(a),B=axes(b),d=[b.x-a.x,b.z-a.z],depth=Infinity;for(let q of [...A,...B]){let n=a.w/2*Math.abs(dot(A[0],q))+a.d/2*Math.abs(dot(A[1],q))+b.w/2*Math.abs(dot(B[0],q))+b.d/2*Math.abs(dot(B[1],q))-Math.abs(dot(d,q));if(n<=0)return 0;depth=Math.min(depth,n);}return depth;} function ccPeaceBlocks(c,test,o){if(!overlaps(test,o))return false;if(c===car){let before=ccPeaceDepth(c,o);if(before>0&&ccPeaceDepth(test,o)<before-.00001)return false;}return true;} function clearCar(c,x,z,a,impact=false){"),
+        (b"wall=blocks.find(o=>overlaps(test,o)),other=cars.find(o=>o!==c&&overlaps(test,o));", b"wall=blocks.find(o=>(o.h??1)>.18&&ccPeaceBlocks(c,test,o)),other=cars.find(o=>o!==c&&ccPeaceBlocks(c,test,o));"),
+        (b"if(!impact||Math.abs(c.v)<2.5)return false;", b"if(overlaps(c,p)&&ccPeaceDepth(test,p)<ccPeaceDepth(c,p))continue;if(!impact)return false;"),
+        (b"if(hits.some(o=>o.fixed||(o.kind==='lamp'&&!o.moving&&Math.abs(c.v)<5)))return false;for(let o of hits){if(Math.abs(c.v)<.7)return false;knockProp(o,c,Math.abs(c.v));", b"hits=hits.filter(o=>!overlaps(c,propShape(o))||ccPeaceDepth(test,propShape(o))>=ccPeaceDepth(c,propShape(o))-.00001);if(hits.some(o=>o.fixed))return false;for(let o of hits){knockProp(o,c,Math.max(1.2,Math.abs(c.v)));"),
+        (b".find(p=>boxHit(p.x,p.z,.4,{...car,x,z,a}))", b".find(p=>p.hp>0&&!p.dead&&boxHit(p.x,p.z,.4,{...car,x,z,a}))"),
+        (b"if(!p.stun&&speed>3){npcHit(p,25,'vehicle');", b"if(false){npcHit(p,25,'vehicle');"),
+        (b'weapon=1', b'weapon=0'),
+        (b'weapon=i;closeWheel()', b'weapon=0;closeWheel()'),
+        (b'weapon=(weapon+d+6)%6;openWheel()', b'weapon=0;closeWheel()'),
+        (b'function shoot(){', b'function shoot(){ccPeaceTakePhoto();return;'),
+        (b'function openWheel(){', b'function openWheel(){return;'),
+        (b'function playerPunch(){', b'function playerPunch(){return false;'),
+        (b'function playerShove(){', b'function playerShove(){return false;'),
+        (b'function combatNPC(p,dt){', b'function combatNPC(p,dt){return false;'),
+        (b'function pursuit(dt){', b'function pursuit(dt){wanted=0;guards=[];policeHeli=null;return;'),
+        (b'function mpReceiveHit(d){', b'function mpReceiveHit(d){return;'),
+        (b'weapon:d.weapon', b'weapon:0'),
+        (b's.weapon=clamp(Number(d.weapon)||0,0,4)', b's.weapon=0'),
+    ]
+    for old,new in changes:
+        source=source.replace(old,new)
+    style=b'<style>#weapons,#wheel,#cross,#punchbtn,#pushbtn{display:none!important}#ccPeaceFinder[hidden],#ccPeaceShutter[hidden]{display:none!important}#ccPeaceHub,#ccPeaceTourButton,#ccPeaceTask,#ccPeaceStoryBar,#ccPeaceShutter{display:none!important}body.ccPeacePlaying #sideActions,body.ccPeacePlaying #cc7tools,body.ccPeacePlaying #cc5HUD,body.ccPeacePlaying #gameSpeed,body.ccPeacePlaying #lock,body.ccPeacePlaying #recover,body.ccPeacePlaying #camera,body.ccPeacePlaying #phonebtn,body.ccPeacePlaying #ccChatToggle,body.ccPeacePlaying #cc6open,body.ccPeacePlaying #speed,body.ccPeacePlaying #releaseRank{display:none!important}#ccPeacePanel{touch-action:pan-y!important;-webkit-overflow-scrolling:touch}body.ccPeacePlaying #cc76mission{max-width:100%;overflow-wrap:break-word}</style>'
+    script=b"""<script>
+    document.title='Coast City - Peaceful Edition';
+    (function(){
+      function peacefulFrame(){
+        weapon=0;shot=0;input.fire=false;wanted=0;
+        if(wheelOpen)closeWheel();
+        if(typeof onlinePeers!=='undefined')for(const peer of onlinePeers.values())peer.weapon=0;
+        requestAnimationFrame(peacefulFrame);
+      }
+      requestAnimationFrame(peacefulFrame);
+    })();
+    </script>"""
+    tour=b"""
+const ccPeaceTour={points:[],index:0,region:-1,vehicle:null,done:0};
+const ccPeaceTourButton=document.createElement('button');
+ccPeaceTourButton.id='ccPeaceTourButton';
+ccPeaceTourButton.textContent='ROADTRIP';
+ccPeaceTourButton.style.cssText='position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:615;pointer-events:auto;background:#173b39;color:#fff;border:1px solid #78d6b7;border-radius:12px;padding:8px 13px;font:700 12px system-ui;max-width:48vw';
+ccPeaceTourButton.hidden=true;
+document.body.append(ccPeaceTourButton);
+ccPeaceTourButton.addEventListener('pointerdown',e=>e.stopPropagation());
+ccPeaceTourButton.onclick=()=>{
+ if(!active()||!car||race||roomAt||ccPeaceJob.kind)return;
+ if(ccPeaceTour.points.length){extraGPS(ccPeaceTour.points[ccPeaceTour.index]);notice('ROADTRIP: Folge dem GPS');return;}
+ const pts=expPoints(actor(),4,35);
+ if(!pts){notice('Hier keine Tour verfuegbar.');return;}
+ Object.assign(ccPeaceTour,{points:pts.map(p=>p.road),index:0,region:regionIndex,vehicle:car});
+ extraGPS(ccPeaceTour.points[0]);notice('ROADTRIP gestartet: 4 Stationen, $600 Belohnung');
+};
+function ccPeaceTourTick(){
+ const t=ccPeaceTour,show=scene==='play'&&!!car&&!race&&!mapOpen&&!phoneOpen&&!roomAt&&!vehicleEntry&&active();
+ ccPeaceTourButton.hidden=true;
+ if(!t.points.length){ccPeaceTourButton.textContent='ROADTRIP';return;}
+ if(t.region!==regionIndex){t.points=[];way=null;return;}
+ const target=t.points[t.index],distance=Math.round(D(actor(),target));
+ ccPeaceTourButton.textContent='TOUR '+(t.index+1)+'/4 | '+distance+' m';
+ if(!show||D(car,target)>9||Math.abs(car.v)>3)return;
+ t.index++;cash+=150;
+ if(t.index===t.points.length){t.done++;t.points=[];way=null;ccPeaceAward(100,'tours');notice('ROADTRIP beendet! $600 verdient');return;}
+ extraGPS(t.points[t.index]);notice('Station '+t.index+'/4 erreicht | +$150');
+}
+
+let ccPeacePhotoMode=false,ccPeacePhotoAt=-10000,ccPeacePhotoCount=0;
+const ccPeaceSubjects=new Set();
+const ccPeaceFinder=document.createElement('div'),ccPeaceShutter=document.createElement('button');
+ccPeaceFinder.id='ccPeaceFinder';ccPeaceShutter.id='ccPeaceShutter';
+ccPeaceFinder.hidden=ccPeaceShutter.hidden=true;
+ccPeaceFinder.style.cssText='position:fixed;inset:23% 26%;z-index:610;border:2px solid #ffffffb0;border-radius:12px;pointer-events:none;color:white;text-shadow:0 1px 5px black;text-align:center;display:flex;align-items:flex-end;justify-content:center;padding:8px;font:700 13px system-ui';
+ccPeaceShutter.style.cssText='position:fixed;z-index:616;right:calc(var(--right,18px) + var(--u,60px) + 10px);bottom:calc(var(--bottom,18px) + var(--u,60px) + 10px);width:clamp(54px,11dvh,72px);height:clamp(54px,11dvh,72px);border:3px solid white;border-radius:50%;background:#167f70;color:white;font:700 11px system-ui;touch-action:none';
+ccPeaceShutter.textContent='FOTO';
+document.body.append(ccPeaceFinder,ccPeaceShutter);
+const ccPeacePhotoButton=$('aim');
+ccPeacePhotoButton.addEventListener('click',e=>{
+ e.preventDefault();e.stopImmediatePropagation();
+ if(!active()||car)return;
+ ccPeacePhotoMode=!ccPeacePhotoMode;aim=ccPeacePhotoMode;input.fire=false;
+ if(ccPeacePhotoMode)notice('FOTOMODUS: Motiv anvisieren und auf das Bild tippen');
+},true);
+ccPeaceShutter.addEventListener('pointerdown',e=>e.stopPropagation());
+ccPeaceShutter.onclick=e=>{e.stopPropagation();ccPeaceTakePhoto();};
+function ccPeaceSubject(){
+ if(roomAt)return {name:roomAt.name||'Innenraum',key:regionIndex+':room:'+roomAt.type+':'+roomAt.x+':'+roomAt.z};
+ const cam=camera(),f=norm(sub(cam.t,cam.e)),items=[];
+ for(const o of shops)items.push({o,y:Math.max(1,(o.h||2)*.5),name:o.name||'Stadtmotiv',key:'place:'+o.x+':'+o.z});
+ for(const o of cars)if(o!==car)items.push({o,y:1,name:'Auto',key:'car:'+Math.round(o.x/35)+':'+Math.round(o.z/35)+':'+o.kind});
+ for(const o of (regionWorld.animals||[]))items.push({o,y:.65,name:o.name||'Tier',key:'animal:'+o.type+':'+Math.round(o.x/45)+':'+Math.round(o.z/45)});
+ let best=null,score=0;
+ for(const i of items){
+   const v=sub([i.o.x,i.y,i.o.z],cam.e),d=Math.hypot(...v);if(d<2||d>65)continue;
+   const alignment=dot(f,v)/d;if(alignment<.96)continue;
+   if(blocks.some(b=>b!==i.o&&b.h>1&&[.25,.5,.75].some(k=>cam.e[1]+v[1]*k<b.h&&boxHit(cam.e[0]+v[0]*k,cam.e[2]+v[2]*k,.05,b))))continue;
+   const value=alignment-.001*d;if(value>score){score=value;best=i;}
+ }
+ return best?{name:best.name,key:regionIndex+':'+best.key}:null;
+}
+function ccPeaceTakePhoto(){
+ if(!ccPeacePhotoMode||!active()||car||performance.now()-ccPeacePhotoAt<850)return;
+ ccPeacePhotoAt=performance.now();
+ const subject=ccPeaceSubject(),name=subject?.name||'Freies Stadtfoto';
+ if(!lifeCapture(name+' #'+(ccPeacePhotoCount+1))){notice('Foto konnte nicht gespeichert werden');return;}
+ ccPeacePhotoCount++;
+ ccPeaceFinder.animate([{background:'rgba(255,255,255,.9)'},{background:'transparent'}],{duration:240});
+ if(subject&&!ccPeaceSubjects.has(subject.key)){
+   ccPeaceSubjects.add(subject.key);cash+=75;ccPeaceAward(35,'photos');
+   let bonus=ccPeaceSubjects.size%5===0?250:0;cash+=bonus;
+   notice('NEUES MOTIV: '+name+' | +$75'+(bonus?' + $250 Fotobonus':''));
+ }else notice('Foto gespeichert - Handy / Galerie');
+}
+let ccPeaceLastScan=0;
+function ccPeacePhotoTick(){
+ const show=active()&&!car&&!vehicleEntry;
+ if(!show)ccPeacePhotoMode=false;
+ aim=show&&ccPeacePhotoMode;
+ ccPeacePhotoButton.textContent=ccPeacePhotoMode?'KAMERA AUS':'KAMERA';
+ ccPeacePhotoButton.setAttribute('aria-pressed',String(ccPeacePhotoMode));
+ ccPeaceFinder.hidden=!show||!ccPeacePhotoMode;ccPeaceShutter.hidden=true;
+ if(show&&ccPeacePhotoMode&&performance.now()-ccPeaceLastScan>180){
+   ccPeaceLastScan=performance.now();const s=ccPeaceSubject();ccPeaceFinder.textContent=s?(ccPeaceSubjects.has(s.key)?s.name+' | fotografiert':s.name+' | neues Motiv +$75'):'Motiv suchen | '+ccPeaceSubjects.size+' entdeckt';
+   ccPeaceFinder.style.borderColor=s?'#70efad':'#ffffffb0';
+ }
+}
+
+
+window.ccPeaceMenuOpen=false;
+const ccPeaceProfile={xp:0,photos:0,tours:0,deliveries:0,walks:0,places:[],chapter:0,festival:false};
+try{const saved=JSON.parse(localStorage.getItem('cc-peaceful-career-v2')||'null');if(saved){for(const k of ['xp','photos','tours','deliveries','walks'])ccPeaceProfile[k]=Math.max(0,Number(saved[k])||0);ccPeaceProfile.chapter=Math.max(0,Math.min(6,Math.floor(Number(saved.chapter)||0)));ccPeaceProfile.festival=saved.festival===true;ccPeaceProfile.places=Array.isArray(saved.places)?saved.places.filter(v=>typeof v==='string').slice(0,100):[];for(const k of (Array.isArray(saved.subjects)?saved.subjects:[]).slice(0,500))if(typeof k==='string')ccPeaceSubjects.add(k);}}catch(e){}
+function ccPeaceSave(){try{localStorage.setItem('cc-peaceful-career-v2',JSON.stringify({...ccPeaceProfile,subjects:[...ccPeaceSubjects].slice(-500)}));}catch(e){}}
+function ccPeaceLevel(){return 1+Math.floor(ccPeaceProfile.xp/200);}
+function ccPeaceAward(xp,kind){const old=ccPeaceLevel();ccPeaceProfile.xp+=xp;if(kind)ccPeaceProfile[kind]=(ccPeaceProfile[kind]||0)+1;ccPeaceSave();if(ccPeaceLevel()>old)notice('NEUES LEVEL: '+ccPeaceLevel());}
+const ccPeaceJob={kind:'',points:[],index:0,region:-1,paid:0};
+const ccPeaceHub=document.createElement('button'),ccPeacePanel=document.createElement('section'),ccPeaceTask=document.createElement('div');
+ccPeaceHub.id='ccPeaceHub';ccPeacePanel.id='ccPeacePanel';ccPeaceTask.id='ccPeaceTask';
+ccPeaceHub.hidden=ccPeacePanel.hidden=ccPeaceTask.hidden=true;
+const ccPeaceCSS=document.createElement('style');ccPeaceCSS.textContent='#ccPeaceHub[hidden],#ccPeacePanel[hidden],#ccPeaceTask[hidden],#ccPeaceTourButton[hidden]{display:none!important}#ccPeaceHub{position:fixed;z-index:616;left:50%;bottom:max(10px,env(safe-area-inset-bottom));transform:translateX(-50%);border:1px solid #70d5b6;border-radius:12px;padding:8px 13px;background:#102e35ed;color:#effffb;font:700 12px system-ui;touch-action:manipulation}#ccPeaceTask{position:fixed;z-index:600;top:44px;left:50%;transform:translateX(-50%);max-width:48vw;text-align:center;padding:6px 10px;background:#102e35d9;color:white;border-radius:8px;font:600 11px system-ui;pointer-events:none}#ccPeacePanel{position:fixed;z-index:1500;inset:5% max(8%,12px);max-width:620px;margin:auto;background:#10232df5;color:#f0fff9;border:1px solid #507a78;border-radius:18px;padding:16px;overflow:auto;touch-action:pan-y;overscroll-behavior:contain;font:14px system-ui;box-sizing:border-box}#ccPeacePanel h2{margin:0 0 8px}#ccPeacePanel p{color:#c1d9d4;line-height:1.4;margin:8px 0}#ccPeacePanel button{display:block;width:100%;margin:7px 0;padding:12px;text-align:left;border-radius:9px;border:1px solid #426964;background:#1a3b43;color:white;font:600 14px system-ui}#ccPeacePanel button:disabled{opacity:.42}#ccPeacePanel progress{width:100%;height:12px;accent-color:#68dbac}';
+document.head.append(ccPeaceCSS);document.body.append(ccPeaceHub,ccPeacePanel,ccPeaceTask);
+for(const el of [ccPeaceHub,ccPeacePanel]){el.addEventListener('pointerdown',e=>e.stopPropagation());el.addEventListener('wheel',e=>e.stopPropagation(),{passive:true});}
+function ccPeaceClose(){window.ccPeaceMenuOpen=false;ccPeacePanel.hidden=true;resetInput();}
+function ccPeaceOpen(){if(!active())return;resetInput();unlock();ccPeacePhotoMode=false;aim=false;window.ccPeaceMenuOpen=true;ccPeacePanel.hidden=false;ccPeaceBuildHub();}
+ccPeaceHub.onclick=ccPeaceOpen;
+window.addEventListener('keydown',e=>{if(window.ccPeaceMenuOpen&&e.key==='Escape'){e.stopImmediatePropagation();ccPeaceClose();}},true);
+function ccPeaceStartJob(kind){
+ if(ccPeaceJob.kind||ccPeaceTour.points.length||roomAt||race||scene!=='play')return;
+ if(kind==='delivery'&&!car)return;
+ if(kind==='walk'&&car)return;
+ const pts=expPoints(actor(),kind==='delivery'?3:4,kind==='delivery'?35:18);
+ if(!pts){ccPeaceClose();notice('Keine passenden Ziele in der Umgebung');return;}
+ Object.assign(ccPeaceJob,{kind,points:pts.map(p=>kind==='delivery'?p.road:p),index:0,region:regionIndex,paid:0});
+ extraGPS(ccPeaceJob.points[0]);ccPeaceClose();notice(kind==='delivery'?'Kurierdienst gestartet':'Entdeckungstour gestartet');
+}
+function ccPeaceRescue(){
+ if(!car||roomAt||race)return false;
+ const c=car,old={x:c.x,z:c.z,a:c.a};
+ for(const radius of [1.5,2.5,4,6,9,12]){
+  for(const off of [Math.PI,0,Math.PI/2,-Math.PI/2,.7,-.7,2.4,-2.4]){
+   const x=old.x+Math.sin(old.a+off)*radius,z=old.z+Math.cos(old.a+off)*radius;
+   const test={x,z,a:old.a,w:c.w,d:c.d};
+   if(x<=-360||x>=172||Math.abs(z)>=360||blocks.some(o=>(o.h??1)>.18&&overlaps(test,o))||cars.some(o=>o!==c&&overlaps(test,o))||propHits(test).length||ccSignals().placed.some(o=>o.brokenAt===null&&overlaps(test,o)))continue;
+   c.x=x;c.z=z;c.v=0;c.steer=0;c.cc77Heading=c.a;resetInput();return true;
+  }
+ }
+ return false;
+}
+
+function ccPeaceGallery(){
+ ccPeacePanel.replaceChildren();
+ const back=document.createElement('button');back.textContent='ZURUECK ZU COAST LIFE';back.onclick=ccPeaceBuildHub;ccPeacePanel.append(back);
+ const h=document.createElement('h2');h.textContent='DEINE FOTOS';ccPeacePanel.append(h);
+ if(!lifeState.photos.length){const p=document.createElement('p');p.textContent='Noch keine Fotos. Benutze die Kamera beim Herumlaufen.';ccPeacePanel.append(p);return;}
+ const grid=document.createElement('div');grid.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px';
+ for(const item of [...lifeState.photos].reverse()){const card=document.createElement('div'),image=document.createElement('img'),label=document.createElement('p');image.src=item.src;image.alt=item.name;image.style.cssText='display:block;width:100%;border-radius:8px';label.textContent=item.name;card.append(image,label);grid.append(card);}
+ ccPeacePanel.append(grid);
+}
+
+function ccPeaceBuildHub(){
+ ccPeacePanel.replaceChildren();
+ const add=(tag,t)=>{const e=document.createElement(tag);e.textContent=t;ccPeacePanel.append(e);return e;};
+ const button=(t,fn,disabled=false)=>{const b=add('button',t);b.disabled=disabled;b.onclick=fn;};
+ add('h2','COAST LIFE | LEVEL '+ccPeaceLevel());
+ add('p','Dein Stadtleben. Keine Waffen, keine Kampfpunkte.');
+ const progress=add('progress','');progress.max=200;progress.value=ccPeaceProfile.xp%200;
+ add('p',ccPeaceProfile.xp+' XP | '+ccPeaceProfile.places.length+' Orte entdeckt | '+ccPeaceProfile.photos+' Fotomotive');
+ button('ZURUECK ZUM SPIEL',ccPeaceClose);
+ button('HAUPTSTORY | '+(ccPeaceProfile.festival?'ABGESCHLOSSEN':(ccPeaceProfile.chapter+1)+'/6'),ccPeaceStoryPage);
+ button('KURIERDIENST | 3 Stopps | $450 + XP',()=>ccPeaceStartJob('delivery'),!car||!!ccPeaceJob.kind||!!ccPeaceTour.points.length||!!roomAt||!!race);
+ button('STADTWANDERUNG | 4 Ziele | $320 + XP',()=>ccPeaceStartJob('walk'),!!car||!!ccPeaceJob.kind||!!ccPeaceTour.points.length||!!roomAt||!!race);
+ button('ROADTRIP | 4 Stationen | $600',()=>{ccPeaceClose();ccPeaceTourButton.click();},!car||!!ccPeaceJob.kind||!!race);
+ if(ccPeaceJob.kind||ccPeaceTour.points.length)button('GPS-AUFTRAG ABBRECHEN',()=>{ccPeaceJob.kind='';ccPeaceJob.points=[];ccPeaceTour.points=[];way=null;ccPeaceClose();notice('Auftrag beendet');});
+ button('FOTOGALERIE | '+lifeState.photos.length+' Bilder',ccPeaceGallery);
+ button('PANNENHILFE | Auto aus Hindernis befreien',()=>{ccPeaceClose();notice(ccPeaceRescue()?'Fahrzeug befreit':'Kein freier Platz in der Naehe');},!car||!!race);
+ add('p','PASS: '+ccPeaceProfile.deliveries+' Lieferungen | '+ccPeaceProfile.walks+' Wanderungen | '+ccPeaceProfile.tours+' Roadtrips');
+ const missing=['residential','downtown','industrial','coast','forest','desert'].filter(k=>!ccPeaceProfile.places.includes(regionIndex+':'+k));
+ add('p',missing.length?'Noch zu entdecken: '+missing.map(k=>realDistrictLabel(k)||k).join(', '):'Alle sechs Stadtviertel dieser Region entdeckt!');
+}
+let ccPeaceDiscoverAt=0;
+function ccPeaceLifeTick(now){
+ const show=active()&&!race&&!vehicleEntry;
+ ccPeaceHub.hidden=true;ccPeaceHub.textContent='COAST LIFE | LV '+ccPeaceLevel();
+ ccPeaceTask.hidden=true;
+ if(window.ccPeaceMenuOpen)return;
+ if(!show)return;
+ if(!roomAt&&now-ccPeaceDiscoverAt>1500){
+  ccPeaceDiscoverAt=now;const a=actor(),d=realDistrict(a.x,a.z),key=regionIndex+':'+d;
+  if(d&&!ccPeaceProfile.places.includes(key)){ccPeaceProfile.places.push(key);ccPeaceAward(40);notice('NEUER ORT: '+realDistrictLabel(d)+' | +40 XP');}
+ }
+ const j=ccPeaceJob;if(!j.kind)return;
+ if(j.region!==regionIndex){j.kind='';j.points=[];way=null;return;}
+ const goal=j.points[j.index],distance=D(actor(),goal);
+ ccPeaceTask.hidden=false;ccPeaceTask.textContent=(j.kind==='delivery'?'KURIER':'WANDERUNG')+' '+(j.index+1)+'/'+j.points.length+' | '+Math.round(distance)+' m';
+ if(roomAt||j.kind==='delivery'&&(!car||Math.abs(car.v)>3)||j.kind==='walk'&&car||distance>(j.kind==='delivery'?9:5))return;
+ const reward=j.kind==='delivery'?150:80;cash+=reward;j.index++;j.paid+=reward;
+ if(j.index>=j.points.length){const kind=j.kind;ccPeaceAward(kind==='delivery'?120:90,kind==='delivery'?'deliveries':'walks');j.kind='';j.points=[];way=null;notice('AUFTRAG FERTIG | $'+j.paid+' verdient');return;}
+ extraGPS(j.points[j.index]);notice('Station erreicht | +$'+reward);
+}
+
+
+const ccPeaceChapters=[
+ {name:'Ankunft an der Kueste',story:'Mia braucht Hilfe: Das grosse Stadtfest am Luna Pier soll wieder stattfinden. Melde dich zuerst im Hafenbuero, um das Projekt zu starten.',goal:'Zum Harbor Office gehen',visit:'harbor',reward:250},
+ {name:'Die Vorbereitungen',story:'Die Stadt braucht Material fuer das Fest. Liefere die Pakete aus und baue dir einen Ruf als zuverlaessiger Kurier auf.',goal:'2 Kurierauftraege abschliessen',stat:'deliveries',need:2,job:'delivery',reward:400},
+ {name:'Eine Stadt im Rampenlicht',story:'Mia moechte Bilder fuer die Einladung zum Fest. Fotografiere verschiedene Motive in der Stadt.',goal:'5 verschiedene Fotomotive entdecken',stat:'photos',need:5,reward:500},
+ {name:'Die Menschen der Stadt',story:'Das Fest soll alle Viertel zusammenbringen. Erkunde die Stadt und lerne ihre Umgebung kennen.',goal:'4 Stadtviertel in Coast City entdecken',stat:'districts',need:4,job:'walk',reward:600},
+ {name:'Die letzte Probefahrt',story:'Die Vorbereitungen laufen. Pruefe die Feststrecke und erledige einen Roadtrip sowie eine Stadtwanderung.',goal:'1 Roadtrip und 1 Stadtwanderung abschliessen',stat:'routes',need:2,reward:750},
+ {name:'Das grosse Stadtfest',story:'Alle Vorbereitungen sind geschafft. Kehre zum Luna Pier Park zurueck und eroeffne das Stadtfest.',goal:'Zu Fuss zum Luna Pier Park gehen',visit:'park',reward:5000}
+];
+const ccPeaceStoryBar=document.createElement('div');ccPeaceStoryBar.id='ccPeaceStoryBar';ccPeaceStoryBar.hidden=true;
+ccPeaceStoryBar.style.cssText='position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:598;background:#102e35e8;border:1px solid #477f74;border-radius:10px;padding:6px 12px;color:#effffb;font:600 11px system-ui;text-align:center;max-width:48vw;pointer-events:none';
+document.body.append(ccPeaceStoryBar);
+function ccPeaceStoryProgress(c){if(c.stat==='districts')return ccPeaceProfile.places.filter(k=>k.startsWith('0:')).length;if(c.stat==='routes')return Number(ccPeaceProfile.tours>0)+Number(ccPeaceProfile.walks>0);return ccPeaceProfile[c.stat]||0;}
+function ccPeaceStoryLocation(c){return regionIndex===0?shops.find(o=>o.type===c.visit)?.door:null;}
+function ccPeaceStoryPage(){
+ ccPeacePanel.replaceChildren();
+ const add=(tag,t)=>{const e=document.createElement(tag);e.textContent=t;ccPeacePanel.append(e);return e;};
+ const button=(t,fn,disabled=false)=>{const b=add('button',t);b.disabled=disabled;b.onclick=fn;};
+ button('ZURUECK ZU COAST LIFE',ccPeaceBuildHub);
+ add('h2','COAST CITY | DAS STADTFEST');
+ const prog=add('progress','');prog.max=6;prog.value=ccPeaceProfile.chapter;
+ add('p',ccPeaceProfile.chapter+' von 6 Kapiteln abgeschlossen');
+ if(ccPeaceProfile.festival){
+  add('h2','STORY ABGESCHLOSSEN');
+  add('p','Du hast das Stadtfest ermoeglicht und bist Ehrenbuerger von Coast City. Dein Abenteuer geht im freien Spiel weiter.');
+  button('FREI WEITERSPIELEN',ccPeaceClose);return;
+ }
+ const c=ccPeaceChapters[ccPeaceProfile.chapter];if(!c)return;
+ add('h3','KAPITEL '+(ccPeaceProfile.chapter+1)+' | '+c.name);
+ add('p',c.story);add('p','ZIEL: '+c.goal+(c.stat?' | '+Math.min(c.need,ccPeaceStoryProgress(c))+'/'+c.need:''));
+ add('p','Belohnung: $'+c.reward);
+ if(c.visit){
+  const pos=ccPeaceStoryLocation(c);
+  button(pos?'GPS ZUM ZIEL':'ZUERST NACH COAST CITY ZURUECKKEHREN',()=>{if(pos){extraGPS(pos);ccPeaceClose();}},!pos||!!ccPeaceJob.kind||!!ccPeaceTour.points.length);
+ }
+ if(c.job)button(c.job==='delivery'?'KURIER STARTEN (IM AUTO)':'STADTWANDERUNG STARTEN (ZU FUSS)',()=>ccPeaceStartJob(c.job),!!ccPeaceJob.kind||!!ccPeaceTour.points.length||!!roomAt||(c.job==='delivery'?!car:!!car));
+ if(c.stat==='photos')button('KAMERA BENUTZEN',()=>{ccPeaceClose();notice('Tippe auf KAMERA und fotografiere neue Motive');});
+ if(c.stat==='routes'){
+  button('ROADTRIP STARTEN (IM AUTO)',()=>{ccPeaceClose();ccPeaceTourButton.click();},!car||!!ccPeaceJob.kind||!!roomAt);
+  button('STADTWANDERUNG STARTEN',()=>ccPeaceStartJob('walk'),!!car||!!ccPeaceJob.kind||!!ccPeaceTour.points.length||!!roomAt);
+ }
+ add('h3','DEIN WEG ZUM FEST');
+ for(let i=0;i<ccPeaceChapters.length;i++)add('p',(i<ccPeaceProfile.chapter?'[FERTIG] ':i===ccPeaceProfile.chapter?'[AKTIV] ':'[GESPERRT] ')+(i+1)+'. '+ccPeaceChapters[i].name);
+ button('WEITERSPIELEN',ccPeaceClose);
+}
+function ccPeaceStoryFinish(c){
+ if(ccPeaceProfile.festival)return;
+ ccPeaceProfile.chapter++;cash+=c.reward;
+ if(ccPeaceProfile.chapter>=6){ccPeaceProfile.festival=true;ccPeaceProfile.chapter=6;}
+ ccPeaceAward(ccPeaceProfile.festival?500:100);
+ ccPeaceSave();
+ notice(ccPeaceProfile.festival?'STORY ABGESCHLOSSEN | EHRENBUERGER | +$5000':'KAPITEL ABGESCHLOSSEN | +$'+c.reward);
+ if(ccPeaceProfile.festival){
+  releaseSave();
+  resetInput();unlock();window.ccPeaceMenuOpen=true;ccPeacePanel.hidden=false;ccPeacePanel.replaceChildren();
+  const h=document.createElement('h2');h.textContent='STADTFEST EROEFFNET!';
+  const t=document.createElement('p');t.textContent='Du hast Coast City zusammengebracht. Das Fest am Luna Pier ist bereit. Alle sechs Kapitel geschafft: $5.000, 500 XP und der Titel Ehrenbuerger. Danke, dass du diese Stadt zu einem besseren Ort gemacht hast.';
+  const b=document.createElement('button');b.textContent='FREI WEITERSPIELEN';b.onclick=ccPeaceClose;ccPeacePanel.append(h,t,b);
+ }
+}
+let ccPeaceStoryAt=0;
+function ccPeaceStoryTick(now){
+ const show=active()&&!race&&!ccPeacePhotoMode&&!ccPeaceJob.kind&&!ccPeaceTour.points.length;
+ ccPeaceStoryBar.hidden=!show||ccPeaceProfile.festival;
+ if(!show||ccPeaceProfile.festival||now-ccPeaceStoryAt<600)return;
+ ccPeaceStoryAt=now;const c=ccPeaceChapters[ccPeaceProfile.chapter];if(!c)return;
+ const pos=c.visit?ccPeaceStoryLocation(c):null;
+ ccPeaceStoryBar.textContent='STORY '+(ccPeaceProfile.chapter+1)+'/6 | '+c.goal+(c.stat?' '+Math.min(c.need,ccPeaceStoryProgress(c))+'/'+c.need:pos?' | '+Math.round(D(actor(),pos))+' m':'');
+ if(c.visit){
+  if(pos&&!roomAt&&!way)extraGPS(pos);
+  if(pos&&!roomAt&&!car&&D(player,pos)<7){way=null;ccPeaceStoryFinish(c);}
+ }else if(ccPeaceStoryProgress(c)>=c.need)ccPeaceStoryFinish(c);
+}
+const ccPeaceOriginalStart=$('start').onclick;
+$('start').onclick=function(){
+ if(scene==='pause')return ccPeaceOriginalStart.call(this);
+ init(true);notice('HAUPTSTORY: Hilf Mia, das Stadtfest am Luna Pier zu ermoeglichen');
+ if(active()){ccPeaceOpen();ccPeaceStoryPage();}
+};
+if(scene==='menu')$('start').textContent='HAUPTSTORY STARTEN';
+
+
+function ccPeaceCompactTick(){
+ const playing=scene==='play'&&!mapOpen&&!phoneOpen&&$('hud').style.display!=='none';
+ document.body.classList.toggle('ccPeacePlaying',playing);
+ if(!playing)return;
+ if($('cc76more')){
+  document.body.classList.add('cc76clean');
+  document.body.classList.toggle('cc76driving',!!car);
+ }
+ const aimButton=$('aim');aimButton.textContent=ccPeacePhotoMode?'KAMERA AUS':'KAMERA';
+ aimButton.setAttribute('aria-pressed',String(ccPeacePhotoMode));
+ const mission=$('cc76mission');
+ if(mission){
+  if(ccPeaceJob.kind)mission.textContent=ccPeaceTask.textContent;
+  else if(ccPeaceTour.points.length)mission.textContent=ccPeaceTourButton.textContent;
+  else if(!ccPeaceProfile.festival)mission.textContent=ccPeaceStoryBar.textContent;
+  else mission.textContent='EHRENBUERGER | LEVEL '+ccPeaceLevel();
+ }
+}
+
+const ccPeaceBaseFrame=gamePolishFrame;
+gamePolishFrame=function(now,dt){ccPeaceBaseFrame(now,dt);ccPeaceTourTick();ccPeacePhotoTick();ccPeaceLifeTick(now);ccPeaceStoryTick(now);ccPeaceCompactTick();};
+"""
+    source=source.replace(b'requestAnimationFrame(frame);\n</script>',tour+b'\nrequestAnimationFrame(frame);\n</script>',1)
+    return source.replace(b'</body>',style+script+b'</body>',1)
+
+PEACEFUL_HTML=peaceful_html(HTML)
+PEACEFUL_GZIP=gzip.compress(PEACEFUL_HTML,compresslevel=6,mtime=0)
+PEACEFUL_ETAG='"'+hashlib.sha256(PEACEFUL_HTML).hexdigest()+'"'
+PEACEFUL_GZIP_ETAG='"'+hashlib.sha256(PEACEFUL_GZIP).hexdigest()+'"'
+
+LOCK=threading.Lock(); PLAYERS={}; MAX_PLAYERS=30; TTL=60
+WORLD=None; LEADER=None; NAV=None; CHAT=[]; CHAT_ID=0
+ISLAND_WORLDS={}
+def island_leader(region):
+    return next((k for k,p in PLAYERS.items() if not p.get('agent') and p['state']['region']==region),None)
+
+def num(v,lo,hi,default=0):
+    return max(lo,min(hi,v)) if type(v) is int or (type(v) is float and math.isfinite(v)) else default
+
+def txt(v,n): return v[:n] if isinstance(v,str) else ''
+def color(v): return [num(x,0,1,.5) for x in v] if isinstance(v,list) and len(v)==3 else [.18,.52,.78]
+def car(d):
+    if not isinstance(d,dict) or not txt(d.get('id'),29): return None
+    return dict(airY=num(d.get('airY'),0,100),airPitch=num(d.get('airPitch'),-100,100),airRoll=num(d.get('airRoll'),-100,100),id=txt(d['id'],29),sport=d.get('sport') if d.get('sport') in ('coast-lambo','coast-bolide') else '',x=num(d.get('x'),-5200,5200),z=num(d.get('z'),-5200,5200),a=num(d.get('a'),-1e6,1e6)%(2*math.pi),v=num(d.get('v'),-185,185),kind=int(num(d.get('kind'),0,1)),t=color(d.get('t')),damage=num(d.get('damage'),0,100),panels=[num(x,0,100) for x in d.get('panels',[])[:4]] if isinstance(d.get('panels'),list) and len(d['panels'])==4 else [0]*4,driver=int(num(d.get('driver'),0,MAX_PLAYERS)))
+LOOK_LIMITS={'skin':5,'hair':6,'shirt':8,'pants':5}
+LOOK_OPTIONS={'haircut':('short','long','curl','bun','bald'),'wear':('tee','hoodie','jacket','coat'),'cap':('0','1'),'glasses':('0','1'),'pack':('0','1'),'shorts':('0','1'),'build':('0.88','1','1.14')}
+LOOK_DEFAULT={'skin':2,'hair':0,'shirt':0,'pants':0,'haircut':'short','wear':'tee','cap':'0','glasses':'0','pack':'0','shorts':'0','build':'1'}
+def clean_look(d):
+    if not isinstance(d,dict):return None
+    out=LOOK_DEFAULT.copy()
+    for k,n in LOOK_LIMITS.items():
+        v=d.get(k)
+        if type(v) is int and 0<=v<n:out[k]=v
+    for k,options in LOOK_OPTIONS.items():
+        v=d.get(k)
+        if isinstance(v,str) and v in options:out[k]=v
+    return out
+def state(d):
+    d=d if isinstance(d,dict) else {}
+    return dict(name=txt(d.get('name'),20),x=num(d.get('x'),-5200,5200),z=num(d.get('z'),-5200,5200),a=num(d.get('a'),-1e6,1e6)%(2*math.pi),region=int(num(d.get('region'),0,3)),visible=d.get('visible') is True,car=d.get('car') is True,kind=int(num(d.get('kind'),0,1)),color=color(d.get('color')),phase=num(d.get('phase'),-1e7,1e7),room=txt(d.get('room'),120),seat=d.get('seat') if d.get('seat') in ('driver','passenger','foot') else 'foot',carId=txt(d.get('carId'),29),seatIndex=int(num(d.get('seatIndex'),-1,3,-1)),hp=num(d.get('hp'),0,100,100),dead=d.get('dead') is True,weapon=int(num(d.get('weapon'),0,4)),meal=d.get('meal') is True,look=clean_look(d.get('look')),avatar=int(num(d.get('avatar'),0,5)),drive=car(d.get('drive')))
+def tidy(now):
+    global LEADER,WORLD,NAV
+    for token,p in list(PLAYERS.items()):
+        if now-p['seen']>TTL: del PLAYERS[token]
+    if LEADER not in PLAYERS:
+        LEADER=next((k for k,p in PLAYERS.items() if not p.get('agent')),None)
+        if LEADER is None:
+            WORLD=None; NAV=None; CHAT.clear(); ISLAND_WORLDS.clear(); DAMAGE_WORLDS.clear(); SEAT_BOOK.clear(); NPC_WORLDS.clear()
+            for k,q in list(PLAYERS.items()):
+                if q.get('agent'): del PLAYERS[k]
+        else: NAV=None
+
+
+DAMAGE_WORLDS={}
+def sync_damage(token,p,region,d,now):
+    world=DAMAGE_WORLDS.setdefault(region,{'rev':0,'objects':{},'hits':{}})
+    objects=world['objects'];hits=world['hits']
+    for k,v in list(hits.items()):
+        if now-v['at']>12:del hits[k]
+    incoming=d.get('damage')
+    for item in incoming[:48] if isinstance(incoming,list) else []:
+        if not isinstance(item,dict):continue
+        key=txt(item.get('id'),60);gen=int(num(item.get('g'),1,1000000000));claim=item.get('claim') is True
+        if not key or not gen:continue
+        kind=key[0];old=objects.get(key)
+        row={'id':key,'g':gen,'owner':p['slot'],'at':now}
+        if kind in ('p','s'):
+            if not key[1:].isdigit() or int(key[1:])>100000:continue
+            if old and old['token']==token and gen<old['g']:continue
+            if not claim and (not old or old['token']!=token or old['g']!=gen):continue
+            if kind=='p':
+                v=item.get('values')
+                if not isinstance(v,list) or len(v)!=12:continue
+                row.update(values=[num(x,-1000,1000) for x in v],moving=item.get('moving') is True,knocked=item.get('knocked') is True)
+            else:
+                if old:continue
+                row.update(fallA=num(item.get('fallA'),-100,100))
+            if len(objects)>=5000 and not old:continue
+            world['rev']+=1;row.update(rev=world['rev'],token=token);objects[key]=row
+        elif kind=='e' and claim:
+            cid=txt(item.get('carId'),29);phase=int(num(item.get('phase'),1,2))
+            if not cid or key!='e'+cid or old and old['phase']>=phase:continue
+            row.update(carId=cid,phase=phase,x=num(item.get('x'),-1000,1000),z=num(item.get('z'),-1000,1000),a=num(item.get('a'),-100,100),wet=item.get('wet') is True,launched=item.get('launched') is True,panels=[num(v,0,100) for v in item['panels']] if isinstance(item.get('panels'),list) and len(item['panels'])==4 else [65,35,30,30],flight={k:num(item['flight'].get(k),-1000 if k in ('x','z') else -20,1000 if k in ('x','z') else 20) for k in ('x','z','a','vx','vz','vy','spin','roll','pitch')} if isinstance(item.get('flight'),dict) else None)
+            if len(objects)>=5000 and not old:continue
+            world['rev']+=1;row.update(rev=world['rev'],token=token);objects[key]=row
+        elif kind=='h' and claim:
+            if old or len(objects)>=5000:continue
+            cid=txt(item.get('carId'),29);prop=int(num(item.get('prop'),-1,100000,-1))
+            if not cid and prop<0:continue
+            row.update(carId=cid,prop=prop,u=num(item.get('u'),-3,3),v=num(item.get('v'),-3,3),y=num(item.get('y'),-1,4),tire=int(num(item.get('tire'),-1,3,-1)),glass=int(num(item.get('glass'),-1,3,-1)))
+            world['rev']+=1;row.update(rev=world['rev'],token=token);objects[key]=row
+        elif kind=='g' and claim:
+            hitkey=(token,gen)
+            if hitkey in hits:continue
+            row.update(x=num(item.get('x'),-1000,1000),z=num(item.get('z'),-1000,1000));world['rev']+=1;row['rev']=world['rev'];hits[hitkey]=row
+        elif kind=='c' and claim:
+            hitkey=(token,gen)
+            if hitkey in hits:continue
+            target=int(num(item.get('target'),1,MAX_PLAYERS));cid=txt(item.get('carId'),29)
+            if not cid or not any(q['slot']==target and q['state']['region']==region for q in PLAYERS.values()):continue
+            row.update(target=target,carId=cid,amount=num(item.get('amount'),0,100),zone=int(num(item.get('zone'),0,3)))
+            world['rev']+=1;row['rev']=world['rev'];hits[hitkey]=row
+    cursor=int(num(d.get('damageCursor'),0,world['rev']))
+    changes=sorted((v for v in [*objects.values(),*hits.values()] if v['rev']>cursor),key=lambda v:v['rev'])[:100]
+    out=[dict({k:x for k,x in v.items() if k not in ('token','at')},age=max(0,now-v['at'])) for v in changes]
+    return out, changes[-1]['rev'] if changes else world['rev']
+
+
+SEAT_BOOK={}
+def latest_player(p):
+    return p.get('motion',p['state']) if p.get('motionAt',0)>=p['last'] else p['state']
+def seat_cleanup(now):
+    for key,res in list(SEAT_BOOK.items()):
+        token,region,cid,idx=res['token'],key[0],key[1],key[2]
+        p=PLAYERS.get(token)
+        if p is None:
+            del SEAT_BOOK[key];continue
+        s=latest_player(p)
+        if s['region']==region and s['seat']=='passenger' and s['carId']==cid and s.get('seatIndex')==idx and not s['dead']:
+            res['until']=now+5
+        elif now>res['until']:
+            del SEAT_BOOK[key]
+def seat_request(token,p,d,now):
+    seat_cleanup(now)
+    cid=txt(d.get('carId'),29);region=int(num(d.get('region'),0,3))
+    if d.get('op')=='leave':
+        for k,r in list(SEAT_BOOK.items()):
+            if r['token']==token and k[:2]==(region,cid):del SEAT_BOOK[k]
+        return 200,{'ok':True}
+    if not cid or d.get('op')!='board':return 400,{'error':'Ungültiger Sitzplatz.'}
+    s=latest_player(p)
+    if s['region']!=region or s['dead'] or s['room'] or s['seat']!='foot':return 409,{'error':'Du musst neben dem Auto stehen.'}
+    driver=next((v for k,q in PLAYERS.items() if k!=token and (v:=latest_player(q))['region']==region and v['visible'] and not v['dead'] and v['seat']=='driver' and v['carId']==cid),None)
+    if driver is None:return 409,{'error':'Fahrer nicht verfügbar.'}
+    pose=driver['drive'] or driver
+    if math.hypot(s['x']-pose['x'],s['z']-pose['z'])>9 or abs(pose.get('v',0))>4 or pose.get('airY',0)>.7:return 409,{'error':'Das Auto muss in deiner Nähe stehen.'}
+    for k,r in list(SEAT_BOOK.items()):
+        if r['token']==token:
+            if k[:2]==(region,cid):return 200,{'seatIndex':k[2]}
+            del SEAT_BOOK[k]
+    taken={k[2] for k in SEAT_BOOK if k[:2]==(region,cid)}
+    for q in PLAYERS.values():
+        v=latest_player(q)
+        if v['region']==region and v['seat']=='passenger' and v['carId']==cid and not v['dead']:taken.add(v.get('seatIndex',-1))
+    idx=next((i for i in (1,2,3) if i not in taken),None)
+    if idx is None:return 409,{'error':'Auto voll (4/4).'}
+    SEAT_BOOK[(region,cid,idx)]={'token':token,'until':now+5}
+    return 200,{'seatIndex':idx}
+
+
+NPC_WORLDS={}
+def sync_npcs(token,p,region,d,now):
+    w=NPC_WORLDS.setdefault(region,{'rev':0,'rows':{},'shots':[],'seq':0})
+    rows=w['rows'];host=island_leader(region)
+    incoming=d.get('npcRows')
+    if token==host and isinstance(incoming,list):
+        nxt={}
+        for r in incoming[:140]:
+            if not isinstance(r,list) or len(r)!=16:continue
+            key=txt(r[0],40)
+            if not key:continue
+            h=num(r[5],0,100)
+            if key in rows:h=min(h,rows[key][5])
+            nxt[key]=[key,num(r[1],-1000,1000),num(r[2],-1000,1000),num(r[3],-100,100),int(num(r[4],0,100)),h,int(num(r[6],0,100)),num(r[7],-100,100),num(r[8],0,1),num(r[9],-2,2),num(r[10],0,20),int(num(r[11],0,10000)),num(r[12],0,1000),-1 if r[13]==-1 else 1,num(r[14],-100,100),int(h<=0)]
+        w['rows']=rows=nxt;w['rev']+=1
+    ev=d.get('npcEvents')
+    for e in ev[:32] if isinstance(ev,list) else []:
+        if not isinstance(e,list) or len(e)!=4 or type(e[0]) is not int or e[0]<=p.get('npcSeq',0):continue
+        p['npcSeq']=e[0]
+        if e[1]=='hit' and token!=host:
+            key=txt(e[2],40);r=rows.get(key);s=p.get('motion',p['state'])
+            if r is not None and math.hypot(s['x']-r[1],s['z']-r[2])<70:
+                r[5]=max(0,r[5]-num(e[3],0,25));r[15]=int(r[5]<=0);w['rev']+=1
+        elif e[1]=='shot':
+            s=p.get('motion',p['state']);x=num(e[2],-1000,1000);z=num(e[3],-1000,1000)
+            if math.hypot(s['x']-x,s['z']-z)<8:
+                w['seq']+=1;w['shots'].append([w['seq'],p['slot'],x,z,now])
+    w['shots']=[v for v in w['shots'][-100:] if now-v[4]<3]
+    return {'npcRev':w['rev'],'npcRows':list(rows.values()) if d.get('npcKnown')!=w['rev'] else None,'npcShots':[v[:4] for v in w['shots'] if v[0]>num(d.get('npcShotAt'),0,1e12)]}
+
+def process(action,d):
+    global WORLD,LEADER,NAV,CHAT_ID
+    now=time.monotonic()
+    with LOCK:
+        tidy(now)
+        if action in ('join','dot/join','dot3d/join'):
+            agent=action!='join'; legacy=action=='dot/join'
+            name=d.get('name','')
+            account=''.join(c for c in name if c.isascii() and (c.isalnum() or c in '_-'))[:20] if isinstance(name,str) and not agent else None
+            if not agent and (not account or len(account)<2):return 400,{'error':'Bitte einen Spielnamen eingeben.'}
+            if account and any((q.get('account') or '').lower()==account.lower() for q in PLAYERS.values()):return 409,{'error':'Name bereits online.'}
+            if agent and (LEADER is None or WORLD is None or (legacy and NAV is None) or not PLAYERS[LEADER]['state']['visible']):return 409,{'error':'Zuerst muss ein Mensch im 3D-Spiel online sein.'}
+            if len(PLAYERS)>=MAX_PLAYERS:return 409,{'error':f'Die gemeinsame Welt ist voll ({MAX_PLAYERS}/{MAX_PLAYERS}).'}
+            slot=next(i for i in range(1,MAX_PLAYERS+1) if all(p['slot']!=i for p in PLAYERS.values()))
+            token=secrets.token_urlsafe(32);PLAYERS[token]={'slot':slot,'seen':now,'state':state({}),'events':[],'last':0,'agent':agent,'legacy':legacy,'follow':False,'stepAt':now,'chatSeq':0,'chatAt':-1e9,'account':account,'account_token':d.get('account_token'),'accountChecked':now}
+            if LEADER is None:LEADER=token
+            if legacy: dot_spawn(PLAYERS[token])
+            return 200,{'token':token,'slot':slot,'leader':PLAYERS[LEADER]['slot']}
+        if action=='admin-cheat':
+            token=d.get('token'); p=PLAYERS.get(token) if isinstance(token,str) else None
+            # Public game-only cheat code, never used for account or server administration.
+            if token and not p:return 403,{'error':'Sitzung beendet.'}
+            code='537300'
+            given=d.get('code')
+            if not isinstance(given,str) or not secrets.compare_digest(code,given.strip()):return 403,{'error':'Admin-Code falsch.'}
+            cmd=d.get('cmd');amount=d.get('amount')
+            if cmd=='tank':
+                if p:
+                    region=latest_player(p)['region'];host=island_leader(region)
+                    if host and host!=token:
+                        if len(PLAYERS[host]['events'])>=80:return 409,{'error':'Welt beschäftigt. Bitte erneut versuchen.'}
+                        PLAYERS[host]['events'].append({'type':'adminTank','from':p['slot']})
+                        return 200,{'ok':True,'queued':True}
+                return 200,{'ok':True}
+            if cmd=='grant' and type(amount)==int and 1<=amount<=1000000000:return 200,{'ok':True,'amount':amount}
+            return 400,{'error':'Ungültiger Betrag.'}
+        token=d.get('token');p=PLAYERS.get(token) if isinstance(token,str) else None
+        if p is None:return 403,{'error':'Sitzung beendet. Erneut Online spielen drücken.'}
+        if action=='leave':del PLAYERS[token];tidy(now);return 200,{'ok':True}
+        if action=='dot/step':
+            if not p.get('legacy'):return 403,{'error':'Nur Dot-Client'}
+            if now-p['last']<.18:return 429,{'error':'Bitte langsamer.'}
+            p['last']=p['seen']=now
+            return 200,dot_step(p,d,now)
+        if p.get('legacy'):return 403,{'error':'Dot verwendet die Agentensteuerung.'}
+        if action=='seat':return seat_request(token,p,d,now)
+        if action=='motion':
+            if now-p.get('motionAt',0)<.035:return 429,{'error':'Zu viele Bewegungsanfragen'}
+            p['motionAt']=p['seen']=now;p['motion']=state(d.get('state'))
+            region=p['motion']['region']; peers=[]
+            for k,q in PLAYERS.items():
+                if k==token:continue
+                stamp=q.get('motionAt',0);s=q.get('motion') if stamp>=q['last'] else q['state']
+                if s is None:s=q['state'];stamp=q['last']
+                if s['region']!=region:continue
+                peers.append(dict(slot=q['slot'],netAt=max(stamp,q['last']),x=s['x'],z=s['z'],a=s['a'],region=s['region'],room=s['room'],seat=s['seat'],drive=s['drive']))
+            damage,cursor=sync_damage(token,p,region,d,now)
+            return 200,{'players':peers,'damage':damage,'damageCursor':cursor,**sync_npcs(token,p,region,d,now)}
+        if LEADER is None: return 409,{'error':'Kein aktiver menschlicher Spieler.'}
+        if action!='state':return 404,{'error':'Unbekannte Aktion'}
+        if now-p['last']<.06:return 429,{'error':'Zu viele Anfragen'}
+        p['last']=p['seen']=now;p['state']=state(d.get('state'))
+        if p.get('account'):p['state']['name']=p['account']
+        region=p['state']['region']
+        regional_leader=island_leader(region)
+        # Agents initially meet the lobby host; human players stay on their own island.
+        if regional_leader is None and p.get('agent'):
+            regional_leader=LEADER
+            region=PLAYERS[LEADER]['state']['region']
+        if regional_leader is None: regional_leader=LEADER
+        if token==regional_leader:
+            w=d.get('world')
+            if isinstance(w,dict):
+                weather=w.get('weather');weather=weather if isinstance(weather,dict) else {}
+                world={'region':region,'netAt':now,'weather':{'time':num(weather.get('time'),0,1e10),'mode':int(num(weather.get('mode'),0,3,3))},'cars':[c for a in w.get('cars',[])[:160] if (c:=car(a))] if isinstance(w.get('cars'),list) else []}
+                ISLAND_WORLDS[region]=(token,world)
+                if token==LEADER:
+                    if isinstance(w.get('nav'),dict):NAV=clean_nav(w['nav'],region)
+                    WORLD=world
+        cached=ISLAND_WORLDS.get(region)
+        regional_world=cached[1] if cached and cached[0]==regional_leader else None
+        for e in (d.get('events',[])[:12] if isinstance(d.get('events'),list) else []):
+            if not isinstance(e,dict):continue
+            target=next((q for q in PLAYERS.values() if q['slot']==e.get('to') and q is not p),None)
+            typ=e.get('type')
+            if target is None or target.get('legacy') or typ not in ('claim','claimResult','release','hit','mealInvite','mealAccept'):continue
+            if target['state']['region']!=p['state']['region']:continue
+            if typ in ('claim','release') and target is not PLAYERS[regional_leader]:continue
+            if typ=='claimResult' and token!=regional_leader:continue
+            event={'type':typ,'from':p['slot'],'id':txt(e.get('id'),29),'ok':e.get('ok') is True,'kind':e.get('kind') if e.get('kind') in ('shot','punch') else '', 'seq':int(num(e.get('seq'),0,1e9))}
+            if len(target['events'])<80:target['events'].append(event)
+        # At-least-once delivery with per-session duplicate suppression.
+        msg=d.get('chat')
+        if isinstance(msg,dict):
+            seq=msg.get('seq'); body=' '.join(txt(msg.get('text'),400).split())
+            if type(seq) is int and p['chatSeq']<seq<=1000000000 and body and now-p['chatAt']>=.5:
+                p['chatSeq']=seq;p['chatAt']=now;CHAT_ID+=1
+                CHAT.append({'id':CHAT_ID,'slot':p['slot'],'agent':bool(p['agent']),'text':body})
+                del CHAT[:-80]
+        since=int(num(d.get('chatSince'),0,1000000000))
+        events=p['events'];p['events']=[]
+        return 200,{'leader':PLAYERS[regional_leader]['slot'],'players':[dict(q['state'],slot=q['slot'],agent=bool(q.get('agent')),netAt=q['last']) for k,q in PLAYERS.items() if k!=token],'world':({k:v for k,v in regional_world.items() if k!='cars'} if regional_world and d.get('knownWorld')==regional_world.get('netAt') else regional_world),'events':events,'count':len(PLAYERS),'chatAck':p['chatSeq'],'chat':[m for m in CHAT if m['id']>since][:40]}
+
+DOT_HTML=Path(__file__).with_name('dot.html').read_bytes()
+
+def clean_nav(n,region):
+    def rows(key,size,limit):
+        a=n.get(key,[])
+        return [[num(v,-1000,1000) for v in x] for x in a[:limit] if isinstance(x,list) and len(x)==size] if isinstance(a,list) else []
+    return {'region':region,'blocks':rows('blocks',5,1800),'roads':rows('roads',4,1800)}
+
+def dot_clear(x,z):
+    if not NAV or not WORLD or NAV['region']!=WORLD['region'] or not (-360<x<174 and abs(z)<360):return False
+    obstacles=NAV['blocks']+[[c['x'],c['z'],2.3,4.7,c['a']] for c in WORLD['cars']]
+    for X,Z,w,d,a in obstacles:
+        dx=x-X;dz=z-Z;u=math.cos(a)*dx-math.sin(a)*dz;v=math.sin(a)*dx+math.cos(a)*dz
+        if math.hypot(max(0,abs(u)-w/2),max(0,abs(v)-d/2))<.4:return False
+    return True
+
+def dot_spawn(p):
+    leader=PLAYERS.get(LEADER,{}).get('state',{})
+    if not leader.get('visible') or leader.get('room') or not WORLD or not NAV or NAV['region']!=WORLD['region']:return False
+    x,z=leader['x'],leader['z']
+    for r in (3,5,8,12,20,35):
+        for i in range(24):
+            a=i*math.tau/24;X=x+math.sin(a)*r;Z=z+math.cos(a)*r
+            if dot_clear(X,Z):
+                p['state']=state({'x':X,'z':Z,'a':leader['a'],'region':leader['region'],'visible':True,'hp':100,'color':[.65,.3,.9]});return True
+    return False
+
+def dot_step(p,d,now):
+    dt=min(.65,max(0,now-p['stepAt']));p['stepAt']=now
+    q=p['state'];host=PLAYERS.get(LEADER,{}).get('state',{});cmd=d.get('cmd','idle');message='Bereit'
+    if cmd=='follow':p['follow']=True
+    elif cmd in ('stop','north','south','east','west'):p['follow']=False
+    if not WORLD or not NAV or NAV['region']!=WORLD['region']:
+        q['visible']=False;message='Warte auf die Spielwelt.'
+    else:
+        if not q['visible'] or q['region']!=WORLD['region']:
+            if not dot_spawn(p):message='Warte auf einen Mitspieler im Freien.'
+            q=p['state']
+        if q['visible']:
+            dx,dz={'north':(0,1),'south':(0,-1),'east':(1,0),'west':(-1,0)}.get(cmd,(0,0))
+            if p['follow'] and host.get('visible') and not host.get('room') and host.get('region')==q['region']:
+                dx=host['x']-q['x'];dz=host['z']-q['z']
+                if math.hypot(dx,dz)<4:dx=dz=0;message='Beim Mitspieler.'
+            elif p['follow']:message='Warte auf deinen Mitspieler im Freien.'
+            length=math.hypot(dx,dz)
+            if length>0:
+                a=math.atan2(dx,dz);step=min(3.2*dt,length);moved=0
+                for _ in range(max(1,math.ceil(step/.25))):
+                    ds=step/max(1,math.ceil(step/.25));found=False
+                    for da in ([0,.65,-.65,1.3,-1.3] if p['follow'] else [0]):
+                        b=a+da;X=q['x']+math.sin(b)*ds;Z=q['z']+math.cos(b)*ds
+                        if dot_clear(X,Z):q['x']=X;q['z']=Z;q['a']=b;moved+=ds;found=True;break
+                    if not found:break
+                q['phase']=(q['phase']+moved*3.1)%math.tau
+                message='Unterwegs' if moved else 'Hindernis – andere Richtung wählen.'
+    return {'self':dict(q,slot=p['slot']),'players':[dict(a['state'],slot=a['slot'],agent=bool(a.get('agent'))) for a in PLAYERS.values() if a is not p], 'follow':p['follow'],'message':message,'roads':NAV['roads'] if NAV else [],'region':WORLD['region'] if WORLD else None,'weather':WORLD['weather'] if WORLD else None}
+
+class LobbyServer(ThreadingHTTPServer):
+    request_queue_size=128
+    daemon_threads=True
+
+
+# Real Miami has its own lobby; the Classic game uses a separate world.
+import coast_accounts
+MIAMI_LOCK=threading.Lock()
+MIAMI_PLAYERS={}
+MIAMI_MAX=30
+MIAMI_TTL=18
+def miami_number(v,lo,hi,default=0):
+    try:
+        n=float(v)
+        return max(lo,min(hi,n)) if math.isfinite(n) else default
+    except (TypeError,ValueError,OverflowError):
+        return default
+def miami_process(action,d):
+    now=time.monotonic()
+    with MIAMI_LOCK:
+        for k,r in list(MIAMI_PLAYERS.items()):
+            if now-r['seen']>MIAMI_TTL:del MIAMI_PLAYERS[k]
+        if action=='join':
+            account=coast_accounts.identity(d.get('account_token'))
+            if not account:return 403,{'error':'Bitte zuerst ein Coast-Konto anmelden.'}
+            if any(r.get('account')==account for r in MIAMI_PLAYERS.values()):return 409,{'error':'Konto bereits online.'}
+            if len(MIAMI_PLAYERS)>=MIAMI_MAX:return 409,{'error':'Miami ist voll (30/30).'}
+            slot=next(i for i in range(1,MIAMI_MAX+1) if all(r['slot']!=i for r in MIAMI_PLAYERS.values()))
+            name=d.get('name','')
+            name=''.join(ch for ch in name if ch.isprintable()).strip()[:20] if isinstance(name,str) else ''
+            token=secrets.token_urlsafe(32)
+            MIAMI_PLAYERS[token]={'account':account,'account_token':d.get('account_token'),'slot':slot,'name':account,'alt':0,'seen':now,'last':0,'lon':-80.1301,'lat':25.7806,'heading':10,'v':0,'drive':False}
+            return 200,{'token':token,'slot':slot,'count':len(MIAMI_PLAYERS),'max':MIAMI_MAX}
+        token=d.get('token')
+        r=MIAMI_PLAYERS.get(token) if isinstance(token,str) else None
+        if not r:return 403,{'error':'Verbindung beendet. Bitte erneut online starten.'}
+        if action!='leave' and not coast_accounts.identity(r.get('account_token')):
+            MIAMI_PLAYERS.pop(token,None)
+            return 403,{'error':'Konto gesperrt oder Sitzung beendet.'}
+        if action=='leave':
+            del MIAMI_PLAYERS[token]
+            return 200,{'ok':True}
+        if action!='state':return 404,{'error':'Unbekannte Aktion'}
+        if now-r['last']<.06:return 429,{'error':'Zu viele Anfragen'}
+        r['seen']=r['last']=now
+        r.update(lon=miami_number(d.get('lon'),-80.42,-79.96,r['lon']),lat=miami_number(d.get('lat'),25.58,26.06,r['lat']),heading=miami_number(d.get('heading'),0,360,r['heading']),v=miami_number(d.get('v'),-10,40,0),drive=d.get('drive') is True,alt=miami_number(d.get('alt'),0,250,0))
+        peers=[{k:q[k] for k in ('slot','name','lon','lat','heading','v','drive','alt')} for t,q in MIAMI_PLAYERS.items() if t!=token]
+        return 200,{'peers':peers,'count':len(MIAMI_PLAYERS),'max':MIAMI_MAX}
+
+
+# County GIS building data. Fixed provider, bounded tiles, short-lived server cache.
+import urllib.request, urllib.parse
+from collections import OrderedDict
+MIAMI_BUILDINGS_URL='https://services.arcgis.com/8Pc9XBTAsYuxx9Ny/arcgis/rest/services/BuildingFootprint2D_gdb/FeatureServer/0/query'
+MIAMI_BUILDINGS_CACHE=OrderedDict()
+MIAMI_BUILDINGS_LOCK=threading.Lock()
+def miami_buildings(ix,iz):
+    if not (-9<=ix<=5 and -8<=iz<=7):return 400,{'error':'Kachel ausserhalb der Karte'}
+    k=(ix,iz)
+    with MIAMI_BUILDINGS_LOCK:
+        if k in MIAMI_BUILDINGS_CACHE:
+            MIAMI_BUILDINGS_CACHE.move_to_end(k)
+            return 200,MIAMI_BUILDINGS_CACHE[k]
+    # The existing gameplay map is compressed, not 1:1 geographically.
+    lon=lambda x:-80.214+x/4200
+    lat=lambda z:25.780-z/4650
+    x,z=ix*96,iz*96
+    bounds=(lon(x),lat(z+96),lon(x+96),lat(z))
+    p={'f':'geojson','where':'1=1','geometry':','.join(map(str,bounds)),'geometryType':'esriGeometryEnvelope','inSR':'4326','outSR':'4326','spatialRel':'esriSpatialRelIntersects','returnGeometry':'true','outFields':'OBJECTID,HEIGHT,TYPE','orderByFields':'OBJECTID','resultRecordCount':'1000','geometryPrecision':'6'}
+    features=[]
+    try:
+        # Paginate instead of silently treating the first page as a complete tile.
+        for off in range(0,6000,1000):
+            p['resultOffset']=str(off)
+            req=urllib.request.Request(MIAMI_BUILDINGS_URL+'?'+urllib.parse.urlencode(p),headers={'User-Agent':'CoastCity/15 (public building footprint visualization)','Accept':'application/json'})
+            with urllib.request.urlopen(req,timeout=12) as res:
+                page=json.loads(res.read(8000000))
+            if page.get('error'):raise ValueError(str(page['error'])[:200])
+            batch=page.get('features',[])
+            if not isinstance(batch,list):raise ValueError('invalid features')
+            features.extend(batch)
+            if len(batch)<1000:break
+        result={'features':features,'partial':len(features)>=6000,'source':'Miami-Dade County BuildingFootprint2D'}
+        with MIAMI_BUILDINGS_LOCK:
+            MIAMI_BUILDINGS_CACHE[k]=result
+            while len(MIAMI_BUILDINGS_CACHE)>64:MIAMI_BUILDINGS_CACHE.popitem(last=False)
+        return 200,result
+    except Exception as e:
+        print('Miami GIS tile',k,str(e)[:200],flush=True)
+        return 502,{'error':'Gebäudedaten vorübergehend nicht verfügbar'}
+
+class Handler(BaseHTTPRequestHandler):
+    protocol_version='HTTP/1.1'
+    def game_html(self, peaceful=False):
+        # Precompressed once at process start; API responses remain uncached.
+        accepted={}
+        for value in self.headers.get('Accept-Encoding','').lower().split(','):
+            parts=value.strip().split(';'); coding=parts[0].strip(); q=1.0
+            for param in parts[1:]:
+                key,sep,val=param.strip().partition('=')
+                if sep and key.strip()=='q':
+                    try:q=float(val.strip())
+                    except ValueError:q=0.0
+            accepted[coding]=q
+        zipped=accepted.get('gzip',accepted.get('*',0))>0
+        body,etag=((PEACEFUL_GZIP,PEACEFUL_GZIP_ETAG) if zipped else (PEACEFUL_HTML,PEACEFUL_ETAG)) if peaceful else ((HTML_GZIP,HTML_GZIP_ETAG) if zipped else (HTML,HTML_ETAG))
+        validators=[v.strip().removeprefix('W/') for v in self.headers.get('If-None-Match','').split(',')]
+        unchanged=etag in validators or '*' in validators
+        self.send_response(304 if unchanged else 200)
+        self.send_header('Content-Type','text/html; charset=utf-8')
+        self.send_header('Cache-Control','private, no-cache')
+        self.send_header('Vary','Accept-Encoding')
+        self.send_header('ETag',etag)
+        self.send_header('X-Content-Type-Options','nosniff')
+        self.send_header('Referrer-Policy','no-referrer')
+        if self.path.split('?')[0] in ('/dot','/dot/'):self.send_header('X-Robots-Tag','noindex')
+        if zipped:self.send_header('Content-Encoding','gzip')
+        if not unchanged:self.send_header('Content-Length',str(len(body)))
+        self.end_headers()
+        if not unchanged:
+            try:self.wfile.write(body)
+            except (BrokenPipeError,ConnectionResetError):pass
+    def respond(self,status,body,mime='application/json; charset=utf-8'):
+        if not isinstance(body,bytes):body=json.dumps(body,ensure_ascii=False,allow_nan=False,separators=(',',':')).encode()
+        zipped=mime.startswith('application/json') and len(body)>1024 and 'gzip' in self.headers.get('Accept-Encoding','').lower()
+        if zipped:body=gzip.compress(body,compresslevel=1,mtime=0)
+        self.send_response(status);self.send_header('Content-Type',mime);self.send_header('Content-Length',str(len(body)));self.send_header('Cache-Control','no-store');self.send_header('X-Content-Type-Options','nosniff');self.send_header('Referrer-Policy','no-referrer');
+        if zipped:self.send_header('Content-Encoding','gzip');self.send_header('Vary','Accept-Encoding')
+        if self.path.split('?')[0] in ('/dot','/dot/','/dot-map','/dot-map/','/health'):self.send_header('X-Robots-Tag','noindex')
+        self.end_headers()
+        try:self.wfile.write(body)
+        except (BrokenPipeError,ConnectionResetError):pass
+    def allowed(self):
+        pw=os.environ.get('LOBBY_PASSWORD','')
+        if not pw or self.path=='/health':return True
+        try:given=base64.b64decode(self.headers.get('Authorization','').split(' ',1)[1],validate=True).split(b':',1)[1]
+        except (IndexError,ValueError):given=b''
+        if secrets.compare_digest(given,pw.encode()):return True
+        self.send_response(401);self.send_header('WWW-Authenticate','Basic realm="Coast City", charset="UTF-8"');self.send_header('Content-Length','0');self.end_headers();return False
+    def do_GET(self):
+        if not self.allowed():return
+        path=self.path.split('?')[0]
+        if path.startswith('/assets/npc/') and path.endswith('.glb'):
+            name=path.rsplit('/',1)[1][:-4]
+            if name not in ('woman-in-sweater','mechanic','teacher','mrs-claus','fisherman','man-in-t-shirt'):
+                return self.respond(404,{'error':'NPC not found'})
+            try:
+                cache=Path('/tmp')/('cc50-'+name+'.glb')
+                if cache.is_file(): data=cache.read_bytes()
+                else:
+                    url='https://grab3d.com/dl/'+name+'-rigged/'+name+'-rigged.glb'
+                    req=urllib.request.Request(url,headers={'User-Agent':'CoastCity/50'})
+                    with urllib.request.urlopen(req,timeout=25) as f: data=f.read(25000001)
+                    if len(data)>25000000 or data[:4]!=b'glTF':raise ValueError('invalid GLB')
+                    tmp=cache.with_name(cache.name+'.'+secrets.token_hex(4))
+                    tmp.write_bytes(data);tmp.replace(cache)
+                return self.respond(200,data,'model/gltf-binary')
+            except Exception as e:
+                print('NPC asset unavailable',name,str(e),flush=True)
+                return self.respond(503,{'error':'NPC asset unavailable'})
+        if path=='/dance':return self.respond(200,"<!doctype html><html lang=\"de\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Coast Dance</title><style>body{margin:0;background:#182332;color:white;font:16px system-ui;text-align:center}canvas{display:block;width:100%;height:72vh;touch-action:none}button{padding:12px 20px;margin:5px;border:0;border-radius:12px}#status{padding:8px}</style><h2>Coast Dance</h2><div id=\"view\"></div><div id=\"status\">3D-Modell wird geladen…</div><button id=\"play\">Start</button><button id=\"pause\">Pause</button><button id=\"reset\">Neustart</button><script type=\"importmap\">{\"imports\":{\"three\":\"https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js\",\"three/addons/\":\"https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/\"}}</script><script type=\"module\">\nimport * as T from 'three';import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';import {OrbitControls} from 'three/addons/controls/OrbitControls.js';\nconst status=document.querySelector('#status');try{const scene=new T.Scene();scene.background=new T.Color(0x26374a);const camera=new T.PerspectiveCamera(38,1,.01,100);const renderer=new T.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));document.querySelector('#view').append(renderer.domElement);const controls=new OrbitControls(camera,renderer.domElement);scene.add(new T.HemisphereLight(0xffffff,0x777777,2.4));const light=new T.DirectionalLight(0xffffff,3);light.position.set(3,5,4);scene.add(light);function resize(){const w=innerWidth,h=innerHeight*.72;renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix()}resize();addEventListener('resize',resize);\nconst g=await new GLTFLoader().loadAsync('/assets/npc/man-in-t-shirt.glb',e=>{if(e.total)status.textContent='Laden: '+Math.round(e.loaded/e.total*100)+'%'});const model=g.scene;scene.add(model);const box=new T.Box3().setFromObject(model),size=box.getSize(new T.Vector3()),center=box.getCenter(new T.Vector3());const scale=1.8/size.y;model.scale.multiplyScalar(scale);model.position.sub(center.multiplyScalar(scale));model.position.y+=.9;camera.position.set(0,1.15,3.8);controls.target.set(0,.9,0);controls.update();\nconst frames=[[-15,-125,12,-75,45,-.04],[15,-25,10,-65,35,.05],[65,112,8,-75,25,-.06],[-25,-130,10,-80,45,.05],[65,132,10,-70,25,-.07],[-20,-125,12,-70,45,.05],[20,78,-15,-100,45,-.03],[-65,-150,115,145,35,.06],[125,155,130,165,18,-.045],[145,165,155,175,10,.05],[105,112,-135,-120,18,-.065],[100,105,115,120,12,.06],[91,94,91,95,5,-.05],[91,90,90,92,5,.05],[56,145,94,105,12,-.05],[97,105,82,92,8,.06],[-12,-80,8,-75,42,-.03],[22,10,5,-65,32,.05],[-20,-125,12,-75,45,-.05],[60,100,10,-70,28,.04]];frames.push(frames[0]);const times=frames.map((_,i)=>i*9.9/20),tracks=[];const bones={};model.traverse(o=>{if(o.isBone)bones[o.name.replace(/^.*[:|]/,'').replace(/^mixamorig/,'')]=o});const rad=Math.PI/180;function direction(side,a,p){return new T.Vector3(side*Math.sin(a*rad)*Math.cos(p*rad),-Math.cos(a*rad)*Math.cos(p*rad),Math.sin(p*rad))}function armTrack(side,name,fore){const upper=bones[name+'Arm'],lower=bones[name+'ForeArm'],hand=bones[name+'Hand'];if(!upper||!lower||!hand)return;model.updateMatrixWorld(true);const uq=upper.getWorldQuaternion(new T.Quaternion()),lq=lower.getWorldQuaternion(new T.Quaternion()),pq=upper.parent.getWorldQuaternion(new T.Quaternion()),ud=lower.getWorldPosition(new T.Vector3()).sub(upper.getWorldPosition(new T.Vector3())).normalize(),ld=hand.getWorldPosition(new T.Vector3()).sub(lower.getWorldPosition(new T.Vector3())).normalize();const uv=[],lv=[];for(const f of frames){const j=side===1?0:2,du=direction(side,f[j],f[4]*.55),dl=direction(side,f[j+1],f[4]);const u=new T.Quaternion().setFromUnitVectors(ud,du).multiply(uq),l=new T.Quaternion().setFromUnitVectors(ld,dl).multiply(lq);uv.push(...pq.clone().invert().multiply(u).toArray());lv.push(...u.clone().invert().multiply(l).toArray())}tracks.push(new T.QuaternionKeyframeTrack(upper.uuid+'.quaternion',times,uv),new T.QuaternionKeyframeTrack(lower.uuid+'.quaternion',times,lv))}armTrack(1,'Left');armTrack(-1,'Right');for(const name of ['LeftUpLeg','RightUpLeg','LeftLeg','RightLeg','Spine','Head']){const bone=bones[name];if(!bone)continue;const q=bone.quaternion.clone(),side=name.startsWith('Left')?1:-1;const values=frames.flatMap((f,i)=>{const sway=f[5],leg=name.includes('Leg'),upper=name.includes('UpLeg');const e=new T.Euler(leg?(upper?-.12:.20)+Math.abs(sway)*1.5:0,leg?0:sway*.8,upper?side*.52+sway*.35:leg?0:sway*1.5);return q.clone().multiply(new T.Quaternion().setFromEuler(e)).toArray()});tracks.push(new T.QuaternionKeyframeTrack(bone.uuid+'.quaternion',times,values))}if(!tracks.length)throw Error('Skelett nicht gefunden');const mixer=new T.AnimationMixer(model),action=mixer.clipAction(new T.AnimationClip('Coast Dance',9.9,tracks));action.play();const clock=new T.Clock();document.querySelector('#play').onclick=()=>action.paused=false;document.querySelector('#pause').onclick=()=>action.paused=true;document.querySelector('#reset').onclick=()=>{action.reset().play();action.paused=false};status.textContent='Mit dem Finger drehen und zoomen';renderer.setAnimationLoop(()=>{mixer.update(Math.min(clock.getDelta(),.05));controls.update();renderer.render(scene,camera)});}catch(e){status.textContent='Fehler: '+e.message}\n</script></html>".encode('utf-8'),'text/html; charset=utf-8')
+        if path=='/api/miami/buildings':
+            try:
+                q=urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+                ix,iz=int(q['x'][0]),int(q['z'][0])
+            except (ValueError,KeyError,IndexError):return self.respond(400,{'error':'Ungültige Kachel'})
+            status,body=miami_buildings(ix,iz)
+            return self.respond(status,body)
+        if path in ('/miami','/miami/','/miami.html'):return self.respond(200,Path(__file__).with_name('miami.html').read_bytes(),'text/html; charset=utf-8')
+        if path=='/robots.txt':return self.respond(200,"User-agent: *\nAllow: /\nDisallow: /api/\nSitemap: https://coast-city.onrender.com/sitemap.xml\n".encode('utf-8'),'text/plain; charset=utf-8')
+        if path=='/sitemap.xml':return self.respond(200,"<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\"><url><loc>https://coast-city.onrender.com/</loc></url><url><loc>https://coast-city.onrender.com/spielinfo</loc></url></urlset>\n".encode('utf-8'),'application/xml; charset=utf-8')
+        if path in ('/spielinfo','/spielinfo/'):return self.respond(200,"<!doctype html>\n<html lang=\"de\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>Über Coast City OneWorld – 3D-Browserspiel</title><meta name=\"description\" content=\"Coast City OneWorld ist ein eigenständiges 3D-Open-World-Browserspiel mit Autos, Missionen, Charaktereditor, Multiplayer für bis zu 30 Spieler und Dot-Koop. Direkt im Browser spielen.\"><meta name=\"robots\" content=\"index,follow,max-snippet:-1\"><link rel=\"canonical\" href=\"https://coast-city.onrender.com/spielinfo\"><meta property=\"og:type\" content=\"website\"><meta property=\"og:title\" content=\"Über Coast City OneWorld – 3D-Browserspiel\"><meta property=\"og:description\" content=\"Coast City OneWorld ist ein eigenständiges 3D-Open-World-Browserspiel mit Autos, Missionen, Charaktereditor, Multiplayer für bis zu 30 Spieler und Dot-Koop. Direkt im Browser spielen.\"><meta property=\"og:url\" content=\"https://coast-city.onrender.com/spielinfo\"><meta property=\"og:site_name\" content=\"Coast City OneWorld\"><meta name=\"twitter:card\" content=\"summary\">\n<style>\n*{box-sizing:border-box}body{margin:0;background:#101b27;color:#edf4fa;font:16px/1.65 system-ui,sans-serif}main{max-width:800px;margin:auto;padding:36px 22px 60px}header{border-bottom:1px solid #53677a;padding-bottom:24px}h1{font-size:clamp(34px,7vw,64px);line-height:1.1;margin:8px 0 16px}h2{font-size:23px;margin-top:30px}a{color:#a8defa}.play{display:inline-block;background:#a5e6ca;color:#10271f;border-radius:10px;padding:12px 20px;text-decoration:none;font-weight:700}small,footer{color:#aabfce}footer{margin-top:32px;border-top:1px solid #53677a;padding-top:16px}li{margin:6px 0}\n</style>\n<script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"VideoGame\",\"name\":\"Coast City OneWorld\",\"alternateName\":\"Coast City – OneWorld\",\"url\":\"https://coast-city.onrender.com/\",\"description\":\"Coast City OneWorld ist ein eigenständiges 3D-Open-World-Browserspiel mit Autos, Missionen, Charaktereditor, Multiplayer für bis zu 30 Spieler und Dot-Koop. Direkt im Browser spielen.\",\"genre\":[\"Open World\",\"Action\",\"Driving\"],\"gamePlatform\":\"Web browser\",\"inLanguage\":\"de\",\"isAccessibleForFree\":true,\"applicationCategory\":\"GameApplication\",\"operatingSystem\":\"Web browser\",\"offers\":{\"@type\":\"Offer\",\"price\":\"0\",\"priceCurrency\":\"EUR\",\"url\":\"https://coast-city.onrender.com/\"}}</script>\n</head><body><main><header><small>Eigenständiges Browser-Spiel · In Entwicklung</small><h1>Coast City OneWorld</h1><p>Coast City OneWorld ist ein eigenständiges 3D-Open-World-Browserspiel mit Autos, Missionen, Charaktereditor, Multiplayer für bis zu 30 Spieler und Dot-Koop. Direkt im Browser spielen.</p><a class=\"play\" href=\"/\">Kostenlos spielen</a></header>\n<section><h2>Was ist Coast City OneWorld?</h2><p>Coast City OneWorld ist ein selbst entwickeltes, von urbanen Open-World-Spielen inspiriertes 3D-Spiel. Die fiktive Welt bietet Straßen, Wohnviertel, ein Stadtzentrum, Küstenbereiche und weitere Regionen. Spieler können die Umgebung erkunden, Fahrzeuge fahren, Aufgaben erledigen und ihre Figur gestalten.</p></section>\n<section><h2>Spielfunktionen</h2><ul><li>Freies Spiel, Story und Missionen.</li><li>Autos, Rennen und dynamisches Wetter mit Tag-Nacht-Wechsel.</li><li>Charaktereditor, Gebäude und Innenräume sowie Freizeitaktivitäten.</li><li>Mehrere Kameraperspektiven und Touch-Steuerung.</li><li>Eine gemeinsame Online-Lobby für bis zu 30 Spieler mit Live-Chat und einem Dot-Koop-Modus.</li></ul></section>\n<section><h2>So spielst du</h2><p>Öffne die <a href=\"/\">Spielseite</a> in einem Browser mit WebGL-Unterstützung. Wähle freies Spiel, Story oder Multiplayer. Auf Mobilgeräten ist das Querformat empfehlenswert. Die Leistung hängt vom Gerät ab.</p></section>\n<section><h2>Entwicklungsstand</h2><p>Das Projekt wird laufend weiterentwickelt. Version 7.4 ergänzt umfahrbare Ampeln und lokale Störungen der Verkehrssteuerung. Einige Funktionen und Effekte sind noch experimentell.</p></section>\n<footer>Coast City OneWorld ist ein unabhängiges Spiel und steht in keiner Verbindung zu Rockstar Games oder DC Comics. Es ist nicht die gleichnamige Stadt aus dem DC-Universum. <a href=\"/\">Zur Spielseite</a>.</footer></main></body></html>".encode('utf-8'),'text/html; charset=utf-8')
+        if path in ('/peaceful','/peaceful/'):self.game_html(peaceful=True)
+        elif path in ('/','/index.html','/dot','/dot/'):self.game_html()
+        elif self.path.split('?')[0] in ('/dot-map','/dot-map/'):self.respond(200,DOT_HTML,'text/html; charset=utf-8')
+        elif path=='/health':self.respond(200,{'ok':True,'version':'48.0-classic','maxPlayers':MAX_PLAYERS,'htmlBytes':len(HTML),'gzipBytes':len(HTML_GZIP)})
+        else:self.respond(404,{'error':'Nicht gefunden.'})
+    def do_POST(self):
+        if not self.allowed():return
+        if self.path=='/api/public-stats':
+            try:
+                n=int(self.headers.get('Content-Length','0'))
+                if not 0<n<=1024:raise ValueError()
+                d=json.loads(self.rfile.read(n));return self.respond(200,cc_public_stats(d))
+            except (ValueError,TypeError,OSError):return self.respond(400,{'error':'invalid request'})
+        if self.path in tuple('/api/account/'+a for a in ('register','login','profile','logout','pay','buy','admin')):
+            try:
+                n=int(self.headers.get('Content-Length','0'));self.connection.settimeout(8)
+                if not 0<n<=4096:raise ValueError()
+                d=json.loads(self.rfile.read(n))
+                if not isinstance(d,dict):raise ValueError()
+            except (ValueError,OSError):return self.respond(400,{'error':'Ungültige Anfrage.'})
+            status,body=coast_accounts.process(self.path.rsplit('/',1)[1],d,self.client_address[0])
+            return self.respond(status,body)
+        if self.path in ('/api/miami/join','/api/miami/state','/api/miami/leave'):
+            try:
+                n=int(self.headers.get('Content-Length','0'));self.connection.settimeout(8)
+                if not 0<n<=4096:raise ValueError()
+                d=json.loads(self.rfile.read(n))
+                if not isinstance(d,dict):raise ValueError()
+            except (ValueError,OSError):return self.respond(400,{'error':'Ungültige Anfrage.'})
+            status,body=miami_process(self.path.rsplit('/',1)[1],d)
+            return self.respond(status,body)
+        if self.path not in ('/api/join','/api/state','/api/motion','/api/seat','/api/leave','/api/dot/join','/api/dot/step','/api/dot3d/join','/api/admin-cheat'):return self.respond(404,{'error':'Nicht gefunden.'})
+        try:
+            n=int(self.headers.get('Content-Length','0'));self.connection.settimeout(8)
+            if not 0<n<=131072:raise ValueError()
+            d=json.loads(self.rfile.read(n))
+            if not isinstance(d,dict):raise ValueError()
+        except (ValueError,OSError):return self.respond(400,{'error':'Ungültige Anfrage.'})
+        status,body=process(self.path[5:],d);self.respond(status,body)
+    def log_message(self,*args):pass
+import threading as _stats_threading
+_cc_stats_lock=_stats_threading.Lock()
+_cc_stats_path=Path(os.environ.get('COAST_STATS_PATH','/tmp/coast-public-stats.json'))
+try:
+    _cc_stats=json.loads(_cc_stats_path.read_text())
+except (OSError,ValueError):
+    _cc_stats={'views':0,'seconds':0,'liked':[]}
+_cc_stats_ticks={}
+def cc_public_stats(d):
+    ident=str(d.get('id',''))[:80]
+    if not ident:raise ValueError()
+    action=d.get('action')
+    with _cc_stats_lock:
+        now=time.time()
+        if action=='view':_cc_stats['views']+=1
+        elif action=='like':
+            if ident in _cc_stats['liked']:_cc_stats['liked'].remove(ident)
+            else:_cc_stats['liked'].append(ident)
+        elif action=='tick':
+            last=_cc_stats_ticks.get(ident,now-15)
+            if now-last>=12:
+                _cc_stats['seconds']+=15
+                _cc_stats_ticks[ident]=now
+        if action in ('view','like','tick'):
+            try:_cc_stats_path.write_text(json.dumps(_cc_stats))
+            except OSError:pass
+        return {'views':_cc_stats['views'],'seconds':_cc_stats['seconds'],'likes':len(_cc_stats['liked']),'liked':ident in _cc_stats['liked']}
+if __name__=='__main__':
+    port=int(os.environ.get('PORT','8080'));print(f'COAST CITY OneWorld: port {port}',flush=True);LobbyServer((os.environ.get('HOST','0.0.0.0' if 'PORT' in os.environ else '127.0.0.1'),port),Handler).serve_forever()
++pay+' • 2 STERNE');}
+}
+function cc74JobStart(){
+ if(!active()||roomAt||wanted||!car||cc74.job){notice('POLIZEIJOB • Steige in ein Auto, ohne Fahndung');return;}
+ const p=actor();for(let i=0;i<32;i++){const a=Math.random()*TAU,x=p.x+Math.sin(a)*45,z=p.z+Math.cos(a)*45;if(clearWalk(x,z)){cc74.job={x,z,a,foot:false,hp:100,wait:0,stuck:0,next:clock,shotAt:0};notice('POLIZEIJOB • FLUECHTIGEN VERFOLGEN');return;}}
+}
+function cc74JobTick(dt){
+ const j=cc74.job;if(!j)return;if(mpDead||wanted||roomAt){cc74.job=null;return;}
+ const p=actor(),d=D(j,p);if(d>240){cc74.job=null;notice('FLUECHTIGER ENTWISCHT');return;}
+ if(!j.foot){j.a=turn(j.a,angle(p,j)+Math.sin(clock*.85)*.8,dt*2);let moved=false;for(const off of [0,.9,-.9,1.7,-1.7]){const a=j.a+off,x=j.x+Math.sin(a)*23*dt,z=j.z+Math.cos(a)*23*dt;if(clearWalk(x,z)){j.x=x;j.z=z;moved=true;break;}}j.stuck=moved?Math.max(0,j.stuck-dt):j.stuck+dt;if(j.stuck>1.2||j.hp<=50||d<4&&car){j.foot=true;j.hp=Math.max(j.hp,25);notice('FLUECHTIGER AUSGESTIEGEN');}}
+ else{j.a=turn(j.a,angle(j,p),dt*4);if(d>13){let x=j.x+Math.sin(j.a)*dt*3,z=j.z+Math.cos(j.a)*dt*3;if(clearWalk(x,z)){j.x=x;j.z=z;}}if(d<18&&clock>=j.next){j.next=clock+.5;hp=Math.max(0,hp-3);damageFlash=.55;if(!hp)mpDown();}}
+}
+function cc74JobShot(){
+ const j=cc74.job;if(!j||!active()||car||!aim||!weapon||shot>0)return false;
+ const d=D(player,j),delta=Math.abs(Math.atan2(Math.sin(yaw-angle(player,j)),Math.cos(yaw-angle(player,j))));
+ if(d>45||delta>.10)return false;
+ if(clock<j.shotAt)return true;j.shotAt=clock+2/3;shot=2/3;soundEvent('shot');impactFX(j.x,j.foot?1:.7,j.z,5,'dust');j.hp-=20;
+ if(j.hp<=0){cc74.job=null;cash+=750;notice('POLIZEIJOB ERFOLGREICH • +$750');}return true;
+}
+function cc74JobDraw(){const j=cc74.job;if(!j||roomAt)return;if(j.foot)human(j,clock*5,1);else draw(carModels[0],j.x,0,j.z,j.a,[.78,.23,.17]);}
+function cc74Tick(dt){
+ cc74Sites();cc74GateTick(dt);cc74Rob(dt);cc74JobTick(dt);
+ if(!cc74.jobButton){const b=document.createElement('button');b.textContent='POLIZEIJOB';b.style.cssText='position:fixed;left:12px;top:40%;z-index:95;font:700 11px system-ui;padding:8px;pointer-events:auto';b.onclick=cc74JobStart;document.body.append(b);cc74.jobButton=b;}
+ cc74.jobButton.hidden=!!roomAt||!car||!!wanted||!!cc74.job||!active();
+ if(onlineSession?.token&&performance.now()>cc74.poll){cc74.poll=performance.now()+2000;cc74Request('poll');}
+ if(cc74.job&&clock%1<dt)notice('FLUECHTIGER • '+Math.round(D(actor(),cc74.job))+' m');
+}
+function cc74GateTick(dt){cc74.gate=approach(cc74.gate,performance.now()<cc74.gateUntil?1:0,dt*.35);}
+"""
+HTML=HTML.replace(b'function pursuit(dt){',_cc74_game.encode()+b'\nfunction pursuit(dt){',1)
+HTML=HTML.replace(b'function movePerson(p,dx,dz){',b'function movePerson(p,dx,dz){if(cc74Door(p,dx,dz))return;',1)
+HTML=HTML.replace(b'function exit(){if(!roomAt)return;',b'function exit(){if(roomAt&&roomAt===cc74.base){cc74BaseExit();return;}if(!roomAt)return;',1)
+HTML=HTML.replace(b'function action(){if(!active())return;',b'function action(){if(!active())return;if(roomAt&&roomAt===cc74.base){cc74JetStart();return;}',1)
+HTML=HTML.replace(b'function worldDrawRoom(){',b'function worldDrawRoom(){if(roomAt?.cc74Base){draw(cc73Meshes().jet,0,.25,2,0);return;}',1)
+HTML=HTML.replace(b'function physics(dt){',b'function physics(dt){cc74Tick(dt);if(scene!=="play")return;',1)
+HTML=HTML.replace(b'function shoot(){',b'function shoot(){if(cc74JobShot())return;',1)
+HTML=HTML.replace(b'function worldShop(s){return !!(',b'function worldShop(s){return !!(s.cc74Bank||',1)
+HTML=HTML.replace(b"const mpRoom=()=>roomAt?String(roomAt.type)+':'+String(roomAt.id??roomAt.name):'';",b"const mpRoom=()=>roomAt?(roomAt.cc74Bank?'bank':String(roomAt.type))+':'+String(roomAt.id??roomAt.name):'';",1)
+HTML=HTML.replace(b'function tickAviation(dt){if(!flight)return;',b'function tickAviation(dt){if(!flight)return;if(flight.cc74Jet){cc74GateTick(dt);cc74JetTick(dt);return;}',1)
+HTML=HTML.replace(b'function drawAviation(){',b'function drawAviation(){if(flight?.cc74Jet){cc74JetDraw();return;}',1)
+HTML=HTML.replace(b'function airFinish(ok,reason){',b'function airFinish(ok,reason){if(cc74JetEnd())return;',1)
+HTML=HTML.replace(b'function airTraffic(){draw(airfield.m);',b'function airTraffic(){draw(airfield.m);cc74GateDraw();',1)
+HTML=HTML.replace(b'cc73Draw();',b'cc73Draw();cc74JobDraw();',1)
+HTML=HTML.replace(b"notice('6 STERNE - MILITAERALARM');f.spawn=0;",b"notice('6 STERNE - MILITAERALARM');f.spawn=0;cc74GateOpen();",1)
+HTML=HTML.replace(b'b.floor(209,z-145,237,z+145,.085,[.22,.25,.27],1);',b'b.floor(209,z-145,237,z-36,.085,[.22,.25,.27],1);b.floor(209,z+36,237,z+145,.085,[.22,.25,.27],1);',1)
+HTML=HTML.replace(b'if(d<6&&u.wait<=0){u.wait=2;cc73Damage',b'if(d<4.2&&car&&u.wait<=0){car.v=-Math.sign(car.v||1)*Math.min(7,Math.abs(car.v)*.35);damageFlash=.85;}if(d<6&&u.wait<=0){u.wait=2;cc73Damage',1)
 HTML_GZIP=gzip.compress(HTML,compresslevel=6,mtime=0)
 HTML_ETAG='"'+hashlib.sha256(HTML).hexdigest()+'"'
 HTML_GZIP_ETAG='"'+hashlib.sha256(HTML_GZIP).hexdigest()+'"'
