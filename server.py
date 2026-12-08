@@ -995,8 +995,8 @@ if _geo_anchor not in HTML:
     raise RuntimeError('48.4 character hook missing')
 HTML=HTML.replace(_geo_anchor,_ccCharJS.encode('utf-8')+b'\n'+_geo_anchor,1)
 # All direct player-body draws (seats, sleep, outdoor activities) use the imported model too.
-HTML=HTML.replace(b'draw(characterHigh[0],',b'window.ccCharPlayerDraw(characterHigh[0],')
-HTML=HTML.replace(b'draw(model,p.x,0,p.z,p.a,white,unit,0,[social.t,m.sip',b'(i===0?window.ccCharPlayerDraw:draw)(model,p.x,0,p.z,p.a,white,unit,0,[social.t,m.sip')
+HTML=HTML.replace(b'draw(characterHigh[0],',b'(window.ccCharPlayerDraw||draw)(characterHigh[0],')
+HTML=HTML.replace(b'draw(model,p.x,0,p.z,p.a,white,unit,0,[social.t,m.sip',b'(i===0&&window.ccCharPlayerDraw?window.ccCharPlayerDraw:draw)(model,p.x,0,p.z,p.a,white,unit,0,[social.t,m.sip')
 
 
 HTML_GZIP=gzip.compress(HTML,compresslevel=6,mtime=0)
