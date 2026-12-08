@@ -1320,6 +1320,20 @@ HTML=HTML.replace(b'cc74DoorVisual();if(roomAt?.cc74Base)',b"cc75Optional('door'
 HTML=HTML.replace(b'init(true);render();ccChatSetup();',b"init(true);cc75Optional('first frame',render);ccChatSetup();",1)
 HTML=HTML.replace(b"document.getElementById('bootdetail').textContent='Startfehler: '+m+' | Bitte einen Browser mit WebGL verwenden.';",b"document.getElementById('bootdetail').textContent='Startfehler 74.3: '+m+' | Bitte Screenshot senden.';",1)
 HTML=HTML.replace(b"let regionIndex=0,regionWorld=makeRegion(0);",b"document.getElementById('bootdetail').textContent='Strassen und Gebaeude werden aufgebaut ...';let regionIndex=0,regionWorld=makeRegion(0);document.getElementById('bootdetail').textContent='3D-Welt erstellt. Spiel wird gestartet ...';",1)
+# Classic-only 74.4: keep all map data, bound legacy detail generation to its original downtown.
+CLASSIC_HTML=HTML
+CLASSIC_HTML=CLASSIC_HTML.replace("function makeLifeContent(region,edges,sample,roadDist,blocks,props,shops,buildings,doors,hit,park,chunks,glyph){".encode('utf-8'),"\n// Classic startup: preserve the old downtown sampling lattice, never scan distant road miles.\nfunction* cc75LocalRoadSamples(e,first,tail,step,pad=20){\n const minX=-370-pad,maxX=195+pad,minZ=-370-pad,maxZ=370+pad;\n const spans=[];\n for(let i=1;i<e.p.length;i++){\n  const a=e.p[i-1],b=e.p[i],dx=b.x-a.x,dz=b.z-a.z;let lo=0,hi=1;\n  for(const [p,d,min,max] of [[a.x,dx,minX,maxX],[a.z,dz,minZ,maxZ]]){\n   if(Math.abs(d)<1e-10){if(p<min||p>max){lo=2;hi=-1;break;}}\n   else{const u=(min-p)/d,v=(max-p)/d;lo=Math.max(lo,Math.min(u,v));hi=Math.min(hi,Math.max(u,v));if(lo>hi)break;}\n  }\n  if(lo>hi)continue;const l=e.len[i]-e.len[i-1];\n  spans.push([e.len[i-1]+lo*l,e.len[i-1]+hi*l]);\n }\n let last=-1;\n for(const [lo,hi] of spans){const start=Math.max(0,last+1,Math.ceil((lo-first-1e-7)/step)),end=Math.floor((hi-first+1e-7)/step);\n  for(let k=start;k<=end;k++){const t=first+k*step;if(t>=e.L-tail)break;yield t;last=k;}\n }\n}\nfunction makeLifeContent(region,edges,sample,roadDist,blocks,props,shops,buildings,doors,hit,park,chunks,glyph){".encode('utf-8'),1)
+CLASSIC_HTML=CLASSIC_HTML.replace("for(let t=12;t<e.L-12;t+=5)for(let side of [-1,1])for(let lane of [8.6,10.5,13.2])".encode('utf-8'),"for(const t of cc75LocalRoadSamples(e,12,12,5))for(let side of [-1,1])for(let lane of [8.6,10.5,13.2])".encode('utf-8'),1)
+CLASSIC_HTML=CLASSIC_HTML.replace("for(let t=13;t<e.L-12;t+=15){let q=sample(e,t,0);".encode('utf-8'),"for(const t of cc75LocalRoadSamples(e,13,12,15)){let q=sample(e,t,0);".encode('utf-8'),1)
+CLASSIC_HTML=CLASSIC_HTML.replace("for(let t=10;t<e.L-10;t+=5.2){const q=sample(e,t,0),b=mesh(q.x,q.z).b;".encode('utf-8'),"for(const t of cc75LocalRoadSamples(e,10,10,5.2)){const q=sample(e,t,0),b=mesh(q.x,q.z).b;".encode('utf-8'),1)
+CLASSIC_HTML=CLASSIC_HTML.replace("for(let t=12;t<e.L-10;t+=Math.max(19,e.L/16))".encode('utf-8'),"for(const t of cc75LocalRoadSamples(e,12,10,Math.max(19,e.L/16)))".encode('utf-8'),1)
+CLASSIC_HTML=CLASSIC_HTML.replace("document.getElementById('bootdetail').textContent='Strassen und Gebaeude werden aufgebaut ...';".encode('utf-8'),"document.getElementById('bootdetail').textContent='40% - Strassen und Gebaeude werden aufgebaut ...';".encode('utf-8'),1)
+CLASSIC_HTML=CLASSIC_HTML.replace("const lifeContent=makeLifeContent(".encode('utf-8'),"document.getElementById('bootdetail').textContent='70% - Spielinhalte werden aufgebaut ...';const lifeContent=makeLifeContent(".encode('utf-8'),1)
+CLASSIC_HTML=CLASSIC_HTML.replace("const realWorld=buildRealWorld(".encode('utf-8'),"document.getElementById('bootdetail').textContent='85% - Strassendetails werden aufgebaut ...';const realWorld=buildRealWorld(".encode('utf-8'),1)
+CLASSIC_HTML=CLASSIC_HTML.replace("document.getElementById('bootdetail').textContent='3D-Welt erstellt. Spiel wird gestartet ...';".encode('utf-8'),"document.getElementById('bootdetail').textContent='95% - 3D-Welt erstellt. Spiel wird gestartet ...';".encode('utf-8'),1)
+CLASSIC_GZIP=gzip.compress(CLASSIC_HTML,compresslevel=6,mtime=0)
+CLASSIC_ETAG='"'+hashlib.sha256(CLASSIC_HTML).hexdigest()+'"'
+CLASSIC_GZIP_ETAG='"'+hashlib.sha256(CLASSIC_GZIP).hexdigest()+'"'
 HTML_GZIP=gzip.compress(HTML,compresslevel=6,mtime=0)
 HTML_ETAG='"'+hashlib.sha256(HTML).hexdigest()+'"'
 HTML_GZIP_ETAG='"'+hashlib.sha256(HTML_GZIP).hexdigest()+'"'
@@ -2098,6 +2112,9 @@ class Handler(BaseHTTPRequestHandler):
             accepted[coding]=q
         zipped=accepted.get('gzip',accepted.get('*',0))>0
         body,etag=((PEACEFUL_GZIP,PEACEFUL_GZIP_ETAG) if zipped else (PEACEFUL_HTML,PEACEFUL_ETAG)) if peaceful else ((HTML_GZIP,HTML_GZIP_ETAG) if zipped else (HTML,HTML_ETAG))
+        is_classic=(os.environ.get('RENDER_SERVICE_NAME')=='coast-city-classic' or self.headers.get('Host','').split(':')[0]=='coast-city-classic.onrender.com')
+        if is_classic and not peaceful:
+            body,etag=(CLASSIC_GZIP,CLASSIC_GZIP_ETAG) if zipped else (CLASSIC_HTML,CLASSIC_ETAG)
         validators=[v.strip().removeprefix('W/') for v in self.headers.get('If-None-Match','').split(',')]
         unchanged=etag in validators or '*' in validators
         self.send_response(304 if unchanged else 200)
