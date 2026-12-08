@@ -1028,7 +1028,7 @@ HTML=HTML.replace(b'Coast City 49 \xc2\xb7 Sketch Islands',b'Coast City 50 \xc2\
 
 
 # 51: dedicated airport parcels and road exclusion before rendering and pathfinding.
-_cc51_js="\nfunction cc51AirportReserve(x,z,r=0){\n return (x>177-r&&x<272+r&&z>90-r&&z<400+r)||\n (x>76-r&&x<150+r&&z>372-r&&z<416+r)||\n (x>-1436-r&&x<-1324+r&&z>-126-r&&z<186+r)||\n (x>-1459-r&&x<-1421+r&&z>14-r&&z<47+r);\n}\nfunction cc51AirportRoadSafe(pts,w){\n const margin=w/2+3;\n for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i],n=Math.max(1,Math.ceil(Math.hypot(b.x-a.x,b.z-a.z)/4));for(let j=0;j<=n;j++){const t=j/n;if(cc51AirportReserve(a.x+(b.x-a.x)*t,a.z+(b.z-a.z)*t,margin))return false;}}\n return true;\n}\nfunction cc51AirportAccess(nodes,addNode,road){\n const old=nodes.filter(n=>n.links.length>0),a=nodes[addNode(45,435)],b=nodes[addNode(105,435)];\n const nearest=old.filter(n=>cc51AirportRoadSafe([n,a],12)).sort((u,v)=>D(u,a)-D(v,a))[0];\n if(nearest){road(nearest.i,a.i,0,12);road(a.i,b.i,0,12);}\n}\n"
+_cc51_js="\nfunction cc51AirportReserve(x,z,r=0){\n return (x>177-r&&x<272+r&&z>90-r&&z<400+r)||\n (x>76-r&&x<150+r&&z>372-r&&z<416+r)||\n (x>-1436-r&&x<-1324+r&&z>-126-r&&z<186+r)||\n (x>-1459-r&&x<-1421+r&&z>14-r&&z<47+r);\n}\nfunction cc51AirportRoadSafe(pts,w){\n const m=w/2+3,rects=[[177,272,90,400],[76,150,372,416],[-1436,-1324,-126,186],[-1459,-1421,14,47]];\n for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i],dx=b.x-a.x,dz=b.z-a.z;\n  for(const [x0,x1,z0,z1] of rects){let lo=0,hi=1;for(const [p,d,min,max] of [[a.x,dx,x0-m,x1+m],[a.z,dz,z0-m,z1+m]]){if(Math.abs(d)<1e-12){if(p<min||p>max){lo=2;hi=-1;break;}}else{const t=(min-p)/d,u=(max-p)/d;lo=Math.max(lo,Math.min(t,u));hi=Math.min(hi,Math.max(t,u));if(lo>hi)break;}}if(lo<=hi)return false;}\n }return true;\n}\nfunction cc51AirportAccess(nodes,addNode,road){\n const old=nodes.filter(n=>n.links.length>0),a=nodes[addNode(45,435)],b=nodes[addNode(105,435)];\n const nearest=old.filter(n=>cc51AirportRoadSafe([n,a],12)).sort((u,v)=>D(u,a)-D(v,a))[0];\n if(nearest){road(nearest.i,a.i,0,12);road(a.i,b.i,0,12);}\n}\n"
 HTML=HTML.replace(b'function makeRegion(region){',_cc51_js.encode()+b'\nfunction makeRegion(region){',1)
 HTML=HTML.replace(b'let r={pts,w:width};roads.push(r);',b'if(region===0&&!cc51AirportRoadSafe(pts,width))return;let r={pts,w:width};roads.push(r);',1)
 HTML=HTML.replace(b'if(region===0)cc49Roads(nodes,addNode,road,roads);',b'if(region===0){cc49Roads(nodes,addNode,road,roads);cc51AirportAccess(nodes,addNode,road);}',1)
@@ -1311,6 +1311,15 @@ HTML=HTML.replace(b"if(!mini||D(s.door,p)<65){if(s.landmark",b"if(!mini||D(s.doo
 HTML=HTML.replace(b"if(!hp){mpDown();break}}}}",b"if(!hp){cash-=200+Math.floor(Math.random()*101);mpDown();break}}}}",1)
 HTML=HTML.replace(b"function gamePolishFrame(now,dt){",b"function gamePolishFrame(now,dt){if(cc74.jobButton&&scene!=='play')cc74.jobButton.hidden=true;",1)
 HTML=HTML.replace(b"function worldDrawRoom(){if(roomAt?.cc74Base)",b"function worldDrawRoom(){cc74DoorVisual();if(roomAt?.cc74Base)",1)
+# 74.3: bound startup road checks and isolate optional new rendering hooks.
+HTML=HTML.replace(b'function cc74Approach(',"function cc75Optional(name,fn){try{return fn();}catch(e){if(!cc75Optional.errors)cc75Optional.errors=new Set();if(!cc75Optional.errors.has(name)){cc75Optional.errors.add(name);console.warn('Optional world feature '+name+':',e);}}}\n".encode()+b'function cc74Approach(',1)
+HTML=HTML.replace(b'cc74GateDraw();',b"cc75Optional('gate',cc74GateDraw);",1)
+HTML=HTML.replace(b'cc73Draw();cc74JobDraw();',b"cc75Optional('pursuit',cc73Draw);cc75Optional('job',cc74JobDraw);",1)
+HTML=HTML.replace(b'cc74Tick(dt);if(scene!==',b"cc75Optional('features',()=>cc74Tick(dt));if(scene!==",1)
+HTML=HTML.replace(b'cc74DoorVisual();if(roomAt?.cc74Base)',b"cc75Optional('door',cc74DoorVisual);if(roomAt?.cc74Base)",1)
+HTML=HTML.replace(b'init(true);render();ccChatSetup();',b"init(true);cc75Optional('first frame',render);ccChatSetup();",1)
+HTML=HTML.replace(b"document.getElementById('bootdetail').textContent='Startfehler: '+m+' | Bitte einen Browser mit WebGL verwenden.';",b"document.getElementById('bootdetail').textContent='Startfehler 74.3: '+m+' | Bitte Screenshot senden.';",1)
+HTML=HTML.replace(b"let regionIndex=0,regionWorld=makeRegion(0);",b"document.getElementById('bootdetail').textContent='Strassen und Gebaeude werden aufgebaut ...';let regionIndex=0,regionWorld=makeRegion(0);document.getElementById('bootdetail').textContent='3D-Welt erstellt. Spiel wird gestartet ...';",1)
 HTML_GZIP=gzip.compress(HTML,compresslevel=6,mtime=0)
 HTML_ETAG='"'+hashlib.sha256(HTML).hexdigest()+'"'
 HTML_GZIP_ETAG='"'+hashlib.sha256(HTML_GZIP).hexdigest()+'"'
@@ -2158,7 +2167,7 @@ class Handler(BaseHTTPRequestHandler):
         if path in ('/peaceful','/peaceful/'):self.game_html(peaceful=True)
         elif path in ('/','/index.html','/dot','/dot/'):self.game_html()
         elif self.path.split('?')[0] in ('/dot-map','/dot-map/'):self.respond(200,DOT_HTML,'text/html; charset=utf-8')
-        elif path=='/health':self.respond(200,{'ok':True,'version':'48.0-classic','maxPlayers':MAX_PLAYERS,'htmlBytes':len(HTML),'gzipBytes':len(HTML_GZIP)})
+        elif path=='/health':self.respond(200,{'ok':True,'version':'74.3-classic','maxPlayers':MAX_PLAYERS,'htmlBytes':len(HTML),'gzipBytes':len(HTML_GZIP)})
         else:self.respond(404,{'error':'Nicht gefunden.'})
     def do_POST(self):
         if not self.allowed():return
