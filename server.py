@@ -1261,6 +1261,8 @@ else:
     _cc_dance_fallback=b"<script>(function(){const b=document.createElement('button');b.type='button';b.textContent='TANZ';b.style.cssText='position:fixed;right:12px;top:125px;z-index:111;pointer-events:auto';b.onclick=()=>window.ccDanceToggle?.();document.getElementById('hud')?.append(b);})();</script>"
     HTML=HTML.replace(b'</body>',_cc_dance_fallback+b'</body>',1)
 HTML=HTML.replace(b"document.title='Coast City 58 - Chunk Streaming';",b"document.title='Coast City 59 - Coast Dance';",1)
+# 60: start local gameplay while the existing lobby request completes.
+HTML=HTML.replace(b'requestAnimationFrame(frame);\n</script>', "(function(){if(new URLSearchParams(location.search).get('world')==='miami')return;const old=onlineConnect;onlineConnect=async function(...args){if(onlineSession||onlineBusy)return;const pending=old.apply(this,args);try{p2pStartGame();onlineGoPlay();notice('Server verbindet im Hintergrund');}catch(e){console.warn(e);}await pending;if(onlineSession){notice('Online verbunden');}else{notice('Offline – Serververbindung fehlgeschlagen. Erneut Online wählen.');}};document.title='Coast City 60 - Fast Connect';})();\nrequestAnimationFrame(frame);\n</script>".encode('utf-8'),1)
 HTML_GZIP=gzip.compress(HTML,compresslevel=1,mtime=0)
 HTML_ETAG='"'+hashlib.sha256(HTML).hexdigest()+'"'
 HTML_GZIP_ETAG='"'+hashlib.sha256(HTML_GZIP).hexdigest()+'"'
@@ -2113,7 +2115,7 @@ class Handler(BaseHTTPRequestHandler):
         if path in ('/peaceful','/peaceful/'):self.game_html(peaceful=True)
         elif path in ('/','/index.html','/dot','/dot/'):self.game_html()
         elif self.path.split('?')[0] in ('/dot-map','/dot-map/'):self.respond(200,DOT_HTML,'text/html; charset=utf-8')
-        elif path=='/health':self.respond(200,{'ok':True,'version':'59.0-classic','maxPlayers':MAX_PLAYERS,'htmlBytes':len(HTML),'gzipBytes':len(HTML_GZIP)})
+        elif path=='/health':self.respond(200,{'ok':True,'version':'60.0-classic','maxPlayers':MAX_PLAYERS,'htmlBytes':len(HTML),'gzipBytes':len(HTML_GZIP)})
         else:self.respond(404,{'error':'Nicht gefunden.'})
     def do_POST(self):
         if not self.allowed():return
