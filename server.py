@@ -1109,6 +1109,9 @@ setInterval(()=>{box.hidden=playing();},300);setInterval(()=>send(playing()&&!do
 HTML=HTML.replace(b'</body>',_stats_ui.encode()+b'</body>',1)
 HTML=HTML.replace(b'window.ccDanceVisible=()=>scene',b'window.ccStatsPlaying=()=>scene==="play"; window.ccDanceVisible=()=>scene',1)
 HTML=HTML.replace(b'const SIGNAL_GREEN=8, SIGNAL_YELLOW=2, SIGNAL_CLEAR=1.5, SIGNAL_SLOT=11.5, STOP_DIST=9;',b'const SIGNAL_GREEN=3.5, SIGNAL_YELLOW=0.8, SIGNAL_CLEAR=0.7, SIGNAL_SLOT=5, STOP_DIST=9;',1)
+HTML=HTML.replace(b'const inBounds=(x,z)=>x>-363&&(x<192||(x<257&&Math.abs(z-runwayZ)<98))&&Math.abs(z)<363;',b'const inBounds=(x,z)=>region===0?cc34Land(x,z)||(x>=177&&x<=272&&Math.abs(z-runwayZ)<=155):x>-363&&(x<192||(x<257&&Math.abs(z-runwayZ)<98))&&Math.abs(z)<363;',1)
+HTML=HTML.replace(b"if(!e)throw Error('Kein Eingang: '+o.name);",b"if(!e){o.cc53NoEntrance=true;continue;}",1)
+HTML=HTML.replace(b'chunks.push({x:0,z:0,m:entryMesh.upload(),allEntries:true});',b'for(let i=extraBuildings.length-1;i>=0;i--)if(extraBuildings[i].cc53NoEntrance)extraBuildings.splice(i,1);chunks.push({x:0,z:0,m:entryMesh.upload(),allEntries:true});',1)
 HTML_GZIP=gzip.compress(HTML,compresslevel=6,mtime=0)
 HTML_ETAG='"'+hashlib.sha256(HTML).hexdigest()+'"'
 HTML_GZIP_ETAG='"'+hashlib.sha256(HTML_GZIP).hexdigest()+'"'
