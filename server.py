@@ -1117,6 +1117,25 @@ _cc71_door_old="function movePerson(p,dx,dz){".encode('utf-8')
 _cc71_door_new="function cc71AutoDoor(p,dx,dz){\n if(p!==player||car||!active()||Math.hypot(dx,dz)<0.0001)return false;\n if(performance.now()<doorFireUntil)return false;\n if(roomAt){\n  if(dz<0&&Math.abs(p.x+dx)<1.55&&Math.min(p.z,p.z+dz)<-5.8){exit();return true;}\n  return false;\n }\n if(lastDoor&&D(p,lastDoor)>2.7)lastDoor=null;\n let s=nearbyShop();if(!s||!s.door)return false;\n let d=s.door,a=d.a||0,nx=Math.sin(a),nz=Math.cos(a);\n if(lastDoor&&D(lastDoor,d)<.4&&dx*nx+dz*nz>=-0.0001)return false;\n let x=p.x-d.x,z=p.z-d.z,dist=Math.hypot(x,z),next=Math.hypot(x+dx,z+dz);\n if(Math.abs(x*nz-z*nx)>1.35||dist>2.05&&next>1.65)return false;\n if(dx*nx+dz*nz>=-0.0001)return false;\n if(dist>1.65&&next>dist)return false;\n enter(s);return true;\n}\nfunction movePerson(p,dx,dz){if(cc71AutoDoor(p,dx,dz))return;".encode('utf-8')
 HTML=HTML.replace(_cc71_door_old,_cc71_door_new,1)
 HTML=HTML.replace("function nearbyShop(){let special=shops.find(s=>s.type!=='park'&&D(s.door,player)<3);if(special)return special;let best=null,d=2.7;for(let s of extraBuildings){let k=D(s.door,player);if(k<d){best=s;d=k;}}return best;}".encode('utf-8'),"function nearbyShop(){let best=null,d=2.7;for(const list of [shops,extraBuildings])for(const s of list){if(!s.door||s.type==='park')continue;let k=D(s.door,player);if(k<d){best=s;d=k;}}return best;}".encode('utf-8'),1)
+# Classic 71.2: local detail sampling, preserve island network, and stage diagnostics.
+for _cc712_a,_cc712_b in [
+    ("function makeLifeContent(region,edges,sample,roadDist,blocks,props,shops,buildings,doors,hit,park,chunks,glyph){","function* cc712Local(e,first,tail,step,pad=25){\n const minX=-370-pad,maxX=195+pad,minZ=-370-pad,maxZ=370+pad;\n let last=-1;\n for(let i=1;i<e.p.length;i++){\n  const a=e.p[i-1],b=e.p[i],dx=b.x-a.x,dz=b.z-a.z;let lo=0,hi=1;\n  for(const [p,d,min,max] of [[a.x,dx,minX,maxX],[a.z,dz,minZ,maxZ]]){\n   if(Math.abs(d)<1e-10){if(p<min||p>max){lo=2;hi=-1;break;}}\n   else{const u=(min-p)/d,v=(max-p)/d;lo=Math.max(lo,Math.min(u,v));hi=Math.min(hi,Math.max(u,v));if(lo>hi)break;}\n  }\n  if(lo>hi)continue;const l=e.len[i]-e.len[i-1];\n  const start=Math.max(0,last+1,Math.ceil((e.len[i-1]+lo*l-first-1e-7)/step)),end=Math.floor((e.len[i-1]+hi*l-first+1e-7)/step);\n  for(let k=start;k<=end;k++){const t=first+k*step;if(t>=e.L-tail)break;yield t;last=k;}\n }\n}\nfunction cc712Stage(t){const e=document.getElementById('bootdetail');if(e)e.textContent=t;window.cc712StageName=t;}\nfunction cc712Optional(name,fn){try{return fn();}catch(e){if(!cc712Optional.errors)cc712Optional.errors=new Set();if(!cc712Optional.errors.has(name)){cc712Optional.errors.add(name);console.warn(name,e);}}}\nfunction makeLifeContent(region,edges,sample,roadDist,blocks,props,shops,buildings,doors,hit,park,chunks,glyph){"),
+    ("for(let t=12;t<e.L-12;t+=5)for(let side of [-1,1])for(let lane of [8.6,10.5,13.2])","for(const t of cc712Local(e,12,12,5))for(let side of [-1,1])for(let lane of [8.6,10.5,13.2])"),
+    ("for(let t=13;t<e.L-12;t+=15){let q=sample(e,t,0);","for(const t of cc712Local(e,13,12,15)){let q=sample(e,t,0);"),
+    ("for(let t=10;t<e.L-10;t+=5.2){const q=sample(e,t,0),b=mesh(q.x,q.z).b;","for(const t of cc712Local(e,10,10,5.2)){const q=sample(e,t,0),b=mesh(q.x,q.z).b;"),
+    ("for(let t=12;t<e.L-10;t+=Math.max(19,e.L/16))","for(const t of cc712Local(e,12,10,19))"),
+    ("function makeRegion(region){","function makeRegion(region){cc712Stage('40% – Straßen und Gebäude');"),
+    ("const lifeContent=makeLifeContent(","cc712Stage('70% – Spielinhalte');const lifeContent=makeLifeContent("),
+    ("const realWorld=buildRealWorld(","cc712Stage('85% – Straßendetails');const realWorld=buildRealWorld("),
+    ("let regionIndex=0,regionWorld=makeRegion(0);","let regionIndex=0,regionWorld=makeRegion(0);cc712Stage('95% – Hauptmenü');"),
+    ("cc52RoadFeatures(p);cc69RoadDetail(p);","cc712Optional('Brücken',()=>cc52RoadFeatures(p));cc712Optional('Straßendetails',()=>cc69RoadDetail(p));"),
+    ("init(true);render();ccChatSetup();","init(true);cc712Optional('Erstes Bild',render);ccChatSetup();"),
+    ("document.getElementById('bootdetail').textContent='Startfehler: '+m+' | Bitte einen Browser mit WebGL verwenden.';","document.getElementById('bootdetail').textContent='71.2 Startfehler: '+m+' | '+(window.cc712StageName||'Initialisierung');"),
+    ("if(!e)throw Error('Kein Eingang: '+o.name);","if(!e){o.cc53NoEntrance=true;continue;}"),
+]:
+    _cc712_a,_cc712_b=_cc712_a.encode('utf-8'),_cc712_b.encode('utf-8')
+    if _cc712_a in HTML: HTML=HTML.replace(_cc712_a,_cc712_b,1)
+    else: print('71.2 patch not applied:',_cc712_a[:120],flush=True)
 HTML_GZIP=gzip.compress(HTML,compresslevel=6,mtime=0)
 HTML_ETAG='"'+hashlib.sha256(HTML).hexdigest()+'"'
 HTML_GZIP_ETAG='"'+hashlib.sha256(HTML_GZIP).hexdigest()+'"'
@@ -1964,7 +1983,7 @@ class Handler(BaseHTTPRequestHandler):
         if path in ('/peaceful','/peaceful/'):self.game_html(peaceful=True)
         elif path in ('/','/index.html','/dot','/dot/'):self.game_html()
         elif self.path.split('?')[0] in ('/dot-map','/dot-map/'):self.respond(200,DOT_HTML,'text/html; charset=utf-8')
-        elif path=='/health':self.respond(200,{'ok':True,'version':'71.1-classic','maxPlayers':MAX_PLAYERS,'htmlBytes':len(HTML),'gzipBytes':len(HTML_GZIP)})
+        elif path=='/health':self.respond(200,{'ok':True,'version':'71.2-classic','maxPlayers':MAX_PLAYERS,'htmlBytes':len(HTML),'gzipBytes':len(HTML_GZIP)})
         else:self.respond(404,{'error':'Nicht gefunden.'})
     def do_POST(self):
         if not self.allowed():return
