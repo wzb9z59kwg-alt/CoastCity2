@@ -1128,6 +1128,22 @@ HTML=HTML.replace(b'!car.airborne&&!car.loop&&!cc93Land(car.x,car.z)',b'!car.air
 HTML=HTML.replace(b"if(c===car&&!mpPassenger||c.mode!=='remote')",b"if(c===car&&!mpPassenger||c.mode!=='remote')",1)
 HTML=HTML.replace(_geo_anchor,_cc54_js.encode()+b'\n'+_geo_anchor,1)
 
+
+# 55: keep legacy city-detail builders away from kilometre-scale highway segments.
+HTML=HTML.replace(b'for(let t=13;t<e.L-12;t+=15)',b'for(let t=13;t<e.L-12&&e.L<420;t+=15)')
+HTML=HTML.replace(b'for(let t=10;t<e.L-10;t+=5.2)',b'for(let t=10;t<e.L-10&&e.L<420;t+=5.2)')
+HTML=HTML.replace(b'for(let t=12;t<e.L-12;t+=5)',b'for(let t=12;t<e.L-12&&e.L<420;t+=5)')
+HTML=HTML.replace(b'for(let t=10;t<e.L-9;t+=9)',b'for(let t=10;t<e.L-9&&e.L<420;t+=9)')
+HTML=HTML.replace(b'for(let e of edges)for(let t=10;t<e.L-8;t+=4)',b'for(let e of edges)for(let t=10;t<e.L-8&&e.L<500;t+=4)')
+HTML=HTML.replace(b'for(let t=12;t<e.L-10;t+=Math.max(19,e.L/16))',b'for(let t=12;t<e.L-10&&e.L<420;t+=19)')
+# Optional legacy activities must not stop loading the entire world if their plot quota is unavailable.
+HTML=HTML.replace(b"if(!o||venues.includes(o))throw Error('Mega Life: venue count');",b"if(!o||venues.includes(o))continue;")
+HTML=HTML.replace(b"if(!o||o.lifeType)throw Error('World expansion: shops');",b"if(!o||o.lifeType)continue;")
+HTML=HTML.replace(b"if(i<0)throw Error('Mega Life: no free plot');",b"if(i<0){if(!pool.length)throw Error('No more activity plots');i=0;}")
+HTML=HTML.replace(b'const lifeContent=makeLifeContent(region,edges,sample,roadDist,blocks,usableProps,shops,extraBuildings,protectedDoors,boxHit,parkSite,chunks,glyph);',b'let lifeContent;try{lifeContent=makeLifeContent(region,edges,sample,roadDist,blocks,usableProps,shops,extraBuildings,protectedDoors,boxHit,parkSite,chunks,glyph);}catch(e){console.warn("Optional city activities skipped",e);lifeContent={venues:extraBuildings.filter(o=>o.lifeType),finds:[],jobs:[],added:[]};}',1)
+HTML=HTML.replace(b"if(best)shops.push({...v,...best,w:v.type==='park'?22:13,d:v.type==='park'?22:12});else throw Error('Kein Grundst",b"if(best)shops.push({...v,...best,w:v.type==='park'?22:13,d:v.type==='park'?22:12});else throw Error('Kein Grundst",1)
+HTML=HTML.replace(b"document.title='Coast City 54 - Transformer Flight';",b"document.title='Coast City 55 - Fast Start';",1)
+
 HTML_GZIP=gzip.compress(HTML,compresslevel=6,mtime=0)
 HTML_ETAG='"'+hashlib.sha256(HTML).hexdigest()+'"'
 HTML_GZIP_ETAG='"'+hashlib.sha256(HTML_GZIP).hexdigest()+'"'
@@ -1980,7 +1996,7 @@ class Handler(BaseHTTPRequestHandler):
         if path in ('/peaceful','/peaceful/'):self.game_html(peaceful=True)
         elif path in ('/','/index.html','/dot','/dot/'):self.game_html()
         elif self.path.split('?')[0] in ('/dot-map','/dot-map/'):self.respond(200,DOT_HTML,'text/html; charset=utf-8')
-        elif path=='/health':self.respond(200,{'ok':True,'version':'54.0-classic','maxPlayers':MAX_PLAYERS,'htmlBytes':len(HTML),'gzipBytes':len(HTML_GZIP)})
+        elif path=='/health':self.respond(200,{'ok':True,'version':'55.0-classic','maxPlayers':MAX_PLAYERS,'htmlBytes':len(HTML),'gzipBytes':len(HTML_GZIP)})
         else:self.respond(404,{'error':'Nicht gefunden.'})
     def do_POST(self):
         if not self.allowed():return
