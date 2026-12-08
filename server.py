@@ -1105,6 +1105,22 @@ HTML=HTML.replace(b'draw(ground);gl.enable(gl.BLEND);',b'draw(ground);cc52RoadFe
 HTML=HTML.replace(b"r.cc49Race?'#d56fee':r.w>=20?'#f4d79a':'#c3d0d1'",b"r.cc49Race?'#d56fee':r.w>=20?'#f4d79a':'#c3d0d1'")
 HTML=HTML.replace(b"document.title='Coast City 51 - Airport Fix';",b"document.title='Coast City 52 - Grand Prix Islands';",1)
 
+
+# 53: expanded world door bounds, graceful unusable facades, guest vehicles and NPC reactions.
+_cc53_js="\n(function(){\n if(new URLSearchParams(location.search).get('world')==='miami')return;\n const prevBoard=mpBoard;\n mpBoard=function(c,passenger){const ok=prevBoard(c,passenger);if(ok&&!passenger){c.mode='player';c.cc88=null;c.cc85=null;extra.engine=true;extra.brake=false;extra.limit=0;extra.cruise=0;syncQuickCar();}return ok;};\n const prevEntry=finishVehicleEntry;\n finishVehicleEntry=function(c){prevEntry(c);extra.engine=true;extra.brake=false;extra.limit=0;extra.cruise=0;c.cc88=null;c.cc85=null;syncQuickCar();};\n const collect=releaseCollect;\n releaseCollect=function(id){if(onlineSession&&releaseProfileState?.owned?.some(v=>v.id===id)){if(car||roomAt)return 'Steige aus und gehe nach draußen.';window.cc49Spawn(id);return 'Fahrzeug wird zu dir gerufen.';}return collect(id);};\n const stateExtra=mpStateExtras;\n mpStateExtras=function(s){const out=stateExtra(s);out.aiming=!!aim&&!car&&!roomAt&&!!weapon;out.lookYaw=yaw;return out;};\n const originalApply=onlineApply;\n onlineApply=function(list){const result=originalApply(list);for(const d of list){const p=onlinePeers.get(d.slot);if(p){p.cc53Aiming=d.aiming===true;p.cc53Yaw=Number.isFinite(d.lookYaw)?d.lookYaw:d.a;}}return result;};\n const danger=ccScanDanger;let scan=0;\n ccScanDanger=function(dt){danger(dt);scan-=dt;if(scan>0||roomAt||scene!=='play')return;scan=.18;for(const o of onlinePeers.values()){if(!o.cc53Aiming||!o.visible||o.dead||o.room||o.region!==regionIndex||o.seat!=='foot')continue;const q={x:o.tx??o.x,z:o.tz??o.z};for(const p of people){if(p.hp>0&&!p.stun&&D(p,q)<18&&ccThreatCone(q.x,q.z,o.cc53Yaw,p.x,p.z)&&ccNPCVisible(q,p))ccPanic(p,q,'aim',.12);}}};\n const walkMove=movePerson;\n movePerson=function(p,dx,dz){if(people.includes(p)&&p.ccPanicUntil>clock&&!roomAt){const x=p.x+dx,z=p.z+dz;if(cc93Land(x,z)&&clearWalk(x,z)){p.x=x;p.z=z;return;}if(cc93Land(x,p.z)&&clearWalk(x,p.z))p.x=x;if(cc93Land(p.x,z)&&clearWalk(p.x,z))p.z=z;return;}return walkMove(p,dx,dz);};\n const sides=cc48KeepSide;cc48KeepSide=function(p){if(p.cc91Remote||p.ccPanicUntil>clock||p.fleeUntil>clock)return;return sides(p);};\n document.title='Coast City 53 - Online and entrance fix';\n})();\n"
+HTML=HTML.replace(b'const inBounds=(x,z)=>x>-363&&(x<192||(x<257&&Math.abs(z-runwayZ)<98))&&Math.abs(z)<363;',b'const inBounds=(x,z)=>region===0?cc34Land(x,z)||(x>=177&&x<=272&&Math.abs(z-runwayZ)<=155):x>-363&&(x<192||(x<257&&Math.abs(z-runwayZ)<98))&&Math.abs(z)<363;',1)
+HTML=HTML.replace(b"if(!e)throw Error('Kein Eingang: '+o.name);",b"if(!e){o.cc53NoEntrance=true;continue;}",1)
+HTML=HTML.replace(b'chunks.push({x:0,z:0,m:entryMesh.upload(),allEntries:true});',b'for(let i=extraBuildings.length-1;i>=0;i--)if(extraBuildings[i].cc53NoEntrance)extraBuildings.splice(i,1);chunks.push({x:0,z:0,m:entryMesh.upload(),allEntries:true});',1)
+HTML=HTML.replace(b'let models=[],selection=-1,failed=false,loading=false;',b'let models=[],selection=0,failed=false,loading=false;',1)
+HTML=HTML.replace(b"try{const v=localStorage.getItem('ccchar-choice');if(v!==null)selection=Math.max(-1,Math.min(2,Number(v)||0));}catch(_){}",b"try{localStorage.setItem('ccchar-choice','0');}catch(_){}",1)
+HTML=HTML.replace(b'Math.abs(d.x)<1000&&Math.abs(d.z)<1000&&Math.abs(d.v)<100',b'Math.abs(d.x)<=100000&&Math.abs(d.z)<=100000&&Math.abs(d.v)<=200')
+HTML=HTML.replace(b'clamp(d.x,-1000,1000),z:clamp(d.z,-1000,1000)',b'clamp(d.x,-100000,100000),z:clamp(d.z,-100000,100000)')
+HTML=HTML.replace(b'if((p2pHost?owDrivers.has(id):c.mpDriver)&&!driver)',b'if((p2pHost?owDrivers.has(id):c.mpDriver&&c.mpDriver!==onlineSession.slot)&&!driver)',1)
+HTML=HTML.replace(b'if(!p2pHost&&mpRegion!==regionIndex)return true;let c=cars.filter',b'if(!p2pHost&&mpRegion!==regionIndex)return true;let c=cars.filter',1)
+HTML=HTML.replace(b'if(urbanPedWait(p,q))continue;const v=2.2*Math.cos(off)',b'if(!cc93Land(q.x,q.z))continue;const v=2.2*Math.cos(off)',1)
+HTML=HTML.replace(b'const old=cars.find(c=>c.mpId===id',b'const old=cars.find(c=>c.mpId===id',1)
+HTML=HTML.replace(_geo_anchor,_cc53_js.encode()+b'\n'+_geo_anchor,1)
+
 HTML_GZIP=gzip.compress(HTML,compresslevel=6,mtime=0)
 HTML_ETAG='"'+hashlib.sha256(HTML).hexdigest()+'"'
 HTML_GZIP_ETAG='"'+hashlib.sha256(HTML_GZIP).hexdigest()+'"'
@@ -1476,7 +1492,7 @@ def clean_look(d):
     return out
 def state(d):
     d=d if isinstance(d,dict) else {}
-    return dict(name=txt(d.get('name'),20),x=num(d.get('x'),-100000,100000),z=num(d.get('z'),-100000,100000),a=num(d.get('a'),-1e6,1e6)%(2*math.pi),region=int(num(d.get('region'),0,3)),visible=d.get('visible') is True,car=d.get('car') is True,kind=int(num(d.get('kind'),0,1)),color=color(d.get('color')),phase=num(d.get('phase'),-1e7,1e7),room=txt(d.get('room'),120),seat=d.get('seat') if d.get('seat') in ('driver','passenger','foot') else 'foot',carId=txt(d.get('carId'),29),seatIndex=int(num(d.get('seatIndex'),-1,3,-1)),hp=num(d.get('hp'),0,100,100),dead=d.get('dead') is True,weapon=int(num(d.get('weapon'),0,4)),meal=d.get('meal') is True,look=clean_look(d.get('look')),avatar=int(num(d.get('avatar'),0,5)),drive=car(d.get('drive')))
+    return dict(name=txt(d.get('name'),20),x=num(d.get('x'),-100000,100000),z=num(d.get('z'),-100000,100000),a=num(d.get('a'),-1e6,1e6)%(2*math.pi),region=int(num(d.get('region'),0,3)),visible=d.get('visible') is True,car=d.get('car') is True,kind=int(num(d.get('kind'),0,1)),color=color(d.get('color')),phase=num(d.get('phase'),-1e7,1e7),room=txt(d.get('room'),120),seat=d.get('seat') if d.get('seat') in ('driver','passenger','foot') else 'foot',carId=txt(d.get('carId'),29),seatIndex=int(num(d.get('seatIndex'),-1,3,-1)),hp=num(d.get('hp'),0,100,100),dead=d.get('dead') is True,weapon=int(num(d.get('weapon'),0,4)),meal=d.get('meal') is True,look=clean_look(d.get('look')),avatar=int(num(d.get('avatar'),0,5)),aiming=d.get('aiming') is True,lookYaw=num(d.get('lookYaw'),-1e6,1e6)%(2*math.pi),drive=car(d.get('drive')))
 def tidy(now):
     global LEADER,WORLD,NAV
     for token,p in list(PLAYERS.items()):
@@ -1957,7 +1973,7 @@ class Handler(BaseHTTPRequestHandler):
         if path in ('/peaceful','/peaceful/'):self.game_html(peaceful=True)
         elif path in ('/','/index.html','/dot','/dot/'):self.game_html()
         elif self.path.split('?')[0] in ('/dot-map','/dot-map/'):self.respond(200,DOT_HTML,'text/html; charset=utf-8')
-        elif path=='/health':self.respond(200,{'ok':True,'version':'52.0-classic','maxPlayers':MAX_PLAYERS,'htmlBytes':len(HTML),'gzipBytes':len(HTML_GZIP)})
+        elif path=='/health':self.respond(200,{'ok':True,'version':'53.0-classic','maxPlayers':MAX_PLAYERS,'htmlBytes':len(HTML),'gzipBytes':len(HTML_GZIP)})
         else:self.respond(404,{'error':'Nicht gefunden.'})
     def do_POST(self):
         if not self.allowed():return
