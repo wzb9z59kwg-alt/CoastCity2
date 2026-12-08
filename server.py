@@ -885,9 +885,55 @@ _ccCharJS=r"""
  function updateChoice(){try{localStorage.setItem('ccchar-choice',String(selection));}catch(_){}if(selection>=0&&expansion)expansion.avatar=3+selection;}
  function gpu(m){if(m.gpu)return m.gpu;const b=gl.createBuffer(),i=gl.createBuffer(),verts=new Float32Array(m.n*10);if(!b||!i)throw Error('Grafikspeicher fehlt.');for(let j=0;j<m.n;j++){const k=j*10;verts[k+6]=m.colors[j*3]/255;verts[k+7]=m.colors[j*3+1]/255;verts[k+8]=m.colors[j*3+2]/255;verts[k+9]=0;}
  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,i);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,m.ix,gl.STATIC_DRAW);gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,verts.byteLength,gl.DYNAMIC_DRAW);bound=null;return m.gpu={b,i,verts};}
- function drawModel(m,clip,phase,x,y,z,a,tilt,gesture=0,recoil=0){
-  const g=gpu(m),c=m.clips[clip],f=((phase%1)+1)%1*c.count,step=Math.floor(f),frac=f-step,blend=Math.floor(frac*4)/4,pose=m.clips.aim?.data,fx=m.clips.recoil;gesture=pose?Math.round(clamp(gesture,0,1)*16)/16:0;const ri=fx?Math.min(fx.count-1,Math.floor(clamp(recoil,0,1)*(fx.count-1))):0,k=clip+':'+step+':'+blend+':'+gesture+':'+ri;
-  gl.bindBuffer(gl.ARRAY_BUFFER,g.b);if(m.frame!==k){const v=g.verts,data=c.data,start=step*m.n*6,next=((step+1)%c.count)*m.n*6;for(let j=0;j<m.n;j++){const o=j*10,p=start+j*6,q=next+j*6;for(let a=0;a<6;a++){let n=data[p+a]*(1-blend)+data[q+a]*blend;if(gesture){const i=j*6+a,base=m.clips.idle.data[i],delta=pose[i]-base;const kick=fx?fx.data[ri*m.n*6+i]-pose[i]:0;n+=gesture*(delta+kick);}v[o+a]=n/(a<3?1000:32767);}}gl.bufferSubData(gl.ARRAY_BUFFER,0,v);m.frame=k;}
+ const ccDanceKeys=[[0,-15,-125,12,-75,45,-.04],[.5,15,-25,10,-65,35,.05],[1,65,112,8,-75,25,-.06],[1.5,-25,-130,10,-80,45,.05],[2,65,132,10,-70,25,-.07],[2.5,-20,-125,12,-70,45,.05],[3,20,78,-15,-100,45,-.03],[3.5,-65,-150,115,145,35,.06],[4,125,155,130,165,18,-.045],[4.5,145,165,155,175,10,.05],[5,105,112,-135,-120,18,-.065],[5.5,100,105,115,120,12,.06],[6,91,94,91,95,5,-.05],[6.5,91,90,90,92,5,.05],[7,56,145,94,105,12,-.05],[7.5,97,105,82,92,8,.06],[8,-12,-80,8,-75,42,-.03],[8.5,22,10,5,-65,32,.05],[9,-20,-125,12,-75,45,-.05],[9.5,60,100,10,-70,28,.04],[9.9,-15,-125,12,-75,45,-.04]];
+ const ccDanceDuration=9.9;
+ let ccDanceStart=-1;
+ function ccDancePhase(){
+  if(ccDanceStart<0)return 0;
+  if(scene!=='play'||car||vehicleEntry||roomAt||mpDead||aim||jump>.10||(player.walkSpeed||0)>.65){ccDanceStart=-1;return 0;}
+  return ((performance.now()-ccDanceStart)/1000)%ccDanceDuration+.001;
+ }
+ window.ccDanceToggle=function(){
+  if(ccDanceStart>=0){ccDanceStart=-1;notice('Tanz beendet');return;}
+  if(scene!=='play'||car||vehicleEntry||roomAt||mpDead||cc94Swim(player)){notice('Du kannst nur zu Fuß an Land tanzen.');return;}
+  if(!models[selection]||failed){notice('Wähle zuerst eine der geladenen 3D-Figuren.');return;}
+  resetInput();aim=false;ccDanceStart=performance.now();notice('COAST DANCE · Zum Beenden laufen oder erneut Tanz wählen');
+ };
+ window.ccDanceActive=()=>ccDanceStart>=0;
+ function ccDanceDir(side,angle,pitch){const a=angle*Math.PI/180,b=pitch*Math.PI/180;return [side*Math.sin(a)*Math.cos(b),-Math.cos(a)*Math.cos(b),Math.sin(b)];}
+ function ccDanceMatrix(a,b){
+  const al=Math.hypot(...a),bl=Math.hypot(...b);a=a.map(v=>v/al);b=b.map(v=>v/bl);
+  const x=a[1]*b[2]-a[2]*b[1],y=a[2]*b[0]-a[0]*b[2],z=a[0]*b[1]-a[1]*b[0],dot=clamp(a[0]*b[0]+a[1]*b[1]+a[2]*b[2],-1,1);
+  if(dot<-.9999)return [-1,0,0,0,-1,0,0,0,1];
+  const k=1/(1+dot);return [1-k*(y*y+z*z),-z+k*x*y,y+k*x*z,z+k*x*y,1-k*(x*x+z*z),-x+k*y*z,-y+k*x*z,x+k*y*z,1-k*(x*x+y*y)];
+ }
+ function ccDancePose(t){
+  t=((t%ccDanceDuration)+ccDanceDuration)%ccDanceDuration;
+  let i=0;while(i<ccDanceKeys.length-2&&t>=ccDanceKeys[i+1][0])i++;
+  const a=ccDanceKeys[i],b=ccDanceKeys[i+1],f=clamp((t-a[0])/(b[0]-a[0]),0,1),k=f*f*(3-2*f),v=a.map((n,j)=>mix(n,b[j],k));
+  const arms=[1,-1].map((side,j)=>{
+   const sh=[side*.19,1.43,0],el=[side*.255,1.12,0],wr=[side*.27,.87,.04],u=ccDanceDir(side,v[1+j*2],v[5]*.55),l=ccDanceDir(side,v[2+j*2],v[5]),d0=el.map((n,k)=>n-sh[k]),d1=wr.map((n,k)=>n-el[k]),len=Math.hypot(...d0);
+   return {sh,el,to:sh.map((n,k)=>n+len*u[k]),A:ccDanceMatrix(d0,u),B:ccDanceMatrix(d1,l)};
+  });return {arms,sway:v[6],bounce:.024*(1-Math.cos(t*Math.PI*4))};
+ }
+ function ccDanceVertex(v,o,m,j,p){
+  const X=v[o],Y=v[o+1],Z=v[o+2],nx=v[o+3],ny=v[o+4],nz=v[o+5],side=X>=0?1:-1,arm=p.arms[side===1?0:1],idle=m.clips.idle.data,aimData=m.clips.aim?.data,idx=j*6;
+  const motion=aimData?Math.hypot(aimData[idx]-idle[idx],aimData[idx+1]-idle[idx+1],aimData[idx+2]-idle[idx+2])/1000:0;
+  const spatial=clamp((Math.abs(X)-.155)/.105,0,1)*clamp((Y-.74)/.12,0,1)*clamp((1.53-Y)/.12,0,1),w=aimData?Math.max(spatial*.55,clamp((motion-.025)/.16,0,1)*spatial):spatial;
+  if(w>.001){
+   const f=clamp((1.19-Y)/.14,0,1),A=arm.A,B=arm.B,sh=arm.sh,el=arm.el,to=arm.to,x=X-sh[0],y=Y-sh[1],z=Z-sh[2],u=X-el[0],q=Y-el[1],r=Z-el[2];
+   v[o]=mix(X,mix(sh[0]+A[0]*x+A[1]*y+A[2]*z,to[0]+B[0]*u+B[1]*q+B[2]*r,f),w);
+   v[o+1]=mix(Y,mix(sh[1]+A[3]*x+A[4]*y+A[5]*z,to[1]+B[3]*u+B[4]*q+B[5]*r,f),w);
+   v[o+2]=mix(Z,mix(sh[2]+A[6]*x+A[7]*y+A[8]*z,to[2]+B[6]*u+B[7]*q+B[8]*r,f),w);
+   for(let h=0;h<3;h++){const k=h*3;v[o+3+h]=mix(h===0?nx:h===1?ny:nz,mix(A[k]*nx+A[k+1]*ny+A[k+2]*nz,B[k]*nx+B[k+1]*ny+B[k+2]*nz,f),w);}
+  }
+  const leg=clamp((.88-Y)/.83,0,1),body=clamp(Y/.86,0,1);
+  v[o]+=side*.11*leg+p.sway*body;v[o+1]-=p.bounce*body;v[o+2]+=Math.sin(Y*Math.PI/.87)*p.bounce*1.6*clamp((.9-Y)/.24,0,1);
+ }
+ 
+function drawModel(m,clip,phase,x,y,z,a,tilt,gesture=0,recoil=0,dance=0){
+  const g=gpu(m),c=m.clips[clip],f=((phase%1)+1)%1*c.count,step=Math.floor(f),frac=f-step,blend=Math.floor(frac*4)/4,pose=m.clips.aim?.data,fx=m.clips.recoil;gesture=pose?Math.round(clamp(gesture,0,1)*16)/16:0;const ri=fx?Math.min(fx.count-1,Math.floor(clamp(recoil,0,1)*(fx.count-1))):0,k=clip+':'+step+':'+blend+':'+gesture+':'+ri+':'+Math.round(dance*24);const dancePose=dance?ccDancePose(dance):null;
+  gl.bindBuffer(gl.ARRAY_BUFFER,g.b);if(m.frame!==k){const v=g.verts,data=c.data,start=step*m.n*6,next=((step+1)%c.count)*m.n*6;for(let j=0;j<m.n;j++){const o=j*10,p=start+j*6,q=next+j*6;for(let a=0;a<6;a++){let n=data[p+a]*(1-blend)+data[q+a]*blend;if(gesture){const i=j*6+a,base=m.clips.idle.data[i],delta=pose[i]-base;const kick=fx?fx.data[ri*m.n*6+i]-pose[i]:0;n+=gesture*(delta+kick);}v[o+a]=n/(a<3?1000:32767);}if(dancePose)ccDanceVertex(v,o,m,j,dancePose);}gl.bufferSubData(gl.ARRAY_BUFFER,0,v);m.frame=k;}
   for(const [k,n,o] of [['p',3,0],['n',3,12],['c',3,24],['m',1,36]])gl.vertexAttribPointer(A[k],n,gl.FLOAT,false,40,o);
   gl.uniform4f(U.pose,x,y,z,a);gl.uniform3fv(U.scale,unit);gl.uniform3fv(U.tint,white);gl.uniform2f(U.bend,tilt||0,0);gl.uniform4f(U.character,0,0,0,0);gl.uniform4f(U.joints,0,0,0,0);gl.uniform4f(U.face,0,0,0,0);
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,g.i);gl.drawElements(gl.TRIANGLES,m.ix.length,gl.UNSIGNED_SHORT,0);bound=null;
@@ -899,7 +945,7 @@ _ccCharJS=r"""
   const model=models[id],isAiming=own&&!!aim&&!!weapon,now=performance.now();
   if(own){const dt=Math.min(.05,Math.max(0,(now-gestureAt)/1000));gestureAt=now;gestureAmount+=((isAiming?1:0)-gestureAmount)*(1-Math.exp(-dt*20));if(isAiming&&shot>previousShot+.015)recoilAt=now;previousShot=shot;}
   if(!failed&&models[id]&&(own||peer)&&!tilt&&!vehicleEntry&&!p.motion&&!(own&&(car||jump>0||p.melee&&p.melee.until>clock||cc94Swim(player)))&&!(peer&&(p.dead||p.seat&&p.seat!=='foot'))&&(!peer||D(p,actor())<35)&&scene==='play'){
-   try{const speed=own?(player.walkSpeed||0):Math.max(0,((p.humanGait||0)-.19)/.15),clip=speed<.18?'idle':speed>3.7?'run':'walk';drawModel(models[id],clip,clip==='idle'?0:phase/TAU,p.x,own?jump:(p.motion?.y||0),p.z,p.a||0,tilt,own?gestureAmount:0,own?clamp((now-recoilAt)/240,0,1):1);return;}
+   try{const speed=own?(player.walkSpeed||0):Math.max(0,((p.humanGait||0)-.19)/.15),clip=speed<.18?'idle':speed>3.7?'run':'walk';drawModel(models[id],clip,clip==='idle'?0:phase/TAU,p.x,own?jump:(p.motion?.y||0),p.z,p.a||0,tilt,own?gestureAmount:0,own?clamp((now-recoilAt)/240,0,1):1,own?ccDancePhase():0);return;}
    catch(e){failed=true;bound=null;console.warn('Character pack fallback:',e);status.textContent='Grafikfehler. Standardfiguren aktiv.';}
   }return oldHuman(p,phase,kind,tilt);
  };
@@ -1018,6 +1064,7 @@ HTML=HTML.replace(b"let models=[],selection=-1,failed=false,loading=false;",b"le
 HTML=HTML.replace(b"const own=p===player,peer=!own&&p&&Number.isInteger(p.slot),id=own?selection:(peer&&Number.isInteger(p.avatar)?p.avatar-3:-1),model=models[id];",b"const own=p===player,peer=!own&&p&&Number.isInteger(p.slot),civil=!own&&!peer&&p&&(p.civilian||people.includes(p)),id=own?selection:(peer&&Number.isInteger(p.avatar)?p.avatar-3:-1),npcId=civil?Math.abs(Number(p.kind)||0)%5:0,model=civil&&D(p,actor())<38?(npcModels[npcId]||models[npcId%3]):models[id];",1)
 HTML=HTML.replace(b"const speed=own?(player.walkSpeed||0):Math.max(0,((p?.humanGait||0)-.19)/.15);",b"const speed=own?(player.walkSpeed||0):p&&people.includes(p)?Math.max(0,((personProfile(p).walk||0)-.19)/.22):Math.max(0,((p?.humanGait||0)-.19)/.15);",1)
 HTML=HTML.replace(b'if(!o.cc48Blocked&&regionWorld.roadDist(o.x,o.z)>=.55&&D(o,p)<100)',b'if(D(o,p)<85)')
+HTML=HTML.replace(b'</body>',b"""<script>(function(){const b=document.createElement('button');b.textContent='TANZ';b.style.cssText='position:fixed;right:12px;top:125px;z-index:111;pointer-events:auto';b.onclick=()=>window.ccDanceToggle?.();document.body.append(b);function tick(){b.hidden=typeof scene==='undefined'||scene!=='play'||!!car;b.textContent=window.ccDanceActive?.()?'STOP':'TANZ';requestAnimationFrame(tick);}requestAnimationFrame(tick);})();</script></body>""",1)
 HTML_GZIP=gzip.compress(HTML,compresslevel=6,mtime=0)
 HTML_ETAG='"'+hashlib.sha256(HTML).hexdigest()+'"'
 HTML_GZIP_ETAG='"'+hashlib.sha256(HTML_GZIP).hexdigest()+'"'
