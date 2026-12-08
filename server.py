@@ -1331,6 +1331,15 @@ CLASSIC_HTML=CLASSIC_HTML.replace("document.getElementById('bootdetail').textCon
 CLASSIC_HTML=CLASSIC_HTML.replace("const lifeContent=makeLifeContent(".encode('utf-8'),"document.getElementById('bootdetail').textContent='70% - Spielinhalte werden aufgebaut ...';const lifeContent=makeLifeContent(".encode('utf-8'),1)
 CLASSIC_HTML=CLASSIC_HTML.replace("const realWorld=buildRealWorld(".encode('utf-8'),"document.getElementById('bootdetail').textContent='85% - Strassendetails werden aufgebaut ...';const realWorld=buildRealWorld(".encode('utf-8'),1)
 CLASSIC_HTML=CLASSIC_HTML.replace("document.getElementById('bootdetail').textContent='3D-Welt erstellt. Spiel wird gestartet ...';".encode('utf-8'),"document.getElementById('bootdetail').textContent='95% - 3D-Welt erstellt. Spiel wird gestartet ...';".encode('utf-8'),1)
+# Classic 74.5: reuse initialized world on fresh join, cache repeated road proximity work, show actual connection stage.
+CLASSIC_HTML=CLASSIC_HTML.replace("function cc40LocalEdges(center,maxDist){return edges.filter(e=>e.L>=28&&e.p.some((q,i)=>D(q,center)<=maxDist+70||(i&&cc49Seg(center.x,center.z,e.p[i-1],q)<=maxDist+70)));}".encode('utf-8'),"function cc76NearbyEdges(center,maxDist){\n const p=cc76NearbyEdges,graph=edges;\n if(p.graph!==graph){p.graph=graph;p.cache=new Map();}\n const key=center.x+','+center.z+','+maxDist;\n if(p.cache.has(key))return p.cache.get(key);\n const limit=maxDist+70,list=graph.filter(e=>e.L>=28&&e.p.some((q,i)=>D(q,center)<=limit||(i&&cc49Seg(center.x,center.z,e.p[i-1],q)<=limit)));\n if(p.cache.size>=16)p.cache.clear();p.cache.set(key,list);return list;\n}\nfunction cc40LocalEdges(center,maxDist){return cc76NearbyEdges(center,maxDist);}".encode('utf-8'),1)
+CLASSIC_HTML=CLASSIC_HTML.replace("let n=nodes.slice().sort((a,b)=>D(a,shop)-D(b,shop))[0];".encode('utf-8'),"let n=nodes.reduce((best,v)=>!best||D(v,shop)<D(best,shop)?v:best,null);".encode('utf-8'),1)
+CLASSIC_HTML=CLASSIC_HTML.replace("function p2pStartGame(){if(scene==='menu'){if(releaseValid(releaseSaved)){releaseRestore(releaseSaved);}else{releaseStarted=true;releaseFreeButton();finishSleep();exit();releaseDaily();}if(scene==='play')$('pause').click();}}".encode('utf-8'),"function p2pStartGame(){if(scene==='menu'){if(releaseValid(releaseSaved)){window.cc76FreshWorld=false;releaseRestore(releaseSaved);}else if(window.cc76FreshWorld&&regionIndex===0&&roomAt===home&&free){window.cc76FreshWorld=false;releaseStarted=true;scene='play';exit();releaseDaily();showHUD();hud();}else{window.cc76FreshWorld=false;releaseStarted=true;releaseFreeButton();finishSleep();exit();releaseDaily();}if(scene==='play')$('pause').click();}}".encode('utf-8'),1)
+CLASSIC_HTML=CLASSIC_HTML.replace("function init(isFree=false){".encode('utf-8'),"function init(isFree=false){window.cc76FreshWorld=false;".encode('utf-8'),1)
+CLASSIC_HTML=CLASSIC_HTML.replace("init(true);cc75Optional('first frame',render);ccChatSetup();".encode('utf-8'),"init(true);window.cc76FreshWorld=true;cc75Optional('first frame',render);ccChatSetup();".encode('utf-8'),1)
+CLASSIC_HTML=CLASSIC_HTML.replace("p2pStartGame();onlineGoPlay();onlineStatus('Verbunden!');onlineUI();".encode('utf-8'),"onlineStatus('Server verbunden. Welt wird betreten ...');await new Promise(ok=>setTimeout(ok,0));if(epoch!==onlineEpoch)return;p2pStartGame();onlineGoPlay();onlineStatus('Verbunden!');onlineUI();onlineLast=0;onlineTick(performance.now()).catch(e=>console.warn('Erster Weltabgleich:',e));".encode('utf-8'),1)
+CLASSIC_HTML=CLASSIC_HTML.replace("owCount=1;owFails=0;".encode('utf-8'),"owCount=Number(d.count)||1;owFails=0;".encode('utf-8'),1)
+CLASSIC_HTML=CLASSIC_HTML.replace("let ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),8000);".encode('utf-8'),"let ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),action==='join'?15000:8000);".encode('utf-8'),1)
 CLASSIC_GZIP=gzip.compress(CLASSIC_HTML,compresslevel=6,mtime=0)
 CLASSIC_ETAG='"'+hashlib.sha256(CLASSIC_HTML).hexdigest()+'"'
 CLASSIC_GZIP_ETAG='"'+hashlib.sha256(CLASSIC_GZIP).hexdigest()+'"'
@@ -1863,7 +1872,7 @@ def process(action,d):
             token=secrets.token_urlsafe(32);PLAYERS[token]={'slot':slot,'seen':now,'state':state({}),'events':[],'last':0,'agent':agent,'legacy':legacy,'follow':False,'stepAt':now,'chatSeq':0,'chatAt':-1e9,'account':account,'account_token':d.get('account_token'),'accountChecked':now}
             if LEADER is None:LEADER=token
             if legacy: dot_spawn(PLAYERS[token])
-            return 200,{'token':token,'slot':slot,'leader':PLAYERS[LEADER]['slot']}
+            return 200,{'token':token,'slot':slot,'leader':PLAYERS[LEADER]['slot'],'count':len(PLAYERS)}
         if action=='admin-cheat':
             token=d.get('token'); p=PLAYERS.get(token) if isinstance(token,str) else None
             # Public game-only cheat code, never used for account or server administration.
