@@ -1173,6 +1173,29 @@ HTML=HTML.replace(b'for(let i=0;i<68;i++){let e=edges[Math.floor(rnd(0,edges.len
 HTML=HTML.replace(b'for(let i=0;i<68;i++){let e=edges[Math.floor(rnd(0,edges.length))],ss=',b'for(let i=0;i<32;i++){let e=edges[Math.floor(rnd(0,edges.length))],ss=')
 HTML=HTML.replace(b"document.title='Coast City 56 - World and vehicles';",b"document.title='Coast City 57 - Quick Start';",1)
 
+
+# 58: lazily generate detailed scenery tiles; keep roads and collision bases intact.
+def _cc58_wrap(start, tail, x, z, restored=None):
+    global HTML
+    start=start.encode('utf-8');tail=tail.encode('utf-8')
+    a=HTML.find(start);b=HTML.find(tail,a+len(start)) if a>=0 else -1
+    if a<0 or b<0:
+        print('58 chunk anchor missing:',start[:95],flush=True);return
+    head=restored.encode('utf-8') if restored is not None else start
+    call=('cc58Defer(chunks,blocks,'+x+','+z+',()=>{').encode('utf-8')
+    HTML=HTML[:a]+head+call+HTML[a+len(start):b]+tail[:-1]+b'});}'+HTML[b+len(tail):]
+HTML=HTML.replace(b'function makeRegion(region){',"\n/* 58: visibility-prioritized, bounded regional scenery streaming. */\nfunction cc58Defer(list,colliders,x,z,build){\n let s=list.cc58Stream;\n if(!s){s=list.cc58Stream={grid:new Map(),active:new Set(),last:-Infinity};}\n const k=Math.floor(x/256)+','+Math.floor(z/256);\n if(!s.grid.has(k))s.grid.set(k,[]);\n s.grid.get(k).push({x,z,build,colliders,ready:false,meshes:[],obs:[]});\n}\nfunction cc58Pump(p,list,colliders){\n const s=list.cc58Stream;if(!s||!p)return false;\n const now=performance.now();if(now-s.last<15)return false;s.last=now;\n let removed=0;\n for(const job of s.active){\n  if(Math.hypot(job.x-p.x,job.z-p.z)<560)continue;\n  for(const item of job.meshes){const i=list.indexOf(item);if(i>=0)list.splice(i,1);if(bound===item.m)bound=null;if(item.m?.b)gl.deleteBuffer(item.m.b);}\n  for(const item of job.obs){const i=colliders.indexOf(item);if(i>=0)colliders.splice(i,1);}\n  job.meshes=[];job.obs=[];job.ready=false;s.active.delete(job);\n  if(++removed>=5)break;\n }\n const tx=Math.floor(p.x/256),tz=Math.floor(p.z/256);\n const speed=car?Math.abs(car.v||0):0,r=Math.min(410,245+speed*1.1);\n const angle=car?(car.a||0)+(gameLookYaw||0):yaw;\n const fx=Math.sin(angle),fz=Math.cos(angle);\n let best=null,score=Infinity;\n for(let ix=tx-2;ix<=tx+2;ix++)for(let iz=tz-2;iz<=tz+2;iz++){\n  for(const job of s.grid.get(ix+','+iz)||[]){\n   if(job.ready)continue;\n   const dx=job.x-p.x,dz=job.z-p.z,d=Math.hypot(dx,dz),front=(dx*fx+dz*fz)/Math.max(1,d);\n   if(d>r||d>155&&front<-.35)continue;\n   const rank=d-Math.max(0,front)*Math.min(90,d*.25);\n   if(rank<score){score=rank;best=job;}\n  }\n }\n if(!best)return false;\n const a=list.length,b=colliders.length;\n try{best.build();}catch(e){console.warn('Coast City chunk',best.x,best.z,e);}\n best.meshes=list.slice(a);best.obs=colliders.slice(b);best.ready=true;s.active.add(best);\n return true;\n}\n".encode('utf-8')+b'\nfunction makeRegion(region){',1)
+_cc58_wrap("for(let X=-650;X<740;X+=70)for(let Z=-650;Z<650;Z+=70){","if(b.v.length)chunks.push({x:X,z:Z,m:b.upload(),cc37Suburb:true});\n }","X","Z","for(let X=-2250;X<740;X+=70)for(let Z=-1510;Z<1510;Z+=70){")
+_cc58_wrap("for(const [i,c] of [...cc41Cities(),...cc47Towns()].filter(c=>Math.hypot(c.x,c.z)<900).entries())for(let X=c.x-230;X<=c.x+230;X+=76)for(let Z=c.z-230;Z<=c.z+230;Z+=76){","if(m.v.length)chunks.push({x:X,z:Z,m:m.upload(),cc37Suburb:true});}","X","Z","for(const [i,c] of [...cc41Cities(),...cc47Towns()].entries())for(let X=c.x-230;X<=c.x+230;X+=76)for(let Z=c.z-230;Z<=c.z+230;Z+=76){")
+_cc58_wrap("for(let X=-900;X<100;X+=180)for(let Z=-900;Z<900;Z+=180){if(X>-2400&&Math.abs(Z)<1600||cc41Cities().some(c=>Math.hypot(c.x-X,c.z-Z)<430))continue;","if(m.v.length)chunks.push({x:X,z:Z,m:m.upload(),cc37Suburb:true});}","X","Z","for(let X=-4350;X<100;X+=180)for(let Z=-2100;Z<2300;Z+=180){if(X>-2400&&Math.abs(Z)<1600||cc41Cities().some(c=>Math.hypot(c.x-X,c.z-Z)<430))continue;")
+_cc58_wrap("for(let x=-900;x<740;x+=150)for(let z=-900;z<900;z+=150){\n  if(x>-370&&x<200&&Math.abs(z)<810)continue;","}if(b.v.length)chunks.push({x,z,m:b.upload()});\n }","x","z","for(let x=-2260;x<740;x+=150)for(let z=-1480;z<1500;z+=150){\n  if(x>-370&&x<200&&Math.abs(z)<810)continue;")
+_cc58_wrap("for(let X=-2200;X<740;X+=105)for(let Z=-1480;Z<1500;Z+=105){\n  if(X>-380&&X<200&&Math.abs(Z)<850)continue;","}if(b.v.length)chunks.push({x:X,z:Z,m:b.upload()});\n }","X","Z")
+HTML=HTML.replace("function cc56RoadHouses(p){\n if(regionIndex!==0||!p||roomAt||scene!=='play')return;".encode('utf-8'),"function cc56RoadHouses(p){\n if(regionIndex!==0||!p||roomAt||scene!=='play')return;\n if(cc58Pump(p,chunks,blocks))return;".encode('utf-8'),1)
+HTML=HTML.replace("for(let i=-2;i<=2;i++)for(let j=-2;j<=2;j++)if(!store.has(key(tx+i,tz+j)))store.pending.push([tx+i,tz+j]);".encode('utf-8'),"for(let i=-2;i<=2;i++)for(let j=-2;j<=2;j++){const a=car?(car.a||0)+(gameLookYaw||0):yaw,dx=i*size,dz=j*size;if(Math.max(Math.abs(i),Math.abs(j))>1&&dx*Math.sin(a)+dz*Math.cos(a)<size*.4)continue;if(!store.has(key(tx+i,tz+j)))store.pending.push([tx+i,tz+j]);}".encode('utf-8'),1)
+HTML=HTML.replace("Math.abs(v.tx-tx)>4||Math.abs(v.tz-tz)>4".encode('utf-8'),"Math.abs(v.tx-tx)>3||Math.abs(v.tz-tz)>3".encode('utf-8'),1)
+HTML=HTML.replace("if(!store.pending?.length)return;\n const [ix,iz]".encode('utf-8'),"if(!store.pending?.length)return;\n const tick=performance.now();if(tick-(store.lastBuild||0)<22)return;store.lastBuild=tick;\n const [ix,iz]".encode('utf-8'),1)
+HTML=HTML.replace("document.title='Coast City 57 - Quick Start';".encode('utf-8'),"document.title='Coast City 58 - Chunk Streaming';".encode('utf-8'),1)
+
 HTML_GZIP=gzip.compress(HTML,compresslevel=1,mtime=0)
 HTML_ETAG='"'+hashlib.sha256(HTML).hexdigest()+'"'
 HTML_GZIP_ETAG='"'+hashlib.sha256(HTML_GZIP).hexdigest()+'"'
@@ -2025,7 +2048,7 @@ class Handler(BaseHTTPRequestHandler):
         if path in ('/peaceful','/peaceful/'):self.game_html(peaceful=True)
         elif path in ('/','/index.html','/dot','/dot/'):self.game_html()
         elif self.path.split('?')[0] in ('/dot-map','/dot-map/'):self.respond(200,DOT_HTML,'text/html; charset=utf-8')
-        elif path=='/health':self.respond(200,{'ok':True,'version':'57.0-classic','maxPlayers':MAX_PLAYERS,'htmlBytes':len(HTML),'gzipBytes':len(HTML_GZIP)})
+        elif path=='/health':self.respond(200,{'ok':True,'version':'58.0-classic','maxPlayers':MAX_PLAYERS,'htmlBytes':len(HTML),'gzipBytes':len(HTML_GZIP)})
         else:self.respond(404,{'error':'Nicht gefunden.'})
     def do_POST(self):
         if not self.allowed():return
