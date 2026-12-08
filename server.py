@@ -876,7 +876,7 @@ _ccCharJS=r"""
   return h.models.map((m,i)=>{
    const n=m.vertices,tri=m.triangles;if(!Number.isInteger(n)||n<10||n>15000||!Number.isInteger(tri)||tri<10||tri>25000)throw Error('Modell zu groß.');
    const ix=new Uint16Array(part(m.indices,tri*6)),colors=new Uint8Array(part(m.colors,n*3));if(ix.some(k=>k>=n))throw Error('Ungültiges Mesh.');
-   const clips={};for(const k of ['idle','walk','run','aim','recoil']){const c=m.clips[k];if(!c&&['aim','recoil'].includes(k))continue;if(!c||!Number.isInteger(c.frames)||c.frames<1||c.frames>40)throw Error('Animation fehlt.');clips[k]={count:c.frames,data:new Int16Array(part(c.offset,n*12*c.frames))};}
+   const clips={};for(const k of ['idle','walk','run','aim','recoil','dance']){const c=m.clips[k];if(!c&&['aim','recoil','dance'].includes(k))continue;if(!c||!Number.isInteger(c.frames)||c.frames<1||c.frames>40)throw Error('Animation fehlt.');clips[k]={count:c.frames,data:new Int16Array(part(c.offset,n*12*c.frames))};}
    return {n,ix,colors,clips,gpu:null,name:names[i],frame:''};
   });
  }
@@ -886,7 +886,7 @@ _ccCharJS=r"""
  function gpu(m){if(m.gpu)return m.gpu;const b=gl.createBuffer(),i=gl.createBuffer(),verts=new Float32Array(m.n*10);if(!b||!i)throw Error('Grafikspeicher fehlt.');for(let j=0;j<m.n;j++){const k=j*10;verts[k+6]=m.colors[j*3]/255;verts[k+7]=m.colors[j*3+1]/255;verts[k+8]=m.colors[j*3+2]/255;verts[k+9]=0;}
  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,i);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,m.ix,gl.STATIC_DRAW);gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,verts.byteLength,gl.DYNAMIC_DRAW);bound=null;return m.gpu={b,i,verts};}
  function drawModel(m,clip,phase,x,y,z,a,tilt,gesture=0,recoil=0,poseMode='stand',size=unit,action=0,roll=0){
-  const g=gpu(m),c=m.clips[clip],f=((phase%1)+1)%1*c.count,step=Math.floor(f),frac=f-step,blend=Math.floor(frac*4)/4,pose=m.clips.aim?.data,fx=m.clips.recoil;gesture=pose?Math.round(clamp(gesture,0,1)*16)/16:0;const ri=fx?Math.min(fx.count-1,Math.floor(clamp(recoil,0,1)*(fx.count-1))):0,k=clip+':'+step+':'+blend+':'+gesture+':'+ri+':'+poseMode+':'+Math.round(action*12);
+  const g=gpu(m),c=m.clips[clip],f=((phase%1)+1)%1*c.count,step=Math.floor(f),frac=f-step,blend=clip==='dance'?Math.round(frac*32)/32:Math.floor(frac*4)/4,pose=m.clips.aim?.data,fx=m.clips.recoil;gesture=pose?Math.round(clamp(gesture,0,1)*16)/16:0;const ri=fx?Math.min(fx.count-1,Math.floor(clamp(recoil,0,1)*(fx.count-1))):0,k=clip+':'+step+':'+blend+':'+gesture+':'+ri+':'+poseMode+':'+Math.round(action*12);
   gl.bindBuffer(gl.ARRAY_BUFFER,g.b);if(m.frame!==k){const v=g.verts,data=c.data,start=step*m.n*6,next=((step+1)%c.count)*m.n*6;for(let j=0;j<m.n;j++){const o=j*10,p=start+j*6,q=next+j*6;for(let a=0;a<6;a++){let n=data[p+a]*(1-blend)+data[q+a]*blend;if(gesture){const i=j*6+a,base=m.clips.idle.data[i],delta=pose[i]-base;const kick=fx?fx.data[ri*m.n*6+i]-pose[i]:0;n+=gesture*(delta+kick);}v[o+a]=n/(a<3?1000:32767);}
    // Approximate whole-body action poses on the imported mesh, never switch character.
    let X=v[o],Y=v[o+1],Z=v[o+2],N=v[o+4],F=v[o+5];
@@ -926,6 +926,28 @@ _ccCharJS=r"""
    const f=.23,k=1-elapsed/95;drawFn(effectMesh(),x+c*h[0]+q*(h[2]+f),y+h[1],z-q*h[0]+c*(h[2]+f),a,white,[k,k,k]);
   }
  }
+
+ const cc49DanceDuration=9.9;
+ let cc49DanceStart=-1;
+ function cc49DanceVisible(){return scene==='play'&&!car&&!vehicleEntry&&!mpDead;}
+ function cc49DancePhase(){
+  if(cc49DanceStart<0)return 0;
+  if(!cc49DanceVisible()||aim||jump>.10||(player.walkSpeed||0)>.45||Math.hypot(input.x||0,input.y||0)>.12||(!roomAt&&cc94Swim(player))){cc49DanceStart=-1;return 0;}
+  return (performance.now()-cc49DanceStart)/1000%cc49DanceDuration+.001;
+ }
+ async function cc49DanceToggle(){
+  if(cc49DanceStart>=0){cc49DanceStart=-1;return;}
+  if(!cc49DanceVisible()||!active()||(!roomAt&&cc94Swim(player)))return;
+  if(!models[selection]?.clips.dance){notice('Tanzanimation wird geladen ...');await automatic();}
+  if(selection<0||!models[selection]?.clips.dance){notice('Tanzanimation noch nicht verfügbar.');return;}
+  if(!cc49DanceVisible())return;
+  resetInput();aim=false;cc49DanceStart=performance.now();
+ }
+ const danceButton=document.createElement('button');danceButton.id='cc49DanceButton';danceButton.type='button';danceButton.className='ctl';danceButton.textContent='TANZ';danceButton.hidden=true;
+ danceButton.style.cssText='position:absolute;right:var(--right,16px);bottom:calc(var(--bottom,16px) + 2 * (var(--u,60px) + 8px));width:var(--u,60px);height:var(--u,60px);z-index:75;padding:0;pointer-events:auto;border-radius:50%;';
+ document.getElementById('hud').append(danceButton);danceButton.onclick=()=>cc49DanceToggle();
+ function cc49DanceHUD(){danceButton.hidden=!cc49DanceVisible();const on=cc49DancePhase()>0;danceButton.textContent=on?'STOP':'TANZ';danceButton.setAttribute('aria-pressed',String(on));requestAnimationFrame(cc49DanceHUD);}
+ requestAnimationFrame(cc49DanceHUD);
  function renderPose(m,x,y,z,a,size,tilt,character,joints,roll,face,own,p){
   const mode=character?.[3]??0,move=mode>=0&&mode<1.5&&Math.abs(mode)>.10;
   const speed=own?(player.walkSpeed||0):Math.max(0,((p?.humanGait||0)-.19)/.15);
@@ -935,7 +957,9 @@ _ccCharJS=r"""
   else if(own&&vehicleEntry){if(vehicleEntry.t<vehicleEntry.walkTime){clip='walk';phase=vehicleEntry.t*1.6;}else{poseMode='entry';action=clamp((vehicleEntry.t-vehicleEntry.walkTime)/1.5,0,1);}}
   else if(own&&!car&&cc94Swim(player)){poseMode='swim';action=.5+.5*Math.sin(clock*5);}
   else if(mode>1.5||mode<0){poseMode='action';action=clamp(Math.max(Math.abs(joints?.[2]||0),Math.abs(joints?.[3]||0),.35),0,1);}
-  const now=performance.now(),amount=own?gestureAmount:0,elapsed=now-recoilAt;
+  const now=performance.now(),danceTime=own?cc49DancePhase():p?.cc49DanceSince!=null?((now-p.cc49DanceSince)/1000%9.9+9.9)%9.9+.001:0;
+  if(danceTime&&poseMode==='stand'&&!move&&m.clips.dance){clip='dance';phase=(danceTime-.001)/9.9;}
+  const amount=clip==='dance'?0:own?gestureAmount:0,elapsed=now-recoilAt;
   // Older packs still render the imported model if an optional arm clip is missing.
   if(amount>.1&&!m.clips.aim&&poseMode==='stand'){poseMode='action';action=amount;}
   let fall=character?.[2]||tilt||0,yy=y;if(fall)yy-=Math.sin(Math.min(Math.abs(fall),Math.PI/2))*.55;
@@ -948,7 +972,7 @@ _ccCharJS=r"""
   const oldDraw=draw;let seen=false;
   try{
    draw=function(mesh,x=0,y=0,z=0,a=0,t=white,size=unit,bend=0,character=[0,0,0,0],joints=[0,0,0,0],roll=0,face=[0,0,0,0]){
-    if(!seen){seen=true;renderPose(model,x,y,z,a,size,bend,character,joints,roll,face,own,p);if(own&&!vehicleEntry&&!car&&!tilt)showEquipment(model,p,x,y,z,a,gestureAmount,performance.now()-recoilAt,oldDraw);return;}
+    if(!seen){seen=true;renderPose(model,x,y,z,a,size,bend,character,joints,roll,face,own,p);if(own&&!vehicleEntry&&!car&&!tilt&&!cc49DancePhase())showEquipment(model,p,x,y,z,a,gestureAmount,performance.now()-recoilAt,oldDraw);return;}
     if(own&&carriedEquipment.includes(mesh))return;
     return oldDraw.apply(this,arguments);
    };
@@ -960,7 +984,9 @@ _ccCharJS=r"""
   const m=models[selection];if(!m||failed)return draw.apply(this,arguments);
   try{return renderPose(m,x,y,z,a,size,tilt,character,joints,roll,face,false,player);}catch(e){bound=null;return draw.apply(this,arguments);}
  };
- const mpBase=mpStateExtras;mpStateExtras=function(s){const out=mpBase(s);if(models[selection]&&!failed)out.avatar=3+selection;return out;};
+ const mpBase=mpStateExtras;mpStateExtras=function(s){const out=mpBase(s);if(models[selection]&&!failed)out.avatar=3+selection;out.dance=cc49DancePhase();return out;};
+ const cc49Clean=mpCleanExtra;mpCleanExtra=function(s,d){const o=cc49Clean(s,d);o.dance=Number.isFinite(d.dance)?clamp(d.dance,0,9.901):0;return o;};
+ const cc49Apply=onlineApply;onlineApply=function(list){const result=cc49Apply(list);for(const d of list){const p=onlinePeers.get(d.slot);if(!p)continue;if(d.dance>0&&!d.car&&!d.dead){const now=performance.now(),phase=d.dance-.001,target=now-phase*1000,local=p.cc49DanceSince==null?-100:((now-p.cc49DanceSince)/1000%9.9+9.9)%9.9;if(p.cc49DanceSince==null||Math.min(Math.abs(local-phase),9.9-Math.abs(local-phase))>.45)p.cc49DanceSince=target;}else p.cc49DanceSince=null;}return result;};
  const menu=document.getElementById('menu'),btn=document.createElement('button');btn.textContent='3D-FIGUREN';btn.type='button';menu.append(btn);
  const panel=document.createElement('div');panel.style.cssText='display:none;position:fixed;inset:0;z-index:20000;background:#101b25f5;align-items:center;justify-content:center;padding:18px;pointer-events:auto;';
  const body=document.createElement('div');body.style.cssText='width:min(440px,100%);max-height:90vh;overflow:auto;display:flex;flex-direction:column;gap:12px;padding:20px;background:#1a2938;border:1px solid #788894;border-radius:16px;';panel.append(body);document.body.append(panel);
@@ -980,9 +1006,9 @@ _ccCharJS=r"""
   if(automaticBusy||loading)return;automaticBusy=true;
   try{
    if(!models.length){try{const b=await restore();if(b&&!loading)install(b);}catch(_){}}
-   if(models.length&&models.every(m=>m.clips.aim&&m.clips.recoil))return;
+   if(models.length&&models.every(m=>m.clips.aim&&m.clips.recoil&&m.clips.dance))return;
    status.textContent='3D-Figuren werden automatisch geladen …';
-   const response=await fetch('/assets/characters.ccpack?v=48.7',{cache:'force-cache'});
+   const response=await fetch('/assets/characters.ccpack?v=49-dance',{cache:'no-store'});
    if(!response.ok)throw Error('Figurenpaket noch nicht auf dem Server.');
    const b=await response.arrayBuffer();if(!loading){install(b);try{await store(b);}catch(_){}}
   }catch(e){if(!models.length)status.textContent='Figuren derzeit noch nicht verfügbar. Standardfiguren bleiben aktiv.';console.warn('Character assets:',e);}
@@ -1408,7 +1434,7 @@ def clean_look(d):
     return out
 def state(d):
     d=d if isinstance(d,dict) else {}
-    return dict(name=txt(d.get('name'),20),x=num(d.get('x'),-5200,5200),z=num(d.get('z'),-5200,5200),a=num(d.get('a'),-1e6,1e6)%(2*math.pi),region=int(num(d.get('region'),0,3)),visible=d.get('visible') is True,car=d.get('car') is True,kind=int(num(d.get('kind'),0,1)),color=color(d.get('color')),phase=num(d.get('phase'),-1e7,1e7),room=txt(d.get('room'),120),seat=d.get('seat') if d.get('seat') in ('driver','passenger','foot') else 'foot',carId=txt(d.get('carId'),29),seatIndex=int(num(d.get('seatIndex'),-1,3,-1)),hp=num(d.get('hp'),0,100,100),dead=d.get('dead') is True,weapon=int(num(d.get('weapon'),0,4)),meal=d.get('meal') is True,look=clean_look(d.get('look')),avatar=int(num(d.get('avatar'),0,5)),drive=car(d.get('drive')))
+    return dict(name=txt(d.get('name'),20),x=num(d.get('x'),-5200,5200),z=num(d.get('z'),-5200,5200),a=num(d.get('a'),-1e6,1e6)%(2*math.pi),region=int(num(d.get('region'),0,3)),visible=d.get('visible') is True,car=d.get('car') is True,kind=int(num(d.get('kind'),0,1)),color=color(d.get('color')),phase=num(d.get('phase'),-1e7,1e7),room=txt(d.get('room'),120),seat=d.get('seat') if d.get('seat') in ('driver','passenger','foot') else 'foot',carId=txt(d.get('carId'),29),seatIndex=int(num(d.get('seatIndex'),-1,3,-1)),hp=num(d.get('hp'),0,100,100),dead=d.get('dead') is True,weapon=int(num(d.get('weapon'),0,4)),meal=d.get('meal') is True,look=clean_look(d.get('look')),avatar=int(num(d.get('avatar'),0,5)),dance=num(d.get('dance'),0,9.901),drive=car(d.get('drive')))
 def tidy(now):
     global LEADER,WORLD,NAV
     for token,p in list(PLAYERS.items()):
@@ -1869,7 +1895,7 @@ class Handler(BaseHTTPRequestHandler):
         if path in ('/peaceful','/peaceful/'):self.game_html(peaceful=True)
         elif path in ('/','/index.html','/dot','/dot/'):self.game_html()
         elif self.path.split('?')[0] in ('/dot-map','/dot-map/'):self.respond(200,DOT_HTML,'text/html; charset=utf-8')
-        elif path=='/health':self.respond(200,{'ok':True,'version':'49.0-classic','maxPlayers':MAX_PLAYERS,'htmlBytes':len(HTML),'gzipBytes':len(HTML_GZIP)})
+        elif path=='/health':self.respond(200,{'ok':True,'version':'49.1-classic','maxPlayers':MAX_PLAYERS,'htmlBytes':len(HTML),'gzipBytes':len(HTML_GZIP)})
         else:self.respond(404,{'error':'Nicht gefunden.'})
     def do_POST(self):
         if not self.allowed():return
