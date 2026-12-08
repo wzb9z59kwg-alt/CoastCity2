@@ -1028,7 +1028,7 @@ HTML=HTML.replace(b'Coast City 49 \xc2\xb7 Sketch Islands',b'Coast City 50 \xc2\
 
 
 # 51: dedicated airport parcels and road exclusion before rendering and pathfinding.
-_cc51_js="\nfunction cc51AirportReserve(x,z,r=0){\n return (x>177-r&&x<272+r&&z>90-r&&z<400+r)||\n (x>76-r&&x<150+r&&z>372-r&&z<416+r)||\n (x>-1436-r&&x<-1324+r&&z>-126-r&&z<186+r)||\n (x>-1459-r&&x<-1421+r&&z>14-r&&z<47+r);\n}\nfunction cc51AirportRoadSafe(pts,w){\n const m=w/2+3,rects=[[177,272,90,400],[76,150,372,416],[-1436,-1324,-126,186],[-1459,-1421,14,47]];\n for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i],dx=b.x-a.x,dz=b.z-a.z;for(const [x0,x1,z0,z1] of rects){let lo=0,hi=1;for(const [p,d,min,max] of [[a.x,dx,x0-m,x1+m],[a.z,dz,z0-m,z1+m]]){if(Math.abs(d)<1e-12){if(p<min||p>max){lo=2;hi=-1;break;}}else{const t=(min-p)/d,u=(max-p)/d;lo=Math.max(lo,Math.min(t,u));hi=Math.min(hi,Math.max(t,u));if(lo>hi)break;}}if(lo<=hi)return false;}}\n return true;\n}\nfunction cc51AirportAccess(nodes,addNode,road){\n const old=nodes.filter(n=>n.links.length>0),a=nodes[addNode(45,435)],b=nodes[addNode(105,435)];\n const nearest=old.filter(n=>cc51AirportRoadSafe([n,a],12)).sort((u,v)=>D(u,a)-D(v,a))[0];\n if(nearest){road(nearest.i,a.i,0,12);road(a.i,b.i,0,12);}\n}\n"
+_cc51_js="\nfunction cc51AirportReserve(x,z,r=0){\n return (x>177-r&&x<272+r&&z>90-r&&z<400+r)||\n (x>76-r&&x<150+r&&z>372-r&&z<416+r)||\n (x>-1436-r&&x<-1324+r&&z>-126-r&&z<186+r)||\n (x>-1459-r&&x<-1421+r&&z>14-r&&z<47+r);\n}\nfunction cc51AirportRoadSafe(pts,w){\n const margin=w/2+3;\n for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i],n=Math.max(1,Math.ceil(Math.hypot(b.x-a.x,b.z-a.z)/4));for(let j=0;j<=n;j++){const t=j/n;if(cc51AirportReserve(a.x+(b.x-a.x)*t,a.z+(b.z-a.z)*t,margin))return false;}}\n return true;\n}\nfunction cc51AirportAccess(nodes,addNode,road){\n const old=nodes.filter(n=>n.links.length>0),a=nodes[addNode(45,435)],b=nodes[addNode(105,435)];\n const nearest=old.filter(n=>cc51AirportRoadSafe([n,a],12)).sort((u,v)=>D(u,a)-D(v,a))[0];\n if(nearest){road(nearest.i,a.i,0,12);road(a.i,b.i,0,12);}\n}\n"
 HTML=HTML.replace(b'function makeRegion(region){',_cc51_js.encode()+b'\nfunction makeRegion(region){',1)
 HTML=HTML.replace(b'let r={pts,w:width};roads.push(r);',b'if(region===0&&!cc51AirportRoadSafe(pts,width))return;let r={pts,w:width};roads.push(r);',1)
 HTML=HTML.replace(b'if(region===0)cc49Roads(nodes,addNode,road,roads);',b'if(region===0){cc49Roads(nodes,addNode,road,roads);cc51AirportAccess(nodes,addNode,road);}',1)
@@ -1112,76 +1112,11 @@ HTML=HTML.replace(b'const SIGNAL_GREEN=8, SIGNAL_YELLOW=2, SIGNAL_CLEAR=1.5, SIG
 HTML=HTML.replace(b'const inBounds=(x,z)=>x>-363&&(x<192||(x<257&&Math.abs(z-runwayZ)<98))&&Math.abs(z)<363;',b'const inBounds=(x,z)=>region===0?cc34Land(x,z)||(x>=177&&x<=272&&Math.abs(z-runwayZ)<=155):x>-363&&(x<192||(x<257&&Math.abs(z-runwayZ)<98))&&Math.abs(z)<363;',1)
 HTML=HTML.replace(b"if(!e)throw Error('Kein Eingang: '+o.name);",b"if(!e){o.cc53NoEntrance=true;continue;}",1)
 HTML=HTML.replace(b'chunks.push({x:0,z:0,m:entryMesh.upload(),allEntries:true});',b'for(let i=extraBuildings.length-1;i>=0;i--)if(extraBuildings[i].cc53NoEntrance)extraBuildings.splice(i,1);chunks.push({x:0,z:0,m:entryMesh.upload(),allEntries:true});',1)
-# Classic 73: additional arcade pursuit vehicles and six-star air units.
-_cc73_pursuit=r"""
-const cc73Force={units:[],air:[],drops:[],region:-1,level:0,spawn:0,models:null};
-function cc73Meshes(){
- if(cc73Force.models)return cc73Force.models;
- const police=new Mesh(),tank=new Mesh(),jet=new Mesh(),bomb=new Mesh(),flash=new Mesh();
- police.box(0,.35,0,2.1,.65,4.4,[.18,.23,.32]);police.box(0,1,-.15,1.8,.7,2.25,[.82,.86,.92]);police.box(-.55,1.72,0,.7,.14,.35,[.12,.42,1],1);police.box(.55,1.72,0,.7,.14,.35,[1,.12,.12],1);
- for(const x of [-.92,.92])for(const z of [-1.4,1.4])police.box(x,.12,z,.36,.63,.76,[.07,.08,.09]);
- tank.box(0,.45,0,2.8,.95,4.9,[.34,.40,.25]);for(const x of [-1.5,1.5])tank.box(x,.08,0,.65,.95,5,[.12,.15,.12]);tank.box(0,1.4,.15,1.9,.8,2.1,[.39,.45,.28]);tank.box(0,1.75,1.75,.28,.28,2.7,[.30,.35,.23]);
- jet.box(0,0,0,1.05,.75,6.2,[.57,.61,.65]);jet.box(0,.68,.8,.65,.4,1.55,[.18,.29,.39]);jet.tri([-4,.12,-1.7],[0,.12,2.0],[4,.12,-1.7],[.52,.56,.59]);jet.tri([4,.10,-1.7],[0,.10,2.0],[-4,.10,-1.7],[.44,.48,.51]);jet.box(0,.1,-2.3,3.8,.13,1.05,[.47,.51,.55]);jet.box(0,.65,-2.5,.18,1.2,.9,[.47,.51,.55]);
- bomb.box(0,-.35,0,.26,.7,.26,[.3,.32,.29]);flash.disk(0,0,.14,1,[1,.45,.1],1);
- return cc73Force.models={police:police.upload(),tank:tank.upload(),jet:jet.upload(),bomb:bomb.upload(),flash:flash.upload()};
-}
-function cc73Damage(n){if(mpDead)return;hp=Math.max(0,hp-n);damageFlash=Math.max(damageFlash,.8);if(!hp){mpDown();}}
-function cc73Tick(dt){
- const f=cc73Force,p=actor();
- if(f.region!==regionIndex||!wanted||mpDead){f.units=[];f.air=[];f.drops=[];f.region=regionIndex;f.level=0;f.spawn=0;}
- if(!wanted||roomAt||mpDead)return;
- if(wanted===6&&f.level!==6){notice('6 STERNE - MILITAERALARM');f.spawn=0;}f.level=wanted;
- f.units=f.units.filter(u=>D(u,p)<150&&(wanted===6||u.kind!=='tank'));
- const military=wanted===6,limit=military?5:Math.min(3,wanted);
- f.spawn-=dt;
- if(f.units.length<limit&&f.spawn<=0){
-  f.spawn=2.2;
-  for(let i=0;i<24;i++){let a=Math.random()*TAU,r=30+Math.random()*24,x=p.x+Math.sin(a)*r,z=p.z+Math.cos(a)*r;
-   if(clearWalk(x,z)&&f.units.every(u=>D(u,{x,z})>9)){f.units.push({x,z,a:angle({x,z},p),kind:military&&f.units.filter(u=>u.kind==='tank').length<2?'tank':'police',wait:1});break;}
-  }
- }
- for(const u of f.units){
-  const d=D(u,p);u.a=turn(u.a,angle(u,p),dt*2.7);
-  const v=u.kind==='tank'?8:15;
-  if(d>2.8){for(const off of [0,.65,-.65,1.35,-1.35]){const a=u.a+off,x=u.x+Math.sin(a)*v*dt,z=u.z+Math.cos(a)*v*dt;if(clearWalk(x,z)&&f.units.every(q=>q===u||D(q,{x,z})>2.3)){u.x=x;u.z=z;break;}}}
-  u.wait-=dt;
-  if(d<6&&u.wait<=0){u.wait=2;cc73Damage(u.kind==='tank'?12:5);if(car){car.v*=.68;damageFlash=Math.max(damageFlash,.7);}if(mpDead)return;}
- }
- if(!military){f.air=[];f.drops=[];return;}
- if(!f.air.length)f.air=[{phase:0,kind:'jet',next:clock+5},{phase:PI,kind:'heli',next:clock+8}];
- for(const a of f.air){a.phase+=dt*(a.kind==='jet'?.48:.23);const r=a.kind==='jet'?68:34;a.x=p.x+Math.sin(a.phase)*r;a.z=p.z+Math.cos(a.phase)*r;a.y=a.kind==='jet'?32:24;a.a=a.phase+PI/2;
-  if(clock>=a.next){a.next=clock+9;f.drops.push({x:p.x,z:p.z,y:a.y,age:0});}
- }
- for(const b of f.drops){b.age+=dt;if(b.age<1.6){b.y=Math.max(.15,b.y-dt*20);}else if(!b.hit){b.hit=true;impactFX(b.x,.5,b.z,22,'dust');if(D(p,b)<6)cc73Damage(14);}}
- f.drops=f.drops.filter(b=>b.age<2.1);
- if(f.units.some(u=>D(u,p)<16)||f.air.length)cool=Math.max(cool,2);
-}
-function cc73Draw(){
- const f=cc73Force;if(!wanted||roomAt||!f.units.length&&!f.air.length&&!f.drops.length)return;
- const m=cc73Meshes();
- for(const u of f.units)draw(m[u.kind],u.x,0,u.z,u.a);
- for(const a of f.air){if(a.kind==='heli'){draw(policeAirModel,a.x,a.y,a.z,a.a);draw(policeRotor,a.x,a.y+1.36,a.z,clock*35);}else draw(m.jet,a.x,a.y,a.z,a.a);}
- for(const b of f.drops){if(!b.hit){draw(m.bomb,b.x,b.y,b.z);draw(m.flash,b.x,.02,b.z,0,white,[1.6,.1,1.6]);}else draw(m.flash,b.x,.12,b.z,0,white,[3,.3,3]);}
-}
-"""
-HTML=HTML.replace(b'function pursuit(dt){tickPoliceAir(dt);',_cc73_pursuit.encode()+b'\nfunction pursuit(dt){tickPoliceAir(dt);cc73Tick(dt);if(mpDead)return;',1)
-HTML=HTML.replace(b'airTraffic();drawPoliceAir();',b'airTraffic();drawPoliceAir();cc73Draw();',1)
-
-# Classic 72.2: bound startup detail work without replacing the game or its map.
-for _cc721_old,_cc721_new in [
-    ("function makeLifeContent(region,edges,sample,roadDist,blocks,props,shops,buildings,doors,hit,park,chunks,glyph){","function* cc721LocalSamples(e,first,tail,step){const minX=-380,maxX=180,minZ=-375,maxZ=375;let last=-1;for(let i=1;i<e.p.length;i++){const a=e.p[i-1],b=e.p[i],dx=b.x-a.x,dz=b.z-a.z;let lo=0,hi=1;for(const [p,d,min,max] of [[a.x,dx,minX,maxX],[a.z,dz,minZ,maxZ]]){if(Math.abs(d)<1e-12){if(p<min||p>max){lo=2;hi=-1;break;}}else{const u=(min-p)/d,v=(max-p)/d;lo=Math.max(lo,Math.min(u,v));hi=Math.min(hi,Math.max(u,v));if(lo>hi)break;}}if(lo>hi)continue;const l=e.len[i]-e.len[i-1],start=Math.max(0,last+1,Math.ceil((e.len[i-1]+lo*l-first-1e-7)/step)),end=Math.floor((e.len[i-1]+hi*l-first+1e-7)/step);for(let k=start;k<=end;k++){const t=first+k*step;if(t>=e.L-tail)break;yield t;last=k;}}}\nfunction makeLifeContent(region,edges,sample,roadDist,blocks,props,shops,buildings,doors,hit,park,chunks,glyph){"),
-    ("for(let t=12;t<e.L-12;t+=5)for(let side of [-1,1])for(let lane of [8.6,10.5,13.2])","for(const t of cc721LocalSamples(e,12,12,5))for(let side of [-1,1])for(let lane of [8.6,10.5,13.2])"),
-    ("for(let t=13;t<e.L-12;t+=15){let q=sample(e,t,0);","for(let t=13;t<e.L-12;t+=Math.max(15,e.L/32)){let q=sample(e,t,0);"),
-    ("for(let t=10;t<e.L-10;t+=5.2){const q=sample(e,t,0),b=mesh(q.x,q.z).b;","for(let t=10;t<e.L-10;t+=Math.max(5.2,e.L/48)){const q=sample(e,t,0),b=mesh(q.x,q.z).b;"),
-    ("upload(){let b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(this.v),gl.STATIC_DRAW);return {b,n:this.v.length/10}}","upload(){const data=new Float32Array(this.v);if(window.cc721BuildingWorld)return {b:null,n:data.length/10,cc721Data:data};let b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);return {b,n:data.length/10}}"),
-    ("if(bound!==m){bound=m;gl.bindBuffer(gl.ARRAY_BUFFER,m.b);","if(!m)return;if(m.cc721Data){m.b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,m.b);gl.bufferData(gl.ARRAY_BUFFER,m.cc721Data,gl.STATIC_DRAW);m.cc721Data=null;bound=null;}if(bound!==m){bound=m;gl.bindBuffer(gl.ARRAY_BUFFER,m.b);"),
-    ("function makeRegion(region){","function makeRegion(region){const old=window.cc721BuildingWorld;window.cc721BuildingWorld=true;try{return cc721BuildRegion(region);}finally{window.cc721BuildingWorld=old;}}\nfunction cc721BuildRegion(region){"),
-    ("let regionIndex=0,regionWorld=makeRegion(0);","document.getElementById('bootdetail').textContent='72.2 - Weltaufbau';let regionIndex=0,regionWorld=makeRegion(0);document.getElementById('bootdetail').textContent='72.2 - Welt bereit';"),
-    ("document.getElementById('bootdetail').textContent='Startfehler: '+m+' | Bitte einen Browser mit WebGL verwenden.';","document.getElementById('bootdetail').textContent='Startfehler 72.2: '+m+' | Bitte Screenshot senden.';"),
-]:
-    _cc721_a,_cc721_b=_cc721_old.encode('utf-8'),_cc721_new.encode('utf-8')
-    if _cc721_a in HTML: HTML=HTML.replace(_cc721_a,_cc721_b,1)
-    else: print('72.2 optional patch not applied:',_cc721_a[:100],flush=True)
+# Classic 71.1: automatic, directional building transitions with collision-safe exits.
+_cc71_door_old="function movePerson(p,dx,dz){".encode('utf-8')
+_cc71_door_new="function cc71AutoDoor(p,dx,dz){\n if(p!==player||car||!active()||Math.hypot(dx,dz)<0.0001)return false;\n if(performance.now()<doorFireUntil)return false;\n if(roomAt){\n  if(dz<0&&Math.abs(p.x+dx)<1.55&&Math.min(p.z,p.z+dz)<-5.8){exit();return true;}\n  return false;\n }\n if(lastDoor&&D(p,lastDoor)>2.7)lastDoor=null;\n let s=nearbyShop();if(!s||!s.door)return false;\n let d=s.door,a=d.a||0,nx=Math.sin(a),nz=Math.cos(a);\n if(lastDoor&&D(lastDoor,d)<.4&&dx*nx+dz*nz>=-0.0001)return false;\n let x=p.x-d.x,z=p.z-d.z,dist=Math.hypot(x,z),next=Math.hypot(x+dx,z+dz);\n if(Math.abs(x*nz-z*nx)>1.35||dist>2.05&&next>1.65)return false;\n if(dx*nx+dz*nz>=-0.0001)return false;\n if(dist>1.65&&next>dist)return false;\n enter(s);return true;\n}\nfunction movePerson(p,dx,dz){if(cc71AutoDoor(p,dx,dz))return;".encode('utf-8')
+HTML=HTML.replace(_cc71_door_old,_cc71_door_new,1)
+HTML=HTML.replace("function nearbyShop(){let special=shops.find(s=>s.type!=='park'&&D(s.door,player)<3);if(special)return special;let best=null,d=2.7;for(let s of extraBuildings){let k=D(s.door,player);if(k<d){best=s;d=k;}}return best;}".encode('utf-8'),"function nearbyShop(){let best=null,d=2.7;for(const list of [shops,extraBuildings])for(const s of list){if(!s.door||s.type==='park')continue;let k=D(s.door,player);if(k<d){best=s;d=k;}}return best;}".encode('utf-8'),1)
 HTML_GZIP=gzip.compress(HTML,compresslevel=6,mtime=0)
 HTML_ETAG='"'+hashlib.sha256(HTML).hexdigest()+'"'
 HTML_GZIP_ETAG='"'+hashlib.sha256(HTML_GZIP).hexdigest()+'"'
@@ -2029,7 +1964,7 @@ class Handler(BaseHTTPRequestHandler):
         if path in ('/peaceful','/peaceful/'):self.game_html(peaceful=True)
         elif path in ('/','/index.html','/dot','/dot/'):self.game_html()
         elif self.path.split('?')[0] in ('/dot-map','/dot-map/'):self.respond(200,DOT_HTML,'text/html; charset=utf-8')
-        elif path=='/health':self.respond(200,{'ok':True,'version':'72.2-classic','maxPlayers':MAX_PLAYERS,'htmlBytes':len(HTML),'gzipBytes':len(HTML_GZIP)})
+        elif path=='/health':self.respond(200,{'ok':True,'version':'71.1-classic','maxPlayers':MAX_PLAYERS,'htmlBytes':len(HTML),'gzipBytes':len(HTML_GZIP)})
         else:self.respond(404,{'error':'Nicht gefunden.'})
     def do_POST(self):
         if not self.allowed():return
