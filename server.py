@@ -1028,7 +1028,7 @@ HTML=HTML.replace(b'Coast City 49 \xc2\xb7 Sketch Islands',b'Coast City 50 \xc2\
 
 
 # 51: dedicated airport parcels and road exclusion before rendering and pathfinding.
-_cc51_js="\nfunction cc51AirportReserve(x,z,r=0){\n return (x>177-r&&x<272+r&&z>90-r&&z<400+r)||\n (x>76-r&&x<150+r&&z>372-r&&z<416+r)||\n (x>-1436-r&&x<-1324+r&&z>-126-r&&z<186+r)||\n (x>-1459-r&&x<-1421+r&&z>14-r&&z<47+r);\n}\nfunction cc51AirportRoadSafe(pts,w){\n const m=w/2+3,rects=[[177,272,90,400],[76,150,372,416],[-1436,-1324,-126,186],[-1459,-1421,14,47]];\n for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i],dx=b.x-a.x,dz=b.z-a.z;\n  for(const [x0,x1,z0,z1] of rects){let lo=0,hi=1;for(const [p,d,min,max] of [[a.x,dx,x0-m,x1+m],[a.z,dz,z0-m,z1+m]]){if(Math.abs(d)<1e-12){if(p<min||p>max){lo=2;hi=-1;break;}}else{const t=(min-p)/d,u=(max-p)/d;lo=Math.max(lo,Math.min(t,u));hi=Math.min(hi,Math.max(t,u));if(lo>hi)break;}}if(lo<=hi)return false;}\n }return true;\n}\nfunction cc51AirportAccess(nodes,addNode,road){\n const old=nodes.filter(n=>n.links.length>0),a=nodes[addNode(45,435)],b=nodes[addNode(105,435)];\n const nearest=old.filter(n=>cc51AirportRoadSafe([n,a],12)).sort((u,v)=>D(u,a)-D(v,a))[0];\n if(nearest){road(nearest.i,a.i,0,12);road(a.i,b.i,0,12);}\n}\n"
+_cc51_js="\nfunction cc51AirportReserve(x,z,r=0){\n return (x>177-r&&x<272+r&&z>90-r&&z<400+r)||\n (x>76-r&&x<150+r&&z>372-r&&z<416+r)||\n (x>-1436-r&&x<-1324+r&&z>-126-r&&z<186+r)||\n (x>-1459-r&&x<-1421+r&&z>14-r&&z<47+r);\n}\nfunction cc51AirportRoadSafe(pts,w){\n const margin=w/2+3;\n for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i],n=Math.max(1,Math.ceil(Math.hypot(b.x-a.x,b.z-a.z)/4));for(let j=0;j<=n;j++){const t=j/n;if(cc51AirportReserve(a.x+(b.x-a.x)*t,a.z+(b.z-a.z)*t,margin))return false;}}\n return true;\n}\nfunction cc51AirportAccess(nodes,addNode,road){\n const old=nodes.filter(n=>n.links.length>0),a=nodes[addNode(45,435)],b=nodes[addNode(105,435)];\n const nearest=old.filter(n=>cc51AirportRoadSafe([n,a],12)).sort((u,v)=>D(u,a)-D(v,a))[0];\n if(nearest){road(nearest.i,a.i,0,12);road(a.i,b.i,0,12);}\n}\n"
 HTML=HTML.replace(b'function makeRegion(region){',_cc51_js.encode()+b'\nfunction makeRegion(region){',1)
 HTML=HTML.replace(b'let r={pts,w:width};roads.push(r);',b'if(region===0&&!cc51AirportRoadSafe(pts,width))return;let r={pts,w:width};roads.push(r);',1)
 HTML=HTML.replace(b'if(region===0)cc49Roads(nodes,addNode,road,roads);',b'if(region===0){cc49Roads(nodes,addNode,road,roads);cc51AirportAccess(nodes,addNode,road);}',1)
@@ -1112,7 +1112,6 @@ HTML=HTML.replace(b'const SIGNAL_GREEN=8, SIGNAL_YELLOW=2, SIGNAL_CLEAR=1.5, SIG
 HTML=HTML.replace(b'const inBounds=(x,z)=>x>-363&&(x<192||(x<257&&Math.abs(z-runwayZ)<98))&&Math.abs(z)<363;',b'const inBounds=(x,z)=>region===0?cc34Land(x,z)||(x>=177&&x<=272&&Math.abs(z-runwayZ)<=155):x>-363&&(x<192||(x<257&&Math.abs(z-runwayZ)<98))&&Math.abs(z)<363;',1)
 HTML=HTML.replace(b"if(!e)throw Error('Kein Eingang: '+o.name);",b"if(!e){o.cc53NoEntrance=true;continue;}",1)
 HTML=HTML.replace(b'chunks.push({x:0,z:0,m:entryMesh.upload(),allEntries:true});',b'for(let i=extraBuildings.length-1;i>=0;i--)if(extraBuildings[i].cc53NoEntrance)extraBuildings.splice(i,1);chunks.push({x:0,z:0,m:entryMesh.upload(),allEntries:true});',1)
-
 # Classic 73: additional arcade pursuit vehicles and six-star air units.
 _cc73_pursuit=r"""
 const cc73Force={units:[],air:[],drops:[],region:-1,level:0,spawn:0,models:null};
@@ -1126,7 +1125,7 @@ function cc73Meshes(){
  bomb.box(0,-.35,0,.26,.7,.26,[.3,.32,.29]);flash.disk(0,0,.14,1,[1,.45,.1],1);
  return cc73Force.models={police:police.upload(),tank:tank.upload(),jet:jet.upload(),bomb:bomb.upload(),flash:flash.upload()};
 }
-function cc73Damage(n){if(mpDead)return;hp=Math.max(0,hp-n);damageFlash=Math.max(damageFlash,.8);if(!hp){cash-=200+Math.floor(Math.random()*101);mpDown();}}
+function cc73Damage(n){if(mpDead)return;hp=Math.max(0,hp-n);damageFlash=Math.max(damageFlash,.8);if(!hp){mpDown();}}
 function cc73Tick(dt){
  const f=cc73Force,p=actor();
  if(f.region!==regionIndex||!wanted||mpDead){f.units=[];f.air=[];f.drops=[];f.region=regionIndex;f.level=0;f.spawn=0;}
@@ -1167,189 +1166,6 @@ function cc73Draw(){
 """
 HTML=HTML.replace(b'function pursuit(dt){tickPoliceAir(dt);',_cc73_pursuit.encode()+b'\nfunction pursuit(dt){tickPoliceAir(dt);cc73Tick(dt);if(mpDead)return;',1)
 HTML=HTML.replace(b'airTraffic();drawPoliceAir();',b'airTraffic();drawPoliceAir();cc73Draw();',1)
-HTML=HTML.replace(b'cash=Math.max(0,d.cash);',b'cash=Number.isFinite(d.cash)?d.cash:0;',1)
-# Classic 74: bank rooms, underground hangar, local jet controls and police job.
-_cc74_game=r"""
-const cc74={region:-1,bakery:null,banks:[],base:null,gate:0,gateUntil:0,gateMesh:null,shopHold:0,roomKey:'',robbed:new WeakMap(),busy:false,poll:0,job:null,ui:null,joyX:0,joyY:0};
-function cc74Approach(value,target,step){return value+Math.sign(target-value)*Math.min(Math.abs(target-value),Math.max(0,step));}
-function cc74Sites(){
- if(cc74.region===regionIndex&&cc74.buildings===extraBuildings)return;
- cc74.buildings=extraBuildings;cc74.region=regionIndex;cc74.base=null;cc74.job=null;cc74.gateUntil=0;cc74.gate=0;
- const a=shops.find(s=>s.type==='airport');if(!a||!a.door)return;
- const all=extraBuildings.filter(s=>s.door&&Number.isFinite(s.id));
- const bakeries=all.filter(s=>s.lifeType==='life_bakery');
- cc74.bakery=(bakeries.length?bakeries:all.filter(s=>s.style==='shop')).sort((x,y)=>D(x.door,a.door)-D(y.door,a.door))[0]||null;
- if(cc74.bakery){cc74.bakery.name='AIRPORT BAKERY';cc74.bakery.style='shop';}
- cc74.banks=all.filter(s=>s!==cc74.bakery&&(s.style==='office'||s.style==='shop')&&!s.lifeType).sort((x,y)=>D(x.door,a.door)-D(y.door,a.door)).filter((s,i)=>i%5===0).slice(0,4);
- if(!cc74.banks.length)cc74.banks=all.filter(s=>s!==cc74.bakery&&s.style==='shop').slice(0,2);
- for(const b of cc74.banks){b.cc74Bank=true;b.name='COAST BANK';b.style='shop';}
-}
-function cc74BaseEnter(){
- if(roomAt!==cc74.bakery)return;
- if(!cc74.base){
-  const m=new Mesh();m.floor(-8,-7,8,7,0,[.28,.30,.32]);m.box(-8,0,0,.25,5,14,[.36,.40,.42]);m.box(8,0,0,.25,5,14,[.36,.40,.42]);m.box(0,0,7,16,5,.25,[.28,.31,.33]);m.box(0,5,0,16,.22,14,[.28,.30,.33]);m.box(-4.6,0,-7,6.8,5,.2,[.36,.40,.42]);m.box(4.6,0,-7,6.8,5,.2,[.36,.40,.42]);
-  for(let z=-5;z<=5;z+=2)m.floor(-.08,z,.08,z+1,.02,[.9,.76,.2],1);
-  for(const x of [-6,6]){m.box(x,4.7,0,.3,.1,12,[.8,.85,.9],5);m.box(x,0,4,1.3,1.5,2,[.31,.35,.30]);}
-  cc74.base={id:'cc74-base-'+regionIndex,name:'MILITAERBASIS',type:'military',cc74Base:true,door:cc74.bakery.door,room:{m:m.upload(),obs:[]}};
- }
- worldLeave();roomAt=cc74.base;player.x=0;player.z=-5.4;player.a=yaw=0;aim=false;protectDoorTransition();friendTransition();notice('GEHEIME MILITAERBASIS');
-}
-function cc74BaseExit(){if(roomAt!==cc74.base)return;roomAt=null;enter(cc74.bakery);player.x=0;player.z=3.5;player.a=yaw=PI;}
-function cc74Door(p,dx,dz){
- if(p!==player||car||!active()||performance.now()<=doorFireUntil)return false;
- cc74Sites();
- if(roomAt===cc74.bakery&&roomAt&&p.z>5.0&&Math.abs(p.x)<1.5&&dz>0){cc74BaseEnter();return true;}
- if(roomAt===cc74.base&&roomAt){if(p.z<-4.8&&Math.abs(p.x)<1.5&&dz<0){cc74BaseExit();return true;}if(p.z>0&&Math.abs(p.x)<2.2&&dz>0){cc74JetStart();return true;}}
- return false;
-}
-function cc74GateOpen(){cc74.gateUntil=Math.max(cc74.gateUntil,performance.now()+12000);if(onlineSession?.token)cc74Request('gate');}
-function cc74GateDraw(dt=0){
- if(!cc74.gateMesh){const m=new Mesh();m.box(7,0,0,14,.22,72,[.23,.25,.27]);for(let z=-33;z<36;z+=9)m.floor(13.45,z,13.85,z+4,.24,[.9,.9,.87]);cc74.gateMesh=m.upload();}
- const g=cc74.gate,angle=g*1.35;draw(cc74.gateMesh,209,.1,airfield.z,0,white,unit,0,[0,0,0,0],[0,0,0,0],angle);draw(cc74.gateMesh,237,.1,airfield.z,PI,white,unit,0,[0,0,0,0],[0,0,0,0],angle);
-}
-function cc74JetStart(){
- if(roomAt!==cc74.base||scene!=='play')return;
- cc74GateOpen();const d=airDestinations[regionIndex];
- flight={cc74Jet:true,mode:'pilot',d,destIndex:regionIndex,origin:regionIndex,x:223,z:airfield.z-20,h:-9,v:0,a:0,pitch:0,bank:0,throttle:0,gear:true,airborne:false,t:0,vertical:0,arrival:airfield.z,result:false,launch:0};
- roomAt=null;player.x=223;player.z=airfield.z-20;resetInput();$('hud').style.display='none';beginFlight();cc74FlightUI(true);notice('STARTBAHN OEFFNET');
-}
-function cc74FlightUI(on){
- if(!cc74.ui){
-  const root=document.createElement('div');root.style.cssText='position:fixed;inset:0;pointer-events:none;z-index:155;display:none';
-  const joy=document.createElement('div');joy.style.cssText='position:absolute;left:20px;bottom:22px;width:124px;height:124px;border-radius:50%;background:#172630aa;border:2px solid #fff9;pointer-events:auto;touch-action:none';
-  const knob=document.createElement('div');knob.style.cssText='position:absolute;left:42px;top:42px;width:40px;height:40px;background:#d8e1e9;border-radius:50%';joy.append(knob);
-  let pointer=null;function move(e){const r=joy.getBoundingClientRect();cc74.joyX=clamp((e.clientX-r.left-r.width/2)/45,-1,1);cc74.joyY=clamp((r.top+r.height/2-e.clientY)/45,-1,1);knob.style.transform='translate('+cc74.joyX*35+'px,'+(-cc74.joyY*35)+'px)';}
-  joy.onpointerdown=e=>{pointer=e.pointerId;joy.setPointerCapture(pointer);move(e);};joy.onpointermove=e=>{if(pointer===e.pointerId)move(e);};joy.onpointerup=joy.onpointercancel=()=>{pointer=null;cc74.joyX=cc74.joyY=0;knob.style.transform='';};
-  const label=document.createElement('label');label.style.cssText='position:absolute;right:25px;bottom:22px;color:white;background:#172630bb;padding:10px;border-radius:10px;pointer-events:auto;font:700 12px system-ui';label.textContent='SCHUB ';
-  const throttle=document.createElement('input');throttle.type='range';throttle.min=0;throttle.max=100;throttle.value=0;throttle.style.cssText='width:120px;touch-action:auto';throttle.oninput=()=>{if(flight?.cc74Jet)flight.throttle=Number(throttle.value)/100;};label.append(throttle);root.append(joy,label);document.body.append(root);cc74.ui={root,throttle};
- }
- cc74.ui.root.style.display=on?'block':'none';if(on){cc74.ui.throttle.value=0;cc74.joyX=cc74.joyY=0;}
-}
-function cc74JetTick(dt){
- const f=flight;clock+=dt;f.t+=dt;f.launch+=dt;
- if(f.launch<5.5){const k=smooth(clamp((f.launch-1.6)/3.9,0,1));f.h=-9+k*12;f.z=airfield.z-30+k*55;f.v=28*k;$('airguide').textContent='STARTBAHN OEFFNET • '+Math.round(clamp(f.launch/5.5,0,1)*100)+'%';}
- else{const x=cc74.joyX||Number(airHeld.has('airright'))-Number(airHeld.has('airleft')),y=cc74.joyY||Number(airHeld.has('pitchup'))-Number(airHeld.has('pitchdown'));f.throttle=clamp(f.throttle+dt*.5*(Number(airHeld.has('throttleplus'))-Number(airHeld.has('throttleminus'))),0,1);f.v=cc74Approach(f.v,f.throttle*145,dt*22);f.bank=cc74Approach(f.bank,-x*.8,dt*2);f.pitch=cc74Approach(f.pitch,y*.45,dt*1.1);f.a+=x*dt*.8*clamp(f.v/20,.1,1);f.h=clamp(f.h+Math.sin(f.pitch)*f.v*dt,2,500);f.x+=Math.sin(f.a)*f.v*dt;f.z+=Math.cos(f.a)*f.v*dt;f.airborne=true;player.x=f.x;player.z=f.z;$('airguide').textContent='KAMPFJET • Joystick / Schubhebel';}
- $('airread').textContent='JET | '+Math.round(f.v*3.6)+' km/h | '+Math.round(f.h)+' m | SCHUB '+Math.round(f.throttle*100)+'%';$('flightstatus').textContent=f.launch<5.5?'STARTFREIGABE':'FREIER FLUG';
-}
-function cc74JetDraw(){
- const f=flight,m=cc73Meshes();
- if(f.h<0){if(!cc74.tunnel){const t=new Mesh();t.floor(-14,-38,14,38,0,[.18,.21,.23]);for(const x of [-14,14]){t.box(x,0,0,.4,10,76,[.32,.36,.38]);for(let z=-34;z<36;z+=8)t.box(x*.98,7,z,.14,.22,2,[.8,.9,1],5);}for(let z=-34;z<35;z+=5)t.floor(-.2,z,.2,z+2,.025,[.9,.85,.7],1);cc74.tunnel=t.upload();}draw(cc74.tunnel,223,-10,airfield.z);cc74GateDraw();}else{draw(ground);draw(airfield.m);cc74GateDraw();for(const o of chunks)if(Math.hypot(o.x-f.x,o.z-f.z)<220)draw(o.m);}
- if(airView!==1)draw(m.jet,f.x,f.h,f.z,f.a,white,unit,-f.pitch,[0,0,0,0],[0,0,0,0],f.bank);
-}
-function cc74JetEnd(){const f=flight;if(!f?.cc74Jet)return false;cc74FlightUI(false);flight=null;airHeld.clear();$('airhud').style.display='none';scene='play';player.x=airportShop.door.x;player.z=airportShop.door.z;player.a=yaw=0;showHUD();protectDoorTransition();return true;}
-async function cc74Request(action){
- const token=onlineSession?.token;if(!token)return null;if(cc74.busy){if(action!=='poll')cc74.queued=action;return null;}cc74.busy=true;
- try{const response=await fetch('/api/cc74',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token,action})});if(!response.ok)return null;const q=await response.json();if(q.gate>0)cc74.gateUntil=Math.max(cc74.gateUntil,performance.now()+q.gate*1000);if(Number.isFinite(q.pay)){cash+=q.pay;if(q.pay>0)notice('BANK • +$'+q.pay);}return q;}catch(e){return null;}finally{cc74.busy=false;const next=cc74.queued;cc74.queued=null;if(next)cc74Request(next);}
-}
-function cc74Rob(dt){
- if(!roomAt||!aim||!weapon||roomAt===home||roomAt.cc74Base||(!roomAt.cc74Bank&&!worldShop(roomAt))){cc74.shopHold=0;return;}
- const st=worldRoom(),o=st?.objects.find(q=>q.kind==='register'),target=o?{x:o.x,z:Math.min(6.38,o.z+o.d/2+.43)}:{x:0,z:3.3};
- if(D(player,target)>8||Math.abs(Math.atan2(Math.sin(yaw-angle(player,target)),Math.cos(yaw-angle(player,target))))>.38){cc74.shopHold=0;return;}
- if((cc74.robbed.get(roomAt)||0)>clock)return;
- cc74.shopHold+=dt;if(cc74.shopHold<1.2)return;cc74.shopHold=0;cc74.robbed.set(roomAt,clock+90);pending=null;
- if(roomAt.cc74Bank){wanted=Math.max(wanted,5);cool=24;if(onlineSession?.token){cc74Request('rob');}else{const pay=Math.floor(Math.random()*1001);cash+=pay;notice('BANK • +$'+pay+' • 5 STERNE');}}
- else{const pay=100+Math.floor(Math.random()*401);cash+=pay;wanted=Math.max(wanted,2);cool=20;notice('LADEN • +$'+pay+' • 2 STERNE');}
-}
-function cc74JobStart(){
- if(!active()||roomAt||wanted||!car||cc74.job){notice('POLIZEIJOB • Steige in ein Auto, ohne Fahndung');return;}
- const p=actor();for(let i=0;i<32;i++){const a=Math.random()*TAU,x=p.x+Math.sin(a)*45,z=p.z+Math.cos(a)*45;if(clearWalk(x,z)){cc74.job={x,z,a,foot:false,hp:100,wait:0,stuck:0,next:clock,shotAt:0};notice('POLIZEIJOB • FLUECHTIGEN VERFOLGEN');return;}}
-}
-function cc74JobTick(dt){
- const j=cc74.job;if(!j)return;if(mpDead||wanted||roomAt){cc74.job=null;return;}
- const p=actor(),d=D(j,p);if(d>240){cc74.job=null;notice('FLUECHTIGER ENTWISCHT');return;}
- if(!j.foot){j.a=turn(j.a,angle(p,j)+Math.sin(clock*.85)*.8,dt*2);let moved=false;for(const off of [0,.9,-.9,1.7,-1.7]){const a=j.a+off,x=j.x+Math.sin(a)*23*dt,z=j.z+Math.cos(a)*23*dt;if(clearWalk(x,z)){j.x=x;j.z=z;moved=true;break;}}j.stuck=moved?Math.max(0,j.stuck-dt):j.stuck+dt;if(j.stuck>1.2||j.hp<=50||d<4&&car){j.foot=true;j.hp=Math.max(j.hp,25);notice('FLUECHTIGER AUSGESTIEGEN');}}
- else{j.a=turn(j.a,angle(j,p),dt*4);if(d>13){let x=j.x+Math.sin(j.a)*dt*3,z=j.z+Math.cos(j.a)*dt*3;if(clearWalk(x,z)){j.x=x;j.z=z;}}if(d<18&&clock>=j.next){j.next=clock+.5;hp=Math.max(0,hp-3);damageFlash=.55;impactFX(p.x,1,p.z,2,'dust');if(!hp)mpDown();}}
-}
-function cc74JobShot(){
- const j=cc74.job;if(!j||!active()||car||!aim||!weapon||shot>0)return false;
- const d=D(player,j),delta=Math.abs(Math.atan2(Math.sin(yaw-angle(player,j)),Math.cos(yaw-angle(player,j))));
- if(d>45||delta>.10)return false;
- if(clock<j.shotAt)return true;j.shotAt=clock+2/3;shot=2/3;soundEvent('shot');impactFX(j.x,j.foot?1:.7,j.z,5,'dust');j.hp-=20;
- if(j.hp<=0){cc74.job=null;cash+=750;notice('POLIZEIJOB ERFOLGREICH • +$750');}return true;
-}
-
-function cc74DoorVisual(){
- if(!roomAt)return;
- if(!cc74.doorMesh){const m=new Mesh();m.box(0,0,0,1.05,2.4,.13,[.22,.31,.36],4);m.box(0,0,0,1.07,.08,.17,[.62,.65,.68]);cc74.doorMesh=m.upload();}
- const near=clamp(1-(Math.hypot(player.x,player.z+5.9)-.65)/2.3,0,1);
- cc74.doorOpen=cc74Approach(cc74.doorOpen||0,near,.07);
- for(const side of [-1,1])draw(cc74.doorMesh,side*(.56+cc74.doorOpen*1.1),0,-6.84);
- if(roomAt===cc74.bakery){const b=clamp(1-(Math.hypot(player.x,player.z-5.8)-.6)/2.4,0,1);for(const side of [-1,1])draw(cc74.doorMesh,side*(.56+b*1.1),0,6.70);}
-}
-
-function cc74JobDraw(){const j=cc74.job;if(!j||roomAt)return;if(j.foot)human(j,clock*5,1);else draw(carModels[0],j.x,0,j.z,j.a,[.78,.23,.17]);}
-function cc74Tick(dt){
- cc74Sites();cc74GateTick(dt);cc74Rob(dt);cc74JobTick(dt);
- if(!cc74.jobButton){const b=document.createElement('button');b.textContent='POLIZEIJOB';b.style.cssText='position:fixed;left:12px;top:40%;z-index:95;font:700 11px system-ui;padding:8px;pointer-events:auto';b.onclick=cc74JobStart;document.body.append(b);cc74.jobButton=b;}
- cc74.jobButton.hidden=!!roomAt||!car||!!wanted||!!cc74.job||!active();
- if(onlineSession?.token&&performance.now()>cc74.poll){cc74.poll=performance.now()+2000;cc74Request('poll');}
- if(cc74.job&&clock%1<dt)notice('FLUECHTIGER • '+Math.round(D(actor(),cc74.job))+' m');
-}
-function cc74GateTick(dt){cc74.gate=cc74Approach(cc74.gate,performance.now()<cc74.gateUntil?1:0,dt*.35);}
-"""
-HTML=HTML.replace(b'function pursuit(dt){',_cc74_game.encode()+b'\nfunction pursuit(dt){',1)
-HTML=HTML.replace(b'function movePerson(p,dx,dz){',b'function movePerson(p,dx,dz){if(cc74Door(p,dx,dz))return;',1)
-HTML=HTML.replace(b'function exit(){if(!roomAt)return;',b'function exit(){if(roomAt&&roomAt===cc74.base){cc74BaseExit();return;}if(!roomAt)return;',1)
-HTML=HTML.replace(b'function action(){if(!active())return;',b'function action(){if(!active())return;if(roomAt&&roomAt===cc74.base){cc74JetStart();return;}',1)
-HTML=HTML.replace(b'function worldDrawRoom(){',b'function worldDrawRoom(){if(roomAt?.cc74Base){draw(cc73Meshes().jet,0,.25,2,0);return;}',1)
-HTML=HTML.replace(b'function physics(dt){',b'function physics(dt){cc74Tick(dt);if(scene!=="play")return;',1)
-HTML=HTML.replace(b'function shoot(){',b'function shoot(){if(cc74JobShot())return;',1)
-HTML=HTML.replace(b'function worldShop(s){return !!(',b'function worldShop(s){return !!(s.cc74Bank||',1)
-HTML=HTML.replace(b"const mpRoom=()=>roomAt?String(roomAt.type)+':'+String(roomAt.id??roomAt.name):'';",b"const mpRoom=()=>roomAt?(roomAt.cc74Bank?'bank':String(roomAt.type))+':'+String(roomAt.id??roomAt.name):'';",1)
-HTML=HTML.replace(b'function tickAviation(dt){if(!flight)return;',b'function tickAviation(dt){if(!flight)return;if(flight.cc74Jet){cc74GateTick(dt);cc74JetTick(dt);return;}',1)
-HTML=HTML.replace(b'function drawAviation(){',b'function drawAviation(){if(flight?.cc74Jet){cc74JetDraw();return;}',1)
-HTML=HTML.replace(b'function airFinish(ok,reason){',b'function airFinish(ok,reason){if(cc74JetEnd())return;',1)
-HTML=HTML.replace(b'function airTraffic(){draw(airfield.m);',b'function airTraffic(){draw(airfield.m);cc74GateDraw();',1)
-HTML=HTML.replace(b'cc73Draw();',b'cc73Draw();cc74JobDraw();',1)
-HTML=HTML.replace(b"notice('6 STERNE - MILITAERALARM');f.spawn=0;",b"notice('6 STERNE - MILITAERALARM');f.spawn=0;cc74GateOpen();",1)
-HTML=HTML.replace(b'b.floor(209,z-145,237,z+145,.085,[.22,.25,.27],1);',b'b.floor(209,z-145,237,z-36,.085,[.22,.25,.27],1);b.floor(209,z+36,237,z+145,.085,[.22,.25,.27],1);',1)
-HTML=HTML.replace(b'if(d<6&&u.wait<=0){u.wait=2;cc73Damage',b'if(d<4.2&&car&&u.wait<=0){car.v=-Math.sign(car.v||1)*Math.min(7,Math.abs(car.v)*.35);damageFlash=.85;}if(d<6&&u.wait<=0){u.wait=2;cc73Damage',1)
-
-HTML=HTML.replace(b"b.floor(177,z-155,272,z+155,.075,[.54,.56,.52],1);",b"b.floor(177,z-155,209,z+155,.075,[.54,.56,.52],1);b.floor(237,z-155,272,z+155,.075,[.54,.56,.52],1);b.floor(209,z-155,237,z-36,.075,[.54,.56,.52],1);b.floor(209,z+36,237,z+155,.075,[.54,.56,.52],1);",1)
-HTML=HTML.replace(b"for(let i=-135;i<140;i+=12)b.floor(222.6,z+i,223.4,z+i+5,.095,[.96,.96,.91]);",b"for(let i=-135;i<140;i+=12)if(Math.abs(i)>40)b.floor(222.6,z+i,223.4,z+i+5,.095,[.96,.96,.91]);",1)
-HTML=HTML.replace(b"if(!mini||D(s.door,p)<65){if(s.landmark",b"if(!mini||D(s.door,p)<65){if(s.cc74Bank||s===cc74.bakery){point(s.door,s.cc74Bank?'#8bf7b2':'#ffe6a0',5);if(!mini){let q=project(s.x,s.z);ctx.fillStyle='#fff';ctx.font='bold 11px Arial';ctx.fillText(s.name,q[0]+5,q[1]-5);}}if(s.landmark",1)
-HTML=HTML.replace(b"if(!hp){mpDown();break}}}}",b"if(!hp){cash-=200+Math.floor(Math.random()*101);mpDown();break}}}}",1)
-HTML=HTML.replace(b"function gamePolishFrame(now,dt){",b"function gamePolishFrame(now,dt){if(cc74.jobButton&&scene!=='play')cc74.jobButton.hidden=true;",1)
-HTML=HTML.replace(b"function worldDrawRoom(){if(roomAt?.cc74Base)",b"function worldDrawRoom(){cc74DoorVisual();if(roomAt?.cc74Base)",1)
-# 74.3: bound startup road checks and isolate optional new rendering hooks.
-HTML=HTML.replace(b'function cc74Approach(',"function cc75Optional(name,fn){try{return fn();}catch(e){if(!cc75Optional.errors)cc75Optional.errors=new Set();if(!cc75Optional.errors.has(name)){cc75Optional.errors.add(name);console.warn('Optional world feature '+name+':',e);}}}\n".encode()+b'function cc74Approach(',1)
-HTML=HTML.replace(b'cc74GateDraw();',b"cc75Optional('gate',cc74GateDraw);",1)
-HTML=HTML.replace(b'cc73Draw();cc74JobDraw();',b"cc75Optional('pursuit',cc73Draw);cc75Optional('job',cc74JobDraw);",1)
-HTML=HTML.replace(b'cc74Tick(dt);if(scene!==',b"cc75Optional('features',()=>cc74Tick(dt));if(scene!==",1)
-HTML=HTML.replace(b'cc74DoorVisual();if(roomAt?.cc74Base)',b"cc75Optional('door',cc74DoorVisual);if(roomAt?.cc74Base)",1)
-HTML=HTML.replace(b'init(true);render();ccChatSetup();',b"init(true);cc75Optional('first frame',render);ccChatSetup();",1)
-HTML=HTML.replace(b"document.getElementById('bootdetail').textContent='Startfehler: '+m+' | Bitte einen Browser mit WebGL verwenden.';",b"document.getElementById('bootdetail').textContent='Startfehler 74.3: '+m+' | Bitte Screenshot senden.';",1)
-HTML=HTML.replace(b"let regionIndex=0,regionWorld=makeRegion(0);",b"document.getElementById('bootdetail').textContent='Strassen und Gebaeude werden aufgebaut ...';let regionIndex=0,regionWorld=makeRegion(0);document.getElementById('bootdetail').textContent='3D-Welt erstellt. Spiel wird gestartet ...';",1)
-# Classic-only 74.4: keep all map data, bound legacy detail generation to its original downtown.
-CLASSIC_HTML=HTML
-CLASSIC_HTML=CLASSIC_HTML.replace("function makeLifeContent(region,edges,sample,roadDist,blocks,props,shops,buildings,doors,hit,park,chunks,glyph){".encode('utf-8'),"\n// Classic startup: preserve the old downtown sampling lattice, never scan distant road miles.\nfunction* cc75LocalRoadSamples(e,first,tail,step,pad=20){\n const minX=-370-pad,maxX=195+pad,minZ=-370-pad,maxZ=370+pad;\n const spans=[];\n for(let i=1;i<e.p.length;i++){\n  const a=e.p[i-1],b=e.p[i],dx=b.x-a.x,dz=b.z-a.z;let lo=0,hi=1;\n  for(const [p,d,min,max] of [[a.x,dx,minX,maxX],[a.z,dz,minZ,maxZ]]){\n   if(Math.abs(d)<1e-10){if(p<min||p>max){lo=2;hi=-1;break;}}\n   else{const u=(min-p)/d,v=(max-p)/d;lo=Math.max(lo,Math.min(u,v));hi=Math.min(hi,Math.max(u,v));if(lo>hi)break;}\n  }\n  if(lo>hi)continue;const l=e.len[i]-e.len[i-1];\n  spans.push([e.len[i-1]+lo*l,e.len[i-1]+hi*l]);\n }\n let last=-1;\n for(const [lo,hi] of spans){const start=Math.max(0,last+1,Math.ceil((lo-first-1e-7)/step)),end=Math.floor((hi-first+1e-7)/step);\n  for(let k=start;k<=end;k++){const t=first+k*step;if(t>=e.L-tail)break;yield t;last=k;}\n }\n}\nfunction makeLifeContent(region,edges,sample,roadDist,blocks,props,shops,buildings,doors,hit,park,chunks,glyph){".encode('utf-8'),1)
-CLASSIC_HTML=CLASSIC_HTML.replace("for(let t=12;t<e.L-12;t+=5)for(let side of [-1,1])for(let lane of [8.6,10.5,13.2])".encode('utf-8'),"for(const t of cc75LocalRoadSamples(e,12,12,5))for(let side of [-1,1])for(let lane of [8.6,10.5,13.2])".encode('utf-8'),1)
-CLASSIC_HTML=CLASSIC_HTML.replace("for(let t=13;t<e.L-12;t+=15){let q=sample(e,t,0);".encode('utf-8'),"for(const t of cc75LocalRoadSamples(e,13,12,15)){let q=sample(e,t,0);".encode('utf-8'),1)
-CLASSIC_HTML=CLASSIC_HTML.replace("for(let t=10;t<e.L-10;t+=5.2){const q=sample(e,t,0),b=mesh(q.x,q.z).b;".encode('utf-8'),"for(const t of cc75LocalRoadSamples(e,10,10,5.2)){const q=sample(e,t,0),b=mesh(q.x,q.z).b;".encode('utf-8'),1)
-CLASSIC_HTML=CLASSIC_HTML.replace("for(let t=12;t<e.L-10;t+=Math.max(19,e.L/16))".encode('utf-8'),"for(const t of cc75LocalRoadSamples(e,12,10,Math.max(19,e.L/16)))".encode('utf-8'),1)
-CLASSIC_HTML=CLASSIC_HTML.replace("document.getElementById('bootdetail').textContent='Strassen und Gebaeude werden aufgebaut ...';".encode('utf-8'),"document.getElementById('bootdetail').textContent='40% - Strassen und Gebaeude werden aufgebaut ...';".encode('utf-8'),1)
-CLASSIC_HTML=CLASSIC_HTML.replace("const lifeContent=makeLifeContent(".encode('utf-8'),"document.getElementById('bootdetail').textContent='70% - Spielinhalte werden aufgebaut ...';const lifeContent=makeLifeContent(".encode('utf-8'),1)
-CLASSIC_HTML=CLASSIC_HTML.replace("const realWorld=buildRealWorld(".encode('utf-8'),"document.getElementById('bootdetail').textContent='85% - Strassendetails werden aufgebaut ...';const realWorld=buildRealWorld(".encode('utf-8'),1)
-CLASSIC_HTML=CLASSIC_HTML.replace("document.getElementById('bootdetail').textContent='3D-Welt erstellt. Spiel wird gestartet ...';".encode('utf-8'),"document.getElementById('bootdetail').textContent='95% - 3D-Welt erstellt. Spiel wird gestartet ...';".encode('utf-8'),1)
-# Classic 74.5: reuse initialized world on fresh join, cache repeated road proximity work, show actual connection stage.
-CLASSIC_HTML=CLASSIC_HTML.replace("function cc40LocalEdges(center,maxDist){return edges.filter(e=>e.L>=28&&e.p.some((q,i)=>D(q,center)<=maxDist+70||(i&&cc49Seg(center.x,center.z,e.p[i-1],q)<=maxDist+70)));}".encode('utf-8'),"function cc76NearbyEdges(center,maxDist){\n const p=cc76NearbyEdges,graph=edges;\n if(p.graph!==graph){p.graph=graph;p.cache=new Map();}\n const key=center.x+','+center.z+','+maxDist;\n if(p.cache.has(key))return p.cache.get(key);\n const limit=maxDist+70,list=graph.filter(e=>e.L>=28&&e.p.some((q,i)=>D(q,center)<=limit||(i&&cc49Seg(center.x,center.z,e.p[i-1],q)<=limit)));\n if(p.cache.size>=16)p.cache.clear();p.cache.set(key,list);return list;\n}\nfunction cc40LocalEdges(center,maxDist){return cc76NearbyEdges(center,maxDist);}".encode('utf-8'),1)
-CLASSIC_HTML=CLASSIC_HTML.replace("let n=nodes.slice().sort((a,b)=>D(a,shop)-D(b,shop))[0];".encode('utf-8'),"let n=nodes.reduce((best,v)=>!best||D(v,shop)<D(best,shop)?v:best,null);".encode('utf-8'),1)
-CLASSIC_HTML=CLASSIC_HTML.replace("function p2pStartGame(){if(scene==='menu'){if(releaseValid(releaseSaved)){releaseRestore(releaseSaved);}else{releaseStarted=true;releaseFreeButton();finishSleep();exit();releaseDaily();}if(scene==='play')$('pause').click();}}".encode('utf-8'),"function p2pStartGame(){if(scene==='menu'){if(releaseValid(releaseSaved)){window.cc76FreshWorld=false;releaseRestore(releaseSaved);}else if(window.cc76FreshWorld&&regionIndex===0&&roomAt===home&&free){window.cc76FreshWorld=false;releaseStarted=true;scene='play';exit();releaseDaily();showHUD();hud();}else{window.cc76FreshWorld=false;releaseStarted=true;releaseFreeButton();finishSleep();exit();releaseDaily();}if(scene==='play')$('pause').click();}}".encode('utf-8'),1)
-CLASSIC_HTML=CLASSIC_HTML.replace("function init(isFree=false){".encode('utf-8'),"function init(isFree=false){window.cc76FreshWorld=false;".encode('utf-8'),1)
-CLASSIC_HTML=CLASSIC_HTML.replace("init(true);cc75Optional('first frame',render);ccChatSetup();".encode('utf-8'),"init(true);window.cc76FreshWorld=true;cc75Optional('first frame',render);ccChatSetup();".encode('utf-8'),1)
-CLASSIC_HTML=CLASSIC_HTML.replace("p2pStartGame();onlineGoPlay();onlineStatus('Verbunden!');onlineUI();".encode('utf-8'),"onlineStatus('Server verbunden. Welt wird betreten ...');await new Promise(ok=>setTimeout(ok,0));if(epoch!==onlineEpoch)return;p2pStartGame();onlineGoPlay();onlineStatus('Verbunden!');onlineUI();onlineLast=0;onlineTick(performance.now()).catch(e=>console.warn('Erster Weltabgleich:',e));".encode('utf-8'),1)
-CLASSIC_HTML=CLASSIC_HTML.replace("owCount=1;owFails=0;".encode('utf-8'),"owCount=Number(d.count)||1;owFails=0;".encode('utf-8'),1)
-CLASSIC_HTML=CLASSIC_HTML.replace("let ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),8000);".encode('utf-8'),"let ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),action==='join'?15000:8000);".encode('utf-8'),1)
-CLASSIC_GZIP=gzip.compress(CLASSIC_HTML,compresslevel=6,mtime=0)
-CLASSIC_ETAG='"'+hashlib.sha256(CLASSIC_HTML).hexdigest()+'"'
-CLASSIC_GZIP_ETAG='"'+hashlib.sha256(CLASSIC_GZIP).hexdigest()+'"'
-# 74.4: keep all world geometry but defer GPU uploads for distant meshes.
-HTML=HTML.replace("upload(){let b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(this.v),gl.STATIC_DRAW);return {b,n:this.v.length/10}}".encode(),"upload(){const data=new Float32Array(this.v);if(window.cc76BuildingWorld)return {b:null,n:data.length/10,cc76Data:data};let b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);return {b,n:data.length/10}}".encode(),1)
-HTML=HTML.replace(b'if(bound!==m){bound=m;gl.bindBuffer(gl.ARRAY_BUFFER,m.b);',b'if(!m)return;if(m.cc76Data){m.b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,m.b);gl.bufferData(gl.ARRAY_BUFFER,m.cc76Data,gl.STATIC_DRAW);m.cc76Data=null;bound=null;}if(bound!==m){bound=m;gl.bindBuffer(gl.ARRAY_BUFFER,m.b);',1)
-HTML=HTML.replace(b'function makeRegion(region){',b'function makeRegion(region){const cc76WasBuilding=window.cc76BuildingWorld;window.cc76BuildingWorld=true;try{ return cc76BuildRegion(region); }finally{window.cc76BuildingWorld=cc76WasBuilding;}}\nfunction cc76BuildRegion(region){',1)
-HTML=HTML.replace(b'let regionIndex=0,regionWorld=makeRegion(0);',b'let regionIndex=0,regionWorld=makeRegion(0);',1)
-HTML=HTML.replace(b"Startfehler 74.3:",b"Startfehler 74.4:",1)
-HTML=HTML.replace(b'private, no-cache',b'private, no-cache')
 HTML_GZIP=gzip.compress(HTML,compresslevel=6,mtime=0)
 HTML_ETAG='"'+hashlib.sha256(HTML).hexdigest()+'"'
 HTML_GZIP_ETAG='"'+hashlib.sha256(HTML_GZIP).hexdigest()+'"'
@@ -1879,7 +1695,7 @@ def process(action,d):
             token=secrets.token_urlsafe(32);PLAYERS[token]={'slot':slot,'seen':now,'state':state({}),'events':[],'last':0,'agent':agent,'legacy':legacy,'follow':False,'stepAt':now,'chatSeq':0,'chatAt':-1e9,'account':account,'account_token':d.get('account_token'),'accountChecked':now}
             if LEADER is None:LEADER=token
             if legacy: dot_spawn(PLAYERS[token])
-            return 200,{'token':token,'slot':slot,'leader':PLAYERS[LEADER]['slot'],'count':len(PLAYERS)}
+            return 200,{'token':token,'slot':slot,'leader':PLAYERS[LEADER]['slot']}
         if action=='admin-cheat':
             token=d.get('token'); p=PLAYERS.get(token) if isinstance(token,str) else None
             # Public game-only cheat code, never used for account or server administration.
@@ -2128,9 +1944,6 @@ class Handler(BaseHTTPRequestHandler):
             accepted[coding]=q
         zipped=accepted.get('gzip',accepted.get('*',0))>0
         body,etag=((PEACEFUL_GZIP,PEACEFUL_GZIP_ETAG) if zipped else (PEACEFUL_HTML,PEACEFUL_ETAG)) if peaceful else ((HTML_GZIP,HTML_GZIP_ETAG) if zipped else (HTML,HTML_ETAG))
-        is_classic=(os.environ.get('RENDER_SERVICE_NAME')=='coast-city-classic' or self.headers.get('Host','').split(':')[0]=='coast-city-classic.onrender.com')
-        if is_classic and not peaceful:
-            body,etag=(CLASSIC_GZIP,CLASSIC_GZIP_ETAG) if zipped else (CLASSIC_HTML,CLASSIC_ETAG)
         validators=[v.strip().removeprefix('W/') for v in self.headers.get('If-None-Match','').split(',')]
         unchanged=etag in validators or '*' in validators
         self.send_response(304 if unchanged else 200)
@@ -2200,18 +2013,10 @@ class Handler(BaseHTTPRequestHandler):
         if path in ('/peaceful','/peaceful/'):self.game_html(peaceful=True)
         elif path in ('/','/index.html','/dot','/dot/'):self.game_html()
         elif self.path.split('?')[0] in ('/dot-map','/dot-map/'):self.respond(200,DOT_HTML,'text/html; charset=utf-8')
-        elif path=='/health':self.respond(200,{'ok':True,'version':'74.4-classic','maxPlayers':MAX_PLAYERS,'htmlBytes':len(HTML),'gzipBytes':len(HTML_GZIP)})
+        elif path=='/health':self.respond(200,{'ok':True,'version':'48.0-classic','maxPlayers':MAX_PLAYERS,'htmlBytes':len(HTML),'gzipBytes':len(HTML_GZIP)})
         else:self.respond(404,{'error':'Nicht gefunden.'})
     def do_POST(self):
         if not self.allowed():return
-        if self.path=='/api/cc74':
-            try:
-                n=int(self.headers.get('Content-Length','0'))
-                if not 0<n<=4096:raise ValueError()
-                d=json.loads(self.rfile.read(n))
-                if not isinstance(d,dict):raise ValueError()
-                status,body=cc74_process(d);return self.respond(status,body)
-            except (ValueError,TypeError,OSError):return self.respond(400,{'error':'invalid request'})
         if self.path=='/api/public-stats':
             try:
                 n=int(self.headers.get('Content-Length','0'))
@@ -2272,27 +2077,5 @@ def cc_public_stats(d):
             try:_cc_stats_path.write_text(json.dumps(_cc_stats))
             except OSError:pass
         return {'views':_cc_stats['views'],'seconds':_cc_stats['seconds'],'likes':len(_cc_stats['liked']),'liked':ident in _cc_stats['liked']}
-CC74_BANK_COOLDOWN={}
-CC74_GATE={}
-def cc74_process(d):
-    token=d.get('token')
-    if not isinstance(token,str):return 403,{'error':'session'}
-    with LOCK:
-        p=PLAYERS.get(token)
-        if not p:return 403,{'error':'session'}
-        st=latest_player(p);region=st.get('region',0);room=st.get('room','');now=time.monotonic()
-        action=d.get('action')
-        if action=='gate':
-            CC74_GATE[region]=now+12
-        if action=='rob' and isinstance(room,str) and room.startswith('bank:') and st.get('visible') and not st.get('dead'):
-            key=(region,room)
-            if CC74_BANK_COOLDOWN.get(key,0)<=now:
-                CC74_BANK_COOLDOWN[key]=now+90
-                for q in PLAYERS.values():
-                    other=latest_player(q)
-                    if other.get('region')==region and other.get('room')==room and other.get('visible') and not other.get('dead'):
-                        q['cc74_pay']=q.get('cc74_pay',0)+secrets.randbelow(1001)
-        return 200,{'pay':p.pop('cc74_pay',0),'gate':max(0,CC74_GATE.get(region,0)-now)}
-
 if __name__=='__main__':
     port=int(os.environ.get('PORT','8080'));print(f'COAST CITY OneWorld: port {port}',flush=True);LobbyServer((os.environ.get('HOST','0.0.0.0' if 'PORT' in os.environ else '127.0.0.1'),port),Handler).serve_forever()
