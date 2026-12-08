@@ -1074,6 +1074,23 @@ HTML=HTML.replace(b'for(let i=0;i<CC40_PARK_MAX;i++)cc40ParkSpawn(center,i<9?12:
 HTML=HTML.replace(b'e.L>=28&&e.p.some(q=>D(q,center)<=maxDist+70)',b'e.L>=28&&e.p.some((q,i)=>D(q,center)<=maxDist+70||(i&&cc49Seg(center.x,center.z,e.p[i-1],q)<=maxDist+70))')
 HTML=HTML.replace(b'Coast City 49 \xc2\xb7 Sketch Islands',b'Coast City 50 \xc2\xb7 100 x 50 km')
 
+
+# 51: dedicated airport parcels and road exclusion before rendering and pathfinding.
+_cc51_js="\nfunction cc51AirportReserve(x,z,r=0){\n return (x>177-r&&x<272+r&&z>90-r&&z<400+r)||\n (x>76-r&&x<150+r&&z>372-r&&z<416+r)||\n (x>-1436-r&&x<-1324+r&&z>-126-r&&z<186+r)||\n (x>-1459-r&&x<-1421+r&&z>14-r&&z<47+r);\n}\nfunction cc51AirportRoadSafe(pts,w){\n const margin=w/2+3;\n for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i],n=Math.max(1,Math.ceil(Math.hypot(b.x-a.x,b.z-a.z)/4));for(let j=0;j<=n;j++){const t=j/n;if(cc51AirportReserve(a.x+(b.x-a.x)*t,a.z+(b.z-a.z)*t,margin))return false;}}\n return true;\n}\nfunction cc51AirportAccess(nodes,addNode,road){\n const old=nodes.filter(n=>n.links.length>0),a=nodes[addNode(45,435)],b=nodes[addNode(105,435)];\n const nearest=old.filter(n=>cc51AirportRoadSafe([n,a],12)).sort((u,v)=>D(u,a)-D(v,a))[0];\n if(nearest){road(nearest.i,a.i,0,12);road(a.i,b.i,0,12);}\n}\n"
+HTML=HTML.replace(b'function makeRegion(region){',_cc51_js.encode()+b'\nfunction makeRegion(region){',1)
+HTML=HTML.replace(b'let r={pts,w:width};roads.push(r);',b'if(region===0&&!cc51AirportRoadSafe(pts,width))return;let r={pts,w:width};roads.push(r);',1)
+HTML=HTML.replace(b'if(region===0)cc49Roads(nodes,addNode,road,roads);',b'if(region===0){cc49Roads(nodes,addNode,road,roads);cc51AirportAccess(nodes,addNode,road);}',1)
+HTML=HTML.replace(b"const forecourt=(()=>{let a=shops.find(o=>o.type==='airport');",b"if(region===0){const airport=shops.find(o=>o.type==='airport');if(airport)Object.assign(airport,{x:105,z:395,w:13,d:12});}\nconst forecourt=(()=>{let a=shops.find(o=>o.type==='airport');",1)
+HTML=HTML.replace(b'function airportReserved(x,z,r=0){return ',b'function airportReserved(x,z,r=0){return (region===0&&cc51AirportReserve(x,z,r))||',1)
+HTML=HTML.replace(b'function cc46StuntReserve(x,z,margin=0){return ',b'function cc46StuntReserve(x,z,margin=0){return cc51AirportReserve(x,z,margin)||',1)
+HTML=HTML.replace(b'for(let n of nodes){let w=11;',b'for(let n of nodes){if(!n.links.length||(region===0&&cc51AirportReserve(n.x,n.z,6)))continue;let w=11;',1)
+HTML=HTML.replace(b'function nearestNode(p){return nodes.reduce(',b'function nearestNode(p){return nodes.filter(n=>n.links.length).reduce(',1)
+HTML=HTML.replace(b'road(a.i,b.i,bend,width);return true;',b'const before=roads.length;road(a.i,b.i,bend,width);return roads.length>before;',1)
+HTML=HTML.replace(b'if(d<dist){dist=d;best=[a,b];}',b'if(d<dist&&cc51AirportRoadSafe([a,b],26)){dist=d;best=[a,b];}',1)
+HTML=HTML.replace(b'const ap=nodes[addNode(-1500,125)],aq=nodes[addNode(-1500,55)],ar=nodes[addNode(-1455,55)];',b'const ap=nodes[addNode(-1500,125)],aq=nodes[addNode(-1500,55)],ar=nodes[addNode(-1475,55)];',1)
+HTML=HTML.replace(b'const near=groups[12].slice().sort((a,b)=>D(a,ap)-D(b,ap))[0];',b'const near=groups[12].filter(n=>cc51AirportRoadSafe([n,ap],18)).sort((a,b)=>D(a,ap)-D(b,ap))[0];',1)
+HTML=HTML.replace(b"document.title='Coast City 50 \xc2\xb7 Fast Online';",b"document.title='Coast City 51 - Airport Fix';",1)
+
 HTML_GZIP=gzip.compress(HTML,compresslevel=6,mtime=0)
 HTML_ETAG='"'+hashlib.sha256(HTML).hexdigest()+'"'
 HTML_GZIP_ETAG='"'+hashlib.sha256(HTML_GZIP).hexdigest()+'"'
@@ -1926,7 +1943,7 @@ class Handler(BaseHTTPRequestHandler):
         if path in ('/peaceful','/peaceful/'):self.game_html(peaceful=True)
         elif path in ('/','/index.html','/dot','/dot/'):self.game_html()
         elif self.path.split('?')[0] in ('/dot-map','/dot-map/'):self.respond(200,DOT_HTML,'text/html; charset=utf-8')
-        elif path=='/health':self.respond(200,{'ok':True,'version':'50.0-classic','maxPlayers':MAX_PLAYERS,'htmlBytes':len(HTML),'gzipBytes':len(HTML_GZIP)})
+        elif path=='/health':self.respond(200,{'ok':True,'version':'51.0-classic','maxPlayers':MAX_PLAYERS,'htmlBytes':len(HTML),'gzipBytes':len(HTML_GZIP)})
         else:self.respond(404,{'error':'Nicht gefunden.'})
     def do_POST(self):
         if not self.allowed():return
