@@ -1263,6 +1263,9 @@ else:
 HTML=HTML.replace(b"document.title='Coast City 58 - Chunk Streaming';",b"document.title='Coast City 59 - Coast Dance';",1)
 # 60: start local gameplay while the existing lobby request completes.
 HTML=HTML.replace(b'requestAnimationFrame(frame);\n</script>', "(function(){if(new URLSearchParams(location.search).get('world')==='miami')return;const old=onlineConnect;onlineConnect=async function(...args){if(onlineSession||onlineBusy)return;const pending=old.apply(this,args);try{p2pStartGame();onlineGoPlay();notice('Server verbindet im Hintergrund');}catch(e){console.warn(e);}await pending;if(onlineSession){notice('Online verbunden');}else{notice('Offline – Serververbindung fehlgeschlagen. Erneut Online wählen.');}};document.title='Coast City 60 - Fast Connect';})();\nrequestAnimationFrame(frame);\n</script>".encode('utf-8'),1)
+# 61: cached repeat launch and parallel network warmup
+_CC_START_SW="const C='coast-start-61';self.addEventListener('install',e=>{self.skipWaiting();});self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));self.addEventListener('fetch',e=>{const u=new URL(e.request.url);if(e.request.mode!=='navigate'||u.origin!==self.location.origin||u.pathname!=='/'||u.searchParams.has('world'))return;e.respondWith((async()=>{const c=await caches.open(C),k=new Request(u.origin+'/'),cached=await c.match(k);const fresh=fetch(e.request).then(async r=>{if(r.ok)await c.put(k,r.clone());return r;});if(cached){e.waitUntil(fresh.catch(()=>{}));return cached;}return fresh;})());});".encode('utf-8')
+HTML=HTML.replace(b'</head>',"<script>if('serviceWorker' in navigator){navigator.serviceWorker.register('/cc-start-sw.js').catch(()=>{});}fetch('/health',{cache:'no-store'}).catch(()=>{});</script></head>".encode('utf-8'),1)
 HTML_GZIP=gzip.compress(HTML,compresslevel=1,mtime=0)
 HTML_ETAG='"'+hashlib.sha256(HTML).hexdigest()+'"'
 HTML_GZIP_ETAG='"'+hashlib.sha256(HTML_GZIP).hexdigest()+'"'
@@ -2077,6 +2080,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if not self.allowed():return
         path=self.path.split('?')[0]
+        if path=='/cc-start-sw.js':
+            return self.respond(200,_CC_START_SW,'application/javascript; charset=utf-8')
         if path=='/assets/npc-worker.js':
             return self.respond(200,_CC50_WORKER.encode('utf-8'),'application/javascript; charset=utf-8')
         if path.startswith('/assets/npc/') and path.endswith('.glb'):
@@ -2115,7 +2120,7 @@ class Handler(BaseHTTPRequestHandler):
         if path in ('/peaceful','/peaceful/'):self.game_html(peaceful=True)
         elif path in ('/','/index.html','/dot','/dot/'):self.game_html()
         elif self.path.split('?')[0] in ('/dot-map','/dot-map/'):self.respond(200,DOT_HTML,'text/html; charset=utf-8')
-        elif path=='/health':self.respond(200,{'ok':True,'version':'60.0-classic','maxPlayers':MAX_PLAYERS,'htmlBytes':len(HTML),'gzipBytes':len(HTML_GZIP)})
+        elif path=='/health':self.respond(200,{'ok':True,'version':'61.0-classic','maxPlayers':MAX_PLAYERS,'htmlBytes':len(HTML),'gzipBytes':len(HTML_GZIP)})
         else:self.respond(404,{'error':'Nicht gefunden.'})
     def do_POST(self):
         if not self.allowed():return
