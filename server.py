@@ -1108,6 +1108,7 @@ setInterval(()=>{box.hidden=playing();},300);setInterval(()=>send(playing()&&!do
 </script>"""
 HTML=HTML.replace(b'</body>',_stats_ui.encode()+b'</body>',1)
 HTML=HTML.replace(b'window.ccDanceVisible=()=>scene',b'window.ccStatsPlaying=()=>scene==="play"; window.ccDanceVisible=()=>scene',1)
+HTML=HTML.replace(b'const SIGNAL_GREEN=8, SIGNAL_YELLOW=2, SIGNAL_CLEAR=1.5, SIGNAL_SLOT=11.5, STOP_DIST=9;',b'const SIGNAL_GREEN=3.5, SIGNAL_YELLOW=0.8, SIGNAL_CLEAR=0.7, SIGNAL_SLOT=5, STOP_DIST=9;',1)
 HTML_GZIP=gzip.compress(HTML,compresslevel=6,mtime=0)
 HTML_ETAG='"'+hashlib.sha256(HTML).hexdigest()+'"'
 HTML_GZIP_ETAG='"'+hashlib.sha256(HTML_GZIP).hexdigest()+'"'
