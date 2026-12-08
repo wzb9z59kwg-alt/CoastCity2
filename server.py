@@ -1343,6 +1343,13 @@ CLASSIC_HTML=CLASSIC_HTML.replace("let ctl=new AbortController(),timer=setTimeou
 CLASSIC_GZIP=gzip.compress(CLASSIC_HTML,compresslevel=6,mtime=0)
 CLASSIC_ETAG='"'+hashlib.sha256(CLASSIC_HTML).hexdigest()+'"'
 CLASSIC_GZIP_ETAG='"'+hashlib.sha256(CLASSIC_GZIP).hexdigest()+'"'
+# 74.4: keep all world geometry but defer GPU uploads for distant meshes.
+HTML=HTML.replace("upload(){let b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(this.v),gl.STATIC_DRAW);return {b,n:this.v.length/10}}".encode(),"upload(){const data=new Float32Array(this.v);if(window.cc76BuildingWorld)return {b:null,n:data.length/10,cc76Data:data};let b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);return {b,n:data.length/10}}".encode(),1)
+HTML=HTML.replace(b'if(bound!==m){bound=m;gl.bindBuffer(gl.ARRAY_BUFFER,m.b);',b'if(!m)return;if(m.cc76Data){m.b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,m.b);gl.bufferData(gl.ARRAY_BUFFER,m.cc76Data,gl.STATIC_DRAW);m.cc76Data=null;bound=null;}if(bound!==m){bound=m;gl.bindBuffer(gl.ARRAY_BUFFER,m.b);',1)
+HTML=HTML.replace(b'function makeRegion(region){',b'function makeRegion(region){const cc76WasBuilding=window.cc76BuildingWorld;window.cc76BuildingWorld=true;try{ return cc76BuildRegion(region); }finally{window.cc76BuildingWorld=cc76WasBuilding;}}\nfunction cc76BuildRegion(region){',1)
+HTML=HTML.replace(b'let regionIndex=0,regionWorld=makeRegion(0);',b'let regionIndex=0,regionWorld=makeRegion(0);',1)
+HTML=HTML.replace(b"Startfehler 74.3:",b"Startfehler 74.4:",1)
+HTML=HTML.replace(b'private, no-cache',b'private, no-cache')
 HTML_GZIP=gzip.compress(HTML,compresslevel=6,mtime=0)
 HTML_ETAG='"'+hashlib.sha256(HTML).hexdigest()+'"'
 HTML_GZIP_ETAG='"'+hashlib.sha256(HTML_GZIP).hexdigest()+'"'
@@ -2193,7 +2200,7 @@ class Handler(BaseHTTPRequestHandler):
         if path in ('/peaceful','/peaceful/'):self.game_html(peaceful=True)
         elif path in ('/','/index.html','/dot','/dot/'):self.game_html()
         elif self.path.split('?')[0] in ('/dot-map','/dot-map/'):self.respond(200,DOT_HTML,'text/html; charset=utf-8')
-        elif path=='/health':self.respond(200,{'ok':True,'version':'74.3-classic','maxPlayers':MAX_PLAYERS,'htmlBytes':len(HTML),'gzipBytes':len(HTML_GZIP)})
+        elif path=='/health':self.respond(200,{'ok':True,'version':'74.4-classic','maxPlayers':MAX_PLAYERS,'htmlBytes':len(HTML),'gzipBytes':len(HTML_GZIP)})
         else:self.respond(404,{'error':'Nicht gefunden.'})
     def do_POST(self):
         if not self.allowed():return
