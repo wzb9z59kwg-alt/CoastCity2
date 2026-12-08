@@ -1093,6 +1093,20 @@ function cc69RoadDetail(p){
 """
 HTML=HTML.replace(b'function makeRegion(region){',_cc69_roads.encode()+b'\nfunction makeRegion(region){',1)
 HTML=HTML.replace(b'cc52RoadFeatures(p);',b'cc52RoadFeatures(p);cc69RoadDetail(p);',1)
+_stats_ui=r"""<script>
+(function(){
+const box=document.createElement('div');box.style.cssText='position:fixed;right:12px;top:12px;z-index:9998;background:#15202ddd;color:white;padding:10px 14px;border-radius:12px;font:600 13px system-ui;line-height:1.7;text-align:right';
+box.innerHTML='Aufrufe: <span id="ccViews">...</span><br>Spielzeit: <span id="ccTime">...</span><br>Likes: <button id="ccHeart" aria-label="Gefällt mir" style="background:none;border:0;color:white;font-size:23px;padding:0 5px">♡</button> <span id="ccLikes">...</span>';document.body.append(box);
+let id;try{id=localStorage.getItem('ccStatsId');if(!id){id=crypto.randomUUID();localStorage.setItem('ccStatsId',id);}}catch(e){id=String(Math.random()).slice(2);}
+function show(d){if(!d)return;document.getElementById('ccViews').textContent=d.views;document.getElementById('ccTime').textContent=Math.floor(d.seconds/3600)+' h '+Math.floor(d.seconds/60)%60+' min';document.getElementById('ccLikes').textContent=d.likes;const h=document.getElementById('ccHeart');h.textContent=d.liked?'♥':'♡';h.style.color=d.liked?'#ff4055':'white';}
+async function send(action){try{const r=await fetch('/api/public-stats',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,action})});if(r.ok)show(await r.json());}catch(e){}}
+function playing(){return window.ccStatsPlaying?.()===true;}
+document.getElementById('ccHeart').onclick=()=>send('like');send('view');
+setInterval(()=>{box.hidden=playing();},300);setInterval(()=>send(playing()&&!document.hidden?'tick':'read'),15000);
+})();
+</script>"""
+HTML=HTML.replace(b'</body>',_stats_ui.encode()+b'</body>',1)
+HTML=HTML.replace(b'window.ccDanceVisible=()=>scene',b'window.ccStatsPlaying=()=>scene==="play"; window.ccDanceVisible=()=>scene',1)
 HTML_GZIP=gzip.compress(HTML,compresslevel=6,mtime=0)
 HTML_ETAG='"'+hashlib.sha256(HTML).hexdigest()+'"'
 HTML_GZIP_ETAG='"'+hashlib.sha256(HTML_GZIP).hexdigest()+'"'
@@ -1944,6 +1958,12 @@ class Handler(BaseHTTPRequestHandler):
         else:self.respond(404,{'error':'Nicht gefunden.'})
     def do_POST(self):
         if not self.allowed():return
+        if self.path=='/api/public-stats':
+            try:
+                n=int(self.headers.get('Content-Length','0'))
+                if not 0<n<=1024:raise ValueError()
+                d=json.loads(self.rfile.read(n));return self.respond(200,cc_public_stats(d))
+            except (ValueError,TypeError,OSError):return self.respond(400,{'error':'invalid request'})
         if self.path in tuple('/api/account/'+a for a in ('register','login','profile','logout','pay','buy','admin')):
             try:
                 n=int(self.headers.get('Content-Length','0'));self.connection.settimeout(8)
@@ -1971,5 +1991,32 @@ class Handler(BaseHTTPRequestHandler):
         except (ValueError,OSError):return self.respond(400,{'error':'Ungültige Anfrage.'})
         status,body=process(self.path[5:],d);self.respond(status,body)
     def log_message(self,*args):pass
+import threading as _stats_threading
+_cc_stats_lock=_stats_threading.Lock()
+_cc_stats_path=Path(os.environ.get('COAST_STATS_PATH','/tmp/coast-public-stats.json'))
+try:
+    _cc_stats=json.loads(_cc_stats_path.read_text())
+except (OSError,ValueError):
+    _cc_stats={'views':0,'seconds':0,'liked':[]}
+_cc_stats_ticks={}
+def cc_public_stats(d):
+    ident=str(d.get('id',''))[:80]
+    if not ident:raise ValueError()
+    action=d.get('action')
+    with _cc_stats_lock:
+        now=time.time()
+        if action=='view':_cc_stats['views']+=1
+        elif action=='like':
+            if ident in _cc_stats['liked']:_cc_stats['liked'].remove(ident)
+            else:_cc_stats['liked'].append(ident)
+        elif action=='tick':
+            last=_cc_stats_ticks.get(ident,now-15)
+            if now-last>=12:
+                _cc_stats['seconds']+=15
+                _cc_stats_ticks[ident]=now
+        if action in ('view','like','tick'):
+            try:_cc_stats_path.write_text(json.dumps(_cc_stats))
+            except OSError:pass
+        return {'views':_cc_stats['views'],'seconds':_cc_stats['seconds'],'likes':len(_cc_stats['liked']),'liked':ident in _cc_stats['liked']}
 if __name__=='__main__':
     port=int(os.environ.get('PORT','8080'));print(f'COAST CITY OneWorld: port {port}',flush=True);LobbyServer((os.environ.get('HOST','0.0.0.0' if 'PORT' in os.environ else '127.0.0.1'),port),Handler).serve_forever()
