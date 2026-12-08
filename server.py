@@ -855,6 +855,74 @@ for _a48,_b48 in [
         print('48 patch not applied:',repr(_a48[:100]),flush=True)
         continue
     HTML=HTML.replace(_a48,_b48)
+
+# 48.4: locally imported, pre-optimized rigged characters. No network or startup asset dependency.
+_ccCharJS=r"""
+/* Classic 48.4: optional, locally imported, pre-baked character pack. No extra WebGL context. */
+(function(){
+ const names=['Mann im T-Shirt','Dschungelforscherin','Gitarrist'];
+ let models=[],selection=-1,failed=false,loading=false;
+ try{const v=localStorage.getItem('ccchar-choice');if(v!==null)selection=Math.max(-1,Math.min(2,Number(v)||0));}catch(_){}
+ const dbName='CoastCityCharacterPackV1';
+ function db(){return new Promise((ok,no)=>{const r=indexedDB.open(dbName,1);r.onupgradeneeded=()=>r.result.createObjectStore('packs');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);});}
+ async function store(buffer){const d=await db();await new Promise((ok,no)=>{const t=d.transaction('packs','readwrite');t.objectStore('packs').put(buffer,'active');t.oncomplete=ok;t.onerror=()=>no(t.error);t.onabort=()=>no(t.error);});d.close();}
+ async function restore(){const d=await db();const b=await new Promise((ok,no)=>{const r=d.transaction('packs','readonly').objectStore('packs').get('active');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);});d.close();return b;}
+ function parse(buffer){
+  if(!(buffer instanceof ArrayBuffer)||buffer.byteLength<20||buffer.byteLength>18000000)throw Error('Ungültige CharacterPack-Datei.');
+  const v=new DataView(buffer),magic=new TextDecoder().decode(new Uint8Array(buffer,0,8));if(magic!=='CCCHAR1\n')throw Error('Bitte CoastCity-CharacterPack.ccpack auswählen.');
+  const len=v.getUint32(8,true),base=12+len;if(len>20000||base>buffer.byteLength)throw Error('Ungültiger Header.');
+  const h=JSON.parse(new TextDecoder().decode(new Uint8Array(buffer,12,len)));if(h.version!==1||!Array.isArray(h.models)||h.models.length!==3)throw Error('Nicht unterstützte Figuren.');
+  const part=(o,n)=>{if(!Number.isInteger(o)||o<0||!Number.isInteger(n)||n<0||base+o+n>buffer.byteLength)throw Error('Datei ist unvollständig.');return buffer.slice(base+o,base+o+n);};
+  return h.models.map((m,i)=>{
+   const n=m.vertices,tri=m.triangles;if(!Number.isInteger(n)||n<10||n>15000||!Number.isInteger(tri)||tri<10||tri>25000)throw Error('Modell zu groß.');
+   const ix=new Uint16Array(part(m.indices,tri*6)),colors=new Uint8Array(part(m.colors,n*3));if(ix.some(k=>k>=n))throw Error('Ungültiges Mesh.');
+   const clips={};for(const k of ['idle','walk','run']){const c=m.clips[k];if(!c||!Number.isInteger(c.frames)||c.frames<1||c.frames>40)throw Error('Animation fehlt.');clips[k]={count:c.frames,data:new Int16Array(part(c.offset,n*12*c.frames))};}
+   return {n,ix,colors,clips,gpu:null,name:names[i],frame:''};
+  });
+ }
+ function dispose(){for(const m of models)if(m.gpu){gl.deleteBuffer(m.gpu.b);gl.deleteBuffer(m.gpu.i);}bound=null;}
+ function install(buffer){const next=parse(buffer);dispose();models=next;failed=false;if(selection<0)selection=0;updateChoice();status.textContent='3 Figuren bereit. Wähle deinen Charakter.';refresh();}
+ function updateChoice(){try{localStorage.setItem('ccchar-choice',String(selection));}catch(_){}if(selection>=0&&expansion)expansion.avatar=3+selection;}
+ function gpu(m){if(m.gpu)return m.gpu;const b=gl.createBuffer(),i=gl.createBuffer(),verts=new Float32Array(m.n*10);if(!b||!i)throw Error('Grafikspeicher fehlt.');for(let j=0;j<m.n;j++){const k=j*10;verts[k+6]=m.colors[j*3]/255;verts[k+7]=m.colors[j*3+1]/255;verts[k+8]=m.colors[j*3+2]/255;verts[k+9]=0;}
+ gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,i);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,m.ix,gl.STATIC_DRAW);gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,verts.byteLength,gl.DYNAMIC_DRAW);bound=null;return m.gpu={b,i,verts};}
+ function drawModel(m,clip,phase,x,y,z,a,tilt){
+  const g=gpu(m),c=m.clips[clip],f=((phase%1)+1)%1*c.count,step=Math.floor(f),frac=f-step,blend=Math.floor(frac*4)/4,k=clip+':'+step+':'+blend;
+  gl.bindBuffer(gl.ARRAY_BUFFER,g.b);if(m.frame!==k){const v=g.verts,data=c.data,start=step*m.n*6,next=((step+1)%c.count)*m.n*6;for(let j=0;j<m.n;j++){const o=j*10,p=start+j*6,q=next+j*6;for(let a=0;a<6;a++)v[o+a]=(data[p+a]*(1-blend)+data[q+a]*blend)/(a<3?1000:32767);}gl.bufferSubData(gl.ARRAY_BUFFER,0,v);m.frame=k;}
+  for(const [k,n,o] of [['p',3,0],['n',3,12],['c',3,24],['m',1,36]])gl.vertexAttribPointer(A[k],n,gl.FLOAT,false,40,o);
+  gl.uniform4f(U.pose,x,y,z,a);gl.uniform3fv(U.scale,unit);gl.uniform3fv(U.tint,white);gl.uniform2f(U.bend,tilt||0,0);gl.uniform4f(U.character,0,0,0,0);gl.uniform4f(U.joints,0,0,0,0);gl.uniform4f(U.face,0,0,0,0);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,g.i);gl.drawElements(gl.TRIANGLES,m.ix.length,gl.UNSIGNED_SHORT,0);bound=null;
+ }
+ const oldHuman=human;
+ human=function(p,phase=0,kind=0,tilt=0){
+  const own=p===player,peer=!own&&p&&Number.isInteger(p.slot),id=own?selection:(peer&&Number.isInteger(p.avatar)?p.avatar-3:-1);
+  // Only walking, running, and standing are supplied. Keep the existing action animations.
+  if(!failed&&models[id]&&(own||peer)&&!tilt&&!vehicleEntry&&!p.motion&&!(own&&(car||aim||jump>0||p.melee&&p.melee.until>clock||cc94Swim(player)))&&!(peer&&(p.dead||p.seat&&p.seat!=='foot'))&&(!peer||D(p,actor())<35)&&scene==='play'){
+   try{const speed=own?(player.walkSpeed||0):Math.max(0,((p.humanGait||0)-.19)/.15),clip=speed<.18?'idle':speed>3.7?'run':'walk';drawModel(models[id],clip,clip==='idle'?0:phase/TAU,p.x,own?jump:(p.motion?.y||0),p.z,p.a||0,tilt);return;}
+   catch(e){failed=true;bound=null;console.warn('Character pack fallback:',e);status.textContent='Grafikfehler. Standardfiguren aktiv.';}
+  }return oldHuman(p,phase,kind,tilt);
+ };
+ const mpBase=mpStateExtras;mpStateExtras=function(s){const out=mpBase(s);if(models[selection]&&!failed)out.avatar=3+selection;return out;};
+ const menu=document.getElementById('menu'),btn=document.createElement('button');btn.textContent='3D-FIGUREN';btn.type='button';menu.append(btn);
+ const panel=document.createElement('div');panel.style.cssText='display:none;position:fixed;inset:0;z-index:20000;background:#101b25f5;align-items:center;justify-content:center;padding:18px;pointer-events:auto;';
+ const body=document.createElement('div');body.style.cssText='width:min(440px,100%);max-height:90vh;overflow:auto;display:flex;flex-direction:column;gap:12px;padding:20px;background:#1a2938;border:1px solid #788894;border-radius:16px;';panel.append(body);document.body.append(panel);
+ const title=document.createElement('h2');title.textContent='COAST CITY · 3D-FIGUREN';body.append(title);
+ const status=document.createElement('p');status.style.cssText='font-size:14px;line-height:1.4;margin:0;color:#d4e4ee;';status.textContent='Importiere einmal das optimierte CoastCity-CharacterPack.ccpack.';body.append(status);
+ const file=document.createElement('input');file.type='file';file.accept='.ccpack,application/octet-stream';file.hidden=true;body.append(file);
+ function button(label,fn){const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=fn;body.append(b);return b;}
+ button('CHARACTER PACK IMPORTIEREN',()=>{if(!loading)file.click();});
+ const choices=names.map((name,i)=>button(name,()=>{if(!models[i])return;selection=i;updateChoice();refresh();}));
+ button('ORIGINALE FIGUR',()=>{selection=-1;try{localStorage.setItem('ccchar-choice','-1');}catch(_){}if(expansion&&expansion.avatar>=3)expansion.avatar=0;refresh();});
+ button('ZURÜCK',()=>{panel.style.display='none';});
+ function refresh(){choices.forEach((b,i)=>{b.disabled=!models[i];b.textContent=(selection===i&&models[i]?'✓ ':'')+names[i];});}
+ btn.onclick=()=>{refresh();panel.style.display='flex';};
+ file.onchange=async()=>{const f=file.files&&file.files[0];if(!f||loading)return;loading=true;try{status.textContent='Figuren werden importiert …';const b=await f.arrayBuffer();install(b);try{await store(b);}catch(e){status.textContent='Figuren bereit. Safari konnte sie nicht dauerhaft speichern.';}}catch(e){status.textContent=e.message||String(e);}finally{loading=false;file.value='';}};
+ refresh();setTimeout(async()=>{try{const b=await restore();if(b&&!loading)install(b);}catch(e){console.warn('Character pack cache:',e);}},1200);
+})();
+"""
+if _geo_anchor not in HTML:
+    raise RuntimeError('48.4 character hook missing')
+HTML=HTML.replace(_geo_anchor,_ccCharJS.encode('utf-8')+b'\n'+_geo_anchor,1)
+
 HTML_GZIP=gzip.compress(HTML,compresslevel=6,mtime=0)
 HTML_ETAG='"'+hashlib.sha256(HTML).hexdigest()+'"'
 HTML_GZIP_ETAG='"'+hashlib.sha256(HTML_GZIP).hexdigest()+'"'
