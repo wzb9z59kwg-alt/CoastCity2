@@ -1112,6 +1112,62 @@ HTML=HTML.replace(b'const SIGNAL_GREEN=8, SIGNAL_YELLOW=2, SIGNAL_CLEAR=1.5, SIG
 HTML=HTML.replace(b'const inBounds=(x,z)=>x>-363&&(x<192||(x<257&&Math.abs(z-runwayZ)<98))&&Math.abs(z)<363;',b'const inBounds=(x,z)=>region===0?cc34Land(x,z)||(x>=177&&x<=272&&Math.abs(z-runwayZ)<=155):x>-363&&(x<192||(x<257&&Math.abs(z-runwayZ)<98))&&Math.abs(z)<363;',1)
 HTML=HTML.replace(b"if(!e)throw Error('Kein Eingang: '+o.name);",b"if(!e){o.cc53NoEntrance=true;continue;}",1)
 HTML=HTML.replace(b'chunks.push({x:0,z:0,m:entryMesh.upload(),allEntries:true});',b'for(let i=extraBuildings.length-1;i>=0;i--)if(extraBuildings[i].cc53NoEntrance)extraBuildings.splice(i,1);chunks.push({x:0,z:0,m:entryMesh.upload(),allEntries:true});',1)
+
+# Classic 73: additional arcade pursuit vehicles and six-star air units.
+_cc73_pursuit=r"""
+const cc73Force={units:[],air:[],drops:[],region:-1,level:0,spawn:0,models:null};
+function cc73Meshes(){
+ if(cc73Force.models)return cc73Force.models;
+ const police=new Mesh(),tank=new Mesh(),jet=new Mesh(),bomb=new Mesh(),flash=new Mesh();
+ police.box(0,.35,0,2.1,.65,4.4,[.18,.23,.32]);police.box(0,1,-.15,1.8,.7,2.25,[.82,.86,.92]);police.box(-.55,1.72,0,.7,.14,.35,[.12,.42,1],1);police.box(.55,1.72,0,.7,.14,.35,[1,.12,.12],1);
+ for(const x of [-.92,.92])for(const z of [-1.4,1.4])police.box(x,.12,z,.36,.63,.76,[.07,.08,.09]);
+ tank.box(0,.45,0,2.8,.95,4.9,[.34,.40,.25]);for(const x of [-1.5,1.5])tank.box(x,.08,0,.65,.95,5,[.12,.15,.12]);tank.box(0,1.4,.15,1.9,.8,2.1,[.39,.45,.28]);tank.box(0,1.75,1.75,.28,.28,2.7,[.30,.35,.23]);
+ jet.box(0,0,0,1.05,.75,6.2,[.57,.61,.65]);jet.box(0,.68,.8,.65,.4,1.55,[.18,.29,.39]);jet.tri([-4,.12,-1.7],[0,.12,2.0],[4,.12,-1.7],[.52,.56,.59]);jet.tri([4,.10,-1.7],[0,.10,2.0],[-4,.10,-1.7],[.44,.48,.51]);jet.box(0,.1,-2.3,3.8,.13,1.05,[.47,.51,.55]);jet.box(0,.65,-2.5,.18,1.2,.9,[.47,.51,.55]);
+ bomb.box(0,-.35,0,.26,.7,.26,[.3,.32,.29]);flash.disk(0,0,.14,1,[1,.45,.1],1);
+ return cc73Force.models={police:police.upload(),tank:tank.upload(),jet:jet.upload(),bomb:bomb.upload(),flash:flash.upload()};
+}
+function cc73Damage(n){if(mpDead)return;hp=Math.max(0,hp-n);damageFlash=Math.max(damageFlash,.8);if(!hp){cash-=200+Math.floor(Math.random()*101);mpDown();}}
+function cc73Tick(dt){
+ const f=cc73Force,p=actor();
+ if(f.region!==regionIndex||!wanted||mpDead){f.units=[];f.air=[];f.drops=[];f.region=regionIndex;f.level=0;f.spawn=0;}
+ if(!wanted||roomAt||mpDead)return;
+ if(wanted===6&&f.level!==6){notice('6 STERNE - MILITAERALARM');f.spawn=0;}f.level=wanted;
+ f.units=f.units.filter(u=>D(u,p)<150&&(wanted===6||u.kind!=='tank'));
+ const military=wanted===6,limit=military?5:Math.min(3,wanted);
+ f.spawn-=dt;
+ if(f.units.length<limit&&f.spawn<=0){
+  f.spawn=2.2;
+  for(let i=0;i<24;i++){let a=Math.random()*TAU,r=30+Math.random()*24,x=p.x+Math.sin(a)*r,z=p.z+Math.cos(a)*r;
+   if(clearWalk(x,z)&&f.units.every(u=>D(u,{x,z})>9)){f.units.push({x,z,a:angle({x,z},p),kind:military&&f.units.filter(u=>u.kind==='tank').length<2?'tank':'police',wait:1});break;}
+  }
+ }
+ for(const u of f.units){
+  const d=D(u,p);u.a=turn(u.a,angle(u,p),dt*2.7);
+  const v=u.kind==='tank'?8:15;
+  if(d>2.8){for(const off of [0,.65,-.65,1.35,-1.35]){const a=u.a+off,x=u.x+Math.sin(a)*v*dt,z=u.z+Math.cos(a)*v*dt;if(clearWalk(x,z)&&f.units.every(q=>q===u||D(q,{x,z})>2.3)){u.x=x;u.z=z;break;}}}
+  u.wait-=dt;
+  if(d<6&&u.wait<=0){u.wait=2;cc73Damage(u.kind==='tank'?12:5);if(car){car.v*=.68;damageFlash=Math.max(damageFlash,.7);}if(mpDead)return;}
+ }
+ if(!military){f.air=[];f.drops=[];return;}
+ if(!f.air.length)f.air=[{phase:0,kind:'jet',next:clock+5},{phase:PI,kind:'heli',next:clock+8}];
+ for(const a of f.air){a.phase+=dt*(a.kind==='jet'?.48:.23);const r=a.kind==='jet'?68:34;a.x=p.x+Math.sin(a.phase)*r;a.z=p.z+Math.cos(a.phase)*r;a.y=a.kind==='jet'?32:24;a.a=a.phase+PI/2;
+  if(clock>=a.next){a.next=clock+9;f.drops.push({x:p.x,z:p.z,y:a.y,age:0});}
+ }
+ for(const b of f.drops){b.age+=dt;if(b.age<1.6){b.y=Math.max(.15,b.y-dt*20);}else if(!b.hit){b.hit=true;impactFX(b.x,.5,b.z,22,'dust');if(D(p,b)<6)cc73Damage(14);}}
+ f.drops=f.drops.filter(b=>b.age<2.1);
+ if(f.units.some(u=>D(u,p)<16)||f.air.length)cool=Math.max(cool,2);
+}
+function cc73Draw(){
+ const f=cc73Force;if(!wanted||roomAt||!f.units.length&&!f.air.length&&!f.drops.length)return;
+ const m=cc73Meshes();
+ for(const u of f.units)draw(m[u.kind],u.x,0,u.z,u.a);
+ for(const a of f.air){if(a.kind==='heli'){draw(policeAirModel,a.x,a.y,a.z,a.a);draw(policeRotor,a.x,a.y+1.36,a.z,clock*35);}else draw(m.jet,a.x,a.y,a.z,a.a);}
+ for(const b of f.drops){if(!b.hit){draw(m.bomb,b.x,b.y,b.z);draw(m.flash,b.x,.02,b.z,0,white,[1.6,.1,1.6]);}else draw(m.flash,b.x,.12,b.z,0,white,[3,.3,3]);}
+}
+"""
+HTML=HTML.replace(b'function pursuit(dt){tickPoliceAir(dt);',_cc73_pursuit.encode()+b'\nfunction pursuit(dt){tickPoliceAir(dt);cc73Tick(dt);if(mpDead)return;',1)
+HTML=HTML.replace(b'airTraffic();drawPoliceAir();',b'airTraffic();drawPoliceAir();cc73Draw();',1)
+HTML=HTML.replace(b'cash=Math.max(0,d.cash);',b'cash=Number.isFinite(d.cash)?d.cash:0;',1)
 HTML_GZIP=gzip.compress(HTML,compresslevel=6,mtime=0)
 HTML_ETAG='"'+hashlib.sha256(HTML).hexdigest()+'"'
 HTML_GZIP_ETAG='"'+hashlib.sha256(HTML_GZIP).hexdigest()+'"'
