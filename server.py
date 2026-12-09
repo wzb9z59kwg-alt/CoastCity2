@@ -1343,6 +1343,8 @@ CLASSIC_HTML=CLASSIC_HTML.replace("let ctl=new AbortController(),timer=setTimeou
 CLASSIC_GZIP=gzip.compress(CLASSIC_HTML,compresslevel=6,mtime=0)
 CLASSIC_ETAG='"'+hashlib.sha256(CLASSIC_HTML).hexdigest()+'"'
 CLASSIC_GZIP_ETAG='"'+hashlib.sha256(CLASSIC_GZIP).hexdigest()+'"'
+# Use Classic startup optimizations before lazy uploads for this independent build.
+HTML=CLASSIC_HTML
 # 74.4: keep all world geometry but defer GPU uploads for distant meshes.
 HTML=HTML.replace("upload(){let b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(this.v),gl.STATIC_DRAW);return {b,n:this.v.length/10}}".encode(),"upload(){const data=new Float32Array(this.v);if(window.cc76BuildingWorld)return {b:null,n:data.length/10,cc76Data:data};let b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);return {b,n:data.length/10}}".encode(),1)
 HTML=HTML.replace(b'if(bound!==m){bound=m;gl.bindBuffer(gl.ARRAY_BUFFER,m.b);',b'if(!m)return;if(m.cc76Data){m.b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,m.b);gl.bufferData(gl.ARRAY_BUFFER,m.cc76Data,gl.STATIC_DRAW);m.cc76Data=null;bound=null;}if(bound!==m){bound=m;gl.bindBuffer(gl.ARRAY_BUFFER,m.b);',1)
@@ -1361,6 +1363,9 @@ for _cc75_old,_cc75_new in [
 ]:
     if _cc75_old not in HTML: raise RuntimeError('Classic 75 patch missing '+repr(_cc75_old))
     HTML=HTML.replace(_cc75_old,_cc75_new,1)
+# Exact 100,000 m by 40,000 m map envelope; preserve original coastline and bridges.
+HTML=HTML.replace(b'regionIndex===0?-34000:-360',b'regionIndex===0?-33915:-360').replace(b'regionIndex===0?66200:195',b'regionIndex===0?66085:195')
+HTML=HTML.replace(b'regionIndex===0?-16000:-360',b'regionIndex===0?-15095:-360').replace(b'regionIndex===0?27000:360',b'regionIndex===0?24905:360')
 HTML=HTML.replace(b'<title>',b'<title>Classic 75 - Island Housing | ',1)
 HTML_GZIP=gzip.compress(HTML,compresslevel=6,mtime=0)
 HTML_ETAG='"'+hashlib.sha256(HTML).hexdigest()+'"'
