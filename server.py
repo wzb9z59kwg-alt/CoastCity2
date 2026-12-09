@@ -1435,6 +1435,16 @@ for _a,_b in [
 HTML=HTML.replace(b'<title>',b'<title>Classic 75.1 - Compact Online | ',1)
 # Joining an online lobby should never rebuild the entire starting island from an old offline save.
 HTML=HTML.replace(b"if(releaseValid(releaseSaved)){window.cc76FreshWorld=false;releaseRestore(releaseSaved);}else if(window.cc76FreshWorld&&regionIndex===0&&roomAt===home&&free)",b"if(releaseValid(releaseSaved)&&!window.cc76FreshWorld){window.cc76FreshWorld=false;releaseRestore(releaseSaved);}else if(window.cc76FreshWorld&&regionIndex===0&&roomAt===home&&free)",1)
+
+# Restore purchased-car spawn from V49, keeping current handling and map.
+_cc49_spawn_restore="\n(function(){\n if(new URLSearchParams(location.search).get('world')==='miami')return;\n const ownerPrefix=slot=>'cc49-'+slot+'-';\n function localOwner(c){return !c.mpId?.startsWith('cc49-')||c.mpId.startsWith(ownerPrefix(onlineSession?.slot||0));}\n releaseSyncCars=function(){if(!releaseProfileState)return;for(const o of cars){if(!localOwner(o))continue;const v=releaseProfileState.owned.find(r=>r.id===o.ownedId);if(v){v.damage=o.damage||0;v.panelDamage=(o.panelDamage||[0,0,0,0]).slice();v.fuel=o.fuel??100;}}};\n function spawnAt(key,slot,p,record){\n  const spec=releaseCatalog.find(v=>v.id===key);if(!spec||!p||!Number.isFinite(p.x)||!Number.isFinite(p.z))return 'Fahrzeug nicht verfügbar';\n  const id=ownerPrefix(slot)+key,old=cars.find(c=>c.mpId===id||(!onlineSession&&c.ownedId===key));\n  if(old&&(old===car||old===vehicleEntry?.c||Math.abs(old.v||0)>2||owDrivers.has(old.mpId)||cc90Driver(old.mpId)||cc90Occupants(old.mpId).length))return 'Dieses Auto wird gerade benutzt.';\n  if(old&&D(old,p)<14&&!old.cc93Wreck){if(slot===(onlineSession?.slot||0))extraGPS(old);return 'Dein Fahrzeug steht schon neben dir.';}\n  const a=Number.isFinite(p.a)?p.a:0,c=makeCar(p.x,p.z,a),positions=[];\n  for(const radius of [5,7,10,14,18,24])for(let i=0;i<16;i++){const theta=a+Math.PI/2+i*Math.PI/8,x=p.x+Math.sin(theta)*radius,z=p.z+Math.cos(theta)*radius;positions.push({x,z,a,score:radius+Math.max(0,regionWorld.roadDist(x,z))*1.5});}\n  positions.sort((a,b)=>a.score-b.score);\n  const oldIndex=old?cars.indexOf(old):-1;if(oldIndex>=0)cars.splice(oldIndex,1);\n  for(const q of positions){if(!cc93Land(q.x,q.z)||!clearCar(c,q.x,q.z,q.a)||!cc93Land(q.x+2,q.z+2)||!cc93Land(q.x-2,q.z-2))continue;\n   if(cars.length>=160){const idx=cars.findIndex(o=>o.mode==='traffic'&&o!==car&&!owDrivers.has(o.mpId)&&D(o,p)>100);if(idx<0)break;release(cars[idx]);cars.splice(idx,1);}\n   if(old)release(old);Object.assign(c,{x:q.x,z:q.z,a:q.a,kind:spec.kind,t:spec.t.slice(),ownedId:key,mpId:id,damage:record?.damage||0,panelDamage:(record?.panelDamage||[0,0,0,0]).slice(),fuel:record?.fuel??100,mode:'park',v:0});cars.unshift(c);if(slot===(onlineSession?.slot||0))extraGPS(c);return spec.name+' steht neben dir!';\n  }\n  if(oldIndex>=0)cars.splice(oldIndex,0,old);return 'Kein freier Platz. Gehe auf eine freie Straße.';\n }\n window.cc49Spawn=function(key){const v=releaseProfileState?.owned?.find(o=>o.id===key);if(!v){notice('Kaufe das Auto zuerst.');return;}if(car||roomAt||flight||race||outdoor){notice('Steige aus und gehe auf eine freie Straße.');return;}closePhone();\n  if(onlineSession&&!p2pHost){if(!mpSend({type:'spawnCar',id:key,to:owLeader})){notice('Verbindung noch nicht bereit.');return;}notice('Fahrzeug wird gerufen …');return;}\n  notice(spawnAt(key,onlineSession?.slot||0,player,v));};\n const receive49=owReceive;owReceive=function(e){if(e.type==='spawnCar'&&p2pHost){const p=onlinePeers.get(e.from);if(!p||!p.visible||p.dead||p.region!==regionIndex||p.room||p.seat!=='foot')return;const msg=spawnAt(e.id,e.from,{x:p.tx??p.x,z:p.tz??p.z,a:p.ta??p.a},null);mpSend({type:'spawnResult',id:e.id,ok:msg.endsWith('!')||msg.includes('schon'),to:e.from});return;}if(e.type==='spawnResult'&&!p2pHost&&e.from===owLeader){notice(e.ok?'Dein Fahrzeug wurde gerufen.':'Kein freier Platz oder Fahrzeug wird benutzt.');return;}return receive49(e);};\n})();\n"
+HTML=HTML.replace(_geo_anchor,_cc49_spawn_restore.encode('utf-8')+b'\n'+_geo_anchor,1)
+for _a,_b in [
+    (b"btn.disabled=!owned&&cash<c.price;",b"btn.disabled=!owned&&cash<c.price;if(owned)phButton(card,'Spawnen',()=>window.cc49Spawn(key),true);"),
+    (b"if(v)phButton(b,'Fahrzeug abholen',()=>{let msg=releaseCollect(c.id);closePhone();notice(msg);});else",b"if(v){phButton(b,'Fahrzeug abholen',()=>{let msg=releaseCollect(c.id);closePhone();notice(msg);});phButton(b,'Spawnen',()=>window.cc49Spawn(c.id),true);}else"),
+]:
+    if _a not in HTML: raise RuntimeError('Car spawn UI missing '+repr(_a))
+    HTML=HTML.replace(_a,_b,1)
 HTML_GZIP=gzip.compress(HTML,compresslevel=6,mtime=0)
 HTML_ETAG='"'+hashlib.sha256(HTML).hexdigest()+'"'
 HTML_GZIP_ETAG='"'+hashlib.sha256(HTML_GZIP).hexdigest()+'"'
@@ -2032,10 +2042,10 @@ def process(action,d):
             if not isinstance(e,dict):continue
             target=next((q for q in PLAYERS.values() if q['slot']==e.get('to') and q is not p),None)
             typ=e.get('type')
-            if target is None or target.get('legacy') or typ not in ('claim','claimResult','release','hit','mealInvite','mealAccept'):continue
+            if target is None or target.get('legacy') or typ not in ('claim','claimResult','release','hit','mealInvite','mealAccept','spawnCar','spawnResult'):continue
             if target['state']['region']!=p['state']['region']:continue
-            if typ in ('claim','release') and target is not PLAYERS[regional_leader]:continue
-            if typ=='claimResult' and token!=regional_leader:continue
+            if typ in ('claim','release','spawnCar') and target is not PLAYERS[regional_leader]:continue
+            if typ in ('claimResult','spawnResult') and token!=regional_leader:continue
             event={'type':typ,'from':p['slot'],'id':txt(e.get('id'),29),'ok':e.get('ok') is True,'kind':e.get('kind') if e.get('kind') in ('shot','punch') else '', 'seq':int(num(e.get('seq'),0,1e9))}
             if len(target['events'])<80:target['events'].append(event)
         # At-least-once delivery with per-session duplicate suppression.
@@ -2289,7 +2299,7 @@ class Handler(BaseHTTPRequestHandler):
         if path in ('/peaceful','/peaceful/'):self.game_html(peaceful=True)
         elif path in ('/','/index.html','/dot','/dot/'):self.game_html()
         elif self.path.split('?')[0] in ('/dot-map','/dot-map/'):self.respond(200,DOT_HTML,'text/html; charset=utf-8')
-        elif path=='/health':self.respond(200,{'ok':True,'version':'75.3-classic-characters','maxPlayers':MAX_PLAYERS,'htmlBytes':len(HTML),'gzipBytes':len(HTML_GZIP)})
+        elif path=='/health':self.respond(200,{'ok':True,'version':'75.4-car-spawn','maxPlayers':MAX_PLAYERS,'htmlBytes':len(HTML),'gzipBytes':len(HTML_GZIP)})
         else:self.respond(404,{'error':'Nicht gefunden.'})
     def do_POST(self):
         if not self.allowed():return
