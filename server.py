@@ -1068,6 +1068,10 @@ from hyperrealism_materials import apply as _cc50_materials
 HTML=_cc50_materials(HTML)
 from living_metropolis_shops import apply as _cc50_shops
 HTML=_cc50_shops(HTML)
+# CC50: bounded, cached sport-wheel detailing; fail closed if upstream changes.
+_cc50_wheel_anchor="b.ell(cx+side*.105,cy,z,.025,.065,.065,metal,12,6);".encode('utf-8')
+if HTML.count(_cc50_wheel_anchor)==1:
+    HTML=HTML.replace(_cc50_wheel_anchor,_cc50_wheel_anchor+"\n// Recessed brake rotor and caliper; all detail stays inside existing wheel envelope.\nconst wx=cx+side*.092;\nfor(let k=0;k<16;k++){const a=k*TAU/16,d=(k+1)*TAU/16,pt=(t,R)=>[wx,cy+Math.cos(t)*R,z+Math.sin(t)*R];b.quad(pt(a,.095),pt(d,.095),pt(d,.19),pt(a,.19),[.28,.30,.32]);}\nb.box(cx+side*.096,cy+.15,z+.045,.012,.075,.09,bolide?[.72,.12,.045]:[.78,.53,.08]);\nfor(let k=0;k<5;k++){const a=k*TAU/5;b.ell(cx+side*.12,cy+Math.cos(a)*.042,z+Math.sin(a)*.042,.006,.009,.009,carbon,6,4);}\n".encode('utf-8'),1)
 HTML_GZIP=gzip.compress(HTML,compresslevel=6,mtime=0)
 HTML_ETAG='"'+hashlib.sha256(HTML).hexdigest()+'"'
 HTML_GZIP_ETAG='"'+hashlib.sha256(HTML_GZIP).hexdigest()+'"'
