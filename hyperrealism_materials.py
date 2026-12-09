@@ -43,6 +43,35 @@ if(dist<65. && light>.10 && interiorLight<.5 && vis>.08){
 }
 '''
 
+WINDOW_ANCHOR = "if(M>4.1&&M<4.4){vec2 pane=vec2(abs(n.x)>.5?P.z:P.x,P.y);float seed=hash2(floor(pane/vec2(2.4,2.7))+floor(P.xz*.07));float night=1.-smoothstep(.25,.68,light);float blinds=smoothstep(.22,.31,fract(P.y*8.5));vec3 room=mix(vec3(.82,.52,.22),vec3(.58,.68,.77),step(.82,seed));col=mix(col,room*(.73+.27*blinds),step(.56,seed)*night*.87);if(seed<.19)col*=.85;}"
+WINDOW_PASS = r'''
+if(M>4.1&&M<4.4){
+ float seed=clamp((M-4.11)/.27,0.,1.);
+ float night=1.-smoothstep(.24,.66,light);
+ float threshold=.23+.59*seed;
+ float occupied=smoothstep(threshold-.045,threshold+.045,night);
+ vec3 v=(eye-P)/max(.001,dist);
+ float fresnel=.04+.86*pow(1.-clamp(abs(dot(v,n)),0.,1.),5.);
+ float axis=abs(n.x)>.5?P.z:P.x;
+ vec2 uv=vec2(mod(axis,64.),mod(P.y,64.));
+ float closeDetail=1.-smoothstep(10.,45.,dist);
+ float pleat=.5+.5*cos(uv.x*33.+seed*19.);
+ float blinds=.5+.5*cos(uv.y*63.+seed*11.);
+ float fabric=mix(pleat,blinds,step(.58,seed));
+ float curtain=mix(1.,.72+.28*fabric,closeDetail*step(.22,seed)*step(seed,.80));
+ vec3 warm=mix(vec3(.77,.49,.25),vec3(.62,.72,.82),step(.76,seed));
+ vec3 inside=warm*(.18+.82*occupied)*curtain;
+ vec3 reflected=atmosphere(reflect(-v,n));
+ vec3 glazing=mix(inside,reflected*(.68+.32*light),fresnel);
+ float dirt=noise2(uv*5.)*closeDetail;
+ glazing*=1.-dirt*.08;
+ col=mix(col,glazing,night*.78+closeDetail*.24*(1.-night));
+}
+'''
+PANE_ANCHOR = "const glazing=(f,i,side)=>"
+PANE_SETUP = "const cc50Pane=(f,i,side,axis)=>{let a=Math.sin(x*.071+z*.13+f*1.71+i*2.39+side*1.13+axis*4.19)*43758.5453;return 4.11+.27*(a-Math.floor(a));};"
+PANE_GLASS = "glazing(f,i,side),4.2"
+
 def apply(html: bytes) -> bytes:
     """Apply only to compatible V49 shader; safe no-op for unexpected anchors."""
     anchors = [b'const fs=`', b'function cc44ShaderSource(',
@@ -51,9 +80,17 @@ def apply(html: bytes) -> bytes:
     if any(html.count(a) != 1 for a in anchors):
         print('CC50 materials disabled: incompatible shader anchors', flush=True)
         return html
+    living = (html.count(WINDOW_ANCHOR.encode()) == 1 and
+              html.count(PANE_ANCHOR.encode()) == 1 and html.count(PANE_GLASS.encode()) == 2)
+    if living:
+        html=html.replace(PANE_ANCHOR.encode(), (PANE_SETUP+PANE_ANCHOR).encode(), 1)
+        html=html.replace(PANE_GLASS.encode(), b'glazing(f,i,side),cc50Pane(f,i,side,0)', 1)
+        html=html.replace(PANE_GLASS.encode(), b'glazing(f,i,side),cc50Pane(f,i,side,1)', 1)
+    window_hook = ('fs=fs.replace('+json.dumps(WINDOW_ANCHOR)+','+json.dumps(WINDOW_PASS)+');\n') if living else ''
     hook = ('const cc50BaseFS=fs;\n'
-            'if(new URLSearchParams(location.search).get("materials")!=="legacy")'
+            'if(new URLSearchParams(location.search).get("materials")!=="legacy"){'
             'fs=fs.replace('+json.dumps(ANCHOR)+','+json.dumps(ANCHOR+'\n'+MATERIAL_PASS)+');\n'
+            +window_hook+'}\n'
             'window.cc50MaterialRenderer=fs===cc50BaseFS?"legacy":"microfacet";\n')
     fallback = ('if(!gl.getShaderParameter(a,gl.COMPILE_STATUS)&&t===gl.FRAGMENT_SHADER&&fs!==cc50BaseFS){'
                 'console.warn("CC50 materials fallback:",gl.getShaderInfoLog(a));fs=cc50BaseFS;'

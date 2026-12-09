@@ -6,7 +6,7 @@ Basis: `17c8dd6a0a2daedd452266a62860390a05dec3fe` (V49.1). Nur Entwicklungsbranc
 | Nr. | Anforderung | Status (Remaster) |
 |---|---|---|
 | 1 | V49-Basis erhalten | Basis erhalten; Regression offen |
-| 2 | PBR/Rendering | Teilimplementierung: prozeduraler GGX/Schlick-Materialpass, Mikro-Normalen und nasse Rauheit; Browserprüfung offen |
+| 2 | PBR/Rendering | Teilimplementierung: prozeduraler GGX/Schlick-Materialpass, Mikro-Normalen, nasse Rauheit, fensterweise Lichtzustände und Glas-/Vorhangstruktur; Browserprüfung offen |
 | 3 | Höhen/Tiefen und Straßenebenen | Offen |
 | 4 | Stadtviertel | Offen |
 | 5 | Lizenzierte Assets | Offen |
@@ -28,7 +28,7 @@ Basis: `17c8dd6a0a2daedd452266a62860390a05dec3fe` (V49.1). Nur Entwicklungsbranc
 | 21 | Fotomodus | Offen |
 | 22 | Performance | Teilimplementierung: Distanz-Fade des neuen Materialpasses; FPS ungemessen |
 | 23 | Bugfixes | Offen |
-| 24 | Tests | Teiltest: Python-Syntax und Anker-Fixture bestanden; Browser-Test noch ohne Ergebnis |
+| 24 | Tests | Teiltest: 200 Fenstervarianten geprüft; Browser ohne WebGL-Kontext |
 | 25 | Gesamtwelt | Offen |
 
 **Colliderpflicht:** offen; in diesem Commit keine Geometrie- oder Kollisionsänderungen. Bestehende Hitboxen bleiben unverändert.
@@ -36,3 +36,10 @@ Basis: `17c8dd6a0a2daedd452266a62860390a05dec3fe` (V49.1). Nur Entwicklungsbranc
 **Assetquellen/Lizenzen:** keine externen Dateien hinzugefügt; prozeduraler eigener Code. Bestehende Assets nicht neu auditiert.
 
 **Testbefund:** lokale Python-Syntax und Anker-Fixture der Materialpass-Implementierung bestanden; Chromium-Test hatte Timeout, kein vollständiger Serverimport oder Spieltest. WebGL-Shaderkompilierung, Solo, Online, Spawn, Tanz, Touch, FPS, Kollisionen ausstehend. Rückfall auf Originalshader bei Compilerfehler, alternativ `?materials=legacy`. Nicht veröffentlicht.
+
+## PROJECT LIVING METROPOLIS – Iteration 1
+
+- Bestehende physische Fensterflächen erhalten deterministische Materialvarianten je Fenster und Fassadenachse; kein neuer Collider oder Eingriff in Türen. Neue Shader-Berechnung: warmes/kühles Licht mit unterschiedlich gestaffelter Aktivierung, Fresnel-Skyreflexion, dezente Verschmutzung und angedeutete Vorhänge/Jalousien. Keine echten Innenräume; diese bleiben offen. Legacy-Modus bleibt verfügbar.
+- Quellen: eigener prozeduraler Code, keine Downloads, keine neuen Kosten.
+- Verifiziert: Original-HTML enthält zwei Glazing-Anker und einen Setup-Anker; der Fenster-Shader-Anker stammt aus dem vorhandenen Serverpatch 27. JS-Test mit 200 Fenstervarianten: alle im vorgesehenen Materialbereich, 200 unterschiedliche Werte. Lokaler Chromium-Versuch: WebGL1 und WebGL2-Kontext nicht verfügbar. Kein Render-/Spieltest, keine FPS-Messung, keine Freigabe. Frühere Testangaben sind nicht durch ein vollständiges Testprotokoll belegt.
+- Commit: siehe Git-Historie; öffentliche Branches unverändert. Restliche Living-Metropolis-Anforderungen (vollständiges Referenzviertel, echte Höhen, neue Geometrie, Verkehr, Einwohner, Streaming und Synchronisierung) offen.
