@@ -27,7 +27,7 @@ Basis: `17c8dd6a0a2daedd452266a62860390a05dec3fe` (V49.1). Nur Entwicklungsbranc
 | 20 | HUD/Map | Offen |
 | 21 | Fotomodus | Offen |
 | 22 | Performance | Teilimplementierung: Distanz-Fade des neuen Materialpasses; FPS ungemessen |
-| 23 | Bugfixes | Offen |
+| 23 | Bugfixes | Teilimplementierung: Browser-Lebenszyklus und sicherer Solo-Checkpoint; Gerätetest offen |
 | 24 | Tests | Teiltest: 200 Fenstervarianten geprüft; Browser ohne WebGL-Kontext |
 | 25 | Gesamtwelt | Offen |
 
@@ -54,3 +54,8 @@ Basis: `17c8dd6a0a2daedd452266a62860390a05dec3fe` (V49.1). Nur Entwicklungsbranc
 - Zusätzlicher Schuhladen auf geeignetem, ungenutztem Bestandsgebäude pro Region (wenn verfügbar), fünf kaufbare Artikel über bestehende Waren-/Kassensysteme, eigenes Schild, Innenausstattung mit Schuhmodellen, Sitzbänken und Ladentheke. Keine bestehenden Läden ersetzt. Möbelgrundflächen registriert; keine separate physische Einzelkollision für Ware auf Regalen.
 - Unterschiedliche Bodenmaterialfarben für bestehende Ladentypen; keine vollständige individuelle Architektur. Musikmodus folgt Rennen, Flug, Verfolgung, schneller Fahrt, Küste, Industrie und Ladentypen; vorhandenes Radio und Stummschaltung bleiben erhalten. Eigene prozedurale Geometrie und vorhandener Synthesizer, keine externen Assets oder Kosten.
 - Geprüft: acht exakte Anker jeweils einmal im unveränderten index.html vorhanden, keine direkten identischen Anker in server.py. Bei Inkompatibilität bleibt vorheriger HTML-Stand unverändert. Kein Browser-/Audio-/Kollisionstest, kein Deploy. Echtes Durchsichtglas, neue Automodelle und Classic-Flugauto, alle übrigen Stadtziele offen.
+
+## Iteration 4 – Browser-Lebenszyklus
+
+- Bestehendes Spiel speichert bei visibilitychange/pagehide einen sicheren lokalen Solo-Spielstand über releaseSave; keine Online-Snapshots. Versteckte Frames überspringen Simulation/Rendering; bei Rückkehr werden Zeitakkumulator, FPS-Fenster und Eingaben zurückgesetzt. Bei WebGL-Verlust wird die Schleife angehalten und ein sicherer Checkpoint versucht; bei Wiederherstellung Neustart der Seite statt Verwendung ungültiger GPU-Ressourcen. Fortsetzen über vorhandenen Continue-Menüpunkt, nicht automatisch; aktive Missionen und Online-Zustand sind nicht vollständig wiederherstellbar. Keine neuen Assets/Kosten.
+- Test: JS-Mock für zwei Checkpoint-Ereignisse, zwei Timing-Resets und Online-Ausschluss bestanden. Exakte Anker geprüft. Safari/WebGL, Ladezeiten, Screenshots und vollständige Regression weiterhin offen; keine Veröffentlichung. Commit siehe Git-Historie.
