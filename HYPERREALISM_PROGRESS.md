@@ -59,3 +59,8 @@ Basis: `17c8dd6a0a2daedd452266a62860390a05dec3fe` (V49.1). Nur Entwicklungsbranc
 
 - Bestehendes Spiel speichert bei visibilitychange/pagehide einen sicheren lokalen Solo-Spielstand über releaseSave; keine Online-Snapshots. Versteckte Frames überspringen Simulation/Rendering; bei Rückkehr werden Zeitakkumulator, FPS-Fenster und Eingaben zurückgesetzt. Bei WebGL-Verlust wird die Schleife angehalten und ein sicherer Checkpoint versucht; bei Wiederherstellung Neustart der Seite statt Verwendung ungültiger GPU-Ressourcen. Fortsetzen über vorhandenen Continue-Menüpunkt, nicht automatisch; aktive Missionen und Online-Zustand sind nicht vollständig wiederherstellbar. Keine neuen Assets/Kosten.
 - Test: JS-Mock für zwei Checkpoint-Ereignisse, zwei Timing-Resets und Online-Ausschluss bestanden. Exakte Anker geprüft. Safari/WebGL, Ladezeiten, Screenshots und vollständige Regression weiterhin offen; keine Veröffentlichung. Commit siehe Git-Historie.
+
+## Iteration 5 – Sportwagen-Räder
+
+- Commit `11ecc19493c20fbc28e75391f0708b6edfcc1664`: prozedurale Bremsscheiben, farbige Bremssättel und fünf Radbefestigungen für beide bestehenden Sportwagenmodelle. Einmaliger Mesh-Aufbau im bestehenden Cache; keine zusätzlichen Draw Calls beabsichtigt. Keine Änderung an Fahrphysik oder Collider; Details innerhalb der bestehenden Radbreite. Keine externen Assets/Kosten.
+- Prüfung: Quellanker jeweils eindeutig; Laufzeitpatch überspringt bei abweichendem HTML-Anker. Kein Serverstart, WebGL- oder Fahrtest durchgeführt; Sichtbarkeit der Details und tatsächliche Performance offen. Keine Veröffentlichung. Punkt 2/10 teilweise bearbeitet, keine vollständige Abnahme.
