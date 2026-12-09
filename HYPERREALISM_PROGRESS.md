@@ -48,3 +48,9 @@ Basis: `17c8dd6a0a2daedd452266a62860390a05dec3fe` (V49.1). Nur Entwicklungsbranc
 
 - Bestehender cc41Build-Generator nutzt cc50CityBuilding: drei Material-/Fassadenstile, vierseitige Fenster mit individuellen Materialwerten, Rahmen, Fensterbänke, Sockel, horizontale Gesimse und Eckprofile. Keine neuen Gebäudegruppen oder Innenräume. Alle Bauteile bleiben im bisherigen Gebäude-AABB; Höhen- und Fußabdruck-Collider werden gemeinsam erzeugt. Zusätzliche Straßenabstands- und Küsten-Eckprüfung vor dem Bau. Tür nur Fassade, nicht als betretbar gekennzeichnet.
 - Keine externen Assets oder Kosten. Commit siehe Git-Historie. Ankerprüfung vor Änderung bestanden. Browser-/Kollisionstest noch offen; nicht veröffentlicht. Berge/Tunnel, Verkehr, vollständiges Referenzviertel und fiktive Militärbasis bleiben offen.
+
+## Living Metropolis – Iteration 3: KAYA KICKS und Musik
+
+- Zusätzlicher Schuhladen auf geeignetem, ungenutztem Bestandsgebäude pro Region (wenn verfügbar), fünf kaufbare Artikel über bestehende Waren-/Kassensysteme, eigenes Schild, Innenausstattung mit Schuhmodellen, Sitzbänken und Ladentheke. Keine bestehenden Läden ersetzt. Möbelgrundflächen registriert; keine separate physische Einzelkollision für Ware auf Regalen.
+- Unterschiedliche Bodenmaterialfarben für bestehende Ladentypen; keine vollständige individuelle Architektur. Musikmodus folgt Rennen, Flug, Verfolgung, schneller Fahrt, Küste, Industrie und Ladentypen; vorhandenes Radio und Stummschaltung bleiben erhalten. Eigene prozedurale Geometrie und vorhandener Synthesizer, keine externen Assets oder Kosten.
+- Geprüft: acht exakte Anker jeweils einmal im unveränderten index.html vorhanden, keine direkten identischen Anker in server.py. Bei Inkompatibilität bleibt vorheriger HTML-Stand unverändert. Kein Browser-/Audio-/Kollisionstest, kein Deploy. Echtes Durchsichtglas, neue Automodelle und Classic-Flugauto, alle übrigen Stadtziele offen.

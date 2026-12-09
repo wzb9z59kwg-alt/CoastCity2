@@ -1066,6 +1066,8 @@ HTML=HTML.replace(_geo_anchor,_cc49_spawn.encode('utf-8')+b'\n'+_geo_anchor,1)
 # CC50 development branch: optional microfacet material pass.
 from hyperrealism_materials import apply as _cc50_materials
 HTML=_cc50_materials(HTML)
+from living_metropolis_shops import apply as _cc50_shops
+HTML=_cc50_shops(HTML)
 HTML_GZIP=gzip.compress(HTML,compresslevel=6,mtime=0)
 HTML_ETAG='"'+hashlib.sha256(HTML).hexdigest()+'"'
 HTML_GZIP_ETAG='"'+hashlib.sha256(HTML_GZIP).hexdigest()+'"'
