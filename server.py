@@ -862,7 +862,7 @@ _ccCharJS=r"""
 (function(){
  const names=['Mann im T-Shirt','Dschungelforscherin','Gitarrist'];
  let models=[],selection=-1,failed=false,loading=false;
- try{const v=localStorage.getItem('ccchar-choice');if(v!==null)selection=Math.max(-1,Math.min(2,Number(v)||0));}catch(_){}
+ try{const v=localStorage.getItem('ccchar-choice');if(v!==null)selection=Math.max(0,Math.min(2,Number(v)||0));}catch(_){}
  const dbName='CoastCityCharacterPackV1';
  function db(){return new Promise((ok,no)=>{const r=indexedDB.open(dbName,1);r.onupgradeneeded=()=>r.result.createObjectStore('packs');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);});}
  async function store(buffer){const d=await db();await new Promise((ok,no)=>{const t=d.transaction('packs','readwrite');t.objectStore('packs').put(buffer,'active');t.oncomplete=ok;t.onerror=()=>no(t.error);t.onabort=()=>no(t.error);});d.close();}
@@ -876,100 +876,153 @@ _ccCharJS=r"""
   return h.models.map((m,i)=>{
    const n=m.vertices,tri=m.triangles;if(!Number.isInteger(n)||n<10||n>15000||!Number.isInteger(tri)||tri<10||tri>25000)throw Error('Modell zu groß.');
    const ix=new Uint16Array(part(m.indices,tri*6)),colors=new Uint8Array(part(m.colors,n*3));if(ix.some(k=>k>=n))throw Error('Ungültiges Mesh.');
-   const clips={};for(const k of ['idle','walk','run','aim','recoil']){const c=m.clips[k];if(!c&&['aim','recoil'].includes(k))continue;if(!c||!Number.isInteger(c.frames)||c.frames<1||c.frames>40)throw Error('Animation fehlt.');clips[k]={count:c.frames,data:new Int16Array(part(c.offset,n*12*c.frames))};}
+   const clips={};for(const k of ['idle','walk','run','aim','recoil','dance']){const c=m.clips[k];if(!c&&['aim','recoil','dance'].includes(k))continue;if(!c||!Number.isInteger(c.frames)||c.frames<1||c.frames>40)throw Error('Animation fehlt.');clips[k]={count:c.frames,data:new Int16Array(part(c.offset,n*12*c.frames))};}
    return {n,ix,colors,clips,gpu:null,name:names[i],frame:''};
   });
  }
  function dispose(){for(const m of models)if(m.gpu){gl.deleteBuffer(m.gpu.b);gl.deleteBuffer(m.gpu.i);}bound=null;}
- function install(buffer){const next=parse(buffer);dispose();models=next;failed=false;if(selection<0)selection=0;updateChoice();status.textContent=models.every(m=>m.clips.aim&&m.clips.recoil)?'3 Figuren mit Arm-Animationen bereit.':'3 Figuren bereit. Für Arm-Animationen bitte das Pack 48.5 importieren.';refresh();}
+ function install(buffer){const next=parse(buffer);dispose();models=next;failed=false;if(selection<0)selection=0;updateChoice();status.textContent=models.every(m=>m.clips.aim&&m.clips.recoil)?'3 Figuren mit Arm-Animationen bereit.':'3 Figuren bereit. Zusätzliche Armposen werden automatisch geladen.';refresh();}
  function updateChoice(){try{localStorage.setItem('ccchar-choice',String(selection));}catch(_){}if(selection>=0&&expansion)expansion.avatar=3+selection;}
  function gpu(m){if(m.gpu)return m.gpu;const b=gl.createBuffer(),i=gl.createBuffer(),verts=new Float32Array(m.n*10);if(!b||!i)throw Error('Grafikspeicher fehlt.');for(let j=0;j<m.n;j++){const k=j*10;verts[k+6]=m.colors[j*3]/255;verts[k+7]=m.colors[j*3+1]/255;verts[k+8]=m.colors[j*3+2]/255;verts[k+9]=0;}
  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,i);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,m.ix,gl.STATIC_DRAW);gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,verts.byteLength,gl.DYNAMIC_DRAW);bound=null;return m.gpu={b,i,verts};}
- const ccDanceKeys=[[0,-15,-125,12,-75,45,-.04],[.5,15,-25,10,-65,35,.05],[1,65,112,8,-75,25,-.06],[1.5,-25,-130,10,-80,45,.05],[2,65,132,10,-70,25,-.07],[2.5,-20,-125,12,-70,45,.05],[3,20,78,-15,-100,45,-.03],[3.5,-65,-150,115,145,35,.06],[4,125,155,130,165,18,-.045],[4.5,145,165,155,175,10,.05],[5,105,112,-135,-120,18,-.065],[5.5,100,105,115,120,12,.06],[6,91,94,91,95,5,-.05],[6.5,91,90,90,92,5,.05],[7,56,145,94,105,12,-.05],[7.5,97,105,82,92,8,.06],[8,-12,-80,8,-75,42,-.03],[8.5,22,10,5,-65,32,.05],[9,-20,-125,12,-75,45,-.05],[9.5,60,100,10,-70,28,.04],[9.9,-15,-125,12,-75,45,-.04]];
- const ccDanceDuration=9.9;
- let ccDanceStart=-1;
- function ccDancePhase(){
-  if(ccDanceStart<0)return 0;
-  if(scene!=='play'||car||vehicleEntry||roomAt||mpDead||aim||jump>.10||(player.walkSpeed||0)>.65){ccDanceStart=-1;return 0;}
-  return ((performance.now()-ccDanceStart)/1000)%ccDanceDuration+.001;
- }
- window.ccDanceToggle=function(){
-  if(ccDanceStart>=0){ccDanceStart=-1;notice('Tanz beendet');return;}
-  if(scene!=='play'||car||vehicleEntry||roomAt||mpDead||cc94Swim(player)){notice('Du kannst nur zu Fuß an Land tanzen.');return;}
-  if(!models[selection]||failed){notice('Wähle zuerst eine der geladenen 3D-Figuren.');return;}
-  resetInput();aim=false;ccDanceStart=performance.now();notice('COAST DANCE · Zum Beenden laufen oder erneut Tanz wählen');
- };
- window.ccDanceActive=()=>ccDanceStart>=0; window.ccDanceVisible=()=>scene==='play'&&!car;
- function ccDanceDir(side,angle,pitch){const a=angle*Math.PI/180,b=pitch*Math.PI/180;return [side*Math.sin(a)*Math.cos(b),-Math.cos(a)*Math.cos(b),Math.sin(b)];}
- function ccDanceMatrix(a,b){
-  const al=Math.hypot(...a),bl=Math.hypot(...b);a=a.map(v=>v/al);b=b.map(v=>v/bl);
-  const x=a[1]*b[2]-a[2]*b[1],y=a[2]*b[0]-a[0]*b[2],z=a[0]*b[1]-a[1]*b[0],dot=clamp(a[0]*b[0]+a[1]*b[1]+a[2]*b[2],-1,1);
-  if(dot<-.9999)return [-1,0,0,0,-1,0,0,0,1];
-  const k=1/(1+dot);return [1-k*(y*y+z*z),-z+k*x*y,y+k*x*z,z+k*x*y,1-k*(x*x+z*z),-x+k*y*z,-y+k*x*z,x+k*y*z,1-k*(x*x+y*y)];
- }
- function ccDancePose(t){
-  t=((t%ccDanceDuration)+ccDanceDuration)%ccDanceDuration;
-  let i=0;while(i<ccDanceKeys.length-2&&t>=ccDanceKeys[i+1][0])i++;
-  const a=ccDanceKeys[i],b=ccDanceKeys[i+1],f=clamp((t-a[0])/(b[0]-a[0]),0,1),k=f*f*(3-2*f),v=a.map((n,j)=>mix(n,b[j],k));
-  const arms=[1,-1].map((side,j)=>{
-   const sh=[side*.19,1.43,0],el=[side*.255,1.12,0],wr=[side*.27,.87,.04],u=ccDanceDir(side,v[1+j*2],v[5]*.55),l=ccDanceDir(side,v[2+j*2],v[5]),d0=el.map((n,k)=>n-sh[k]),d1=wr.map((n,k)=>n-el[k]),len=Math.hypot(...d0);
-   return {sh,el,to:sh.map((n,k)=>n+len*u[k]),A:ccDanceMatrix(d0,u),B:ccDanceMatrix(d1,l)};
-  });return {arms,sway:v[6],bounce:.024*(1-Math.cos(t*Math.PI*4))};
- }
- function ccDanceVertex(v,o,m,j,p){
-  const X=v[o],Y=v[o+1],Z=v[o+2],nx=v[o+3],ny=v[o+4],nz=v[o+5],side=X>=0?1:-1,arm=p.arms[side===1?0:1],idle=m.clips.idle.data,aimData=m.clips.aim?.data,idx=j*6;
-  const motion=aimData?Math.hypot(aimData[idx]-idle[idx],aimData[idx+1]-idle[idx+1],aimData[idx+2]-idle[idx+2])/1000:0;
-  const spatial=clamp((Math.abs(X)-.155)/.105,0,1)*clamp((Y-.74)/.12,0,1)*clamp((1.53-Y)/.12,0,1),w=aimData?Math.max(spatial*.55,clamp((motion-.025)/.16,0,1)*spatial):spatial;
-  if(w>.001){
-   const f=clamp((1.19-Y)/.14,0,1),A=arm.A,B=arm.B,sh=arm.sh,el=arm.el,to=arm.to,x=X-sh[0],y=Y-sh[1],z=Z-sh[2],u=X-el[0],q=Y-el[1],r=Z-el[2];
-   v[o]=mix(X,mix(sh[0]+A[0]*x+A[1]*y+A[2]*z,to[0]+B[0]*u+B[1]*q+B[2]*r,f),w);
-   v[o+1]=mix(Y,mix(sh[1]+A[3]*x+A[4]*y+A[5]*z,to[1]+B[3]*u+B[4]*q+B[5]*r,f),w);
-   v[o+2]=mix(Z,mix(sh[2]+A[6]*x+A[7]*y+A[8]*z,to[2]+B[6]*u+B[7]*q+B[8]*r,f),w);
-   for(let h=0;h<3;h++){const k=h*3;v[o+3+h]=mix(h===0?nx:h===1?ny:nz,mix(A[k]*nx+A[k+1]*ny+A[k+2]*nz,B[k]*nx+B[k+1]*ny+B[k+2]*nz,f),w);}
-  }
-  const leg=clamp((.88-Y)/.83,0,1),body=clamp(Y/.86,0,1);
-  v[o]+=side*.11*leg+p.sway*body;v[o+1]-=p.bounce*body;v[o+2]+=Math.sin(Y*Math.PI/.87)*p.bounce*1.6*clamp((.9-Y)/.24,0,1);
- }
- 
-function drawModel(m,clip,phase,x,y,z,a,tilt,gesture=0,recoil=0,dance=0){
-  const g=gpu(m),c=m.clips[clip],f=((phase%1)+1)%1*c.count,step=Math.floor(f),frac=f-step,blend=Math.floor(frac*4)/4,pose=m.clips.aim?.data,fx=m.clips.recoil;gesture=pose?Math.round(clamp(gesture,0,1)*16)/16:0;const ri=fx?Math.min(fx.count-1,Math.floor(clamp(recoil,0,1)*(fx.count-1))):0,k=clip+':'+step+':'+blend+':'+gesture+':'+ri+':'+Math.round(dance*24);const dancePose=dance?ccDancePose(dance):null;
-  gl.bindBuffer(gl.ARRAY_BUFFER,g.b);if(m.frame!==k){const v=g.verts,data=c.data,start=step*m.n*6,next=((step+1)%c.count)*m.n*6;for(let j=0;j<m.n;j++){const o=j*10,p=start+j*6,q=next+j*6;for(let a=0;a<6;a++){let n=data[p+a]*(1-blend)+data[q+a]*blend;if(gesture){const i=j*6+a,base=m.clips.idle.data[i],delta=pose[i]-base;const kick=fx?fx.data[ri*m.n*6+i]-pose[i]:0;n+=gesture*(delta+kick);}v[o+a]=n/(a<3?1000:32767);}if(dancePose)ccDanceVertex(v,o,m,j,dancePose);}gl.bufferSubData(gl.ARRAY_BUFFER,0,v);m.frame=k;}
+ function drawModel(m,clip,phase,x,y,z,a,tilt,gesture=0,recoil=0,poseMode='stand',size=unit,action=0,roll=0){
+  const g=gpu(m),c=m.clips[clip],f=((phase%1)+1)%1*c.count,step=Math.floor(f),frac=f-step,blend=clip==='dance'?Math.round(frac*32)/32:Math.floor(frac*4)/4,pose=m.clips.aim?.data,fx=m.clips.recoil;gesture=pose?Math.round(clamp(gesture,0,1)*16)/16:0;const ri=fx?Math.min(fx.count-1,Math.floor(clamp(recoil,0,1)*(fx.count-1))):0,k=clip+':'+step+':'+blend+':'+gesture+':'+ri+':'+poseMode+':'+Math.round(action*12);
+  gl.bindBuffer(gl.ARRAY_BUFFER,g.b);if(m.frame!==k){const v=g.verts,data=c.data,start=step*m.n*6,next=((step+1)%c.count)*m.n*6;for(let j=0;j<m.n;j++){const o=j*10,p=start+j*6,q=next+j*6;for(let a=0;a<6;a++){let n=data[p+a]*(1-blend)+data[q+a]*blend;if(gesture){const i=j*6+a,base=m.clips.idle.data[i],delta=pose[i]-base;const kick=fx?fx.data[ri*m.n*6+i]-pose[i]:0;n+=gesture*(delta+kick);}v[o+a]=n/(a<3?1000:32767);}
+   // Approximate whole-body action poses on the imported mesh, never switch character.
+   let X=v[o],Y=v[o+1],Z=v[o+2],N=v[o+4],F=v[o+5];
+   if(poseMode==='seat'||poseMode==='entry'){
+    const b=poseMode==='seat'?1:clamp(action,0,1),hip=.86,weight=clamp((hip+.08-Y)/.16,0,1)*b;
+    if(weight>0){const u=Math.max(0,hip-Y),fy=hip-Math.max(0,u-.39),fz=Z+Math.min(u,.39);v[o+1]=mix(Y,fy,weight)-.36*b;v[o+2]=mix(Z,fz,weight);v[o+4]=mix(N,Math.abs(F),weight);v[o+5]=mix(F,-N,weight);}else v[o+1]-=.36*b;
+   }else if(poseMode==='action'||poseMode==='swim'){
+    const arm=clamp((Math.abs(X)-.16)/.12,0,1)*clamp((Y-.72)/.25,0,1)*clamp((1.57-Y)/.15,0,1),k=arm*action;
+    v[o+1]+=k*.19;v[o+2]+=k*.19;
+   }else if(poseMode==='lie'){
+    v[o+1]=Y*Math.cos(action)-Z*Math.sin(action);v[o+2]=Y*Math.sin(action)+Z*Math.cos(action);v[o+4]=N*Math.cos(action)-F*Math.sin(action);v[o+5]=N*Math.sin(action)+F*Math.cos(action);
+   }
+   }gl.bufferSubData(gl.ARRAY_BUFFER,0,v);m.frame=k;}
   for(const [k,n,o] of [['p',3,0],['n',3,12],['c',3,24],['m',1,36]])gl.vertexAttribPointer(A[k],n,gl.FLOAT,false,40,o);
-  gl.uniform4f(U.pose,x,y,z,a);gl.uniform3fv(U.scale,unit);gl.uniform3fv(U.tint,white);gl.uniform2f(U.bend,tilt||0,0);gl.uniform4f(U.character,0,0,0,0);gl.uniform4f(U.joints,0,0,0,0);gl.uniform4f(U.face,0,0,0,0);
+  gl.uniform4f(U.pose,x,y,z,a);gl.uniform3fv(U.scale,size);gl.uniform3fv(U.tint,white);gl.uniform2f(U.bend,tilt||0,roll||0);gl.uniform4f(U.character,0,0,0,0);gl.uniform4f(U.joints,0,0,0,0);gl.uniform4f(U.face,0,0,0,0);
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,g.i);gl.drawElements(gl.TRIANGLES,m.ix.length,gl.UNSIGNED_SHORT,0);bound=null;
  }
- let gestureAmount=0,gestureAt=0,recoilAt=-Infinity,previousShot=0;const oldHuman=human;
+
+ let gestureAmount=0,gestureAt=0,recoilAt=-Infinity,previousShot=0;
+ const oldHuman=human;
+ let flashMesh=null;
+ function effectMesh(){if(flashMesh)return flashMesh;const b=new Mesh();b.ell(0,0,0,.045,.045,.11,[1,.82,.30],6,4);b.ell(0,0,.05,.024,.025,.13,[1,.98,.70],5,3);for(let i=9;i<b.v.length;i+=10)b.v[i]=5;return flashMesh=b.upload();}
+ function handPosition(m,gesture){
+  // Track the forward hand using the currently rendered vertex positions.
+  const v=m.gpu.verts;let max=-Infinity,sx=0,sy=0,sz=0,n=0;
+  if(gesture>.5){for(let i=0;i<v.length;i+=10){if(v[i]>.015&&v[i+1]>.8&&v[i+1]<1.6)max=Math.max(max,v[i+2]);}for(let i=0;i<v.length;i+=10){if(v[i]>.015&&v[i+1]>.8&&v[i+1]<1.6&&v[i+2]>max-.08){sx+=v[i];sy+=v[i+1];sz+=v[i+2];n++;}}}
+  if(!n){for(let i=0;i<v.length;i+=10){if(v[i]>.19&&v[i+1]>.65&&v[i+1]<1.12){sx+=v[i];sy+=v[i+1];sz+=v[i+2];n++;}}}
+  return n?[sx/n,sy/n,sz/n]:[.25,.95,.15];
+ }
+ function showEquipment(m,p,x,y,z,a,amount,elapsed,drawFn){
+  if(!(weapon>0&&weapon<4&&carriedEquipment[weapon]))return;
+  const h=handPosition(m,amount),c=Math.cos(a),q=Math.sin(a);
+  // Use the existing fictional in-game equipment mesh, positioned at the animated hand.
+  const tx=x+c*(h[0]-.265)+q*(h[2]-.055),tz=z-q*(h[0]-.265)+c*(h[2]-.055);
+  drawFn(carriedEquipment[weapon],tx,y+h[1]-.82,tz,a,white,unit,0,[0,0,0,0],[0,0,0,0]);
+  if(amount>.3&&elapsed>=0&&elapsed<95){
+   const f=.23,k=1-elapsed/95;drawFn(effectMesh(),x+c*h[0]+q*(h[2]+f),y+h[1],z-q*h[0]+c*(h[2]+f),a,white,[k,k,k]);
+  }
+ }
+
+ const cc49DanceDuration=9.9;
+ let cc49DanceStart=-1;
+ function cc49DanceVisible(){return scene==='play'&&!car&&!vehicleEntry&&!mpDead;}
+ function cc49DancePhase(){
+  if(cc49DanceStart<0)return 0;
+  if(!cc49DanceVisible()||aim||jump>.10||(player.walkSpeed||0)>.45||Math.hypot(input.x||0,input.y||0)>.12||(!roomAt&&cc94Swim(player))){cc49DanceStart=-1;return 0;}
+  return (performance.now()-cc49DanceStart)/1000%cc49DanceDuration+.001;
+ }
+ async function cc49DanceToggle(){
+  if(cc49DanceStart>=0){cc49DanceStart=-1;return;}
+  if(!cc49DanceVisible()||!active()||(!roomAt&&cc94Swim(player)))return;
+  if(!models[selection]?.clips.dance){notice('Tanzanimation wird geladen ...');await automatic();}
+  if(selection<0||!models[selection]?.clips.dance){notice('Tanzanimation noch nicht verfügbar.');return;}
+  if(!cc49DanceVisible())return;
+  resetInput();aim=false;cc49DanceStart=performance.now();
+ }
+ const danceButton=document.createElement('button');danceButton.id='cc49DanceButton';danceButton.type='button';danceButton.className='ctl';danceButton.textContent='TANZ';danceButton.hidden=true;
+ danceButton.style.cssText='position:absolute;right:var(--right,16px);bottom:calc(var(--bottom,16px) + 2 * (var(--u,60px) + 8px));width:var(--u,60px);height:var(--u,60px);z-index:75;padding:0;pointer-events:auto;border-radius:50%;';
+ document.getElementById('hud').append(danceButton);danceButton.onclick=()=>cc49DanceToggle();
+ function cc49DanceHUD(){danceButton.hidden=!cc49DanceVisible();const on=cc49DancePhase()>0;danceButton.textContent=on?'STOP':'TANZ';danceButton.setAttribute('aria-pressed',String(on));requestAnimationFrame(cc49DanceHUD);}
+ requestAnimationFrame(cc49DanceHUD);
+ function renderPose(m,x,y,z,a,size,tilt,character,joints,roll,face,own,p){
+  const mode=character?.[3]??0,move=mode>=0&&mode<1.5&&Math.abs(mode)>.10;
+  const speed=own?(player.walkSpeed||0):p&&people.includes(p)?Math.max(0,((personProfile(p).walk||0)-.19)/.22):Math.max(0,((p?.humanGait||0)-.19)/.15);
+  let clip=move?(speed>3.7?'run':'walk'):'idle',phase=move?(character[0]||0)/TAU:0,poseMode='stand',action=0;
+  if(mode< -2.5){poseMode='lie';action=face?.[0]||0;}
+  else if(mode<-.5){poseMode='seat';action=1;}
+  else if(own&&vehicleEntry){if(vehicleEntry.t<vehicleEntry.walkTime){clip='walk';phase=vehicleEntry.t*1.6;}else{poseMode='entry';action=clamp((vehicleEntry.t-vehicleEntry.walkTime)/1.5,0,1);}}
+  else if(own&&!car&&cc94Swim(player)){poseMode='swim';action=.5+.5*Math.sin(clock*5);}
+  else if(mode>1.5||mode<0){poseMode='action';action=clamp(Math.max(Math.abs(joints?.[2]||0),Math.abs(joints?.[3]||0),.35),0,1);}
+  const now=performance.now(),danceTime=own?cc49DancePhase():p?.cc49DanceSince!=null?((now-p.cc49DanceSince)/1000%9.9+9.9)%9.9+.001:0;
+  if(danceTime&&poseMode==='stand'&&!move&&m.clips.dance){clip='dance';phase=(danceTime-.001)/9.9;}
+  const amount=clip==='dance'?0:own?gestureAmount:clamp(character?.[1]||0,0,1),elapsed=now-recoilAt;
+  // Older packs still render the imported model if an optional arm clip is missing.
+  if(amount>.1&&!m.clips.aim&&poseMode==='stand'){poseMode='action';action=amount;}
+  let fall=character?.[2]||tilt||0,yy=y;if(fall)yy-=Math.sin(Math.min(Math.abs(fall),Math.PI/2))*.55;
+  drawModel(m,clip,phase,x,yy,z,a,fall,amount,clamp(elapsed/240,0,1),poseMode,size,action,roll);
+ }
  human=function(p,phase=0,kind=0,tilt=0){
-  const own=p===player,peer=!own&&p&&Number.isInteger(p.slot),id=own?selection:(peer&&Number.isInteger(p.avatar)?p.avatar-3:-1);
-  // Animation-only overlay on the imported mesh; the gameplay actions are unchanged.
-  const model=models[id],isAiming=own&&!!aim&&!!weapon,now=performance.now();
-  if(own){const dt=Math.min(.05,Math.max(0,(now-gestureAt)/1000));gestureAt=now;gestureAmount+=((isAiming?1:0)-gestureAmount)*(1-Math.exp(-dt*20));if(isAiming&&shot>previousShot+.015)recoilAt=now;previousShot=shot;}
-  if(!failed&&models[id]&&(own||peer)&&!tilt&&!vehicleEntry&&!p.motion&&!(own&&(car||jump>0||p.melee&&p.melee.until>clock||cc94Swim(player)))&&!(peer&&(p.dead||p.seat&&p.seat!=='foot'))&&(!peer||D(p,actor())<35)&&scene==='play'){
-   try{const speed=own?(player.walkSpeed||0):Math.max(0,((p.humanGait||0)-.19)/.15),clip=speed<.18?'idle':speed>3.7?'run':'walk';drawModel(models[id],clip,clip==='idle'?0:phase/TAU,p.x,own?jump:(p.motion?.y||0),p.z,p.a||0,tilt,own?gestureAmount:0,own?clamp((now-recoilAt)/240,0,1):1,own?ccDancePhase():0);return;}
-   catch(e){failed=true;bound=null;console.warn('Character pack fallback:',e);status.textContent='Grafikfehler. Standardfiguren aktiv.';}
-  }return oldHuman(p,phase,kind,tilt);
+  const own=p===player,peer=!own&&p&&Number.isInteger(p.slot),civil=!own&&!peer&&p&&(p.civilian||people.includes(p)),id=own?Math.max(0,selection):peer?clamp((Number(p.avatar)||3)-3,0,2):-1,npcId=civil?Math.abs(Number(p.kind)||0)%5:0,model=civil&&D(p,actor())<38?(npcModels[npcId]||models[npcId%3]):models[id];
+  if(own){const now=performance.now(),isAiming=!!aim&&!!weapon,dt=Math.min(.05,Math.max(0,(now-gestureAt)/1000));gestureAt=now;gestureAmount+=((isAiming?1:0)-gestureAmount)*(1-Math.exp(-dt*20));if(isAiming&&shot>previousShot+.015)recoilAt=now;previousShot=shot;}
+  if(!model||failed)return oldHuman(p,phase,kind,tilt);
+  const oldDraw=draw;let seen=false;
+  try{
+   draw=function(mesh,x=0,y=0,z=0,a=0,t=white,size=unit,bend=0,character=[0,0,0,0],joints=[0,0,0,0],roll=0,face=[0,0,0,0]){
+    if(!seen){seen=true;renderPose(model,x,y,z,a,size,bend,character,joints,roll,face,own,p);if(own&&!vehicleEntry&&!car&&!tilt&&!cc49DancePhase())showEquipment(model,p,x,y,z,a,gestureAmount,performance.now()-recoilAt,oldDraw);return;}
+    if(own&&carriedEquipment.includes(mesh))return;
+    return oldDraw.apply(this,arguments);
+   };
+   return oldHuman(p,phase,kind,tilt);
+  }catch(e){bound=null;console.warn('Character action fallback:',e);failed=true;draw=oldDraw;return oldHuman(p,phase,kind,tilt);}
+  finally{draw=oldDraw;}
  };
- const mpBase=mpStateExtras;mpStateExtras=function(s){const out=mpBase(s);if(models[selection]&&!failed)out.avatar=3+selection;return out;};
+ window.ccStatsPlaying=()=>scene==='play';window.ccDanceToggle=cc49DanceToggle;window.ccDanceActive=()=>cc49DanceStart>=0;window.ccDanceVisible=cc49DanceVisible;
+ window.ccCharPlayerDraw=function(mesh,x=0,y=0,z=0,a=0,t=white,size=unit,tilt=0,character=[0,0,0,0],joints=[0,0,0,0],roll=0,face=[0,0,0,0]){
+  const m=models[selection];if(!m||failed)return draw.apply(this,arguments);
+  try{return renderPose(m,x,y,z,a,size,tilt,character,joints,roll,face,false,player);}catch(e){bound=null;return draw.apply(this,arguments);}
+ };
+ const mpBase=mpStateExtras;mpStateExtras=function(s){const out=mpBase(s);if(models[selection]&&!failed)out.avatar=3+selection;out.dance=cc49DancePhase();return out;};
+ const cc49Clean=mpCleanExtra;mpCleanExtra=function(s,d){const o=cc49Clean(s,d);o.dance=Number.isFinite(d.dance)?clamp(d.dance,0,9.901):0;return o;};
+ const cc49Apply=onlineApply;onlineApply=function(list){const result=cc49Apply(list);for(const d of list){const p=onlinePeers.get(d.slot);if(!p)continue;if(d.dance>0&&!d.car&&!d.dead){const now=performance.now(),phase=d.dance-.001,target=now-phase*1000,local=p.cc49DanceSince==null?-100:((now-p.cc49DanceSince)/1000%9.9+9.9)%9.9;if(p.cc49DanceSince==null||Math.min(Math.abs(local-phase),9.9-Math.abs(local-phase))>.45)p.cc49DanceSince=target;}else p.cc49DanceSince=null;}return result;};
  const menu=document.getElementById('menu'),btn=document.createElement('button');btn.textContent='3D-FIGUREN';btn.type='button';menu.append(btn);
  const panel=document.createElement('div');panel.style.cssText='display:none;position:fixed;inset:0;z-index:20000;background:#101b25f5;align-items:center;justify-content:center;padding:18px;pointer-events:auto;';
  const body=document.createElement('div');body.style.cssText='width:min(440px,100%);max-height:90vh;overflow:auto;display:flex;flex-direction:column;gap:12px;padding:20px;background:#1a2938;border:1px solid #788894;border-radius:16px;';panel.append(body);document.body.append(panel);
  const title=document.createElement('h2');title.textContent='COAST CITY · 3D-FIGUREN';body.append(title);
- const status=document.createElement('p');status.style.cssText='font-size:14px;line-height:1.4;margin:0;color:#d4e4ee;';status.textContent='Importiere das optimierte Character Pack 48.5 für Arm-Animationen.';body.append(status);
+ const status=document.createElement('p');status.style.cssText='font-size:14px;line-height:1.4;margin:0;color:#d4e4ee;';status.textContent='Die Figuren werden automatisch geladen. Kein Dateiimport erforderlich.';body.append(status);
  const file=document.createElement('input');file.type='file';file.accept='.ccpack,application/octet-stream';file.hidden=true;body.append(file);
  function button(label,fn){const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=fn;body.append(b);return b;}
- button('CHARACTER PACK IMPORTIEREN',()=>{if(!loading)file.click();});
+ button('FIGUREN AUTOMATISCH LADEN',()=>automatic());
  const choices=names.map((name,i)=>button(name,()=>{if(!models[i])return;selection=i;updateChoice();refresh();}));
- button('ORIGINALE FIGUR',()=>{selection=-1;try{localStorage.setItem('ccchar-choice','-1');}catch(_){}if(expansion&&expansion.avatar>=3)expansion.avatar=0;refresh();});
+ button('STANDARD 3D-FIGUR',()=>{selection=0;updateChoice();refresh();});
  button('ZURÜCK',()=>{panel.style.display='none';});
  function refresh(){choices.forEach((b,i)=>{b.disabled=!models[i];b.textContent=(selection===i&&models[i]?'✓ ':'')+names[i];});}
  btn.onclick=()=>{refresh();panel.style.display='flex';};
  file.onchange=async()=>{const f=file.files&&file.files[0];if(!f||loading)return;loading=true;try{status.textContent='Figuren werden importiert …';const b=await f.arrayBuffer();install(b);try{await store(b);}catch(e){status.textContent='Figuren bereit. Safari konnte sie nicht dauerhaft speichern.';}}catch(e){status.textContent=e.message||String(e);}finally{loading=false;file.value='';}};
- refresh();setTimeout(async()=>{try{const b=await restore();if(b&&!loading)install(b);}catch(e){console.warn('Character pack cache:',e);}},1200);
+ let automaticBusy=false;
+ async function automatic(){
+  if(automaticBusy||loading)return;automaticBusy=true;
+  try{
+   if(!models.length){try{const b=await restore();if(b&&!loading)install(b);}catch(_){}}
+   if(models.length&&models.every(m=>m.clips.aim&&m.clips.recoil&&m.clips.dance))return;
+   status.textContent='3D-Figuren werden automatisch geladen …';
+   const response=await fetch('/assets/characters.ccpack?v=49-dance',{cache:'no-store'});
+   if(!response.ok)throw Error('Figurenpaket noch nicht auf dem Server.');
+   const b=await response.arrayBuffer();if(!loading){install(b);try{await store(b);}catch(_){}}
+  }catch(e){if(!models.length)status.textContent='Figuren derzeit noch nicht verfügbar. Standardfiguren bleiben aktiv.';console.warn('Character assets:',e);}
+  finally{automaticBusy=false;}
+ }
+ refresh();setTimeout(automatic,1200);btn.addEventListener('click',automatic);
 })();
 """
 if _geo_anchor not in HTML:
-    raise RuntimeError('48.4 character hook missing')
+    raise RuntimeError('75.2 character hook missing')
 HTML=HTML.replace(_geo_anchor,_ccCharJS.encode('utf-8')+b'\n'+_geo_anchor,1)
+HTML=HTML.replace(b'draw(characterHigh[0],',b'(window.ccCharPlayerDraw||draw)(characterHigh[0],')
+HTML=HTML.replace(b'draw(model,p.x,0,p.z,p.a,white,unit,0,[social.t,m.sip',b'(i===0&&window.ccCharPlayerDraw?window.ccCharPlayerDraw:draw)(model,p.x,0,p.z,p.a,white,unit,0,[social.t,m.sip')
 
 _cc49_map="\nfunction cc49Layout(){\n if(cc49Layout.cache)return cc49Layout.cache;\n const raw=[\n ['SAN VELORA',[490,544],[[334,447],[374,412],[425,401],[475,412],[524,440],[561,439],[601,455],[645,462],[664,492],[650,515],[661,542],[628,558],[579,561],[549,588],[526,620],[503,648],[488,697],[466,714],[441,693],[412,698],[383,687],[359,651],[344,601],[353,567],[326,532],[319,483]]],\n ['CENTRAL BAY',[785,516],[[719,439],[752,409],[798,403],[836,419],[862,457],[868,500],[860,550],[842,595],[812,621],[777,625],[743,602],[721,564],[710,517],[706,471]]],\n ['NORTH WEST',[427,329],[[306,320],[327,291],[348,263],[376,246],[401,262],[447,280],[481,251],[513,233],[536,245],[551,285],[548,325],[541,370],[529,401],[500,384],[467,375],[435,390],[399,384],[361,408],[332,423],[308,397],[298,361]]],\n ['NORTH COAST',[677,329],[[565,280],[581,248],[612,242],[640,269],[658,294],[700,286],[735,265],[761,232],[785,225],[813,244],[819,269],[795,282],[771,302],[755,343],[733,385],[708,410],[678,411],[651,394],[618,386],[576,384],[551,370],[558,349],[581,335],[576,309]]],\n ['CORAL NORTH',[853,324],[[790,348],[801,315],[819,281],[849,259],[878,258],[904,265],[917,278],[899,304],[882,324],[876,349],[853,374],[822,390],[794,388],[775,370]]],\n ['CROSS BAY',[934,369],[[866,390],[882,365],[893,345],[912,337],[940,315],[965,320],[980,341],[992,367],[980,396],[963,422],[939,410],[913,420],[892,407],[875,414],[858,405]]],\n ['EAST NORTH',[1104,317],[[1005,373],[1013,341],[1040,315],[1081,292],[1129,278],[1169,275],[1195,285],[1207,302],[1197,319],[1174,326],[1139,326],[1111,332],[1087,352],[1060,378],[1031,395],[1007,390]]],\n ['EAST COVE',[1200,438],[[1037,379],[1070,352],[1110,345],[1155,340],[1198,323],[1226,327],[1245,348],[1228,378],[1210,398],[1227,420],[1256,446],[1264,470],[1244,501],[1217,520],[1190,528],[1168,552],[1142,557],[1125,538],[1139,516],[1162,495],[1184,475],[1175,452],[1153,430],[1119,422],[1081,413],[1052,407]]],\n ['SOUTH EAST',[1036,520],[[913,470],[938,443],[980,425],[1015,416],[1050,424],[1086,419],[1111,435],[1145,437],[1174,455],[1170,481],[1143,492],[1114,493],[1088,510],[1071,550],[1039,591],[1004,629],[970,646],[947,632],[939,599],[933,556],[916,514]]],\n ['SOUTH COAST',[699,678],[[519,634],[544,601],[569,610],[598,628],[638,639],[681,644],[722,639],[765,628],[803,634],[841,624],[879,619],[887,645],[878,678],[855,712],[826,735],[780,747],[722,740],[674,740],[627,725],[584,730],[550,712],[516,697],[506,674]]],\n ['LITTLE KEY',[676,590],[[644,568],[660,553],[688,549],[710,561],[722,582],[716,605],[699,618],[681,632],[655,624],[638,605],[636,583]]],\n ['RACE ISLAND',[177,505],[[103,451],[124,424],[157,411],[190,415],[219,431],[244,455],[261,484],[269,516],[259,548],[237,575],[202,606],[172,618],[142,612],[115,598],[96,567],[87,523],[89,484]]],\n ['STUNT ISLAND',[270,590],[[224,552],[244,533],[272,529],[296,541],[313,565],[323,591],[314,620],[299,646],[272,662],[245,650],[220,652],[215,630],[224,607],[218,582]]]\n ];\n const tr=p=>[(p[0]-485)*(7000/1177)-100,(550-p[1])*(4500/522)];\n const islands=raw.map(([name,center,outline],i)=>({name,key:'sketch'+i,x:tr(center)[0],z:tr(center)[1],poly:outline.map(p=>tr([center[0]+(p[0]-center[0])*.83,center[1]+(p[1]-center[1])*.83]))}));\n // The existing stunt park and runway stay close to the starter district. The western island retains its traced coastline.\n\n const raceOuter=[[101,456],[115,431],[147,414],[181,412],[214,425],[240,452],[258,485],[268,520],[257,555],[234,581],[205,604],[171,614],[137,607],[110,588],[94,559],[87,524],[91,487]].map(tr);\n const spectator=islands[11];spectator.name='ZUSCHAUERINSEL';spectator.poly=[[133,447],[151,443],[166,464],[169,495],[184,520],[207,534],[209,552],[187,568],[164,565],[147,550],[133,529],[122,496],[120,466]].map(tr);\n const cities=[];for(let i=0;i<11;i++){const v=islands[i],p=v.poly,minX=Math.min(...p.map(a=>a[0])),maxX=Math.max(...p.map(a=>a[0])),minZ=Math.min(...p.map(a=>a[1])),maxZ=Math.max(...p.map(a=>a[1])),cand=[];\n  for(let x=minX+110;x<maxX-110;x+=150)for(let z=minZ+110;z<maxZ-110;z+=150){if([[0,0],[90,0],[-90,0],[0,90],[0,-90],[65,65],[-65,-65]].every(([dx,dz])=>cc34Inside(p,x+dx,z+dz)))cand.push({x,z});}\n  const a=i===0?{x:-65,z:0}:cand.slice().sort((a,b)=>Math.hypot(a.x-v.x,a.z-v.z)-Math.hypot(b.x-v.x,b.z-v.z))[0]||{x:v.x,z:v.z};\n  const b=cand.slice().sort((u,t)=>Math.hypot(t.x-a.x,t.z-a.z)-Math.hypot(u.x-a.x,u.z-a.z))[0]||{x:v.x+200,z:v.z+200};\n  cities.push({...a,name:v.name+' CITY',key:'sketch'+i+'a',island:i},{...b,name:v.name+' PORT',key:'sketch'+i+'b',island:i});\n }\n return cc49Layout.cache={islands,cities,raceOuter,bridges:[],links:[[0,2],[0,3],[0,1],[0,9],[0,10],[0,12],[12,11],[2,3],[3,4],[3,1],[4,5],[5,1],[5,6],[5,8],[6,7],[7,8],[1,9],[1,10],[10,9]]};\n}\nfunction cc49Seg(x,z,a,b){const dx=b.x-a.x,dz=b.z-a.z,t=Math.max(0,Math.min(1,((x-a.x)*dx+(z-a.z)*dz)/(dx*dx+dz*dz||1)));return Math.hypot(x-a.x-t*dx,z-a.z-t*dz);}\nfunction cc49Land(x,z){const w=cc49Layout();return w.islands.some(v=>cc34Inside(v.poly,x,z))||w.bridges.some(v=>cc49Seg(x,z,v.a,v.b)<v.w/2+2)||(x>-520&&x<=-365&&z>-76&&z<132);}\nfunction cc49Roads(nodes,addNode,road,roads){\n const w=cc49Layout();w.bridges=[];const groups=[],hash=(a,b)=>{const n=Math.sin(a*12.9898+b*78.233)*43758.5453;return n-Math.floor(n);};\n function safe(poly,a,b,bend=0){const dx=b.x-a.x,dz=b.z-a.z,l=Math.hypot(dx,dz)||1;for(let i=0;i<=12;i++){const t=i/12,off=Math.sin(t*Math.PI)*bend,x=a.x+dx*t-dz/l*off,z=a.z+dz*t+dx/l*off;if(!cc34Inside(poly,x,z))return false;}return true;}\n const link=(a,b,bend,width)=>{if(!a||!b||a===b||a.links.some(e=>e.v===b))return false;const before=roads.length;road(a.i,b.i,bend,width);return roads.length>before;};\n for(let i=0;i<w.islands.length;i++){\n  const v=w.islands[i],poly=v.poly,group=i===0?nodes.slice():[],step=i===10?400:650;if(i===11){groups.push([]);continue;}\n  const minX=Math.min(...poly.map(p=>p[0])),maxX=Math.max(...poly.map(p=>p[0])),minZ=Math.min(...poly.map(p=>p[1])),maxZ=Math.max(...poly.map(p=>p[1]));\n  for(let x=minX+55,n=0;x<maxX-40;x+=step,n++)for(let z=minZ+55,m=0;z<maxZ-40;z+=step,m++){\n   const X=x+(hash(n+i*17,m)-.5)*step*.62,Z=z+(hash(m+i*31,n)-.5)*step*.62;\n   if(!cc34Inside(poly,X,Z)||group.some(p=>Math.hypot(p.x-X,p.z-Z)<step*.57)||i===0&&cc46StuntReserve(X,Z,18)||i===12&&Math.abs(X+1370)<85&&Math.abs(Z-30)<170)continue;\n   if(!cc34Inside(poly,X+18,Z)||!cc34Inside(poly,X-18,Z)||!cc34Inside(poly,X,Z+18)||!cc34Inside(poly,X,Z-18))continue;\n   group.push(nodes[addNode(X,Z)]);\n  }\n  for(const city of w.cities.filter(c=>c.island===i)){\n   if(i===0&&city.key==='sketch0a')continue;\n   const core=[];for(let j=-1;j<=1;j++)for(let k=-1;k<=1;k++){const x=city.x+j*95,z=city.z+k*95;if(cc34Inside(poly,x,z))core.push(nodes[addNode(x,z)]);}\n   for(const a of core)for(const b of core)if(a!==b&&D(a,b)<152)link(a,b,0,12);\n   let best=null,dist=Infinity;for(const a of core)for(const b of group){const d=D(a,b);if(d<dist&&safe(poly,a,b)){dist=d;best=[a,b];}}\n   if(best)link(best[0],best[1],0,22);group.push(...core);\n  }\n  if(!group.length)group.push(nodes[addNode(v.x,v.z)]);\n  for(const a of group){const near=group.filter(b=>b!==a&&safe(poly,a,b)).sort((b,c)=>D(a,b)-D(a,c));let count=0;for(const b of near){if(D(a,b)>step*1.95&&count)break;const bend=(hash(a.i,b.i)-.5)*Math.min(70,D(a,b)*.24);link(a,b,safe(poly,a,b,bend)?bend:0,(a.i+b.i)%5===0?22:12);if(++count>=3)break;}}\n  groups.push(group);\n }\n const race=w.raceOuter.map(([x,z])=>nodes[addNode(x,z)]);\n for(let i=0;i<race.length;i++){const a=race[i],b=race[(i+1)%race.length];if(link(a,b,0,24)){roads[roads.length-1].cc49Race=true;w.bridges.push({a,b,w:24,race:true});}}\n const sp=w.islands[11],dock=nodes[addNode(sp.x,sp.z)],inner=sp.poly.map(([x,z])=>({x,z})),closest=race.reduce((a,b)=>D(a,dock)<D(b,dock)?a:b);\n const edge=inner.reduce((a,b)=>D(a,closest)<D(b,closest)?a:b),entrance=nodes[addNode(edge.x*.90+dock.x*.10,edge.z*.90+dock.z*.10)];\n if(link(closest,entrance,0,12))w.bridges.push({a:closest,b:entrance,w:12});if(link(entrance,dock,0,12))w.bridges.push({a:entrance,b:dock,w:12});\n groups[11]=race;\n for(const [i,j] of w.links){let best=null,dist=Infinity;for(const a of groups[i])for(const b of groups[j]){const d=D(a,b);if(d<dist&&cc51AirportRoadSafe([a,b],26)){dist=d;best=[a,b];}}if(best){const [a,b]=best;if(link(a,b,0,26))w.bridges.push({a,b,w:26});}}\n const ap=nodes[addNode(-1500,125)],aq=nodes[addNode(-1500,55)],ar=nodes[addNode(-1475,55)];\n const near=groups[0].filter(n=>cc51AirportRoadSafe([n,ap],18)).sort((a,b)=>D(a,ap)-D(b,ap))[0];\n if(near){w.bridges.push({a:near,b:ap,w:18});link(near,ap,0,18);}link(ap,aq,0,12);link(aq,ar,0,12);\n}\nfunction cc49Mesh(m){\n const w=cc49Layout(),cross=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);\n for(const v of w.islands){const p=v.poly,area=p.reduce((s,a,i)=>{const b=p[(i+1)%p.length];return s+a[0]*b[1]-a[1]*b[0];},0),sign=Math.sign(area)||1,ids=p.map((_,i)=>i),col=[.40,.51,.34],pt=a=>[a[0],0,a[1]];let limit=ids.length*ids.length;\n  while(ids.length>2&&limit-->0){let found=false;for(let j=0;j<ids.length;j++){const ia=ids[(j+ids.length-1)%ids.length],ib=ids[j],ic=ids[(j+1)%ids.length],a=p[ia],b=p[ib],c=p[ic];if(cross(a,b,c)*sign<.001)continue;if(ids.some(k=>k!==ia&&k!==ib&&k!==ic&&cross(a,b,p[k])*sign>=0&&cross(b,c,p[k])*sign>=0&&cross(c,a,p[k])*sign>=0))continue;if(sign>0)m.tri(pt(a),pt(c),pt(b),col,33.1);else m.tri(pt(a),pt(b),pt(c),col,33.1);ids.splice(j,1);found=true;break;}if(!found)break;}\n  for(let i=0;i<p.length;i++){const a=p[i],b=p[(i+1)%p.length],dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz)||1,ox=-dz/l*sign*12,oz=dx/l*sign*12;m.quad([a[0],.006,a[1]],[b[0],.006,b[1]],[b[0]+ox,.006,b[1]+oz],[a[0]+ox,.006,a[1]+oz],[.83,.75,.56],33.1);}\n }\n}\n"
 import re as _cc49re
@@ -1065,7 +1118,6 @@ HTML=HTML.replace(b"let models=[],selection=-1,failed=false,loading=false;",b"le
 HTML=HTML.replace(b"const own=p===player,peer=!own&&p&&Number.isInteger(p.slot),id=own?selection:(peer&&Number.isInteger(p.avatar)?p.avatar-3:-1),model=models[id];",b"const own=p===player,peer=!own&&p&&Number.isInteger(p.slot),civil=!own&&!peer&&p&&(p.civilian||people.includes(p)),id=own?selection:(peer&&Number.isInteger(p.avatar)?p.avatar-3:-1),npcId=civil?Math.abs(Number(p.kind)||0)%5:0,model=civil&&D(p,actor())<38?(npcModels[npcId]||models[npcId%3]):models[id];",1)
 HTML=HTML.replace(b"const speed=own?(player.walkSpeed||0):Math.max(0,((p?.humanGait||0)-.19)/.15);",b"const speed=own?(player.walkSpeed||0):p&&people.includes(p)?Math.max(0,((personProfile(p).walk||0)-.19)/.22):Math.max(0,((p?.humanGait||0)-.19)/.15);",1)
 HTML=HTML.replace(b'if(!o.cc48Blocked&&regionWorld.roadDist(o.x,o.z)>=.55&&D(o,p)<100)',b'if(D(o,p)<85)')
-HTML=HTML.replace(b'</body>',b"""<script>(function(){const b=document.createElement('button');b.textContent='TANZ';b.style.cssText='position:fixed;right:16px;top:32%;z-index:9999;pointer-events:auto;background:#182c42;color:white;padding:10px;border-radius:12px';b.onclick=()=>window.ccDanceToggle?.();document.body.append(b);function tick(){b.hidden=!window.ccDanceVisible?.();b.textContent=window.ccDanceActive?.()?'STOP':'TANZ';requestAnimationFrame(tick);}requestAnimationFrame(tick);})();</script></body>""",1)
 HTML=HTML.replace(b'let s=rnd(11,e.L-11),q=sample(e,s),d=D(q,center);if(d<minDist||d>maxDist)continue;',b'let s=rnd(11,e.L-11);if(e.L>maxDist*2){let best=Infinity,at=s;for(let j=0;j<=32;j++){let t=11+(e.L-22)*j/32,d=D(sample(e,t),center);if(d<best){best=d;at=t;}}s=clamp(at+rnd(-maxDist,maxDist),11,e.L-11);}let q=sample(e,s),d=D(q,center);if(d<minDist||d>maxDist)continue;',1)
 HTML=HTML.replace(b'for(let i=0;i<10;i++)trafficSpawn(center,14,140);',b'for(let i=0;i<18;i++)trafficSpawn(center,14,220);',1)
 _cc69_roads=r"""
@@ -2200,6 +2252,10 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if not self.allowed():return
         path=self.path.split('?')[0]
+        if path=='/assets/characters.ccpack':
+            p=Path(__file__).with_name('characters.ccpack')
+            if not p.is_file():return self.respond(503,{'error':'Character pack not published'})
+            return self.respond(200,p.read_bytes(),'application/octet-stream')
         if path.startswith('/assets/npc/') and path.endswith('.glb'):
             name=path.rsplit('/',1)[1][:-4]
             if name not in ('woman-in-sweater','mechanic','teacher','mrs-claus','fisherman','man-in-t-shirt'):
@@ -2233,7 +2289,7 @@ class Handler(BaseHTTPRequestHandler):
         if path in ('/peaceful','/peaceful/'):self.game_html(peaceful=True)
         elif path in ('/','/index.html','/dot','/dot/'):self.game_html()
         elif self.path.split('?')[0] in ('/dot-map','/dot-map/'):self.respond(200,DOT_HTML,'text/html; charset=utf-8')
-        elif path=='/health':self.respond(200,{'ok':True,'version':'75.1-compact-online','maxPlayers':MAX_PLAYERS,'htmlBytes':len(HTML),'gzipBytes':len(HTML_GZIP)})
+        elif path=='/health':self.respond(200,{'ok':True,'version':'75.2-characters','maxPlayers':MAX_PLAYERS,'htmlBytes':len(HTML),'gzipBytes':len(HTML_GZIP)})
         else:self.respond(404,{'error':'Nicht gefunden.'})
     def do_POST(self):
         if not self.allowed():return
