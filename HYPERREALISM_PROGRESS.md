@@ -8,7 +8,7 @@ Basis: `17c8dd6a0a2daedd452266a62860390a05dec3fe` (V49.1). Nur Entwicklungsbranc
 | 1 | V49-Basis erhalten | Basis erhalten; Regression offen |
 | 2 | PBR/Rendering | Teilimplementierung: prozeduraler GGX/Schlick-Materialpass, Mikro-Normalen, nasse Rauheit, fensterweise Lichtzustände und Glas-/Vorhangstruktur; Browserprüfung offen |
 | 3 | Höhen/Tiefen und Straßenebenen | Offen |
-| 4 | Stadtviertel | Offen |
+| 4 | Stadtviertel | Teilimplementierung: drei Außenstadt-Architekturstile, vierseitige Fenster/Fassaden, Fußabdruck-/Küstenprüfung; Spieltest offen |
 | 5 | Lizenzierte Assets | Offen |
 | 6 | Natur | Offen |
 | 7 | Wasser | Offen |
@@ -43,3 +43,8 @@ Basis: `17c8dd6a0a2daedd452266a62860390a05dec3fe` (V49.1). Nur Entwicklungsbranc
 - Quellen: eigener prozeduraler Code, keine Downloads, keine neuen Kosten.
 - Verifiziert: Original-HTML enthält zwei Glazing-Anker und einen Setup-Anker; der Fenster-Shader-Anker stammt aus dem vorhandenen Serverpatch 27. JS-Test mit 200 Fenstervarianten: alle im vorgesehenen Materialbereich, 200 unterschiedliche Werte. Lokaler Chromium-Versuch: WebGL1 und WebGL2-Kontext nicht verfügbar. Kein Render-/Spieltest, keine FPS-Messung, keine Freigabe. Frühere Testangaben sind nicht durch ein vollständiges Testprotokoll belegt.
 - Commit: siehe Git-Historie; öffentliche Branches unverändert. Restliche Living-Metropolis-Anforderungen (vollständiges Referenzviertel, echte Höhen, neue Geometrie, Verkehr, Einwohner, Streaming und Synchronisierung) offen.
+
+## Living Metropolis – Iteration 2: Außenstadt-Fassaden
+
+- Bestehender cc41Build-Generator nutzt cc50CityBuilding: drei Material-/Fassadenstile, vierseitige Fenster mit individuellen Materialwerten, Rahmen, Fensterbänke, Sockel, horizontale Gesimse und Eckprofile. Keine neuen Gebäudegruppen oder Innenräume. Alle Bauteile bleiben im bisherigen Gebäude-AABB; Höhen- und Fußabdruck-Collider werden gemeinsam erzeugt. Zusätzliche Straßenabstands- und Küsten-Eckprüfung vor dem Bau. Tür nur Fassade, nicht als betretbar gekennzeichnet.
+- Keine externen Assets oder Kosten. Commit siehe Git-Historie. Ankerprüfung vor Änderung bestanden. Browser-/Kollisionstest noch offen; nicht veröffentlicht. Berge/Tunnel, Verkehr, vollständiges Referenzviertel und fiktive Militärbasis bleiben offen.
