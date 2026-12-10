@@ -64,3 +64,9 @@ Basis: `17c8dd6a0a2daedd452266a62860390a05dec3fe` (V49.1). Nur Entwicklungsbranc
 
 - Commit `11ecc19493c20fbc28e75391f0708b6edfcc1664`: prozedurale Bremsscheiben, farbige Bremssättel und fünf Radbefestigungen für beide bestehenden Sportwagenmodelle. Einmaliger Mesh-Aufbau im bestehenden Cache; keine zusätzlichen Draw Calls beabsichtigt. Keine Änderung an Fahrphysik oder Collider; Details innerhalb der bestehenden Radbreite. Keine externen Assets/Kosten.
 - Prüfung: Quellanker jeweils eindeutig; Laufzeitpatch überspringt bei abweichendem HTML-Anker. Kein Serverstart, WebGL- oder Fahrtest durchgeführt; Sichtbarkeit der Details und tatsächliche Performance offen. Keine Veröffentlichung. Punkt 2/10 teilweise bearbeitet, keine vollständige Abnahme.
+
+## Iteration 6 – Straßenrandbebauung, Verkehr und Tageszyklus
+
+- Code-Commit `7bd2469c006b44f7b0002a135fb50d8ba2e58634`: bis zu 96 zusätzliche prozedurale Gebäude in zuvor überwiegend baumbestandenen Außenstadt-Chunks entlang vorhandener Straßen; Platzierungsprüfung für Land, Küste, Straßenabstand, Gebäudeabstand und Stuntpark; Mesh und Gebäude-AABB gemeinsam registriert. Keine vollständige Randbebauung und keine München-Daten importiert.
+- Nahverkehrsziel 30 → 38, ohne höheres globales Fahrzeuglimit; Start zunächst 30, Nachfüllen über vorhandenen Refresh. Tagesphase 1080 von 1440 Sekunden, Nachtphase 360 Sekunden; gemeinsame realHour-Funktion für Uhr und Beleuchtung. Bestehende Wettermodi bleiben erhalten. Keine neuen Assets oder Kosten.
+- Quellanker eindeutig und Commit erneut gelesen; reine Zeitformel für Wertebereich, Anfangszeit und Periodizität geprüft. Kein Serverstart, keine WebGL-, Kollisions-, Netzwerk-, Safari- oder Ladezeitmessung. Zahl tatsächlich platzierter Gebäude ungemessen. Keine öffentliche Freigabe. München-Import, Jahreszeiten, weitere Wunschzettel-Funktionen offen.
