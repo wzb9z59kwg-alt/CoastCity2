@@ -96,3 +96,8 @@ Basis: `17c8dd6a0a2daedd452266a62860390a05dec3fe` (V49.1). Nur Entwicklungsbranc
 
 - Code-Commit `fa65179ac0c5a2b41c1d1670a584707a6bba8cbc`: beide vorhandenen Sportwagen-Kabinen mit nach außen gerichteten Flächennormalen an Dach und Scheiben, integrierten schmalen dunklen Fensterpfosten und eigenständiger Fahrzeugverglasung (Material 4.0 statt Gebäudefenster 4.2). Keine Änderung am Kabinenumriss, Collider, Fahrverhalten oder Fahrzeug-Spawn. Eigener prozeduraler Code, keine externen Assets/Kosten.
 - Synthetischer JS-Test beider Kabinen: 26 Quads auf endliche Koordinaten und nach außen gerichtete Normalen geprüft; je vier Glasflächen. Kein tatsächlicher Shader-/Render-/Fahrtest. Kein Screenshot, keine öffentliche Freigabe. Beta weiterhin nur bei bestandenen einschlägigen Tests; Grafikvergleich mit Classic offen.
+
+## Iteration 12 – Fassadeneingänge
+
+- Commit `fcba8b9ffccb43b1828f39a9c41661cf6bc6f74c`: geschlossene architektonische Eingänge mit zurückgesetztem Türblatt, seitlichen Rahmen, Sturz, Schwelle, Griff und Glasdetail bei modernem Stil. Keine neuen Interaktionen oder Collider; Geometrie innerhalb bisheriger AABB. Eigenständige prozedurale Geometrie, keine externen Assets/Kosten.
+- 108 synthetische JS-Gebäudeprüfungen mit drei Stilen, sechs Höhen, drei Breiten und zwei Tiefen bestanden (positive Quadermaße, endliche Koordinaten, AABB-Grenzen). Kein WebGL-/Server-/Fahrtest, kein Screenshot, keine Freigabe. Punkte 2/4 teilweise implementiert, nicht abgenommen.
