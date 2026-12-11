@@ -26,6 +26,15 @@ if(dist<65. && light>.10 && interiorLight<.5 && vis>.08){
    mn=normalize(n+(tangent*hu+bitangent*hv)*bump*detail*(1.-wet*.65));
    rough+=(h-.5)*.16*detail;
   }
+  // IV: scale-aware facade weathering and contact darkening, no texture downloads.
+  if(M>33.2&&M<33.8&&abs(n.y)<.65){
+   vec2 wall=vec2(mod(abs(n.x)>.5?P.z:P.x,128.),P.y);
+   float runoff=noise2(wall*vec2(2.4,.15))*noise2(wall*vec2(.65,.31));
+   float baseDamp=1.-smoothstep(.1,1.3,P.y);
+   float age=(1.-smoothstep(25.,65.,dist));
+   col*=1.-age*(.13*runoff+.16*baseDamp);
+   rough+=.08*runoff*age;
+  }
   rough=clamp(mix(rough,max(.24,rough*.48),wet*.78),.24,.96);
   vec3 v=(eye-P)/max(.001,dist),l=sunDirection;
   vec3 hs=v+l;vec3 hv=hs/max(.001,length(hs));
