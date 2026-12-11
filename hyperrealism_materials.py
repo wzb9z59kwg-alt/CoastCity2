@@ -47,6 +47,15 @@ if(dist<65. && light>.10 && interiorLight<.5 && vis>.08){
     rough+=joint*.07*nearWall;
    }
   }
+  // IV: fine asphalt aggregate and wet patch variation, fading before distant aliasing.
+  if(M>.5&&M<1.5&&n.y>.85&&dist<32.){
+   float roadDetail=1.-smoothstep(7.,32.,dist);
+   vec2 roadUV=mod(P.xz,64.);
+   float aggregate=noise2(roadUV*18.);
+   float patch=noise2(roadUV*.45);
+   col*=1.+roadDetail*((aggregate-.5)*.09-(.04+.06*wet)*patch);
+   rough+=roadDetail*(aggregate-.5)*.12;
+  }
   rough=clamp(mix(rough,max(.24,rough*.48),wet*.78),.24,.96);
   vec3 v=(eye-P)/max(.001,dist),l=sunDirection;
   vec3 hs=v+l;vec3 hv=hs/max(.001,length(hs));
