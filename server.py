@@ -1136,14 +1136,58 @@ def _idea_submit(d,client):
             return 201,{'id':ident,'status':'pending_review'}
         except _idea_sqlite.Error:
             return 503,{'error':'Ideenspeicher vorübergehend nicht verfügbar.'}
-def _idea_export():
+def _idea_export(state='pending_review'):
+    if state not in ('pending_review','queued','rejected'):return 400,{'error':'Unbekannter Status.'}
     try:
         from contextlib import closing
         with closing(_idea_db()) as db:
-            rows=db.execute("SELECT id,created,category,body,status FROM ideas WHERE status='pending_review' ORDER BY created,id LIMIT 100").fetchall()
+            rows=db.execute("SELECT id,created,category,body,status FROM ideas WHERE status=? ORDER BY created,id LIMIT 100",(state,)).fetchall()
         return 200,{'ideas':[dict(zip(('id','created','category','idea','status'),r)) for r in rows]}
     except _idea_sqlite.Error:
         return 503,{'error':'Ideenspeicher vorübergehend nicht verfügbar.'}
+
+def _idea_authorized(headers):
+    token=os.environ.get('CAVENTRA_IDEA_REVIEW_TOKEN','')
+    given=headers.get('X-Idea-Review-Token','')
+    return len(token)>=32 and secrets.compare_digest(given.encode('utf-8'),token.encode('utf-8'))
+
+def _idea_decide(d):
+    ident,decision=d.get('id'),d.get('decision')
+    if not isinstance(ident,str) or not _idea_re.fullmatch(r'[A-Za-z0-9_-]{16}',ident) or decision not in ('queue','reject'):
+        return 400,{'error':'Ungültige Entscheidung.'}
+    state='queued' if decision=='queue' else 'rejected'
+    try:
+        from contextlib import closing
+        with _IDEA_LOCK,closing(_idea_db()) as db,db:
+            result=db.execute("UPDATE ideas SET status=? WHERE id=? AND status='pending_review'",(state,ident))
+            if result.rowcount!=1:return 409,{'error':'Idee fehlt oder wurde bereits entschieden.'}
+        return 200,{'id':ident,'status':state}
+    except _idea_sqlite.Error:
+        return 503,{'error':'Ideenspeicher vorübergehend nicht verfügbar.'}
+
+_IDEA_DEVELOPER_HTML=r"""<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'"><title>CAVENTRA / Developer Center</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0b111c;color:#f0f4fc;font:16px/1.5 system-ui,sans-serif}main{max-width:980px;padding:24px;margin:auto}header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;border-bottom:1px solid #334258;padding-bottom:20px}h1{font-size:clamp(28px,5vw,45px);margin:0;letter-spacing:-.04em}h2{font-size:20px;margin-top:0}.tag{color:#8eaccb;font-size:12px;letter-spacing:.13em;text-transform:uppercase}.panel,article{background:#151f2f;border:1px solid #334258;padding:20px;border-radius:16px;margin:18px 0}.muted{color:#afc0d5}.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}button,input,select{font:inherit;border-radius:10px;padding:12px;border:1px solid #465873}input,select{background:#0b111c;color:#f0f4fc}input{width:min(100%,420px)}button{cursor:pointer;background:#293b52;color:#fff;font-weight:650}button:disabled{opacity:.55;cursor:default}.primary{background:#176340}.danger{background:#7d2c37}button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid #9ed5ff;outline-offset:3px}a{color:#b4d7ff}article p{white-space:pre-wrap;overflow-wrap:anywhere}#notice{min-height:1.5em}small{color:#a7bad0}[hidden]{display:none!important}
+</style></head><body><main>
+<header><div><div class="tag">CAVENTRA COAST IV / Entwicklungsbereich</div><h1>Developer Center</h1></div><a href="/">Zum Spiel</a></header>
+<section class="panel" id="access"><h2>Privater Zugriff</h2><p class="muted">Kein Konto erforderlich. Der Entwickler-Schlüssel wird nur für diese Sitzung im Arbeitsspeicher gehalten.</p><form id="accessForm"><label for="key">Entwickler-Schlüssel</label><div class="row"><input id="key" type="password" required minlength="32" autocomplete="off" spellcheck="false"><button type="submit">Öffnen</button></div></form></section>
+<section id="dashboard" hidden><div class="panel"><div class="row"><label for="filter">Ideenstatus</label><select id="filter"><option value="pending_review">Offene Ideen</option><option value="queued">Zur Entwicklung vorgemerkt</option><option value="rejected">Abgelehnt</option></select><button id="refresh" type="button">Aktualisieren</button><button id="lock" type="button">Sperren</button></div><p class="muted">Programmieren stellt eine Idee zur Entwicklung an. KI-Bewertung, Tests und Veröffentlichung benötigen eine getrennte Anbindung und erfolgen nicht durch diesen Knopf.</p></div><div id="items"></div></section>
+<p id="notice" role="status" aria-live="polite"></p></main>
+<script>
+(()=>{'use strict';const el=id=>document.getElementById(id);let token='',epoch=0;
+const note=t=>el('notice').textContent=t;
+const make=(tag,parent,value,cls)=>{const n=document.createElement(tag);if(value)n.textContent=value;if(cls)n.className=cls;parent.append(n);return n;};
+const states={pending_review:'Offen',queued:'Zur Entwicklung vorgemerkt',rejected:'Abgelehnt'};
+const categories={graphics:'Grafik',world:'Stadt & Welt',gameplay:'Spielspaß',controls:'Steuerung',performance:'Performance',accessibility:'Barrierefreiheit',other:'Sonstiges'};
+function lock(){epoch++;token='';el('key').value='';el('dashboard').hidden=true;el('access').hidden=false;el('items').replaceChildren();note('Gesperrt.');}
+async function request(path,data){const options={cache:'no-store',credentials:'same-origin',headers:{'X-Idea-Review-Token':token}};if(data){options.method='POST';options.headers['Content-Type']='application/json';options.body=JSON.stringify(data);}const r=await fetch(path,options);if(r.status===403)throw Error('Zugriff verweigert. Schlüssel oder Serverkonfiguration prüfen.');const j=await r.json();if(!r.ok)throw Error(j.error||'Anfrage fehlgeschlagen.');return j;}
+function render(rows){const list=el('items');list.replaceChildren();if(!rows.length){make('p',list,'Keine Ideen in diesem Status.','muted');return;}for(const item of rows){const a=make('article',list);make('small',a,(categories[item.category]||'Sonstiges')+' / '+(states[item.status]||'Unbekannt'));make('p',a,item.idea);make('small',a,'ID '+item.id+' / '+new Date(item.created*1000).toLocaleString('de-DE'));if(item.status==='pending_review'){const row=make('div',a,'','row');const yes=make('button',row,'Programmieren','primary'),no=make('button',row,'Ablehnen','danger');yes.type=no.type='button';const decide=async decision=>{const current=epoch;yes.disabled=no.disabled=true;try{await request('/api/iv/ideas/decision',{id:item.id,decision});if(current!==epoch)return;await load();}catch(e){if(current===epoch){note(e.message);yes.disabled=no.disabled=false;}}};yes.onclick=()=>decide('queue');no.onclick=()=>decide('reject');}}}
+async function load(){const current=++epoch;note('Lade Ideen...');try{const data=await request('/api/iv/ideas/review?status='+encodeURIComponent(el('filter').value));if(current!==epoch)return;el('access').hidden=true;el('dashboard').hidden=false;render(data.ideas);note(data.ideas.length+' Ideen angezeigt (maximal 100).');}catch(e){if(current===epoch){el('items').replaceChildren();note(e.message);}}}
+el('accessForm').addEventListener('submit',e=>{e.preventDefault();token=el('key').value;el('key').value='';load();});el('refresh').onclick=load;el('filter').onchange=load;el('lock').onclick=lock;window.addEventListener('pagehide',lock);
+})();
+</script></body></html>""".encode('utf-8')
+
 def _idea_ui(source):
     anchor=b"add('Handy','phonebtn');"
     end=b'</body>'
@@ -1164,6 +1208,7 @@ window.ccIVIdeaOpen=function(list,back){
  const idea=node('textarea',label);idea.required=true;idea.minLength=25;idea.maxLength=800;idea.rows=5;idea.placeholder='Beschreibe, was sich verbessern soll und warum.';idea.style.cssText='display:block;box-sizing:border-box;width:100%;font-size:16px;padding:10px;resize:vertical';
  const status=node('p',form,'Vorschläge werden vor einer Übernahme geprüft.');status.setAttribute('role','status');
  const send=node('button',form,'Idee einreichen');send.type='submit';
+ const developer=node('a',list,'Developer Center (privat)');developer.href='/developer';developer.target='_blank';developer.rel='noopener noreferrer';developer.style.cssText='display:block;color:#a8defa;padding:12px';
  const cancel=node('button',form,'Zurück');cancel.type='button';cancel.onclick=()=>{list.replaceChildren();back();};
  form.addEventListener('submit',async e=>{e.preventDefault();send.disabled=true;status.textContent='Wird eingereicht...';
  try{const response=await fetch('/api/iv/ideas',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({category:category.value,idea:idea.value})});const data=await response.json();if(!response.ok){status.textContent=data.error||'Einreichen fehlgeschlagen.';return;}status.textContent='Eingereicht – wartet auf Prüfung. ID: '+data.id;idea.value='';}
@@ -1993,12 +2038,13 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if not self.allowed():return
         path=self.path.split('?')[0]
+        if path in ('/developer','/developer/'):
+            return self.respond(200,_IDEA_DEVELOPER_HTML,'text/html; charset=utf-8')
         if path=='/api/iv/ideas/review':
-            token=os.environ.get('CAVENTRA_IDEA_REVIEW_TOKEN','')
-            given=self.headers.get('X-Idea-Review-Token','')
-            if not token or not secrets.compare_digest(given.encode(),token.encode()):
+            if not _idea_authorized(self.headers):
                 return self.respond(403,{'error':'Nicht autorisiert.'})
-            status,body=_idea_export()
+            q=urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+            status,body=_idea_export(q.get('status',['pending_review'])[0])
             return self.respond(status,body)
         if path=='/assets/characters.ccpack':
             p=Path(__file__).with_name('characters.ccpack')
@@ -2022,6 +2068,22 @@ class Handler(BaseHTTPRequestHandler):
         else:self.respond(404,{'error':'Nicht gefunden.'})
     def do_POST(self):
         if not self.allowed():return
+        if self.path=='/api/iv/ideas/decision':
+            if not _idea_authorized(self.headers):
+                self.close_connection=True
+                return self.respond(403,{'error':'Nicht autorisiert.'})
+            try:
+                if self.headers.get('Sec-Fetch-Site') in ('cross-site','same-site'):raise ValueError()
+                if self.headers.get('Content-Type','').split(';')[0].strip().lower()!='application/json' or self.headers.get('Transfer-Encoding'):raise ValueError()
+                n=int(self.headers.get('Content-Length','0'));self.connection.settimeout(8)
+                if not 0<n<=1024:raise ValueError()
+                d=json.loads(self.rfile.read(n))
+                if not isinstance(d,dict):raise ValueError()
+            except (ValueError,OSError,UnicodeError):
+                self.close_connection=True
+                return self.respond(400,{'error':'Ungültige Anfrage.'})
+            status,body=_idea_decide(d)
+            return self.respond(status,body)
         if self.path=='/api/iv/ideas':
             try:
                 if self.headers.get('Sec-Fetch-Site') in ('cross-site','same-site'):raise ValueError()
