@@ -1146,10 +1146,34 @@ def _idea_export(state='pending_review'):
     except _idea_sqlite.Error:
         return 503,{'error':'Ideenspeicher vorübergehend nicht verfügbar.'}
 
-def _idea_authorized(headers):
-    token=os.environ.get('CAVENTRA_IDEA_REVIEW_TOKEN','')
-    given=headers.get('X-Idea-Review-Token','')
-    return len(token)>=32 and secrets.compare_digest(given.encode('utf-8'),token.encode('utf-8'))
+# Separate human access key from the automation token. Both are environment
+# secrets; the browser transmits UTF-8 percent encoding in an ASCII header.
+_IDEA_AUTH_FAILURES={}
+_IDEA_AUTH_LOCK=threading.Lock()
+def _idea_authorized(headers,client):
+    from urllib.parse import unquote
+    now=time.monotonic()
+    with _IDEA_AUTH_LOCK:
+        for ip,(start,count) in list(_IDEA_AUTH_FAILURES.items()):
+            if now-start>=600:_IDEA_AUTH_FAILURES.pop(ip,None)
+        start,count=_IDEA_AUTH_FAILURES.get(client,(now,0))
+        if count>=8:return False
+        token=os.environ.get('CAVENTRA_IDEA_REVIEW_TOKEN','')
+        password=os.environ.get('CAVENTRA_DEVELOPER_KEY','')
+        api=headers.get('X-Idea-Review-Token','')
+        encoded=headers.get('X-Idea-Developer-Key','')
+        try:
+            human=unquote(encoded,encoding='utf-8',errors='strict') if 0<len(encoded)<=4096 else ''
+            ok=(len(token)>=32 and 0<len(api)<=4096 and secrets.compare_digest(api.encode('utf-8'),token.encode('utf-8'))) or (len(password)>=32 and bool(human) and secrets.compare_digest(human.encode('utf-8'),password.encode('utf-8')))
+        except (UnicodeError,ValueError):
+            ok=False
+        if ok:
+            _IDEA_AUTH_FAILURES.pop(client,None)
+            return True
+        if client not in _IDEA_AUTH_FAILURES and len(_IDEA_AUTH_FAILURES)>=2048:
+            return False
+        _IDEA_AUTH_FAILURES[client]=(start,count+1)
+        return False
 
 def _idea_decide(d):
     ident,decision=d.get('id'),d.get('decision')
@@ -1171,7 +1195,7 @@ _IDEA_DEVELOPER_HTML=r"""<!doctype html>
 *{box-sizing:border-box}body{margin:0;background:#0b111c;color:#f0f4fc;font:16px/1.5 system-ui,sans-serif}main{max-width:980px;padding:24px;margin:auto}header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;border-bottom:1px solid #334258;padding-bottom:20px}h1{font-size:clamp(28px,5vw,45px);margin:0;letter-spacing:-.04em}h2{font-size:20px;margin-top:0}.tag{color:#8eaccb;font-size:12px;letter-spacing:.13em;text-transform:uppercase}.panel,article{background:#151f2f;border:1px solid #334258;padding:20px;border-radius:16px;margin:18px 0}.muted{color:#afc0d5}.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}button,input,select{font:inherit;border-radius:10px;padding:12px;border:1px solid #465873}input,select{background:#0b111c;color:#f0f4fc}input{width:min(100%,420px)}button{cursor:pointer;background:#293b52;color:#fff;font-weight:650}button:disabled{opacity:.55;cursor:default}.primary{background:#176340}.danger{background:#7d2c37}button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid #9ed5ff;outline-offset:3px}a{color:#b4d7ff}article p{white-space:pre-wrap;overflow-wrap:anywhere}#notice{min-height:1.5em}small{color:#a7bad0}[hidden]{display:none!important}
 </style></head><body><main>
 <header><div><div class="tag">CAVENTRA COAST IV / Entwicklungsbereich</div><h1>Developer Center</h1></div><a href="/">Zum Spiel</a></header>
-<section class="panel" id="access"><h2>Privater Zugriff</h2><p class="muted">Kein Konto erforderlich. Der Entwickler-Schlüssel wird nur für diese Sitzung im Arbeitsspeicher gehalten.</p><form id="accessForm"><label for="key">Entwickler-Schlüssel</label><div class="row"><input id="key" type="password" required minlength="32" autocomplete="off" spellcheck="false"><button type="submit">Öffnen</button></div></form></section>
+<section class="panel" id="access"><h2>Privater Zugriff</h2><p class="muted">Kein Konto erforderlich. Der Entwickler-Schlüssel wird nur für diese Sitzung im Arbeitsspeicher gehalten. Bitte ausschließlich über HTTPS öffnen.</p><form id="accessForm"><label for="key">Entwickler-Schlüssel</label><div class="row"><input id="key" type="password" required minlength="32" autocomplete="off" spellcheck="false"><button type="submit">Öffnen</button></div></form></section>
 <section id="dashboard" hidden><div class="panel"><div class="row"><label for="filter">Ideenstatus</label><select id="filter"><option value="pending_review">Offene Ideen</option><option value="queued">Zur Entwicklung vorgemerkt</option><option value="rejected">Abgelehnt</option></select><button id="refresh" type="button">Aktualisieren</button><button id="lock" type="button">Sperren</button></div><p class="muted">Programmieren stellt eine Idee zur Entwicklung an. KI-Bewertung, Tests und Veröffentlichung benötigen eine getrennte Anbindung und erfolgen nicht durch diesen Knopf.</p></div><div id="items"></div></section>
 <p id="notice" role="status" aria-live="polite"></p></main>
 <script>
@@ -1181,7 +1205,7 @@ const make=(tag,parent,value,cls)=>{const n=document.createElement(tag);if(value
 const states={pending_review:'Offen',queued:'Zur Entwicklung vorgemerkt',rejected:'Abgelehnt'};
 const categories={graphics:'Grafik',world:'Stadt & Welt',gameplay:'Spielspaß',controls:'Steuerung',performance:'Performance',accessibility:'Barrierefreiheit',other:'Sonstiges'};
 function lock(){epoch++;token='';el('key').value='';el('dashboard').hidden=true;el('access').hidden=false;el('items').replaceChildren();note('Gesperrt.');}
-async function request(path,data){const options={cache:'no-store',credentials:'same-origin',headers:{'X-Idea-Review-Token':token}};if(data){options.method='POST';options.headers['Content-Type']='application/json';options.body=JSON.stringify(data);}const r=await fetch(path,options);if(r.status===403)throw Error('Zugriff verweigert. Schlüssel oder Serverkonfiguration prüfen.');const j=await r.json();if(!r.ok)throw Error(j.error||'Anfrage fehlgeschlagen.');return j;}
+async function request(path,data){const options={cache:'no-store',credentials:'same-origin',headers:{'X-Idea-Developer-Key':encodeURIComponent(token)}};if(data){options.method='POST';options.headers['Content-Type']='application/json';options.body=JSON.stringify(data);}const r=await fetch(path,options);if(r.status===403)throw Error('Zugriff verweigert. Schlüssel oder Serverkonfiguration prüfen.');const j=await r.json();if(!r.ok)throw Error(j.error||'Anfrage fehlgeschlagen.');return j;}
 function render(rows){const list=el('items');list.replaceChildren();if(!rows.length){make('p',list,'Keine Ideen in diesem Status.','muted');return;}for(const item of rows){const a=make('article',list);make('small',a,(categories[item.category]||'Sonstiges')+' / '+(states[item.status]||'Unbekannt'));make('p',a,item.idea);make('small',a,'ID '+item.id+' / '+new Date(item.created*1000).toLocaleString('de-DE'));if(item.status==='pending_review'){const row=make('div',a,'','row');const yes=make('button',row,'Programmieren','primary'),no=make('button',row,'Ablehnen','danger');yes.type=no.type='button';const decide=async decision=>{const current=epoch;yes.disabled=no.disabled=true;try{await request('/api/iv/ideas/decision',{id:item.id,decision});if(current!==epoch)return;await load();}catch(e){if(current===epoch){note(e.message);yes.disabled=no.disabled=false;}}};yes.onclick=()=>decide('queue');no.onclick=()=>decide('reject');}}}
 async function load(){const current=++epoch;note('Lade Ideen...');try{const data=await request('/api/iv/ideas/review?status='+encodeURIComponent(el('filter').value));if(current!==epoch)return;el('access').hidden=true;el('dashboard').hidden=false;render(data.ideas);note(data.ideas.length+' Ideen angezeigt (maximal 100).');}catch(e){if(current===epoch){el('items').replaceChildren();note(e.message);}}}
 el('accessForm').addEventListener('submit',e=>{e.preventDefault();token=el('key').value;el('key').value='';load();});el('refresh').onclick=load;el('filter').onchange=load;el('lock').onclick=lock;window.addEventListener('pagehide',lock);
@@ -2024,6 +2048,8 @@ class Handler(BaseHTTPRequestHandler):
         if zipped:body=gzip.compress(body,compresslevel=1,mtime=0)
         self.send_response(status);self.send_header('Content-Type',mime);self.send_header('Content-Length',str(len(body)));self.send_header('Cache-Control','no-store');self.send_header('X-Content-Type-Options','nosniff');self.send_header('Referrer-Policy','no-referrer');
         if zipped:self.send_header('Content-Encoding','gzip');self.send_header('Vary','Accept-Encoding')
+        if self.path.split('?')[0] in ('/developer','/developer/'):
+            self.send_header('X-Frame-Options','DENY');self.send_header('X-Robots-Tag','noindex, nofollow');self.send_header('Content-Security-Policy',"frame-ancestors 'none'")
         if self.path.split('?')[0] in ('/dot','/dot/','/dot-map','/dot-map/','/health'):self.send_header('X-Robots-Tag','noindex')
         self.end_headers()
         try:self.wfile.write(body)
@@ -2041,7 +2067,7 @@ class Handler(BaseHTTPRequestHandler):
         if path in ('/developer','/developer/'):
             return self.respond(200,_IDEA_DEVELOPER_HTML,'text/html; charset=utf-8')
         if path=='/api/iv/ideas/review':
-            if not _idea_authorized(self.headers):
+            if not _idea_authorized(self.headers,self.client_address[0]):
                 return self.respond(403,{'error':'Nicht autorisiert.'})
             q=urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
             status,body=_idea_export(q.get('status',['pending_review'])[0])
@@ -2069,7 +2095,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self.allowed():return
         if self.path=='/api/iv/ideas/decision':
-            if not _idea_authorized(self.headers):
+            if not _idea_authorized(self.headers,self.client_address[0]):
                 self.close_connection=True
                 return self.respond(403,{'error':'Nicht autorisiert.'})
             try:
