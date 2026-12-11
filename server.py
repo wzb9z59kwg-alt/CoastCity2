@@ -1086,6 +1086,94 @@ HTML=HTML.replace(b"document.title='Coast City 49 "+chr(183).encode('utf-8')+b" 
 HTML=_cc49re.sub(rb'(<meta property="og:title" content=")[^"]*(")',rb'\g<1>CAVENTRA COAST - Hyperrealism\g<2>',HTML,count=1)
 HTML=_cc49re.sub(rb'(<meta property="og:site_name" content=")[^"]*(")',rb'\g<1>CAVENTRA COAST\g<2>',HTML,count=1)
 HTML=_cc49re.sub(rb'(<meta (?:name="description"|property="og:description") content=")[^"]*(")',rb'\g<1>CAVENTRA COAST is a free 3D open-world browser game. Hyperrealism edition in development.\g<2>',HTML,count=2)
+
+# IV idea inbox: user content is data, never code. No repository or deployment
+# credentials are available to the public submission endpoint.
+import sqlite3 as _idea_sqlite
+import re as _idea_re
+import unicodedata as _idea_unicode
+from collections import deque as _idea_deque
+_IDEA_LOCK=threading.Lock()
+_IDEA_RECENT=_idea_deque()
+_IDEA_CATEGORIES={'graphics','world','gameplay','controls','performance','accessibility','other'}
+def _idea_db():
+    db=_idea_sqlite.connect(os.environ.get('CAVENTRA_IDEA_DB',str(Path(__file__).with_name('caventra-ideas.sqlite3'))),timeout=3)
+    db.execute("CREATE TABLE IF NOT EXISTS ideas (id TEXT PRIMARY KEY, created INTEGER NOT NULL, category TEXT NOT NULL, body TEXT NOT NULL, digest TEXT UNIQUE NOT NULL, status TEXT NOT NULL DEFAULT 'pending_review')")
+    return db
+def _idea_validate(d):
+    category=d.get('category')
+    body=d.get('idea')
+    if not isinstance(category,str) or category not in _IDEA_CATEGORIES or not isinstance(body,str):
+        return None,'Bitte Kategorie und Idee eingeben.'
+    body=' '.join(_idea_unicode.normalize('NFKC',body).split())
+    if not 25<=len(body)<=800 or not all(c.isprintable() for c in body) or sum(c.isalpha() for c in body)<12 or len(set(body.casefold()))<8 or _idea_re.search(r'(.)\1{8,}',body):
+        return None,'Bitte beschreibe eine konkrete Verbesserung in 25 bis 800 Zeichen.'
+    if _idea_re.search(r'https?://|www\.|[\w.+-]+@[\w.-]+\.[a-z]{2,}|(?:\+?\d[\s().-]*){8,}|<\s*/?\s*script\b',body,_idea_re.I):
+        return None,'Bitte keine Links, Kontaktdaten oder Skripte eingeben.'
+    if _idea_re.search(r'\b(?:passw[oö]rt(?:er)?|api[- ]?keys?|zugangsdaten|access[- ]?token|malware|ransomware|ddos|prompt[- ]?injection)\b',body,_idea_re.I):
+        return None,'Dieser Vorschlag benötigt eine separate Sicherheitsprüfung und wird hier nicht angenommen.'
+    return (category,body),None
+def _idea_submit(d,client):
+    valid,error=_idea_validate(d)
+    if error:return 400,{'error':error}
+    now=time.monotonic()
+    with _IDEA_LOCK:
+        while _IDEA_RECENT and now-_IDEA_RECENT[0][0]>600:_IDEA_RECENT.popleft()
+        if len(_IDEA_RECENT)>=100 or sum(1 for _,ip in _IDEA_RECENT if ip==client)>=5:
+            return 429,{'error':'Zu viele Ideen. Bitte versuche es später erneut.'}
+        _IDEA_RECENT.append((now,client))
+        category,body=valid
+        digest=hashlib.sha256(body.casefold().encode('utf-8')).hexdigest()
+        try:
+            from contextlib import closing
+            with closing(_idea_db()) as db,db:
+                if db.execute('SELECT 1 FROM ideas WHERE digest=?',(digest,)).fetchone():
+                    return 409,{'error':'Diese Idee wurde bereits vorgeschlagen.'}
+                if db.execute('SELECT count(*) FROM ideas').fetchone()[0]>=5000:
+                    return 503,{'error':'Ideen-Warteschlange voll.'}
+                ident=secrets.token_urlsafe(12)
+                db.execute('INSERT INTO ideas(id,created,category,body,digest) VALUES(?,?,?,?,?)',(ident,int(time.time()),category,body,digest))
+            return 201,{'id':ident,'status':'pending_review'}
+        except _idea_sqlite.Error:
+            return 503,{'error':'Ideenspeicher vorübergehend nicht verfügbar.'}
+def _idea_export():
+    try:
+        from contextlib import closing
+        with closing(_idea_db()) as db:
+            rows=db.execute("SELECT id,created,category,body,status FROM ideas WHERE status='pending_review' ORDER BY created,id LIMIT 100").fetchall()
+        return 200,{'ideas':[dict(zip(('id','created','category','idea','status'),r)) for r in rows]}
+    except _idea_sqlite.Error:
+        return 503,{'error':'Ideenspeicher vorübergehend nicht verfügbar.'}
+def _idea_ui(source):
+    anchor=b"add('Handy','phonebtn');"
+    end=b'</body>'
+    if source.count(anchor)!=1 or source.count(end)!=1:return source
+    source=source.replace(anchor,anchor+b"const ideaButton=document.createElement('button');ideaButton.type='button';ideaButton.textContent='Ideen';ideaButton.onclick=()=>window.ccIVIdeaOpen(list,fill);list.append(ideaButton);",1)
+    ui=r"""
+<script>
+window.ccIVIdeaOpen=function(list,back){
+ list.replaceChildren();
+ const node=(tag,parent,label)=>{const e=document.createElement(tag);if(label)e.textContent=label;parent.append(e);return e;};
+ node('h3',list,'CAVENTRA IDEEN');
+ node('p',list,'Was soll im Spiel besser werden? Bitte keine privaten Daten, Links oder Code eingeben.');
+ const form=node('form',list);form.style.cssText='display:grid;gap:12px;padding:8px;max-width:560px';
+ const categoryLabel=node('label',form,'Kategorie');
+ const category=node('select',categoryLabel);category.style.cssText='display:block;width:100%;padding:10px;font-size:16px';
+ for(const [key,name] of [['graphics','Grafik'],['world','Stadt & Welt'],['gameplay','Spielspaß'],['controls','Steuerung'],['performance','Performance'],['accessibility','Barrierefreiheit'],['other','Sonstiges']]){const opt=node('option',category,name);opt.value=key;}
+ const label=node('label',form,'Deine Idee');
+ const idea=node('textarea',label);idea.required=true;idea.minLength=25;idea.maxLength=800;idea.rows=5;idea.placeholder='Beschreibe, was sich verbessern soll und warum.';idea.style.cssText='display:block;box-sizing:border-box;width:100%;font-size:16px;padding:10px;resize:vertical';
+ const status=node('p',form,'Vorschläge werden vor einer Übernahme geprüft.');status.setAttribute('role','status');
+ const send=node('button',form,'Idee einreichen');send.type='submit';
+ const cancel=node('button',form,'Zurück');cancel.type='button';cancel.onclick=()=>{list.replaceChildren();back();};
+ form.addEventListener('submit',async e=>{e.preventDefault();send.disabled=true;status.textContent='Wird eingereicht...';
+ try{const response=await fetch('/api/iv/ideas',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({category:category.value,idea:idea.value})});const data=await response.json();if(!response.ok){status.textContent=data.error||'Einreichen fehlgeschlagen.';return;}status.textContent='Eingereicht – wartet auf Prüfung. ID: '+data.id;idea.value='';}
+ catch{status.textContent='Keine Verbindung. Bitte erneut versuchen.';}finally{send.disabled=false;}
+ });
+};
+</script>
+""".encode('utf-8')
+    return source.replace(end,ui+end,1)
+
 HTML_GZIP=gzip.compress(HTML,compresslevel=6,mtime=0)
 HTML_ETAG='"'+hashlib.sha256(HTML).hexdigest()+'"'
 HTML_GZIP_ETAG='"'+hashlib.sha256(HTML_GZIP).hexdigest()+'"'
@@ -1424,6 +1512,11 @@ gamePolishFrame=function(now,dt){ccPeaceBaseFrame(now,dt);ccPeaceTourTick();ccPe
     return source.replace(b'</body>',style+script+b'</body>',1)
 
 PEACEFUL_HTML=peaceful_html(HTML)
+HTML=_idea_ui(HTML)
+PEACEFUL_HTML=_idea_ui(PEACEFUL_HTML)
+HTML_GZIP=gzip.compress(HTML,compresslevel=6,mtime=0)
+HTML_ETAG='"'+hashlib.sha256(HTML).hexdigest()+'"'
+HTML_GZIP_ETAG='"'+hashlib.sha256(HTML_GZIP).hexdigest()+'"'
 PEACEFUL_GZIP=gzip.compress(PEACEFUL_HTML,compresslevel=6,mtime=0)
 PEACEFUL_ETAG='"'+hashlib.sha256(PEACEFUL_HTML).hexdigest()+'"'
 PEACEFUL_GZIP_ETAG='"'+hashlib.sha256(PEACEFUL_GZIP).hexdigest()+'"'
@@ -1900,6 +1993,13 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if not self.allowed():return
         path=self.path.split('?')[0]
+        if path=='/api/iv/ideas/review':
+            token=os.environ.get('CAVENTRA_IDEA_REVIEW_TOKEN','')
+            given=self.headers.get('X-Idea-Review-Token','')
+            if not token or not secrets.compare_digest(given.encode(),token.encode()):
+                return self.respond(403,{'error':'Nicht autorisiert.'})
+            status,body=_idea_export()
+            return self.respond(status,body)
         if path=='/assets/characters.ccpack':
             p=Path(__file__).with_name('characters.ccpack')
             if not p.is_file():return self.respond(503,{'error':'Character pack not published yet'})
@@ -1922,6 +2022,20 @@ class Handler(BaseHTTPRequestHandler):
         else:self.respond(404,{'error':'Nicht gefunden.'})
     def do_POST(self):
         if not self.allowed():return
+        if self.path=='/api/iv/ideas':
+            try:
+                if self.headers.get('Sec-Fetch-Site') in ('cross-site','same-site'):raise ValueError()
+                if self.headers.get('Content-Type','').split(';')[0].strip().lower()!='application/json':raise ValueError()
+                if self.headers.get('Transfer-Encoding'):raise ValueError()
+                n=int(self.headers.get('Content-Length','0'));self.connection.settimeout(8)
+                if not 0<n<=8192:raise ValueError()
+                d=json.loads(self.rfile.read(n))
+                if not isinstance(d,dict):raise ValueError()
+            except (ValueError,OSError,UnicodeError):
+                self.close_connection=True
+                return self.respond(400,{'error':'Ungültige Anfrage.'})
+            status,body=_idea_submit(d,self.client_address[0])
+            return self.respond(status,body)
         if self.path in tuple('/api/account/'+a for a in ('register','login','profile','logout','pay','buy','admin')):
             try:
                 n=int(self.headers.get('Content-Length','0'));self.connection.settimeout(8)
