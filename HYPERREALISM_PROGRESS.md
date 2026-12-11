@@ -133,3 +133,8 @@ Ausgangspunkt `2b15761edfdf5195bf0fc94a34d2cf6e02e6c5d5`, Branch `caventra-coast
 
 - Commit `2ee570780720e7da21645fe6c964575543a528b9`: prozedurale versetzte Fugen im Steinmaterial 33.4–33.6, 60 × 30 cm Raster, dezente Abdunklung und Rauheitsvariation; distanzabhängige Glättung (heuristisch, keine echten Bildschirmableitungen) und vollständige Ausblendung ab 30 m. Bestehender optionaler Shader mit Legacy-Fallback bleibt erhalten. Keine Änderung an Meshes, Collidern, Steuerung oder Netzwerk, keine externen Assets/Kosten.
 - 17.080 numerische JS-Stichproben der Fugenformel über sieben Distanzen und positive/negative Koordinaten bestanden: endliche Farbmodulation zwischen 0,82 und 1, ab 30 m neutral. Kein GLSL-Compiler-/Browser-/Safari-/FPS-Test, keine visuelle Abnahme. Zusätzliche Fragmentkosten möglich. Keine Freigabe und kein neuer Spiellink; nur IV-Branch verändert.
+
+## IV – Asphalt-Mikrostruktur
+
+- Commit `9c122b9c88271c46173929b08c73ab0d8ba3b255`: optionale Materialpass-Erweiterung für nach oben gerichtete Flächen der Materialklasse 1: prozedurale Körnung und feuchtigkeitsabhängige Flecken, Rauheitsvariation, Ausblendung bis 32 m. Keine Mesh-/Collider-/Netzwerkänderung, keine Assets oder Kosten. Materialklasse kann auch andere Oberflächen als Straßen enthalten; tatsächliche Zuordnung und visuelle Wirkung offen.
+- 9261 numerische JS-Stichproben der Modulationsformel über sieben Distanzen, drei Feuchtigkeitswerte und 21×21 Noise-Werte bestanden; Farbmodulation 0.855–1.045, ab 32 m neutral. Kein GLSL-Compiler-, Browser-, Safari-, FPS- oder Multiplayer-Test; zusätzliche Fragmentkosten möglich. Keine Freigabe, nur IV.
