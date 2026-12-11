@@ -56,6 +56,20 @@ if(dist<65. && light>.10 && interiorLight<.5 && vis>.08){
    col*=1.+roadDetail*((aggregate-.5)*.09-(.04+.06*wet)*patch);
    rough+=roadDetail*(aggregate-.5)*.12;
   }
+  // IV: painted metal panel variation and subtle horizontal concrete weathering.
+  if(M>=33.6&&M<33.8&&abs(n.y)<.65&&dist<28.){
+   float panelFade=1.-smoothstep(6.,28.,dist);
+   float axis=abs(n.x)>.5?P.z:P.x;
+   float panel=noise2(vec2(floor(axis/1.2),floor(P.y/2.95)));
+   col*=1.+(panel-.5)*.10*panelFade;
+   rough+=(panel-.5)*.10*panelFade;
+  }
+  if(M>33.2&&M<33.4&&abs(n.y)<.65&&dist<24.){
+   float plasterFade=1.-smoothstep(5.,24.,dist);
+   float grain=noise2(vec2(mod(abs(n.x)>.5?P.z:P.x,64.),mod(P.y,64.))*14.);
+   col*=1.+(grain-.5)*.075*plasterFade;
+   rough+=(grain-.5)*.08*plasterFade;
+  }
   rough=clamp(mix(rough,max(.24,rough*.48),wet*.78),.24,.96);
   vec3 v=(eye-P)/max(.001,dist),l=sunDirection;
   vec3 hs=v+l;vec3 hv=hs/max(.001,length(hs));
