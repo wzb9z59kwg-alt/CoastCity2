@@ -138,3 +138,8 @@ Ausgangspunkt `2b15761edfdf5195bf0fc94a34d2cf6e02e6c5d5`, Branch `caventra-coast
 
 - Commit `9c122b9c88271c46173929b08c73ab0d8ba3b255`: optionale Materialpass-Erweiterung für nach oben gerichtete Flächen der Materialklasse 1: prozedurale Körnung und feuchtigkeitsabhängige Flecken, Rauheitsvariation, Ausblendung bis 32 m. Keine Mesh-/Collider-/Netzwerkänderung, keine Assets oder Kosten. Materialklasse kann auch andere Oberflächen als Straßen enthalten; tatsächliche Zuordnung und visuelle Wirkung offen.
 - 9261 numerische JS-Stichproben der Modulationsformel über sieben Distanzen, drei Feuchtigkeitswerte und 21×21 Noise-Werte bestanden; Farbmodulation 0.855–1.045, ab 32 m neutral. Kein GLSL-Compiler-, Browser-, Safari-, FPS- oder Multiplayer-Test; zusätzliche Fragmentkosten möglich. Keine Freigabe, nur IV.
+
+## IV – Metallpaneele und Putzstruktur (11.12.2026)
+
+- Commit `16c90e495585dca9e894d061260f0b206b4cdf27`: dezente prozedurale Farb-/Rauheitsvariation auf vertikalen Metallflächen (33.6–33.8), feine Putzkörnung (33.2–33.4), vollständige Ausblendung ab 28 bzw. 24 m. Keine Mesh-/Collider-/Netzwerkänderungen; keine externen Assets oder Kosten. Bestehender optionaler Shader und Legacy-Fallback erhalten.
+- 39996 numerische JS-Stichproben der Modulationsformeln über Distanzen, Noise-Werte und Feuchtigkeit bestanden; Farbmodulation 0.95–1.05, Rauheit begrenzt. Test verwendet synthetische Noise-Werte und beispielhafte Basisrauheit, kein GLSL-Compiler oder tatsächlicher Render. Materialzuordnung, Safari, FPS und visuelle Qualität offen. Keine Freigabe, nur IV-Branch.
