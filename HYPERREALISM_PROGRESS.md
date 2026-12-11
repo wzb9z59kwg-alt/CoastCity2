@@ -96,3 +96,7 @@ Basis: `17c8dd6a0a2daedd452266a62860390a05dec3fe` (V49.1). Nur Entwicklungsbranc
 
 - Code-Commit `fa65179ac0c5a2b41c1d1670a584707a6bba8cbc`: beide vorhandenen Sportwagen-Kabinen mit nach außen gerichteten Flächennormalen an Dach und Scheiben, integrierten schmalen dunklen Fensterpfosten und eigenständiger Fahrzeugverglasung (Material 4.0 statt Gebäudefenster 4.2). Keine Änderung am Kabinenumriss, Collider, Fahrverhalten oder Fahrzeug-Spawn. Eigener prozeduraler Code, keine externen Assets/Kosten.
 - Synthetischer JS-Test beider Kabinen: 26 Quads auf endliche Koordinaten und nach außen gerichtete Normalen geprüft; je vier Glasflächen. Kein tatsächlicher Shader-/Render-/Fahrtest. Kein Screenshot, keine öffentliche Freigabe. Beta weiterhin nur bei bestandenen einschlägigen Tests; Grafikvergleich mit Classic offen.
+
+## CAVENTRA COAST IV – separater Entwicklungszweig
+
+Ausgangspunkt `2b15761edfdf5195bf0fc94a34d2cf6e02e6c5d5`, Branch `caventra-coast-iv`. GTA V als angestrebtes Grafikniveau, keine Gleichwertigkeit bestätigt. Erster Code-Commit `c9deac1f3ced371e1d83e5d7612b36924060d7ea`: distanzabhängige Fassaden-Verwitterung, Ablaufspuren und Sockelabdunklung im vorhandenen optionalen Materialshader. Eindeutiger Quellanker geprüft; Shaderkompilierung, Browser, FPS und visuelle Qualität ungetestet. Keine Assets, Kosten oder Veröffentlichung. Beta- und Classic-Zweige unverändert. Nur getestete spielbare Builds verlinken; keine garantierte tägliche neue Version.
