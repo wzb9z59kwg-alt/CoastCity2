@@ -34,6 +34,18 @@ if(dist<65. && light>.10 && interiorLight<.5 && vis>.08){
    float age=(1.-smoothstep(25.,65.,dist));
    col*=1.-age*(.13*runoff+.16*baseDamp);
    rough+=.08*runoff*age;
+   // IV: staggered masonry joints on stone only, filtered by screen footprint.
+   if(M>=33.4&&M<33.6){
+    vec2 brick=wall/vec2(.60,.30);
+    brick.x+=.5*mod(floor(brick.y),2.);
+    vec2 cell=fract(brick);
+    vec2 edge=min(cell,1.-cell);
+    float footprint=max(.012,dist*.0018);
+    float joint=1.-smoothstep(.025,.025+footprint,min(edge.x*2.,edge.y));
+    float nearWall=1.-smoothstep(8.,30.,dist);
+    col*=1.-joint*.18*nearWall;
+    rough+=joint*.07*nearWall;
+   }
   }
   rough=clamp(mix(rough,max(.24,rough*.48),wet*.78),.24,.96);
   vec3 v=(eye-P)/max(.001,dist),l=sunDirection;
