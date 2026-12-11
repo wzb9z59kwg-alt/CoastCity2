@@ -104,3 +104,7 @@ Ausgangspunkt `2b15761edfdf5195bf0fc94a34d2cf6e02e6c5d5`, Branch `caventra-coast
 ## IV – Iteration 2: Fassadendetails
 
 - Commit `24710adf2220e44b6fea36529ff87dfc0fb1b4a3`: ausgewählte Fenster mit schmalen Fensterläden, vereinzelte Fassaden-Lüftungselemente mit drei Lamellen. Deterministische Verteilung in bestehenden Gebäude-Meshes, unveränderte Gebäude-AABB, keine neuen Draw Calls beabsichtigt. 90 synthetische JS-Geometrie-Fixtures über 3 Stile, 5 Höhen, 3 Breiten und 2 Tiefen bestanden; insgesamt 1494 zusätzliche Quader gegenüber Basis in diesen Fixtures. Positive Maße und Koordinaten innerhalb der Gebäudegrenzen geprüft. Sichtbarkeit, GPU-Kosten, vollständiger Serverstart, Safari und Multiplayer nicht getestet; kein Deploy, keine externen Assets oder Kosten. Nur IV-Branch verändert.
+
+## IV – Iteration 3: Terrakotta-Dachbahnen
+
+- Commit `be2fda890aaefb61485c7ada7b3eaf2ea82b17f4`: geneigte Dächer erhalten 4–18 farblich variierte, koplanare Bahnen pro Dachseite, ohne zusätzliche Dachhöhe oder Collider-Änderung. Keine echten Einzelziegel, keine Texturdownloads. 135 synthetische JS-Gebäudefälle mit 4500 Dachquads geprüft: endliche Koordinaten, positive Quadermaße, AABB-Grenzen, nach oben gerichtete Dachnormalen und nach außen gerichtete Giebelnormalen. Zusätzliche Dreiecke können GPU-Kosten erhöhen; kein vollständiger Serverstart, Shader-/Browser-/FPS-/Safari-/Multiplayer-Test, keine Freigabe. Nur IV, keine Kosten.
