@@ -91,3 +91,8 @@ Basis: `17c8dd6a0a2daedd452266a62860390a05dec3fe` (V49.1). Nur Entwicklungsbranc
 
 - Code-Commit `4c198faf6c980d173afcaba1d5a4422048b38709`: bestehender Stadtgebäude-Generator erzeugt nun geneigte Satteldächer mit Giebelflächen, Flachdächer mit Attika und Dachtechnik sowie moderne Dachaufbauten; Stilindex auf drei gültige Varianten normalisiert (auch spätere Stadtteile). Alle neuen Dachflächen innerhalb bisheriger Gebäude-AABB, keine neue begehbare Dachebene. Eigenständige prozedurale Geometrie, keine externen Assets oder Kosten.
 - 324 synthetische JS-Geometrie-Fixtures (9 Stilindizes, 6 Höhen, 3 Breiten, 2 Tiefen) bestanden; positive Quadermaße und Dachvertices innerhalb Gebäudegrenzen geprüft. Kein Server-/WebGL-/FPS-/Fahrtest. Kein Screenshot, keine öffentliche Freigabe. GTA Vice City (Original) als visuelles Mindestziel, GTA VI als langfristige Qualitätsreferenz; nicht als erreicht bewertet, keine fremden Spielassets übernommen.
+
+## Iteration 11 – Sportwagen-Kabinen und Verglasung
+
+- Code-Commit `fa65179ac0c5a2b41c1d1670a584707a6bba8cbc`: beide vorhandenen Sportwagen-Kabinen mit nach außen gerichteten Flächennormalen an Dach und Scheiben, integrierten schmalen dunklen Fensterpfosten und eigenständiger Fahrzeugverglasung (Material 4.0 statt Gebäudefenster 4.2). Keine Änderung am Kabinenumriss, Collider, Fahrverhalten oder Fahrzeug-Spawn. Eigener prozeduraler Code, keine externen Assets/Kosten.
+- Synthetischer JS-Test beider Kabinen: 26 Quads auf endliche Koordinaten und nach außen gerichtete Normalen geprüft; je vier Glasflächen. Kein tatsächlicher Shader-/Render-/Fahrtest. Kein Screenshot, keine öffentliche Freigabe. Beta weiterhin nur bei bestandenen einschlägigen Tests; Grafikvergleich mit Classic offen.
