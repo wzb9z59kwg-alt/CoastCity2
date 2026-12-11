@@ -100,3 +100,7 @@ Basis: `17c8dd6a0a2daedd452266a62860390a05dec3fe` (V49.1). Nur Entwicklungsbranc
 ## CAVENTRA COAST IV – separater Entwicklungszweig
 
 Ausgangspunkt `2b15761edfdf5195bf0fc94a34d2cf6e02e6c5d5`, Branch `caventra-coast-iv`. GTA V als angestrebtes Grafikniveau, keine Gleichwertigkeit bestätigt. Erster Code-Commit `c9deac1f3ced371e1d83e5d7612b36924060d7ea`: distanzabhängige Fassaden-Verwitterung, Ablaufspuren und Sockelabdunklung im vorhandenen optionalen Materialshader. Eindeutiger Quellanker geprüft; Shaderkompilierung, Browser, FPS und visuelle Qualität ungetestet. Keine Assets, Kosten oder Veröffentlichung. Beta- und Classic-Zweige unverändert. Nur getestete spielbare Builds verlinken; keine garantierte tägliche neue Version.
+
+## IV – Iteration 2: Fassadendetails
+
+- Commit `24710adf2220e44b6fea36529ff87dfc0fb1b4a3`: ausgewählte Fenster mit schmalen Fensterläden, vereinzelte Fassaden-Lüftungselemente mit drei Lamellen. Deterministische Verteilung in bestehenden Gebäude-Meshes, unveränderte Gebäude-AABB, keine neuen Draw Calls beabsichtigt. 90 synthetische JS-Geometrie-Fixtures über 3 Stile, 5 Höhen, 3 Breiten und 2 Tiefen bestanden; insgesamt 1494 zusätzliche Quader gegenüber Basis in diesen Fixtures. Positive Maße und Koordinaten innerhalb der Gebäudegrenzen geprüft. Sichtbarkeit, GPU-Kosten, vollständiger Serverstart, Safari und Multiplayer nicht getestet; kein Deploy, keine externen Assets oder Kosten. Nur IV-Branch verändert.
