@@ -2066,6 +2066,8 @@ class Handler(BaseHTTPRequestHandler):
         path=self.path.split('?')[0]
         if path in ('/developer','/developer/'):
             return self.respond(200,_IDEA_DEVELOPER_HTML,'text/html; charset=utf-8')
+        if os.environ.get('CAVENTRA_DEVELOPER_ONLY')=='1' and path not in ('/health','/api/iv/ideas/review'):
+            return self.respond(404,{'error':'Nur Developer Center in dieser Vorschau. Spiel ist noch nicht freigegeben.'})
         if path=='/api/iv/ideas/review':
             if not _idea_authorized(self.headers,self.client_address[0]):
                 return self.respond(403,{'error':'Nicht autorisiert.'})
@@ -2094,6 +2096,9 @@ class Handler(BaseHTTPRequestHandler):
         else:self.respond(404,{'error':'Nicht gefunden.'})
     def do_POST(self):
         if not self.allowed():return
+        if os.environ.get('CAVENTRA_DEVELOPER_ONLY')=='1' and self.path not in ('/api/iv/ideas','/api/iv/ideas/decision'):
+            self.close_connection=True
+            return self.respond(404,{'error':'Nur Ideen-API in dieser Vorschau.'})
         if self.path=='/api/iv/ideas/decision':
             if not _idea_authorized(self.headers,self.client_address[0]):
                 self.close_connection=True
