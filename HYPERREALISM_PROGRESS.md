@@ -143,3 +143,8 @@ Ausgangspunkt `2b15761edfdf5195bf0fc94a34d2cf6e02e6c5d5`, Branch `caventra-coast
 
 - Commit `16c90e495585dca9e894d061260f0b206b4cdf27`: dezente prozedurale Farb-/Rauheitsvariation auf vertikalen Metallflächen (33.6–33.8), feine Putzkörnung (33.2–33.4), vollständige Ausblendung ab 28 bzw. 24 m. Keine Mesh-/Collider-/Netzwerkänderungen; keine externen Assets oder Kosten. Bestehender optionaler Shader und Legacy-Fallback erhalten.
 - 39996 numerische JS-Stichproben der Modulationsformeln über Distanzen, Noise-Werte und Feuchtigkeit bestanden; Farbmodulation 0.95–1.05, Rauheit begrenzt. Test verwendet synthetische Noise-Werte und beispielhafte Basisrauheit, kein GLSL-Compiler oder tatsächlicher Render. Materialzuordnung, Safari, FPS und visuelle Qualität offen. Keine Freigabe, nur IV-Branch.
+
+## IV – Sichtbare Straßenfassaden (12.12.2026)
+
+- Code-Commit `b495c10755c0909aef61e5be77582bd5be78d792`: moderne Gebäude des vorhandenen cc50CityBuilding-Generators erhalten großflächige Schaufensterverglasung mit Metallrahmen und horizontalem Fassadenband; andere Fassaden erhalten zurückgesetzte Balkon-/Brüstungsdetails mit Glas und Handläufen. Alle neuen Geometrien innerhalb bestehender AABB; keine begehbaren Balkone oder neuen Ladeninnenräume. Bestehende Karte, Steuerung, Netzwerk und öffentliche Branches unverändert. Keine externen Assets/Kosten.
+- 216 synthetische JS-Gebäude-Fixtures (3 Stile, 4 Breiten, 3 Tiefen, 6 Höhen) mit dem tatsächlich geänderten Generator ausgeführt: positive Quadermaße, endliche Koordinaten und AABB-Grenzen bestanden; bis zu 1454 Primitive pro Fixture. Kein Server-/Shader-/Browser-/FPS-/Kollisionstest, keine visuelle Abnahme, kein Deploy. GTA-V-Niveau nicht belegt; zusätzliches Geometriebudget zu prüfen.
