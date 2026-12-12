@@ -1243,6 +1243,12 @@ window.ccIVIdeaOpen=function(list,back){
 """.encode('utf-8')
     return source.replace(end,ui+end,1)
 
+
+# Standard Gamepad API, development build; hardware test pending.
+_ccpad_anchor=b'function frame(now){'
+_ccpad_tick=b'dotUpdate(now);gamePolishFrame(now,dt);'
+if HTML.count(_ccpad_anchor)==1 and HTML.count(_ccpad_tick)==1:
+    HTML=HTML.replace(_ccpad_anchor,"function ccPadTick(dt){\n const clear=()=>{if(ccPadOwned&&!keys.size&&!touch.size){input.x=0;input.y=0;}ccPadOwned=false;};\n let p;try{p=Array.from(navigator.getGamepads?.()||[]).find(g=>g&&g.connected&&g.mapping==='standard');}catch(_){}\n if(!p||document.hidden||!document.hasFocus()){clear();ccPadPrev=[];ccPadArmed=false;return;}\n const b=i=>!!p.buttons[i]?.pressed, edge=i=>b(i)&&!ccPadPrev[i], axis=i=>{const v=p.axes[i]||0;return Math.abs(v)<.18?0:Math.sign(v)*(Math.abs(v)-.18)/.82;};\n const prev=()=>{ccPadPrev=Array.from(p.buttons,x=>x.pressed);};\n if(!ccPadArmed){if(!p.buttons.some(x=>x.pressed)&&p.axes.every(x=>Math.abs(x)<.18))ccPadArmed=true;prev();return;}\n if(document.activeElement?.matches('input,textarea,select,[contenteditable=true]')||dot3D){clear();prev();return;}\n if(mapOpen||phoneOpen){clear();if(edge(1)||edge(8)){if(mapOpen)closeMap();else closePhone();}prev();return;}\n if(!active()||wheelOpen||mpDead){clear();prev();return;}\n if(keys.size||touch.size){clear();prev();return;}\n let x=axis(0),y=-axis(1);\n if(car){const gas=p.buttons[7]?.value||0,brake=p.buttons[6]?.value||0;if(gas>.1||brake>.1)y=gas-brake;}\n if(x||y||ccPadOwned){input.x=x;input.y=y;ccPadOwned=!!(x||y);}\n if(axis(2)||axis(3))lookMove(axis(2)*dt*650,axis(3)*dt*650);\n if(edge(0)&&!car&&!jump&&!jv)jv=4.5;\n if(edge(2))action();\n if(edge(3))document.getElementById('cc49DanceButton')?.click();\n if(edge(8))openMap();\n if(edge(9))showPhone();\n if(edge(5)&&car)radioStep(1);\n prev();\n}\nlet ccPadOwned=false,ccPadArmed=false,ccPadPrev=[];\nwindow.addEventListener('blur',()=>{ccPadOwned=false;ccPadArmed=false;ccPadPrev=[];});\ndocument.addEventListener('visibilitychange',()=>{if(document.hidden){ccPadOwned=false;ccPadArmed=false;ccPadPrev=[];}});\n".encode('utf-8')+_ccpad_anchor,1).replace(_ccpad_tick,b'dotUpdate(now);ccPadTick(dt);gamePolishFrame(now,dt);',1)
 HTML_GZIP=gzip.compress(HTML,compresslevel=6,mtime=0)
 HTML_ETAG='"'+hashlib.sha256(HTML).hexdigest()+'"'
 HTML_GZIP_ETAG='"'+hashlib.sha256(HTML_GZIP).hexdigest()+'"'
