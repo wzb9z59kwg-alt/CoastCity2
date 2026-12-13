@@ -1619,6 +1619,11 @@ for _ivmap_a, _ivmap_b in [
 
 PEACEFUL_HTML=peaceful_html(HTML)
 HTML=_idea_ui(HTML)
+# Opt-in local LA geometry preview; no public release by default.
+if os.environ.get('CAVENTRA_IV_LA_PREVIEW')=='1':
+    _la_menu=b'<button id="free">'
+    if HTML.count(_la_menu)==1:
+        HTML=HTML.replace(_la_menu,b'<button onclick="location.href=\'/iv-la-preview\'">LOS ANGELES - ENTWICKLUNGSANSICHT</button>'+_la_menu,1)
 PEACEFUL_HTML=_idea_ui(PEACEFUL_HTML)
 HTML_GZIP=gzip.compress(HTML,compresslevel=6,mtime=0)
 HTML_ETAG='"'+hashlib.sha256(HTML).hexdigest()+'"'
@@ -2111,6 +2116,12 @@ class Handler(BaseHTTPRequestHandler):
             q=urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
             status,body=_idea_export(q.get('status',['pending_review'])[0])
             return self.respond(status,body)
+        if path in ('/iv-la-preview','/iv-la-world.js'):
+            if os.environ.get('CAVENTRA_IV_LA_PREVIEW')!='1':return self.respond(404,{'error':'LA-Entwicklungsansicht deaktiviert.'})
+            name,mime=('iv_la_preview.html','text/html; charset=utf-8') if path=='/iv-la-preview' else ('iv_la_world.js','application/javascript; charset=utf-8')
+            p=Path(__file__).with_name(name)
+            if not p.is_file():return self.respond(503,{'error':'LA-Entwicklungsdatei fehlt.'})
+            return self.respond(200,p.read_bytes(),mime)
         if path=='/assets/characters.ccpack':
             p=Path(__file__).with_name('characters.ccpack')
             if not p.is_file():return self.respond(503,{'error':'Character pack not published yet'})
