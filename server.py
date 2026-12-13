@@ -1765,6 +1765,17 @@ def _iv_join_patch(source):
     return source
 HTML=_iv_join_patch(HTML)
 PEACEFUL_HTML=_iv_join_patch(PEACEFUL_HTML)
+
+# IV: sample shadow texels at the actual framebuffer resolution on both WebGL backends.
+_iv_shadow_texel_pairs=[["uniform sampler2D shadowTex;","uniform sampler2D shadowTex;uniform float ccIVShadowTexel;"],["vec2(float(i),float(j))*1.35/2048.","vec2(float(i),float(j))*1.35*ccIVShadowTexel"],["'shadowTex','shadowVP'","'shadowTex','ccIVShadowTexel','shadowVP'"],["gl.uniform1i(U.shadowTex,0);","gl.uniform1i(U.shadowTex,0);gl.uniform1f(U.ccIVShadowTexel,1/g.size);"]]
+def _iv_shadow_texel_patch(source):
+    if not all(source.count(a.encode('utf-8'))==1 for a,b in _iv_shadow_texel_pairs):
+        print('IV shadow texel patch skipped: incompatible anchors',flush=True)
+        return source
+    for a,b in _iv_shadow_texel_pairs:source=source.replace(a.encode('utf-8'),b.encode('utf-8'),1)
+    return source
+HTML=_iv_shadow_texel_patch(HTML)
+PEACEFUL_HTML=_iv_shadow_texel_patch(PEACEFUL_HTML)
 HTML_GZIP=gzip.compress(HTML,compresslevel=6,mtime=0)
 HTML_ETAG='"'+hashlib.sha256(HTML).hexdigest()+'"'
 HTML_GZIP_ETAG='"'+hashlib.sha256(HTML_GZIP).hexdigest()+'"'
