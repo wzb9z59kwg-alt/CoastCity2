@@ -1,0 +1,36 @@
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>CC IV – LA Geometrie-Labor</title><style>
+*{box-sizing:border-box}body{margin:0;background:#111b26;color:#e8f0f7;font:14px system-ui}header{padding:12px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}a{color:#a5d5ff}canvas{display:block;width:100%;height:65vh;background:#20313b;touch-action:none}button,input{font:inherit}button{padding:10px 16px;background:#283c50;color:white;border:1px solid #6c8499;border-radius:8px;touch-action:none}#controls{display:flex;gap:8px;justify-content:center;padding:10px;flex-wrap:wrap}p{margin:8px 12px}
+</style></head><body><header><a href="/">← Inselwelt</a><strong>LOS ANGELES · Entwicklungsansicht</strong><label>Lokale OSM-JSON <input id="file" type="file" accept=".json,application/json"></label></header><p id="status">Keine Geodaten geladen. Bitte einen lokal gespeicherten OSM-JSON-Ausschnitt importieren. Keine synthetische Stadt als echte LA-Karte.</p><canvas id="view"></canvas><div id="controls"><button data-move="left">←</button><button data-move="up">↑</button><button data-move="down">↓</button><button data-move="right">→</button><button id="near">+</button><button id="far">−</button></div><p>Geometrieprüfung, noch kein spielbarer LA-Modus. Straßenhöhen aus Ebenen geschätzt; Gebäudehöhen ohne Messwerte geschätzt. Orange Dächer = geschätzte Höhen. Keine Rampenübergänge oder physikalische Fahrprüfung.</p><p><a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors · ODbL</a></p><script src="/iv-la-world.js"></script><script>
+"use strict";
+const view=document.getElementById("view"),ctx=view.getContext("2d"),status=document.getElementById("status");
+let world=null,roads=new Map(),buildings=new Map(),x=0,z=0,zoom=1,held=new Set(),last=0;
+function resize(){const d=Math.min(2,window.devicePixelRatio||1);view.width=Math.max(1,Math.round(view.clientWidth*d));view.height=Math.max(1,Math.round(view.clientHeight*d));}
+window.addEventListener("resize",resize);resize();
+function project(p){const W=view.width,H=view.height,k=zoom*Math.min(W,H)/300;return [W/2+(p[0]-x)*k,H*.55-(p[2]-z)*k*.65-p[1]*k*.8];}
+function poly(pts,color){ctx.beginPath();pts.forEach((v,i)=>{const q=project(v);if(i)ctx.lineTo(...q);else ctx.moveTo(...q);});ctx.closePath();ctx.fillStyle=color;ctx.fill();}
+function draw(){ctx.fillStyle="#263a35";ctx.fillRect(0,0,view.width,view.height);if(!world)return;
+ const active=CCIVLA.activeChunks(world,x,z,1),objects=[];
+ for(const id of active.roads){const r=roads.get(id);if(r)objects.push({kind:"road",r,depth:r.mesh.vertices.reduce((s,v)=>s+v[2],0)/4,height:r.mesh.vertices[0][1]});}
+ for(const id of active.buildings){const b=buildings.get(id);if(b)objects.push({kind:"building",b,depth:b.footprint.reduce((s,v)=>s+v.z,0)/b.footprint.length,height:b.height});}
+ objects.sort((a,b)=>b.depth-a.depth||a.height-b.height);
+ for(const o of objects.slice(0,2500)){if(o.kind==="road"){const r=o.r;poly(r.mesh.vertices,r.layer>0?"#8795a0":r.layer<0?"#41515c":"#606c74");continue;}
+ const b=o.b,ground=b.footprint.map(v=>[v.x,0,v.z]),top=b.footprint.map(v=>[v.x,b.height,v.z]);
+ for(let i=0;i<ground.length;i++){const j=(i+1)%ground.length;poly([ground[i],ground[j],top[j],top[i]],"#4a535a");}poly(top,b.heightSource==="osm-height"?"#a8b7bd":"#ad8b59");}
+ ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(view.width/2,view.height*.55,4,0,Math.PI*2);ctx.fill();
+}
+document.getElementById("file").addEventListener("change",async e=>{const f=e.target.files[0];if(!f)return;
+ try{if(f.size>24*1024*1024)throw Error("Datei zu groß (maximal 24 MB)");const candidate=CCIVLA.compile(JSON.parse(await f.text()));
+ if(!candidate.roads.length&&!candidate.buildings.length)throw Error("Keine unterstützten Geometrien");
+ world=candidate;roads=new Map(world.roads.map(r=>[r.id,r]));buildings=new Map(world.buildings.map(b=>[b.id,b]));
+ const first=world.roads[0]?.mesh.vertices[0],building=world.buildings[0]?.footprint[0];x=first?first[0]:building.x;z=first?first[2]:building.z;
+ status.textContent=world.roads.length+" Straßenabschnitte · "+world.buildings.length+" Gebäude · "+world.warnings.estimatedBuildingHeights+" geschätzte Gebäudehöhen · "+world.warnings.missingNodes+" Wege ohne vollständige Knoten · "+world.warnings.unsupportedRelations+" nicht importierte Gebäude-Relationen";
+ }catch(err){status.textContent="Import fehlgeschlagen: "+err.message;}});
+const key={ArrowLeft:"left",ArrowRight:"right",ArrowUp:"up",ArrowDown:"down",a:"left",d:"right",w:"up",s:"down"};
+window.addEventListener("keydown",e=>{if(key[e.key]){held.add(key[e.key]);e.preventDefault();}});
+window.addEventListener("keyup",e=>held.delete(key[e.key]));window.addEventListener("blur",()=>held.clear());
+for(const b of document.querySelectorAll("[data-move]")){const m=b.dataset.move;b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);held.add(m);};b.onpointerup=b.onpointercancel=b.onlostpointercapture=()=>held.delete(m);}
+document.getElementById("near").onclick=()=>zoom=Math.min(4,zoom*1.25);document.getElementById("far").onclick=()=>zoom=Math.max(.25,zoom/1.25);
+function frame(t){const dt=Math.min(.05,(t-last)/1000||0);last=t;
+ const dx=Number(held.has("right"))-Number(held.has("left")),dz=Number(held.has("up"))-Number(held.has("down")),norm=Math.hypot(dx,dz)||1;
+ x+=dx/norm*60*dt;z+=dz/norm*60*dt;draw();requestAnimationFrame(frame);}requestAnimationFrame(frame);
+</script></body></html>
