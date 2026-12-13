@@ -1639,14 +1639,20 @@ for _ivlight_a, _ivlight_b in [
     ("if(inside||scene==='flight'||scene==='boarding'||scene==='airbrief'||quality===1||!shadowGPU||fps<34||scale<.64)return false;", "const ccIVWasShadowReady=ccIVShadowReady;ccIVShadowReady=ccIVShadowEnabled(ccIVShadowReady,fps,scale,quality,!!shadowGPU,inside||scene==='flight'||scene==='boarding'||scene==='airbrief');if(!ccIVShadowReady)return false;"),
     ("if(!shadowCenter||shadowRegion!==regionIndex||now-shadowStamp>(fps<45?230:115)||D(p,shadowCenter)>4.5){", "if(!shadowCenter||ccIVShadowRefresh(ccIVShadowSun,SUN,now-shadowStamp,D(p,shadowCenter),shadowRegion!==regionIndex,ccIVWasShadowReady,fps)){ccIVShadowSun=Array.from(SUN);"),
     ("let wet=currentClimate().wet,night=realDay(worldClock(),rainMode).level<.65;if(wet<.05&&!night)return;", "let wet=Math.max(0,Math.min(1,currentClimate().wet||0)),night=realDay(worldClock(),rainMode).level<.65;if(wet<.05&&!night)return;const wetFade=Math.min(1,Math.max(0,(wet-.05)/.55));"),
-    ("for(let o of cars){if(D(o,p)>65)continue;let dx=Math.sin(o.a),dz=Math.cos(o.a),head=", "if(night&&regionWorld){const ivLampLimit=quality===1||fps<30?6:12;for(const o of ccIVLampPools(localProps(p.x,p.z,48),p,ivLampLimit)){const power=o.fade*.78;draw(beamMesh,o.x,0,o.z,o.a,[power,power*(.78+.17*o.hue),power*(.48+.38*o.hue)],[4.4,1,5.6]);}}const lightCars=cars.map(o=>({o,d:D(o,p)})).filter(v=>v.d<=65).sort((a,b)=>a.d-b.d).slice(0,quality===1||fps<30?8:16);for(const {o} of lightCars){let dx=Math.sin(o.a),dz=Math.cos(o.a),head="),
-    ("o.a,[1,.82,.59],[.66,1,3.8]", "o.a,[wetFade,.82*wetFade,.59*wetFade],[.66,1,3.8]"),
-    ("o.a,[.86,.055,.025],[.42,1,1.9]", "o.a,[.86*wetFade,.055*wetFade,.025*wetFade],[.42,1,1.9]"),
+    ("for(let o of cars){if(D(o,p)>65)continue;let dx=Math.sin(o.a),dz=Math.cos(o.a),head=", "if(night&&regionWorld){const ivLampLimit=quality===1||fps<30?6:12;for(const o of ccIVLampPools(localProps(p.x,p.z,48),p,ivLampLimit)){const power=o.fade*.78;draw(beamMesh,o.x,0,o.z,o.a,[power,power*(.78+.17*o.hue),power*(.48+.38*o.hue)],[4.4,1,5.6]);}}const lightCars=ccIVLightCars(cars,p,car,quality===1||fps<30?8:16);for(const {o,fade} of lightCars){let dx=Math.sin(o.a),dz=Math.cos(o.a),head="),
+    ("o.a,[1,.94,.81],[1.65,1,6.6]", "o.a,[fade,.94*fade,.81*fade],[1.65,1,6.6]"),
+    ("o.a,[1,.82,.59],[.66,1,3.8]", "o.a,[wetFade*fade,.82*wetFade*fade,.59*wetFade*fade],[.66,1,3.8]"),
+    ("o.a,[.86,.055,.025],[.42,1,1.9]", "o.a,[.86*wetFade*fade,.055*wetFade*fade,.025*wetFade*fade],[.42,1,1.9]"),
 ]:
     _ivlight_a, _ivlight_b = _ivlight_a.encode('utf-8'), _ivlight_b.encode('utf-8')
     if HTML.count(_ivlight_a) != 1: raise RuntimeError('IV light patch mismatch: '+repr(_ivlight_a[:100]))
     HTML=HTML.replace(_ivlight_a,_ivlight_b,1)
 
+
+# IV distance-faded vehicle lights, own vehicle priority within existing budget.
+_ivcar_light_anchor=b'function wetLights(p){'
+if HTML.count(_ivcar_light_anchor)!=1: raise RuntimeError('IV vehicle light helper mismatch')
+HTML=HTML.replace(_ivcar_light_anchor,"function ccIVLightCars(cars,p,own,limit){\n const list=[];\n for(const o of cars){\n  if(!o||!Number.isFinite(o.x)||!Number.isFinite(o.z)||!Number.isFinite(o.a))continue;\n  const d=Math.hypot(o.x-p.x,o.z-p.z);\n  if(!Number.isFinite(d)||d>=65)continue;\n  const t=Math.max(0,Math.min(1,(65-d)/18));\n  list.push({o,d,fade:t*t*(3-2*t)});\n }\n return list.sort((a,b)=>Number(b.o===own)-Number(a.o===own)||a.d-b.d).slice(0,limit);\n}\n".encode('utf-8')+_ivcar_light_anchor,1)
 
 # IV street-light pool helper, inserted before the existing render pass.
 _ivlamp_anchor=b'function wetLights(p){'
