@@ -1874,6 +1874,16 @@ def _iv_live_intro(source):
         print('IV intro fog fallback:',[m.group(1)[:150] for m in candidates],flush=True)
     end=source.rfind(b'</body>')
     return source[:end]+b'<script>\n'+_iv_live_intro_js.encode('utf-8')+b'\n</script>\n'+source[end:]
+# IV hotfix: residential placement, walk-in doors and weather-only lens.
+def _iv_play_hotfix(source):
+    for old,new in [["let plots=[];for(let x=-325;x<=-290;x+=3)for(let z=50;z<=95;z+=3)if(roadDist(x,z)>13&&roadDist(x,z+8)>1)plots.push({x,z});if(plots.length)Object.assign(home,plots.sort((a,b)=>D(a,{x:-300,z:65})-D(b,{x:-300,z:65}))[0]);shops.push(home);","let plots=[];for(const bounds of [[-350,-220,15,145],[-350,145,-320,320]]){for(let x=bounds[0];x<=bounds[1];x+=3)for(let z=bounds[2];z<=bounds[3];z+=3){if(roadDist(x,z)<Math.hypot(home.w,home.d)/2+3||roadDist(x,z+home.d/2+2)<2||shops.some(o=>Math.abs(x-o.x)<(home.w+o.w)/2+5&&Math.abs(z-o.z)<(home.d+o.d)/2+5))continue;plots.push({x,z});}if(plots.length)break;}if(!plots.length)throw Error('Kein sicheres Wohngrundstück');Object.assign(home,plots.sort((a,b)=>D(a,{x:-300,z:65})-D(b,{x:-300,z:65}))[0]);shops.push(home);"],["function movePerson(p,dx,dz){","function ivAutoDoor(p,dx,dz){if(p!==player||car||!active()||Math.hypot(dx,dz)<.001||performance.now()<doorFireUntil)return false;if(roomAt){if(p.z<-5.65&&Math.abs(p.x)<1.2&&dz<-.001){exit();return true;}return false;}let best=null,dist=2.2;for(const group of [shops,extraBuildings])for(const s of group){if(s.type==='park'||!s.door)continue;const a=s.door.a||0,nx=Math.sin(a),nz=Math.cos(a),x=p.x-s.door.x,z=p.z-s.door.z,front=x*nx+z*nz,side=x*nz-z*nx,d=Math.hypot(x,z);if(d>dist||Math.abs(side)>1.05||front< -1.35||dx*nx+dz*nz>=-.001)continue;if(lastDoor&&D(s.door,lastDoor)<.2&&D(p,lastDoor)<1.6)continue;best=s;dist=d;}if(!best)return false;if(regionIndex===0&&!free&&story===0&&best.type==='garage')startCut('garage');else enter(best);return true;}\nfunction movePerson(p,dx,dz){if(ivAutoDoor(p,dx,dz))return;"],["function rainOverlay(on){","function rainOverlay(on){on=!!on&&!roomAt&&currentClimate().rain>.12;if(!on){rainCanvas.style.display='none';if(rainCtx)rainCtx.clearRect(0,0,rainCanvas.width,rainCanvas.height);}"]]:
+        a,b=old.encode('utf-8'),new.encode('utf-8')
+        if source.count(a)!=1: raise RuntimeError('IV play hotfix anchor: '+repr(a[:100]))
+        source=source.replace(a,b,1)
+    source=source.replace("if(!rainCtx||rainCanvas.style.display==='none'){".encode('utf-8'),"if(!rainCtx||roomAt||currentClimate().rain<=.12||rainCanvas.style.display==='none'){".encode('utf-8'),1)
+    return source
+HTML=_iv_play_hotfix(HTML)
+PEACEFUL_HTML=_iv_play_hotfix(PEACEFUL_HTML)
 HTML=_iv_live_intro(HTML)
 PEACEFUL_HTML=_iv_live_intro(PEACEFUL_HTML)
 # Deployment gate: never expose a build missing the live intro.
