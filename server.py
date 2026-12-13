@@ -1863,9 +1863,12 @@ def _iv_live_intro(source):
         print('IV live intro skipped: incompatible anchors',flush=True)
         return source
     source=source.replace(fog,b"gl.uniform1f(U.fogFar,Math.max(window.ccIVIntroFog?window.ccIVIntroFog():0,scene==='flight'?1450:Math.min(350,cc37DrawDistance()+125)));",1)
-    return source.replace(end,_iv_live_intro_js.encode('utf-8')+b'\\n'+end,1)
+    return source.replace(end,_iv_live_intro_js.encode('utf-8')+b'\n'+end,1)
 HTML=_iv_live_intro(HTML)
 PEACEFUL_HTML=_iv_live_intro(PEACEFUL_HTML)
+# Deployment gate: never expose a build missing the live intro.
+if b'caventra.iv.intro.v1.' not in HTML or b'caventra.iv.intro.v1.' not in PEACEFUL_HTML:
+    raise RuntimeError('IV live intro missing from assembled game HTML')
 HTML_GZIP=gzip.compress(HTML,compresslevel=6,mtime=0)
 HTML_ETAG='"'+hashlib.sha256(HTML).hexdigest()+'"'
 HTML_GZIP_ETAG='"'+hashlib.sha256(HTML_GZIP).hexdigest()+'"'
