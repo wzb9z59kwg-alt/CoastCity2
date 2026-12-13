@@ -2,6 +2,7 @@
 import json
 
 ANCHOR = 'col*=mix(vec3(.60,.69,.79),vec3(1.),vis);'
+IV_ANCHOR = 'col*=mix(vec3(.50,.62,.75),vec3(1.),vis);'
 MATERIAL_PASS = r'''
 // CC50: procedural roughness, micro-normal and GGX/Schlick direct reflection.
 if(dist<65. && light>.10 && interiorLight<.5 && vis>.08){
@@ -118,9 +119,14 @@ PANE_GLASS = "glazing(f,i,side),4.2"
 
 def apply(html: bytes) -> bytes:
     """Apply only to compatible V49 shader; safe no-op for unexpected anchors."""
+    compatible = [a for a in (ANCHOR, IV_ANCHOR) if html.count(a.encode()) == 1]
+    if len(compatible) != 1:
+        print('CC50 materials disabled: incompatible shadow anchor', flush=True)
+        return html
+    anchor = compatible[0]
     anchors = [b'const fs=`', b'function cc44ShaderSource(',
                b'if(!gl.getShaderParameter(a,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(a));return a}',
-               ANCHOR.encode()]
+               anchor.encode()]
     if any(html.count(a) != 1 for a in anchors):
         print('CC50 materials disabled: incompatible shader anchors', flush=True)
         return html
@@ -133,7 +139,7 @@ def apply(html: bytes) -> bytes:
     window_hook = ('fs=fs.replace('+json.dumps(WINDOW_ANCHOR)+','+json.dumps(WINDOW_PASS)+');\n') if living else ''
     hook = ('const cc50BaseFS=fs;\n'
             'if(new URLSearchParams(location.search).get("materials")!=="legacy"){'
-            'fs=fs.replace('+json.dumps(ANCHOR)+','+json.dumps(ANCHOR+'\n'+MATERIAL_PASS)+');\n'
+            'fs=fs.replace('+json.dumps(anchor)+','+json.dumps(anchor+'\n'+MATERIAL_PASS)+');\n'
             +window_hook+'}\n'
             'window.cc50MaterialRenderer=fs===cc50BaseFS?"legacy":"microfacet";\n')
     fallback = ('if(!gl.getShaderParameter(a,gl.COMPILE_STATUS)&&t===gl.FRAGMENT_SHADER&&fs!==cc50BaseFS){'
