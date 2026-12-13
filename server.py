@@ -3,6 +3,24 @@ import base64, gzip, hashlib, json, math, os, secrets, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 HTML=Path(__file__).with_name('index.html').read_bytes()
+# IV player HP: migrate legacy saves by fraction; preserve NPC and vehicle limits.
+for _hp_old, _hp_new, _hp_count in [
+    ("hp=100", "hp=500", 5),
+    ("hp=Math.min(100", "hp=Math.min(500", 9),
+    ("hp>=100", "hp>=500", 1),
+    ("hp=clamp(d.hp,1,100)", "hp=ccIVRestoreHP(d)", 1),
+    ("s.hp=clamp(Number(d.hp)||0,0,100)", "s.hp=clamp(Number(d.hp)||0,0,500)", 1),
+    ("hp+' / 100 HP'", "hp+' / 500 HP'", 1),
+    ("style.width=hp+'%'", "style.width=(hp/5)+'%'", 1),
+    ("limit(finite(hp),0,100)", "limit(finite(hp)/5,0,100)", 1),
+    ("Ausgeruht · 100 HP", "Ausgeruht · 500 HP", 1),
+    ("story,cash,hp,clock,wanted,cool,campaign:", "story,cash,hp,hpMax:500,clock,wanted,cool,campaign:", 1),
+    ("function releaseRestore(d){", "function ccIVRestoreHP(d){const v=Number.isFinite(d.hp)?d.hp:100;return Math.max(1,Math.min(500,d.hpMax===500?v:v*5));}\nfunction releaseRestore(d){", 1),
+]:
+    _hp_old, _hp_new = _hp_old.encode('utf-8'), _hp_new.encode('utf-8')
+    if HTML.count(_hp_old) != _hp_count: raise RuntimeError('IV player HP patch mismatch: '+repr(_hp_old))
+    HTML=HTML.replace(_hp_old,_hp_new)
+
 # Coast City 8.3 shared island maps and collision boundaries.
 for _old, _new in [
     ("const nodes=coords.map(([x,z],i)=>({x,z,i,links:[],owner:null})), roads=[],edges=[];", "// 8.3: each destination has a deterministic, distinct street layout.\nconst islandLayouts=[(x,z)=>[x,z],(x,z)=>[clamp(x*.86+13*Math.sin(z*.019),-155,153),z*.94+15*Math.cos(x*.023)],(x,z)=>[clamp(x*.95-16*Math.cos(z*.017),-162,154),z*.85+16*Math.sin(x*.021)],(x,z)=>[clamp(x*.90+z*.13,-162,154),z*1.04-x*.09]];\nconst nodes=coords.map(([x,z],i)=>{const [X,Z]=islandLayouts[region](x,z);return {x:X,z:Z,i,links:[],owner:null};}), roads=[],edges=[];"),
@@ -1625,7 +1643,7 @@ def clean_look(d):
     return out
 def state(d):
     d=d if isinstance(d,dict) else {}
-    return dict(name=txt(d.get('name'),20),x=num(d.get('x'),-5200,5200),z=num(d.get('z'),-5200,5200),a=num(d.get('a'),-1e6,1e6)%(2*math.pi),region=int(num(d.get('region'),0,3)),visible=d.get('visible') is True,car=d.get('car') is True,kind=int(num(d.get('kind'),0,1)),color=color(d.get('color')),phase=num(d.get('phase'),-1e7,1e7),room=txt(d.get('room'),120),seat=d.get('seat') if d.get('seat') in ('driver','passenger','foot') else 'foot',carId=txt(d.get('carId'),29),seatIndex=int(num(d.get('seatIndex'),-1,3,-1)),hp=num(d.get('hp'),0,100,100),dead=d.get('dead') is True,weapon=int(num(d.get('weapon'),0,4)),meal=d.get('meal') is True,look=clean_look(d.get('look')),avatar=int(num(d.get('avatar'),0,5)),dance=num(d.get('dance'),0,9.901),drive=car(d.get('drive')))
+    return dict(name=txt(d.get('name'),20),x=num(d.get('x'),-5200,5200),z=num(d.get('z'),-5200,5200),a=num(d.get('a'),-1e6,1e6)%(2*math.pi),region=int(num(d.get('region'),0,3)),visible=d.get('visible') is True,car=d.get('car') is True,kind=int(num(d.get('kind'),0,1)),color=color(d.get('color')),phase=num(d.get('phase'),-1e7,1e7),room=txt(d.get('room'),120),seat=d.get('seat') if d.get('seat') in ('driver','passenger','foot') else 'foot',carId=txt(d.get('carId'),29),seatIndex=int(num(d.get('seatIndex'),-1,3,-1)),hp=num(d.get('hp'),0,500,500),dead=d.get('dead') is True,weapon=int(num(d.get('weapon'),0,4)),meal=d.get('meal') is True,look=clean_look(d.get('look')),avatar=int(num(d.get('avatar'),0,5)),dance=num(d.get('dance'),0,9.901),drive=car(d.get('drive')))
 def tidy(now):
     global LEADER,WORLD,NAV
     for token,p in list(PLAYERS.items()):
@@ -1893,7 +1911,7 @@ def dot_spawn(p):
         for i in range(24):
             a=i*math.tau/24;X=x+math.sin(a)*r;Z=z+math.cos(a)*r
             if dot_clear(X,Z):
-                p['state']=state({'x':X,'z':Z,'a':leader['a'],'region':leader['region'],'visible':True,'hp':100,'color':[.65,.3,.9]});return True
+                p['state']=state({'x':X,'z':Z,'a':leader['a'],'region':leader['region'],'visible':True,'hp':500,'color':[.65,.3,.9]});return True
     return False
 
 def dot_step(p,d,now):
