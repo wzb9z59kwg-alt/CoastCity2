@@ -24,7 +24,7 @@ for _hp_old, _hp_new, _hp_count in [
     ("limit(finite(hp),0,100)", "limit(finite(hp)/5,0,100)", 1),
     ("Ausgeruht · 100 HP", "Ausgeruht · 500 HP", 1),
     ("story,cash,hp,clock,wanted,cool,campaign:", "story,cash,hp,hpMax:500,clock,wanted,cool,campaign:", 1),
-    ("function releaseRestore(d){", "function ccIVRestoreHP(d){const v=Number.isFinite(d.hp)?d.hp:100;return Math.max(1,Math.min(500,d.hpMax===500?v:v*5));}\nfunction releaseRestore(d){", 1),
+    ("function releaseRestore(d){", "function ccIVRestoreHP(d){const modern=d?.hpMax===500;const v=Number.isFinite(d?.hp)?d.hp:(modern?500:100);return Math.max(1,Math.min(500,modern?v:v*5));}\nfunction releaseRestore(d){", 1),
 ]:
     _hp_old, _hp_new = _hp_old.encode('utf-8'), _hp_new.encode('utf-8')
     if HTML.count(_hp_old) != _hp_count: raise RuntimeError('IV player HP patch mismatch: '+repr(_hp_old))
