@@ -1754,6 +1754,17 @@ for _ivfx_old,_ivfx_new in [["function rainOverlay(on){","let ivLensDrops=[],ivL
 for _ivmat_old,_ivmat_new in [["float wood=sin(P.x*43.+noise2(P.xz*vec2(4.,.6))*5.);","float wood=sin(P.x*43.+noise2(P.xz*vec2(4.,.6))*5.)*(1.-smoothstep(5.,30.,length(eye-P)));"],["float weave=detailGrain(uv*140.);col*=.88+.20*weave;","float weave=mix(.5,detailGrain(uv*140.),1.-smoothstep(3.,16.,length(eye-P)));col*=.88+.20*weave;"],["float fabricNear=1.-smoothstep(4.,22.,length(eye-P));col*=.97+.052*fold+","float fabricNear=1.-smoothstep(4.,22.,length(eye-P));col*=.97+.052*fold*fabricNear+"]]:
     _ivmat_old,_ivmat_new=_ivmat_old.encode('utf-8'),_ivmat_new.encode('utf-8')
     if HTML.count(_ivmat_old)==1: HTML=HTML.replace(_ivmat_old,_ivmat_new,1)
+
+# IV: apply join nonce client changes together, including peaceful edition.
+_iv_join_pairs=[["onlineConnect=async function(){if(onlineSession||onlineBusy)return;","let ivJoinNonce=null;function ivGetJoinNonce(){if(ivJoinNonce)return ivJoinNonce;try{const bytes=new Uint8Array(16);crypto.getRandomValues(bytes);ivJoinNonce=Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');return ivJoinNonce;}catch(_){return null;}}\nonlineConnect=async function(){if(onlineSession||onlineBusy)return;"],["let d=await owAPI(dot3D?'dot3d/join':'join',{});","let d=await owAPI(dot3D?'dot3d/join':'join',dot3D?{}:{joinNonce:ivGetJoinNonce()});"],["joinedToken=d.token;if(epoch!==onlineEpoch)","joinedToken=d.token;ivJoinNonce=null;if(epoch!==onlineEpoch)"]]
+def _iv_join_patch(source):
+    if not all(source.count(a.encode('utf-8'))==1 for a,b in _iv_join_pairs):
+        print('IV join recovery patch skipped: incompatible anchors',flush=True)
+        return source
+    for a,b in _iv_join_pairs:source=source.replace(a.encode('utf-8'),b.encode('utf-8'),1)
+    return source
+HTML=_iv_join_patch(HTML)
+PEACEFUL_HTML=_iv_join_patch(PEACEFUL_HTML)
 HTML_GZIP=gzip.compress(HTML,compresslevel=6,mtime=0)
 HTML_ETAG='"'+hashlib.sha256(HTML).hexdigest()+'"'
 HTML_GZIP_ETAG='"'+hashlib.sha256(HTML_GZIP).hexdigest()+'"'
@@ -1941,11 +1952,20 @@ def process(action,d):
             name=d.get('name','')
             account=''.join(c for c in name if (c.isalnum() or c in '_-'))[:20] if isinstance(name,str) and not agent else None
             if not agent and (not account or len(account)<2):return 400,{'error':'Bitte einen Spielnamen eingeben.'}
-            if account and any((q.get('account') or '').lower()==account.lower() for q in PLAYERS.values()):return 409,{'error':'Name bereits online.'}
+            # IV: recover a lost join response only with the original secret nonce.
+            join_nonce=d.get('joinNonce') if not agent else None
+            if not isinstance(join_nonce,str) or len(join_nonce)!=32 or any(c not in '0123456789abcdef' for c in join_nonce):join_nonce=None
+            if account:
+                for existing_token,q in PLAYERS.items():
+                    if (q.get('account') or '').casefold()!=account.casefold():continue
+                    if join_nonce and q.get('joinNonce') and secrets.compare_digest(q['joinNonce'],join_nonce) and not q.get('agent'):
+                        q['seen']=now
+                        return 200,{'token':existing_token,'slot':q['slot'],'leader':PLAYERS[LEADER]['slot']}
+                    return 409,{'error':'Name bereits online. Anderen Spitznamen wählen oder erneut versuchen.'}
             if agent and (LEADER is None or WORLD is None or (legacy and NAV is None) or not PLAYERS[LEADER]['state']['visible']):return 409,{'error':'Zuerst muss ein Mensch im 3D-Spiel online sein.'}
             if len(PLAYERS)>=MAX_PLAYERS:return 409,{'error':f'Die gemeinsame Welt ist voll ({MAX_PLAYERS}/{MAX_PLAYERS}).'}
             slot=next(i for i in range(1,MAX_PLAYERS+1) if all(p['slot']!=i for p in PLAYERS.values()))
-            token=secrets.token_urlsafe(32);PLAYERS[token]={'slot':slot,'seen':now,'state':state({}),'events':[],'last':0,'agent':agent,'legacy':legacy,'follow':False,'stepAt':now,'chatSeq':0,'chatAt':-1e9,'account':account,'account_token':d.get('account_token'),'accountChecked':now}
+            token=secrets.token_urlsafe(32);PLAYERS[token]={'slot':slot,'seen':now,'state':state({}),'events':[],'last':0,'agent':agent,'legacy':legacy,'follow':False,'stepAt':now,'chatSeq':0,'chatAt':-1e9,'account':account,'joinNonce':join_nonce,'account_token':d.get('account_token'),'accountChecked':now}
             if LEADER is None:LEADER=token
             if legacy: dot_spawn(PLAYERS[token])
             return 200,{'token':token,'slot':slot,'leader':PLAYERS[LEADER]['slot']}
