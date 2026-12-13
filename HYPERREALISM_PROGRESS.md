@@ -101,3 +101,9 @@ Basis: `17c8dd6a0a2daedd452266a62860390a05dec3fe` (V49.1). Nur Entwicklungsbranc
 
 - Commit `fcba8b9ffccb43b1828f39a9c41661cf6bc6f74c`: geschlossene architektonische Eingänge mit zurückgesetztem Türblatt, seitlichen Rahmen, Sturz, Schwelle, Griff und Glasdetail bei modernem Stil. Keine neuen Interaktionen oder Collider; Geometrie innerhalb bisheriger AABB. Eigenständige prozedurale Geometrie, keine externen Assets/Kosten.
 - 108 synthetische JS-Gebäudeprüfungen mit drei Stilen, sechs Höhen, drei Breiten und zwei Tiefen bestanden (positive Quadermaße, endliche Koordinaten, AABB-Grenzen). Kein WebGL-/Server-/Fahrtest, kein Screenshot, keine Freigabe. Punkte 2/4 teilweise implementiert, nicht abgenommen.
+
+
+## Iteration 13 – lokale Spielstand-Sicherung
+
+- Code-Commit `e342dd72e7ffae69fbba3008802973771b301e46`: sichere Solo-Spielstände alle fünf realen Sekunden statt 45 Spielsekunden, zusätzlicher Speicheraufruf nach Fahrzeugkauf und Pause; vorhandene Speicherkennung bleibt erhalten. Vorherigen gültigen Speicherstand als lokale Backup-Kopie behalten und bei ungültigem Hauptstand laden. Schreibfehler werden gemeldet; bestehende Sicherheitsbedingungen (keine laufenden Aufträge/Online-Sitzungen) bleiben erhalten. Kein serverseitiger Online-Spielstand und keine geräteübergreifende Synchronisierung.
+- Sieben JS-Mock-Prüfungen bestanden: erster Speicherpunkt, Intervallgrenze, erneutes Speichern, Backup, unsicherer Spielzustand, Speicherfehler, Wiederherstellung. Sieben eindeutige Anker im Basis-HTML geprüft. Tatsächlicher Server-/Browser-/Reload-Test nicht möglich (lokale Umgebung ohne Netzwerkzugriff); Laufzeitanker nach historischer Patchkette noch unbestätigt. Keine öffentliche Freigabe dieses Commits. Eigener Code, keine externen Assets/Kosten; keine Geometrie-/Collideränderungen. Punkte 23/24 teilweise bearbeitet.
