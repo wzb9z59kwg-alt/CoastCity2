@@ -241,3 +241,9 @@ Ausgangspunkt `2b15761edfdf5195bf0fc94a34d2cf6e02e6c5d5`, Branch `caventra-coast
 
 - Code-Commit `e107e81900ed088f045c29f8b169ea4e58034a4b`: Scheinwerfer-Lichtflächen und nasse Fahrbahnreflexe erhalten zwischen 47 und 65 m einen glatten Distanz-Fade. Eigenes Fahrzeug innerhalb des vorhandenen Lichtbudgets bevorzugt, ungültige Fahrzeugkoordinaten ausgeschlossen; bestehende Schadenslogik und 8/16-Fahrzeuglimit unverändert. Keine zusätzlichen Assets, Kosten, Collider- oder Netzwerkänderungen; LA bleibt zurückgestellt.
 - 715 isolierte JS-Prüfungen der tatsächlichen Auswahlfunktion bestanden: Wertebereich, monotone Ausblendung, Nahbereich, Budget, eigenes Fahrzeug und ungültige Daten. JS-Syntax des aus Basis-HTML und relevanten Lichtpatches rekonstruierten wetLights geprüft; geänderten Servercode erneut abgerufen. Kein vollständiger Python-Import, Browser-/WebGL-/iPad-FPS-/Multiplayer-Test oder visuelle Abnahme. Keine Freigabe. Ausschließlich IV.
+
+
+## IV – Dachentwässerung und Fassadentechnik (13.12.2026)
+
+- Code-Commit `03aab1cf4daa395efd93c79feb003ef74ae61ba9`: cc50CityBuilding erhält bei Terrakotta-Dachstil seitliche Dachrinnen, Fallrohre und Halterungen, bei anderen Stilen kleine Fassaden-Servicepaneele. Bis zu 16 zusätzliche Quader pro Gebäude in den geprüften Konfigurationen. Bestehende Geometrie, AABB, Karte und Gameplay unverändert; keine externen Assets oder Kosten.
+- 900 synthetische JS-Gebäudefälle mit tatsächlichem alten/neuen Generator, 15.760 Einzelprüfungen bestanden. 6080 zusätzliche Quader über alle Fälle; positive Maße, endliche Koordinaten, Einhaltung bestehender AABB und Erhalt aller bisherigen Primitive geprüft. Geänderten Servercode erneut abgerufen. Kein vollständiger Python-Import, Browser-/WebGL-/iPad-FPS-/Multiplayer-Test oder visuelle Abnahme. Keine Freigabe. Ausschließlich IV; LA zurückgestellt.
