@@ -1684,6 +1684,22 @@ for _ivcine_a, _ivcine_b in [
     if HTML.count(_ivcine_a)!=1: raise RuntimeError('IV cinematic patch mismatch: '+repr(_ivcine_a[:100]))
     HTML=HTML.replace(_ivcine_a,_ivcine_b,1)
 
+# IV archipelago coastal rendering: atomic compatibility patch.
+_ivcoast_pairs = [
+    ("uniform sampler2D shadowTex;", "uniform sampler2D shadowTex;\nuniform sampler2D ccIVCoastMap;uniform float ccIVCoastOn;\nfloat ccIVShoreDistance(vec2 p){vec2 uv=(p-vec2(-2560.,-1536.))/vec2(6912.,3840.);if(uv.x<0.||uv.x>1.||uv.y<0.||uv.y>1.)return 64.;return texture2D(ccIVCoastMap,uv).r*64.;}"),
+    ("function cinematicSky(c,w,h,inside){", "function ccIVCoastAtlas(islands,W=2048,H=1024){\n const x0=-2560,z0=-1536,sx=6912/W,sz=3840/H,limit=64;\n const pixels=new Uint8Array(W*H);pixels.fill(255);\n for(const island of islands){const p=island.poly;\n  for(let i=0;i<p.length;i++){\n   const a=p[i],b=p[(i+1)%p.length],dx=b[0]-a[0],dz=b[1]-a[1],l2=dx*dx+dz*dz;\n   if(l2<1e-8)continue;\n   const ix0=Math.max(0,Math.floor((Math.min(a[0],b[0])-limit-x0)/sx)),ix1=Math.min(W-1,Math.floor((Math.max(a[0],b[0])+limit-x0)/sx));\n   const iz0=Math.max(0,Math.floor((Math.min(a[1],b[1])-limit-z0)/sz)),iz1=Math.min(H-1,Math.floor((Math.max(a[1],b[1])+limit-z0)/sz));\n   for(let j=iz0;j<=iz1;j++)for(let k=ix0;k<=ix1;k++){\n    const x=x0+(k+.5)*sx,z=z0+(j+.5)*sz,t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/l2));\n    const dist=Math.hypot(x-a[0]-t*dx,z-a[1]-t*dz),v=Math.min(255,Math.round(dist/limit*255)),idx=j*W+k;\n    if(v<pixels[idx])pixels[idx]=v;\n   }\n  }\n }\n return pixels;\n}\nfunction ccIVBindCoast(){\n if(!ccIVBindCoast.uniforms){\n  ccIVBindCoast.uniforms={map:gl.getUniformLocation(prog,'ccIVCoastMap'),on:gl.getUniformLocation(prog,'ccIVCoastOn')};\n }\n const u=ccIVBindCoast.uniforms;\n gl.uniform1f(u.on,0);\n if(regionIndex!==0||new URLSearchParams(location.search).get('world')==='miami'||ccIVBindCoast.failed)return;\n if(!ccIVBindCoast.tex){\n  let tex=null;\n  try{\n   if(gl.getParameter(gl.MAX_TEXTURE_SIZE)<2048)throw Error('coast texture size');\n   const pixels=ccIVCoastAtlas(cc49Layout().islands);\n   tex=gl.createTexture();if(!tex)throw Error('coast texture allocation');\n   gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,tex);\n   gl.texImage2D(gl.TEXTURE_2D,0,gl.LUMINANCE,2048,1024,0,gl.LUMINANCE,gl.UNSIGNED_BYTE,pixels);\n   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);\n   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);\n   if(gl.getError()!==gl.NO_ERROR)throw Error('coast texture upload');\n   ccIVBindCoast.tex=tex;\n  }catch(e){if(tex)gl.deleteTexture(tex);ccIVBindCoast.failed=true;console.warn('IV coast fallback',e);}\n  finally{gl.activeTexture(gl.TEXTURE0);}\n }\n if(!ccIVBindCoast.tex)return;\n gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,ccIVBindCoast.tex);gl.activeTexture(gl.TEXTURE0);\n gl.uniform1i(u.map,1);gl.uniform1f(u.on,1);\n}\nfunction cinematicSky(c,w,h,inside){ccIVBindCoast();"),
+    ("float shore=exp(-abs(P.x-195.)*.115);", "float coastD=ccIVCoastOn>.5?ccIVShoreDistance(P.xz):abs(P.x-195.);float shore=exp(-coastD*.085);"),
+    ("vec3 deep=mix(vec3(.018,.125,.195),vec3(.10,.43,.40),shore);", "vec3 deep=mix(vec3(.018,.125,.195),vec3(.08,.38,.35),1.-smoothstep(3.,48.,coastD));deep=mix(deep,vec3(.19,.52,.45),shore*.62);"),
+    ("float wave=sin((P.x-195.)*1.35+t*1.8+noise2(vec2(P.z*.1,0.))*2.);", "float wave=sin(coastD*.52+t*(1.55+wet*.55)+noise2(P.xz*.08)*1.8);"),
+    ("float foam=smoothstep(.72,.96,wave+.12*sin(P.z*.78+t*.64))*shore;", "float foam=smoothstep(.68,.95,wave+.11*sin((P.x+P.z)*.37+t*.64))*shore*(.76+.24*wet)*(1.-smoothstep(20.,36.,coastD));"),
+    ("col=mix(C,vec3(.21,.32,.16),forest);", "if(ccIVCoastOn>.5){float shoreLand=ccIVShoreDistance(q);sand=0.;forest=0.;beach=1.-smoothstep(5.,15.,shoreLand+irregular*.16);}col=mix(C,vec3(.21,.32,.16),forest);"),
+]
+if all(HTML.count(a.encode('utf-8'))==1 for a,b in _ivcoast_pairs):
+    for _a,_b in _ivcoast_pairs:
+        HTML=HTML.replace(_a.encode('utf-8'),_b.encode('utf-8'),1)
+else:
+    print('IV coast patch skipped: incompatible anchors',flush=True)
+
 PEACEFUL_HTML=peaceful_html(HTML)
 HTML=_idea_ui(HTML)
 # Opt-in local LA geometry preview; no public release by default.
