@@ -25,14 +25,43 @@ function roadMesh(a,b,width){const dx=b.x-a.x,dz=b.z-a.z,L=Math.hypot(dx,dz);if(
  const ux=-dz/L*width/2,uz=dx/L*width/2;
  const v=[[a.x+ux,a.y,a.z+uz],[a.x-ux,a.y,a.z-uz],[b.x-ux,b.y,b.z-uz],[b.x+ux,b.y,b.z+uz]];
  return {vertices:v,triangles:[[0,1,2],[0,2,3]],length:Math.hypot(L,b.y-a.y)};}
+function supportedRoad(t){return /^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|service)(_link)?$/.test(t.highway||"");}
+function roadDecor(a,b,width,lanes,elevated){
+ const dx=b.x-a.x,dz=b.z-a.z,L=Math.hypot(dx,dz),nx=-dz/L,nz=dx/L;
+ const at=(u,off,y=0)=>[a.x+dx*u+nx*off,a.y+(b.y-a.y)*u+y,a.z+dz*u+nz*off];
+ const markings=[];
+ for(let i=1;i<lanes;i++){const off=-width/2+width*i/lanes;markings.push([at(0,off,.015),at(1,off,.015)]);}
+ const rails=elevated?[-1,1].map(s=>[at(0,s*width/2,.75),at(1,s*width/2,.75)]):[];
+ return {markings,rails};
+}
+// Query the same road strip used by rendering/collision; never snap to a different deck.
+function surfaceAt(road,x,z,referenceY,maxStep=1.5){
+ const a=road.start,b=road.end,dx=b.x-a.x,dz=b.z-a.z,L2=dx*dx+dz*dz;
+ if(!Number.isFinite(referenceY)||L2<.0001)return null;
+ const u=((x-a.x)*dx+(z-a.z)*dz)/L2;
+ if(u<0||u>1)return null;
+ const side=((x-a.x)*(-dz)+(z-a.z)*dx)/Math.sqrt(L2);
+ if(Math.abs(side)>road.width/2)return null;
+ const y=a.y+(b.y-a.y)*u;
+ return Math.abs(y-referenceY)<=maxStep?{y,u,side,road:road.id}:null;
+}
 function compile(raw,origin=ORIGIN){
  if(!raw||!Array.isArray(raw.elements))throw Error("OSM JSON with elements required");
  if(raw.elements.length>250000)throw Error("Import exceeds local reference-area budget");
- const nodes=new Map(),ways=[],buildings=[],roads=[],graph={},chunks={},warnings={missingNodes:0,unsupportedRelations:0,estimatedBuildingHeights:0,estimatedRoadElevations:0};
+ const nodes=new Map(),ways=[],buildings=[],roads=[],graph={},chunks={},warnings={missingNodes:0,unsupportedRelations:0,estimatedBuildingHeights:0,estimatedRoadElevations:0,ambiguousRampEnds:0,steepRamps:0,connectedRamps:0};
  for(const n of raw.elements){
  if(n.type==="node"&&Number.isFinite(n.lat)&&Number.isFinite(n.lon))nodes.set(n.id,metres(n.lat,n.lon,origin));
  else if(n.type==="way"&&Array.isArray(n.nodes))ways.push(n);
  else if(n.type==="relation"&&n.tags?.building)warnings.unsupportedRelations++;
+ }
+ // Only real shared OSM node IDs can connect road levels. Coordinate crossings cannot.
+ const levels=new Map();
+ for(const w of ways){const t=w.tags||{};if(!supportedRoad(t)||t.highway.endsWith("_link")||w.nodes.some(id=>!nodes.has(id)))continue;
+ for(const id of w.nodes){if(!levels.has(id))levels.set(id,new Set());levels.get(id).add(roadLayer(t));}}
+ function rampEnd(id,layer){
+ const candidates=levels.get(id);if(!candidates||!candidates.size)return layer;
+ if(candidates.size===1)return [...candidates][0];
+ warnings.ambiguousRampEnds++;return layer;
  }
  function index(kind,id,pts){const xs=pts.map(p=>p.x),zs=pts.map(p=>p.z);
  const x0=Math.floor(Math.min(...xs)/CELL),x1=Math.floor(Math.max(...xs)/CELL),z0=Math.floor(Math.min(...zs)/CELL),z1=Math.floor(Math.max(...zs)/CELL);
@@ -46,13 +75,21 @@ function compile(raw,origin=ORIGIN){
  if(h.source!=="osm-height")warnings.estimatedBuildingHeights++;
  buildings.push({id,footprint,height:h.value,heightSource:h.source});index("buildings",id,footprint);
  }
- if(!/^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|service)(_link)?$/.test(t.highway||""))continue;
- const layer=roadLayer(t),width=roadWidth(t),y=layer*5.5;
- const one=t.oneway==="yes"||t.oneway==="1"||(t.highway==="motorway"&&t.oneway!=="no"),reverse=t.oneway==="-1";
+ if(!supportedRoad(t))continue;
+ const layer=roadLayer(t),width=roadWidth(t),link=t.highway.endsWith("_link");
+ const fromLayer=link?rampEnd(w.nodes[0],layer):layer,toLayer=link?rampEnd(w.nodes[w.nodes.length-1],layer):layer;
+ const dist=[0];for(let i=1;i<pts.length;i++)dist.push(dist[i-1]+Math.hypot(pts[i].x-pts[i-1].x,pts[i].z-pts[i-1].z));
+ const total=dist[dist.length-1];if(total<.01)continue;
+ const transition=link&&fromLayer!==toLayer,grade=(toLayer-fromLayer)*5.5/total;
+ if(transition&&Math.abs(grade)>.12){warnings.steepRamps++;continue;}
+ if(transition)warnings.connectedRamps++;
+ const height=i=>(fromLayer+(toLayer-fromLayer)*dist[i]/total)*5.5;
+ const key=i=>w.nodes[i]+":"+(i===0?fromLayer:i===pts.length-1?toLayer:transition?"ramp-"+w.id:layer);
+ const reverse=t.oneway==="-1",one=reverse||t.oneway==="yes"||t.oneway==="1"||(t.highway==="motorway"&&t.oneway!=="no");
  for(let i=1;i<pts.length;i++){
- const a={...pts[i-1],y},b={...pts[i],y},mesh=roadMesh(a,b,width.width);if(!mesh)continue;
- const id="r"+w.id+":"+i,from=w.nodes[i-1]+":"+layer,to=w.nodes[i]+":"+layer;
- roads.push({id,from,to,layer,elevationSource:"estimated-layer",width:width.width,widthSource:width.source,lanes:width.lanes,mesh,collider:mesh});
+ const a={...pts[i-1],y:height(i-1)},b={...pts[i],y:height(i)},mesh=roadMesh(a,b,width.width);if(!mesh)continue;
+ const id="r"+w.id+":"+i,from=key(i-1),to=key(i);
+ roads.push({id,from,to,layer,transition,grade,start:a,end:b,elevationSource:transition?"estimated-ramp":"estimated-layer",width:width.width,widthSource:width.source,lanes:width.lanes,mesh,collider:mesh,decor:roadDecor(a,b,width.width,width.lanes,Math.min(a.y,b.y)>1)});
  warnings.estimatedRoadElevations++;
  if(!reverse)addEdge(from,to,id);if(!one||reverse)addEdge(to,from,id);
  index("roads",id,mesh.vertices.map(v=>({x:v[0],z:v[2]})));
@@ -62,6 +99,6 @@ function compile(raw,origin=ORIGIN){
 function activeChunks(world,x,z,radius=1){const cx=Math.floor(x/world.chunkSize),cz=Math.floor(z/world.chunkSize),r=Math.max(0,Math.min(3,Math.floor(radius))),roads=new Set(),buildings=new Set();
  for(let i=cx-r;i<=cx+r;i++)for(let j=cz-r;j<=cz+r;j++){const c=world.chunks[i+","+j];if(c){c.roads.forEach(v=>roads.add(v));c.buildings.forEach(v=>buildings.add(v));}}
  return {roads:[...roads],buildings:[...buildings]};}
-const api={compile,metres,buildingHeight,roadMesh,activeChunks,ORIGIN,ATTRIBUTION};
+const api={compile,metres,buildingHeight,roadMesh,activeChunks,surfaceAt,ORIGIN,ATTRIBUTION};
 if(typeof module!=="undefined"&&module.exports)module.exports=api;else root.CCIVLA=api;
 })(typeof globalThis!=="undefined"?globalThis:this);
