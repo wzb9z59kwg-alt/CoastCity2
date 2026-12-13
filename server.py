@@ -528,7 +528,7 @@ for _visual_old,_visual_new in [
     ("float shape=smoothstep(.48,.72,clouds)*smoothstep(.01,.20,r.y);", "float shape=smoothstep(.43,.69,clouds)*smoothstep(.01,.19,r.y);float cloudLight=smoothstep(.38,.8,clouds+noise2(uv*1.7+vec2(.4,.1))*.13);"),
     ("shape*(.44+.48*wet));gl_FragColor=vec4(color,1.);return;}", "shape*(.55+.43*wet));color+=vec3(.18,.15,.11)*cloudLight*shape*max(0.,dot(r,normalize(sunDirection)))*(1.-wet)*light;float nightSky=(1.-smoothstep(.24,.43,light))*(1.-smoothstep(.12,.70,wet))*smoothstep(.04,.25,r.y);if(nightSky>.001){vec2 starGrid=r.xz/max(.01,abs(r.x)+max(0.,r.y)+abs(r.z))*76.;vec2 starCell=floor(starGrid);float starId=hash2(starCell);vec2 starOffset=vec2(hash2(starCell+vec2(13.,29.)),hash2(starCell+vec2(47.,11.)))*.46+.27;float starRadius=mix(.075,.19,hash2(starCell+vec2(7.,19.)));float stars=step(.965,starId)*(1.-smoothstep(starRadius*.30,starRadius,length(fract(starGrid)-starOffset)));vec3 starColor=mix(vec3(.48,.65,1.),vec3(1.,.84,.66),hash2(starCell+vec2(31.,3.)));vec3 moonDir=normalize(vec3(-.57,.62,.49));float moonDist=length(r-moonDir);float moonDisc=1.-smoothstep(.014,.019,moonDist);float moonHalo=(1.-smoothstep(.018,.12,moonDist))*.13;float lunarDetail=noise2((r.xz-moonDir.xz)*280.);vec3 moonColor=mix(vec3(.58,.65,.76),vec3(.97,.94,.85),lunarDetail);float clearSky=1.-smoothstep(.15,.80,shape);color+=(starColor*stars*.72*(1.-moonDisc)+moonColor*moonDisc*.87+vec3(.30,.40,.65)*moonHalo)*nightSky*clearSky;}gl_FragColor=vec4(clamp(color,0.,1.),1.);return;}"),
     ("float direct=max(0.,dot(n,sunDirection));float hemi=.34+.24*max(0.,n.y)+.08*max(0.,-n.y);col*=light*(vec3(.91,.98,1.06)*hemi+vec3(1.10,1.04,.94)*.72*direct);", "float direct=max(0.,dot(n,sunDirection));float hemi=.33+.32*max(0.,n.y)+.10*max(0.,-n.y);vec3 warm=mix(vec3(1.18,.88,.68),vec3(1.08,1.04,.96),smoothstep(.12,.70,sunDirection.y));vec3 ambient=mix(vec3(.74,.83,1.02),vec3(.88,.96,1.06),smoothstep(.18,.65,light));col*=light*(ambient*hemi+warm*.84*direct*(1.-wet*.40));"),
-    ("col=mix(col,atmosphere(rr),.10+.32*fr+wet*.13);vec3 halfV=normalize(v+sunDirection);col+=vec3(.85,.89,.95)*pow(max(0.,dot(n,halfV)),60.)*.63;", "vec3 reflection=atmosphere(rr);float band=smoothstep(-.15,.10,rr.y);reflection=mix(vec3(.15,.19,.22),reflection,band);col=mix(col,reflection,.12+.46*fr+wet*.13);vec3 halfV=normalize(v+sunDirection);float nh=max(0.,dot(n,halfV));col+=vec3(.90,.92,.98)*(pow(nh,95.)*.80+pow(nh,18.)*.12)*light;"),
+    ("col=mix(col,atmosphere(rr),.10+.32*fr+wet*.13);vec3 halfV=normalize(v+sunDirection);col+=vec3(.85,.89,.95)*pow(max(0.,dot(n,halfV)),60.)*.63;", "vec3 reflection=atmosphere(rr);float band=smoothstep(-.22,.16,rr.y);vec3 groundReflection=mix(vec3(.09,.10,.12),horizon*.40,smoothstep(-.85,-.03,rr.y));reflection=mix(groundReflection,reflection,band);float coatF=.04+.96*pow(1.-clamp(abs(dot(v,n)),0.,1.),5.);float clearCoat=clamp(.14+.57*coatF+.13*wet,0.,.84);col=mix(col,reflection,clearCoat);vec3 halfV=normalize(v+sunDirection);float nh=max(0.,dot(n,halfV));float gloss=mix(78.,125.,wet);col+=vec3(.94,.96,1.)*(pow(nh,gloss)*.82+pow(nh,22.)*.14)*light;"),
     ("float t=weatherTime;float a=P.x*.68+P.z*.29+t*1.9,b=P.z*1.25-P.x*.39-t*1.35;vec3 wn=normalize(vec3(.09*cos(a)-.045*cos(b),1.,.04*cos(a)+.11*cos(b)));", "float t=weatherTime;float a=P.x*.68+P.z*.29+t*1.9,b=P.z*1.25-P.x*.39-t*1.35,cw=P.x*2.7+P.z*1.9+t*2.2;float rippleFade=1.-smoothstep(22.,110.,length(eye-P));vec3 wn=normalize(vec3(.075*cos(a)-.060*cos(b)+.025*cos(cw)*rippleFade,1.,.035*cos(a)+.095*cos(b)+.035*sin(cw)*rippleFade));"),
     ("float shore=exp(-max(0.,P.x-195.)*.13);vec3 deep=mix(vec3(.025,.16,.22),vec3(.13,.41,.38),shore);", "float shore=exp(-abs(P.x-195.)*.115);vec3 deep=mix(vec3(.018,.125,.195),vec3(.10,.43,.40),shore);float sandRipple=.5+.5*sin(P.z*1.6+P.x*.72+sin(P.x*1.3));deep+=vec3(.07,.10,.055)*sandRipple*shore*(1.-fres)*rippleFade;"),
     ("float foam=smoothstep(.83,.99,wave)*shore;", "float foam=smoothstep(.72,.96,wave+.12*sin(P.z*.78+t*.64))*shore;"),
@@ -744,7 +744,7 @@ for _a42,_b42,_n42 in [
     ("outc=mix(outc,film,.60);", "outc=mix(outc,film,.82);", 1),
     ("outc=mix(vec3(lum),outc,1.04);", "outc=mix(vec3(lum),outc,.93);", 1),
     ("col*=.87+.18*rnd+.06*detailGrain(q*34.);", "col*=.82+.23*rnd+.10*detailGrain(q*34.);", 1),
-    ("(.88+.21*tufts+.13*(detailGrain(P.xz*17.)-.5)*grassDetail)", "(.86+.24*tufts+.17*(detailGrain(P.xz*17.)-.5)*grassDetail)", 1),
+    ("(.88+.21*tufts+.13*(detailGrain(P.xz*17.)-.5)*grassDetail)", "(.82+.24*tufts+.12*noise2(mod(P.xz,64.)*.41)+.17*(detailGrain(P.xz*17.)-.5)*grassDetail)", 1),
     ("Coast City 41 · Four Cities", "Coast City 42 · Coast Motors & Realism", 2),
 ]:
     _a42,_b42=_a42.encode('utf-8'),_b42.encode('utf-8')
@@ -1641,6 +1641,14 @@ for _ivlight_a, _ivlight_b in [
     if HTML.count(_ivlight_a) != 1: raise RuntimeError('IV light patch mismatch: '+repr(_ivlight_a[:100]))
     HTML=HTML.replace(_ivlight_a,_ivlight_b,1)
 
+
+# IV road aggregate and irregular wet patches (existing asphalt material only).
+_ivroad_a=b'float wear=noise2(P.xz*.7);'
+_ivroad_b=b'float wear=noise2(P.xz*.7);float ivRoadFade=1.-smoothstep(6.,38.,length(eye-P));float ivRoadGravel=noise2(mod(P.xz,64.)*19.);grain=mix(grain,ivRoadGravel,ivRoadFade*.42);puddle=clamp(puddle+ivRoadFade*(noise2(mod(P.xz,64.)*2.3)-.5)*.24,0.,1.);'
+if HTML.count(_ivroad_a)==1:
+    HTML=HTML.replace(_ivroad_a,_ivroad_b,1)
+else:
+    print('IV road detail skipped: incompatible anchor',flush=True)
 
 # IV cinematic atmosphere, sky depth, ocean surface and opaque-scene color grade.
 for _ivcine_a, _ivcine_b in [
