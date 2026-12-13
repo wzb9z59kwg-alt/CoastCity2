@@ -1700,6 +1700,18 @@ if all(HTML.count(a.encode('utf-8'))==1 for a,b in _ivcoast_pairs):
 else:
     print('IV coast patch skipped: incompatible anchors',flush=True)
 
+# IV street furniture and distance-faded paving detail.
+_ivstreet_pairs = [
+    ("function makeStreetModels(){", "function ccIVStreetDetail(b,kind){\n const dark=[.15,.18,.19],steel=[.39,.43,.45],bolt=[.62,.65,.66];\n switch(kind){\n case 'bin':\n  b.box(0,.70,.254,.26,.055,.028,dark,33.7);\n  for(const x of [-.16,.16])b.box(x,.65,.253,.055,.10,.018,steel,33.7);\n  break;\n case 'lamp':\n  b.box(0,.22,.052,.075,.29,.012,steel,33.7);\n  for(const y of [.25,.47])b.box(0,y,.060,.018,.018,.008,bolt,33.7);\n  b.box(.43,4.105,0,.32,.045,.20,steel,33.7);\n  break;\n case 'bench':\n  for(const x of [-.74,.74]){\n   b.box(x,.52,.08,.07,.22,.07,steel,33.7);\n   b.box(x,.73,.02,.08,.055,.36,steel,33.7);\n  }\n  break;\n case 'cone':\n  for(const x of [-.18,.18])for(const z of [-.18,.18])b.box(x,.067,z,.055,.014,.055,[.34,.35,.34],33.5);\n  break;\n case 'barrel':\n  b.box(.085,.872,0,.095,.003,.095,steel,33.7);\n  b.box(-.11,.872,.035,.065,.003,.065,dark,33.7);\n  break;\n case 'crate':\n  for(const x of [-.32,.32])for(const y of [.09,.49])b.box(x,y,.366,.022,.022,.008,steel,33.7);\n  break;\n case 'cart':\n  for(const x of [-.22,.22])b.box(x,.89,-.455,.14,.045,.018,[.28,.30,.31],33.7);\n  break;\n case 'tires':\n  for(const y of [.12,.39])for(const side of [-1,1])b.box(0,y+.045,side*.365,.22,.055,.025,[.055,.06,.065]);\n  break;\n case 'box':\n  b.box(0,.32,.319,.105,.31,.012,[.72,.62,.40],33.5);\n  break;\n }\n}\nfunction makeStreetModels(){"),
+    ("for(let i=1;i<b.v.length;i+=10)b.v[i]-=h*.5;models[kind]=b.upload();", "ccIVStreetDetail(b,kind);for(let i=1;i<b.v.length;i+=10)b.v[i]-=h*.5;models[kind]=b.upload();"),
+    ("col*=1.-.13*seam(uv,.012);", "float ivPaveNear=1.-smoothstep(8.,42.,length(eye-P));float ivPaveJoint=seam(uv,.012);col*=1.-(.13+.05*ivPaveNear)*ivPaveJoint;col*=mix(1.,.92+.13*hash2(floor(uv)),ivPaveNear);"),
+]
+if all(a.encode('utf-8') in HTML and HTML.count(a.encode('utf-8'))==1 for a,b in _ivstreet_pairs):
+    for _a,_b in _ivstreet_pairs:
+        HTML=HTML.replace(_a.encode('utf-8'),_b.encode('utf-8'),1)
+else:
+    print('IV street detail skipped: incompatible anchors',flush=True)
+
 PEACEFUL_HTML=peaceful_html(HTML)
 HTML=_idea_ui(HTML)
 # Opt-in local LA geometry preview; no public release by default.
