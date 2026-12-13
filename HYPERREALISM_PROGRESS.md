@@ -247,3 +247,9 @@ Ausgangspunkt `2b15761edfdf5195bf0fc94a34d2cf6e02e6c5d5`, Branch `caventra-coast
 
 - Code-Commit `03aab1cf4daa395efd93c79feb003ef74ae61ba9`: cc50CityBuilding erhält bei Terrakotta-Dachstil seitliche Dachrinnen, Fallrohre und Halterungen, bei anderen Stilen kleine Fassaden-Servicepaneele. Bis zu 16 zusätzliche Quader pro Gebäude in den geprüften Konfigurationen. Bestehende Geometrie, AABB, Karte und Gameplay unverändert; keine externen Assets oder Kosten.
 - 900 synthetische JS-Gebäudefälle mit tatsächlichem alten/neuen Generator, 15.760 Einzelprüfungen bestanden. 6080 zusätzliche Quader über alle Fälle; positive Maße, endliche Koordinaten, Einhaltung bestehender AABB und Erhalt aller bisherigen Primitive geprüft. Geänderten Servercode erneut abgerufen. Kein vollständiger Python-Import, Browser-/WebGL-/iPad-FPS-/Multiplayer-Test oder visuelle Abnahme. Keine Freigabe. Ausschließlich IV; LA zurückgestellt.
+
+
+## IV – Unterschiedliche Baumkronen (13.12.2026)
+
+- Code-Commit `8597411bde4abfa9a344075cea5b7f917efb2204`: drei deterministische Kronenformen und individuelle Blattfarbvariationen im vorhandenen ccIVCountryCrown-Generator. Vier Ellipsoid-Primitiven pro Baum mit unveränderter Segmentzahl; keine Vergrößerung der bisherigen Kronenausdehnung, Stamm und Collider unverändert. Andere Baumgeneratoren bleiben unverändert. Keine Assets/Kosten; ausschließlich IV, LA zurückgestellt.
+- 600 synthetische Fixtures mit tatsächlichem alten/neuen Generator, 15.601 Einzelprüfungen bestanden: deterministische Wiederholung, unterschiedliche Ergebnisse, positive Radien, endliche Koordinaten, Farbgrenzen, unveränderte Segmentzahlen und keine Ausweitung gegenüber bisheriger Kronenausdehnung. Geänderten Servercode erneut abgerufen. Vollständiger Serverimport, WebGL/Safari, FPS, Multiplayer und visuelle Abnahme offen; keine Freigabe.
