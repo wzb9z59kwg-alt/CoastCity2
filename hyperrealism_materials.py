@@ -84,6 +84,18 @@ if(dist<65. && light>.10 && interiorLight<.5 && vis>.08){
   vec3 fresnel=f0+(1.-f0)*pow(1.-vh,5.);
   vec3 spec=min(vec3(.65),distribution*geometry*fresnel/max(.08,4.*nv*max(nl,.02)));
   col+=spec*nl*light*vis*fade*vec3(1.,.96,.89)*.65;
+  // IV: analytic sky/ground environment lighting, roughness-filtered.
+  // No scene capture: reflections represent the sky, not nearby geometry.
+  vec3 r=reflect(-v,mn);
+  float horizon=smoothstep(-.16,.65,r.y);
+  vec3 skyEnv=atmosphere(normalize(mix(r,vec3(0.,1.,0.),rough*rough*.55)));
+  vec3 groundEnv=vec3(.16,.145,.12)*(.25+.75*light);
+  vec3 env=mix(groundEnv,skyEnv,horizon);
+  vec3 envF=f0+(max(vec3(1.-rough),f0)-f0)*pow(1.-nv,5.);
+  float envWeight=(1.-rough*.72)*(.25+.75*light)*fade;
+  col+=min(vec3(.32),env*envF*envWeight*vis);
+  // Preserve diffuse energy on metal and wet grazing surfaces.
+  col*=1.-fade*clamp(metal*.22+wet*.08*pow(1.-nv,3.),0.,.30);
  }
 }
 '''
@@ -110,7 +122,8 @@ if(M>4.1&&M<4.4){
  vec3 glazing=mix(inside,reflected*(.68+.32*light),fresnel);
  float dirt=noise2(uv*5.)*closeDetail;
  glazing*=1.-dirt*.08;
- col=mix(col,glazing,night*.78+closeDetail*.24*(1.-night));
+ float daylightGlass=(.28+.46*fresnel)*(.65+.35*closeDetail);
+ col=mix(col,glazing,clamp(night*.78+daylightGlass*(1.-night),0.,.92));
 }
 '''
 PANE_ANCHOR = "const glazing=(f,i,side)=>"
