@@ -1663,7 +1663,7 @@ else:
 
 # IV road aggregate and irregular wet patches (existing asphalt material only).
 _ivroad_a=b'float wear=noise2(P.xz*.7);'
-_ivroad_b=b'float wear=noise2(P.xz*.7);float ivRoadFade=1.-smoothstep(6.,38.,length(eye-P));float ivRoadGravel=noise2(mod(P.xz,64.)*19.);grain=mix(grain,ivRoadGravel,ivRoadFade*.42);puddle=clamp(puddle+ivRoadFade*(noise2(mod(P.xz,64.)*2.3)-.5)*.24,0.,1.);'
+_ivroad_b=b'float wear=noise2(P.xz*.7);float ivRoadFade=1.-smoothstep(6.,38.,length(eye-P));float ivRoadGravel=noise2(mod(P.xz,64.)*19.);float ivRoadPatch=noise2(mod(P.xz,64.)*2.3);float ivRoadRepair=ivRoadFade*smoothstep(.57,.72,ivRoadPatch);grain=mix(grain,ivRoadGravel,ivRoadFade*.42);grain=mix(grain,.39,ivRoadRepair*.28);wear=mix(wear,.24,ivRoadRepair*.65);puddle=clamp(puddle+ivRoadFade*(ivRoadPatch-.5)*.24-ivRoadRepair*.12,0.,1.);'
 if HTML.count(_ivroad_a)==1:
     HTML=HTML.replace(_ivroad_a,_ivroad_b,1)
 else:
