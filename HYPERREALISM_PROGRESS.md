@@ -229,3 +229,9 @@ Ausgangspunkt `2b15761edfdf5195bf0fc94a34d2cf6e02e6c5d5`, Branch `caventra-coast
 
 - Code-Commit `e23ffa9bb5a219fc2ceb66b859bd4c959f0b5779`: bestehende Bäume im cc30Country-Generator mit vier asymmetrischen, farblich abgestuften Kronenteilen; Stamm und Collider unverändert. Andere Baumgeneratoren unverändert. Bestehende Laternen erzeugen bei Nacht additive Lichtflächen mit warmen bis neutralen Farbtönen, sanftem Distanz-Fade und Budget von 6/12 nahen Laternen; umgefallene/bewegte Laternen ausgeschlossen. Wiederverwendung des vorhandenen beamMesh, kein dynamisches Objektlicht und keine echten Schatten der Laternen.
 - 167 isolierte JS-Prüfungen mit tatsächlichen neuen Hilfsfunktionen bestanden: 120 Baumkronen-Fixtures auf endliche Geometrie, horizontale Ausdehnung und positive Radien sowie 47 Lampenbudget-/Filter-/Positionsprüfungen. Servercode erneut abgerufen. Vollständiger Serverimport, tatsächliche Weltgenerator-Ausführung, Browser-/Shader-/iPad-FPS-/visuelle Prüfung offen. Keine Freigabe, keine externen Assets oder Kosten. Ausschließlich IV; LA am Ende.
+
+
+## IV – Adaptiver Soundtrack (13.12.2026)
+
+- Commit `d6b68dcdaea011845571e12714d01b09373bf674`: vier veröffentlichte Kevin-MacLeod-Aufnahmen (Wallpaper, Cipher, The Complex, Prelude and Action; CC BY 4.0), externe MP3-URLs, adaptive Priorität für Rennen/Fahndung/Mission/Umgebung/Fahrzeug, Wechselverzögerung, Pause bei Stummschaltung/Hintergrund/Radio, Lautstärkeabsenkung bei Stimmen, sichtbare Credits im Tonmenü. Synthetischer Score-Aufruf ersetzt, Radio-Quellen ersetzt, Soundeffekte bleiben. Keine lokale MP3-Kopie; tatsächliche Verfügbarkeit der externen URLs und iOS-Lautstärkesteuerung offen. Kein Crossfade.
+- 256 isolierte Auswahltests bestanden; Quellcode erneut abgerufen. Vollständiger Serverstart, Browser-Wiedergabe und Deploy nicht durchgeführt. Ausschließlich IV.
