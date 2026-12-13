@@ -71,6 +71,27 @@ if(dist<65. && light>.10 && interiorLight<.5 && vis>.08){
    col*=1.+(grain-.5)*.075*plasterFade;
    rough+=(grain-.5)*.08*plasterFade;
   }
+  // IV multi-scale facade and road surface shading.
+  if(M>33.2&&M<33.8&&abs(n.y)<.65){
+   vec2 worldWall=vec2(abs(n.x)>.5?P.z:P.x,P.y);
+   float macroFade=1.-smoothstep(40.,65.,dist);
+   float variation=noise2(worldWall*.19);
+   float streak=noise2(worldWall*vec2(1.7,.09));
+   float floorBand=1.-smoothstep(.025,.11+dist*.002,abs(fract(P.y/3.)-.5));
+   col*=1.+macroFade*((variation-.5)*.22-(streak-.5)*.10-floorBand*.035);
+   rough+=macroFade*(variation-.5)*.13;
+  }
+  if(M>.5&&M<1.5&&n.y>.85){
+   vec2 roadWorld=mod(P.xz,128.);
+   float patchWet=smoothstep(.35,.72,noise2(roadWorld*.32));
+   float wetSurface=clamp(wet*(.45+.55*patchWet),0.,1.);
+   col*=1.-wetSurface*.16;
+   rough=mix(rough,rough*.65,wetSurface);
+  }
+  // Diffuse sky fill on upward surfaces and reduced fill beneath overhangs.
+  float skyExposure=clamp(n.y*.5+.5,0.,1.);
+  vec3 diffuseSky=atmosphere(vec3(0.,1.,0.));
+  col+=min(vec3(.12),clamp(C*tint,0.,1.)*diffuseSky*skyExposure*.12*light*vis*fade);
   rough=clamp(mix(rough,max(.24,rough*.48),wet*.78),.24,.96);
   vec3 v=(eye-P)/max(.001,dist),l=sunDirection;
   vec3 hs=v+l;vec3 hv=hs/max(.001,length(hs));
