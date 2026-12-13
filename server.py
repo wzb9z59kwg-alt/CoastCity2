@@ -1243,7 +1243,7 @@ def _idea_ui(source):
     anchor=b"add('Handy','phonebtn');"
     end=b'</body>'
     if source.count(anchor)!=1 or source.count(end)!=1:return source
-    source=source.replace(anchor,anchor+b"const ideaButton=document.createElement('button');ideaButton.type='button';ideaButton.textContent='Ideen';ideaButton.onclick=()=>window.ccIVIdeaOpen(list,fill);list.append(ideaButton);",1)
+    source=source.replace(anchor,anchor+b"const ideaButton=document.createElement('button');ideaButton.type='button';ideaButton.textContent='Idee einreichen';ideaButton.onclick=()=>window.ccIVIdeaOpen(list,fill);list.append(ideaButton);",1)
     ui=r"""
 <script>
 window.ccIVIdeaOpen=function(list,back){
@@ -1257,13 +1257,37 @@ window.ccIVIdeaOpen=function(list,back){
  for(const [key,name] of [['graphics','Grafik'],['world','Stadt & Welt'],['gameplay','Spielspaß'],['controls','Steuerung'],['performance','Performance'],['accessibility','Barrierefreiheit'],['other','Sonstiges']]){const opt=node('option',category,name);opt.value=key;}
  const label=node('label',form,'Deine Idee');
  const idea=node('textarea',label);idea.required=true;idea.minLength=25;idea.maxLength=800;idea.rows=5;idea.placeholder='Beschreibe, was sich verbessern soll und warum.';idea.style.cssText='display:block;box-sizing:border-box;width:100%;font-size:16px;padding:10px;resize:vertical';
- const status=node('p',form,'Vorschläge werden vor einer Übernahme geprüft.');status.setAttribute('role','status');
+ idea.setAttribute('aria-describedby','ccIVIdeaCount ccIVIdeaStatus');
+ const count=node('small',form);count.id='ccIVIdeaCount';
+ const status=node('p',form,'Vorschläge werden vor einer Übernahme geprüft.');status.id='ccIVIdeaStatus';status.setAttribute('role','status');status.setAttribute('aria-live','polite');
  const send=node('button',form,'Idee einreichen');send.type='submit';
  const developer=node('a',list,'Developer Center (privat)');developer.href='/developer';developer.target='_blank';developer.rel='noopener noreferrer';developer.style.cssText='display:block;color:#a8defa;padding:12px';
- const cancel=node('button',form,'Zurück');cancel.type='button';cancel.onclick=()=>{list.replaceChildren();back();};
- form.addEventListener('submit',async e=>{e.preventDefault();send.disabled=true;status.textContent='Wird eingereicht...';
- try{const response=await fetch('/api/iv/ideas',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({category:category.value,idea:idea.value})});const data=await response.json();if(!response.ok){status.textContent=data.error||'Einreichen fehlgeschlagen.';return;}status.textContent='Eingereicht – wartet auf Prüfung. ID: '+data.id;idea.value='';}
- catch{status.textContent='Keine Verbindung. Bitte erneut versuchen.';}finally{send.disabled=false;}
+ const cancel=node('button',form,'Zurück');cancel.type='button';
+ const draft=window.ccIVIdeaDraft||(window.ccIVIdeaDraft={category:'graphics',idea:''});
+ category.value=draft.category;idea.value=draft.idea;
+ let busy=false,closed=false,controller=null;
+ const normalized=()=>idea.value.normalize('NFKC').trim().replace(/\s+/gu,' ');
+ const save=()=>{draft.category=category.value;draft.idea=idea.value.slice(0,800);};
+ const refresh=()=>{const n=Array.from(normalized()).length;count.textContent=n+' / 800 Zeichen (mindestens 25)';send.disabled=busy||n<25||n>800;};
+ idea.addEventListener('input',()=>{save();refresh();});category.addEventListener('change',save);
+ cancel.onclick=()=>{save();closed=true;if(controller)controller.abort();list.replaceChildren();back();};
+ refresh();
+ form.addEventListener('submit',async e=>{
+  e.preventDefault();if(busy||closed)return;
+  const body=normalized(),n=Array.from(body).length;
+  if(n<25||n>800){status.textContent='Bitte 25 bis 800 Zeichen eingeben.';refresh();return;}
+  if(/https?:\/\/|www\.|[\w.+-]+@[\w.-]+\.[a-z]{2,}/i.test(body)){status.textContent='Bitte keine Links oder E-Mail-Adressen eingeben.';return;}
+  busy=true;save();refresh();category.disabled=idea.disabled=true;status.textContent='Wird eingereicht...';
+  controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),12000);
+  try{
+   const response=await fetch('/api/iv/ideas',{method:'POST',cache:'no-store',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({category:category.value,idea:body}),signal:controller.signal});
+   let data;try{data=await response.json();}catch{data={};}
+   if(closed)return;
+   if(!response.ok){status.textContent=response.status===429?'Zu viele Ideen. Bitte später erneut versuchen.':response.status===409?'Diese Idee wurde bereits vorgeschlagen.':typeof data.error==='string'?data.error:'Einreichen fehlgeschlagen.';return;}
+   if(typeof data.id!=='string'||!/^[A-Za-z0-9_-]{16}$/.test(data.id)||data.status!=='pending_review'){status.textContent='Antwort nicht bestätigt. Bitte später erneut versuchen.';return;}
+   status.textContent='Eingereicht – wartet auf Prüfung. ID: '+data.id;idea.value='';save();
+  }catch(e){if(!closed)status.textContent=e.name==='AbortError'?'Zeitüberschreitung. Dein Entwurf bleibt erhalten.':'Keine Verbindung. Dein Entwurf bleibt erhalten.';}
+  finally{clearTimeout(timeout);controller=null;busy=false;if(!closed){category.disabled=idea.disabled=false;refresh();}}
  });
 };
 </script>
