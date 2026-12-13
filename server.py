@@ -912,9 +912,27 @@ _ccCharJS=r"""
  function updateChoice(){try{localStorage.setItem('ccchar-choice',String(selection));}catch(_){}if(selection>=0&&expansion)expansion.avatar=3+selection;}
  function gpu(m){if(m.gpu)return m.gpu;const b=gl.createBuffer(),i=gl.createBuffer(),verts=new Float32Array(m.n*10);if(!b||!i)throw Error('Grafikspeicher fehlt.');for(let j=0;j<m.n;j++){const k=j*10;verts[k+6]=m.colors[j*3]/255;verts[k+7]=m.colors[j*3+1]/255;verts[k+8]=m.colors[j*3+2]/255;verts[k+9]=0;}
  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,i);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,m.ix,gl.STATIC_DRAW);gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,verts.byteLength,gl.DYNAMIC_DRAW);bound=null;return m.gpu={b,i,verts};}
- function drawModel(m,clip,phase,x,y,z,a,tilt,gesture=0,recoil=0,poseMode='stand',size=unit,action=0,roll=0){
-  const g=gpu(m),c=m.clips[clip],f=((phase%1)+1)%1*c.count,step=Math.floor(f),frac=f-step,blend=clip==='dance'?Math.round(frac*32)/32:Math.floor(frac*4)/4,pose=m.clips.aim?.data,fx=m.clips.recoil;gesture=pose?Math.round(clamp(gesture,0,1)*16)/16:0;const ri=fx?Math.min(fx.count-1,Math.floor(clamp(recoil,0,1)*(fx.count-1))):0,k=clip+':'+step+':'+blend+':'+gesture+':'+ri+':'+poseMode+':'+Math.round(action*12);
-  gl.bindBuffer(gl.ARRAY_BUFFER,g.b);if(m.frame!==k){const v=g.verts,data=c.data,start=step*m.n*6,next=((step+1)%c.count)*m.n*6;for(let j=0;j<m.n;j++){const o=j*10,p=start+j*6,q=next+j*6;for(let a=0;a<6;a++){let n=data[p+a]*(1-blend)+data[q+a]*blend;if(gesture){const i=j*6+a,base=m.clips.idle.data[i],delta=pose[i]-base;const kick=fx?fx.data[ri*m.n*6+i]-pose[i]:0;n+=gesture*(delta+kick);}v[o+a]=n/(a<3?1000:32767);}
+ // IV: per-character locomotion transition state; never share gait state between players.
+ const ivGaitStates=new WeakMap();
+ function ivClipFrame(c,phase,res=16){
+  const f=((Number.isFinite(phase)?phase:0)%1+1)%1*c.count,step=Math.floor(f),frac=f-step;
+  return {step,next:(step+1)%c.count,blend:Math.round(frac*res)/res};
+ }
+ function ivLocomotion(p,clip,phase,speed,now){
+  if(!p||typeof p!=='object')return {clip,phase,transition:null};
+  let st=ivGaitStates.get(p);
+  if(!st){st={clip,phase,at:now,from:null};ivGaitStates.set(p,st);}
+  if(clip==='walk'||clip==='run')clip=st.clip==='run'?(speed>3.25?'run':'walk'):(speed>4.05?'run':'walk');
+  if(clip!==st.clip){st.from={clip:st.clip,phase:st.phase};st.at=now;st.clip=clip;}
+  st.phase=phase;
+  const t=Math.max(0,Math.min(1,(now-st.at)/180));
+  if(t>=1)st.from=null;
+  const transition=st.from?{...st.from,weight:Math.round((1-t*t*(3-2*t))*16)/16}:null;
+  return {clip,phase,transition};
+ }
+ function drawModel(m,clip,phase,x,y,z,a,tilt,gesture=0,recoil=0,poseMode='stand',size=unit,action=0,roll=0,transition=null){
+  const g=gpu(m),c=m.clips[clip],frame=ivClipFrame(c,phase,clip==='dance'?32:16),step=frame.step,blend=frame.blend,prev=transition&&transition.weight>0?m.clips[transition.clip]:null,pf=prev?ivClipFrame(prev,transition.phase):null,tw=pf?transition.weight:0,pose=m.clips.aim?.data,fx=m.clips.recoil;gesture=pose?Math.round(clamp(gesture,0,1)*16)/16:0;const ri=fx?Math.min(fx.count-1,Math.floor(clamp(recoil,0,1)*(fx.count-1))):0,k=clip+':'+step+':'+blend+':'+gesture+':'+ri+':'+poseMode+':'+Math.round(action*12)+(pf?':'+transition.clip+':'+pf.step+':'+pf.blend+':'+tw:'');
+  gl.bindBuffer(gl.ARRAY_BUFFER,g.b);if(m.frame!==k){const v=g.verts,data=c.data,start=step*m.n*6,next=((step+1)%c.count)*m.n*6;for(let j=0;j<m.n;j++){const o=j*10,p=start+j*6,q=next+j*6;for(let a=0;a<6;a++){let n=data[p+a]*(1-blend)+data[q+a]*blend;if(pf){const off=j*6+a,from=prev.data[pf.step*m.n*6+off]*(1-pf.blend)+prev.data[pf.next*m.n*6+off]*pf.blend;n=n*(1-tw)+from*tw;}if(gesture){const i=j*6+a,base=m.clips.idle.data[i],delta=pose[i]-base;const kick=fx?fx.data[ri*m.n*6+i]-pose[i]:0;n+=gesture*(delta+kick);}v[o+a]=n/(a<3?1000:32767);}
    // Approximate whole-body action poses on the imported mesh, never switch character.
    let X=v[o],Y=v[o+1],Z=v[o+2],N=v[o+4],F=v[o+5];
    if(poseMode==='seat'||poseMode==='entry'){
@@ -926,6 +944,7 @@ _ccCharJS=r"""
    }else if(poseMode==='lie'){
     v[o+1]=Y*Math.cos(action)-Z*Math.sin(action);v[o+2]=Y*Math.sin(action)+Z*Math.cos(action);v[o+4]=N*Math.cos(action)-F*Math.sin(action);v[o+5]=N*Math.sin(action)+F*Math.cos(action);
    }
+   const nn=Math.hypot(v[o+3],v[o+4],v[o+5]);if(nn>1e-5){v[o+3]/=nn;v[o+4]/=nn;v[o+5]/=nn;}else{v[o+3]=0;v[o+4]=1;v[o+5]=0;}
    }gl.bufferSubData(gl.ARRAY_BUFFER,0,v);m.frame=k;}
   for(const [k,n,o] of [['p',3,0],['n',3,12],['c',3,24],['m',1,36]])gl.vertexAttribPointer(A[k],n,gl.FLOAT,false,40,o);
   gl.uniform4f(U.pose,x,y,z,a);gl.uniform3fv(U.scale,size);gl.uniform3fv(U.tint,white);gl.uniform2f(U.bend,tilt||0,roll||0);gl.uniform4f(U.character,0,0,0,0);gl.uniform4f(U.joints,0,0,0,0);gl.uniform4f(U.face,0,0,0,0);
@@ -978,19 +997,21 @@ _ccCharJS=r"""
  function renderPose(m,x,y,z,a,size,tilt,character,joints,roll,face,own,p){
   const mode=character?.[3]??0,move=mode>=0&&mode<1.5&&Math.abs(mode)>.10;
   const speed=own?(player.walkSpeed||0):Math.max(0,((p?.humanGait||0)-.19)/.15);
-  let clip=move?(speed>3.7?'run':'walk'):'idle',phase=move?(character[0]||0)/TAU:0,poseMode='stand',action=0;
+  const now=performance.now();
+  let clip=move?(speed>3.7?'run':'walk'):'idle',phase=move?(character[0]||0)/TAU:(now/4000+((p?.slot||0)*.173))%1,poseMode='stand',action=0;
   if(mode< -2.5){poseMode='lie';action=face?.[0]||0;}
   else if(mode<-.5){poseMode='seat';action=1;}
   else if(own&&vehicleEntry){if(vehicleEntry.t<vehicleEntry.walkTime){clip='walk';phase=vehicleEntry.t*1.6;}else{poseMode='entry';action=clamp((vehicleEntry.t-vehicleEntry.walkTime)/1.5,0,1);}}
   else if(own&&!car&&cc94Swim(player)){poseMode='swim';action=.5+.5*Math.sin(clock*5);}
   else if(mode>1.5||mode<0){poseMode='action';action=clamp(Math.max(Math.abs(joints?.[2]||0),Math.abs(joints?.[3]||0),.35),0,1);}
-  const now=performance.now(),danceTime=own?cc49DancePhase():p?.cc49DanceSince!=null?((now-p.cc49DanceSince)/1000%9.9+9.9)%9.9+.001:0;
+  const danceTime=own?cc49DancePhase():p?.cc49DanceSince!=null?((now-p.cc49DanceSince)/1000%9.9+9.9)%9.9+.001:0;
   if(danceTime&&poseMode==='stand'&&!move&&m.clips.dance){clip='dance';phase=(danceTime-.001)/9.9;}
   const amount=clip==='dance'?0:own?gestureAmount:0,elapsed=now-recoilAt;
   // Older packs still render the imported model if an optional arm clip is missing.
   if(amount>.1&&!m.clips.aim&&poseMode==='stand'){poseMode='action';action=amount;}
   let fall=character?.[2]||tilt||0,yy=y;if(fall)yy-=Math.sin(Math.min(Math.abs(fall),Math.PI/2))*.55;
-  drawModel(m,clip,phase,x,yy,z,a,fall,amount,clamp(elapsed/240,0,1),poseMode,size,action,roll);
+  const gait=poseMode==='stand'&&clip!=='dance'&&!fall?ivLocomotion(p,clip,phase,speed,now):{clip,phase,transition:null};
+  drawModel(m,gait.clip,gait.phase,x,yy,z,a,fall,amount,clamp(elapsed/240,0,1),poseMode,size,action,roll,gait.transition);
  }
  human=function(p,phase=0,kind=0,tilt=0){
   const own=p===player,peer=!own&&p&&Number.isInteger(p.slot),id=own?selection:(peer&&Number.isInteger(p.avatar)?p.avatar-3:-1),model=models[id];
