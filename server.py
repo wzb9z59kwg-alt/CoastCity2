@@ -1617,6 +1617,21 @@ for _ivmap_a, _ivmap_b in [
     if HTML.count(_ivmap_a) != 1: raise RuntimeError('IV minimap patch mismatch: '+repr(_ivmap_a[:100]))
     HTML=HTML.replace(_ivmap_a,_ivmap_b,1)
 
+
+# IV adaptive shadow stability and wet-light draw budget.
+for _ivlight_a, _ivlight_b in [
+    ("function prepareShadows(c,inside){", "// IV: hysteresis prevents shadow flicker near the automatic quality threshold.\nlet ccIVShadowReady=false,ccIVShadowSun=null;\nfunction ccIVShadowEnabled(previous,fps,scale,quality,supported,blocked){\n if(blocked||!supported||quality===1||!Number.isFinite(fps)||!Number.isFinite(scale))return false;\n return previous?fps>=30&&scale>=.59:fps>=37&&scale>=.67;\n}\nfunction ccIVShadowRefresh(previous,sun,elapsed,movement,regionChanged,enabledBefore,fps){\n if(!enabledBefore||regionChanged||!previous||!Number.isFinite(elapsed)||elapsed<0)return true;\n const changed=previous.some((v,i)=>Math.abs(v-sun[i])>.035);\n return changed||elapsed>(fps<45?230:115)||movement>4.5;\n}\nfunction prepareShadows(c,inside){"),
+    ("if(inside||scene==='flight'||scene==='boarding'||scene==='airbrief'||quality===1||!shadowGPU||fps<34||scale<.64)return false;", "const ccIVWasShadowReady=ccIVShadowReady;ccIVShadowReady=ccIVShadowEnabled(ccIVShadowReady,fps,scale,quality,!!shadowGPU,inside||scene==='flight'||scene==='boarding'||scene==='airbrief');if(!ccIVShadowReady)return false;"),
+    ("if(!shadowCenter||shadowRegion!==regionIndex||now-shadowStamp>(fps<45?230:115)||D(p,shadowCenter)>4.5){", "if(!shadowCenter||ccIVShadowRefresh(ccIVShadowSun,SUN,now-shadowStamp,D(p,shadowCenter),shadowRegion!==regionIndex,ccIVWasShadowReady,fps)){ccIVShadowSun=Array.from(SUN);"),
+    ("let wet=currentClimate().wet,night=realDay(worldClock(),rainMode).level<.65;if(wet<.05&&!night)return;", "let wet=Math.max(0,Math.min(1,currentClimate().wet||0)),night=realDay(worldClock(),rainMode).level<.65;if(wet<.05&&!night)return;const wetFade=Math.min(1,Math.max(0,(wet-.05)/.55));"),
+    ("for(let o of cars){if(D(o,p)>65)continue;let dx=Math.sin(o.a),dz=Math.cos(o.a),head=", "const lightCars=cars.map(o=>({o,d:D(o,p)})).filter(v=>v.d<=65).sort((a,b)=>a.d-b.d).slice(0,quality===1||fps<30?8:16);for(const {o} of lightCars){let dx=Math.sin(o.a),dz=Math.cos(o.a),head="),
+    ("o.a,[1,.82,.59],[.66,1,3.8]", "o.a,[wetFade,.82*wetFade,.59*wetFade],[.66,1,3.8]"),
+    ("o.a,[.86,.055,.025],[.42,1,1.9]", "o.a,[.86*wetFade,.055*wetFade,.025*wetFade],[.42,1,1.9]"),
+]:
+    _ivlight_a, _ivlight_b = _ivlight_a.encode('utf-8'), _ivlight_b.encode('utf-8')
+    if HTML.count(_ivlight_a) != 1: raise RuntimeError('IV light patch mismatch: '+repr(_ivlight_a[:100]))
+    HTML=HTML.replace(_ivlight_a,_ivlight_b,1)
+
 PEACEFUL_HTML=peaceful_html(HTML)
 HTML=_idea_ui(HTML)
 # Opt-in local LA geometry preview; no public release by default.
