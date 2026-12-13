@@ -153,3 +153,9 @@ Ausgangspunkt `2b15761edfdf5195bf0fc94a34d2cf6e02e6c5d5`, Branch `caventra-coast
 
 - Code-Commit `9fa06191fa640e4c7e74e6941e1f679a613d7aa1`: A Pause, B Mehr-Menü, X Karte, Y Interaktion; D-Pad Tanz, Handy und Kartenzoom; RT/LT Zielen/Spielaktion zu Fuß; beide Sticks wie zuvor, im Auto linker Stick für Lenkung und Vor-/Rückwärtsfahrt. Disconnect-/Fokusreset und Flankenerkennung. Trigger-Zuordnung ist eine Annahme für Standard-Gamepads.
 - 34 isolierte Tests der tatsächlichen Button-Flankenzuordnung bestanden (17 Einzelbuttons und 17 gehaltene Buttons); Quellcode nach Commit erneut gelesen. Kein vollständiger Python-Import, Browser-, Safari-, Hardware-, Fahrzeug-, Multiplayer- oder Gameplay-Test. Schusswiederholung, exakte Fahrzeuginteraktion, Kartenzoom und Menüintegration nicht am laufenden Spiel bestätigt. Keine Freigabe; nur IV-Branch, keine Kosten. LA, 500 HP und Fotorealismus bleiben offen.
+
+
+## IV – 500 Spieler-HP (13.12.2026)
+
+- Code-Commit `bf00ef0131a41bd2c90366c918065b72c925c9ba`: Start, Neustart, Schlaf, Respawn, Heilung, HUD (prozentuale Balken), P2P-Empfang, HTTP-Spielerzustand und Dot-Spawn auf 500 HP erweitert. NPC- und Fahrzeuggrenzen unverändert. Alte lokale Spielstände werden proportional von 100 auf 500 HP migriert, neue erhalten `hpMax:500` zur Vermeidung doppelter Skalierung. Schadens- und Heilbeträge bleiben absolut unverändert; Spielbalance offen. Keine Geodaten, keine Grafik- oder Controlleränderung in diesem Commit.
+- 37 isolierte JS-/Quellprüfungen bestanden: 10 echte Restore-Funktionsaufrufe, 12 Balken-/Heilformelprüfungen, 11 Ersatzanker, 1 NPC-Quellcheck, 3 Server-Ersatzanker. Server-Quellcode nach Commit erneut abgerufen. Kein vollständiger Python-Import, kein Browser-/Safari-/echter Multiplayer-Test; keine Freigabe. LA, 3D-Minimap, Audio und Hardware-Controller-Tests bleiben offen. Nur IV, keine externen Assets oder Kosten.
