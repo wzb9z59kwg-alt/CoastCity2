@@ -235,3 +235,9 @@ Ausgangspunkt `2b15761edfdf5195bf0fc94a34d2cf6e02e6c5d5`, Branch `caventra-coast
 
 - Commit `d6b68dcdaea011845571e12714d01b09373bf674`: vier veröffentlichte Kevin-MacLeod-Aufnahmen (Wallpaper, Cipher, The Complex, Prelude and Action; CC BY 4.0), externe MP3-URLs, adaptive Priorität für Rennen/Fahndung/Mission/Umgebung/Fahrzeug, Wechselverzögerung, Pause bei Stummschaltung/Hintergrund/Radio, Lautstärkeabsenkung bei Stimmen, sichtbare Credits im Tonmenü. Synthetischer Score-Aufruf ersetzt, Radio-Quellen ersetzt, Soundeffekte bleiben. Keine lokale MP3-Kopie; tatsächliche Verfügbarkeit der externen URLs und iOS-Lautstärkesteuerung offen. Kein Crossfade.
 - 256 isolierte Auswahltests bestanden; Quellcode erneut abgerufen. Vollständiger Serverstart, Browser-Wiedergabe und Deploy nicht durchgeführt. Ausschließlich IV.
+
+
+## IV – Fahrzeugbeleuchtung mit weichem Distanzübergang (13.12.2026)
+
+- Code-Commit `e107e81900ed088f045c29f8b169ea4e58034a4b`: Scheinwerfer-Lichtflächen und nasse Fahrbahnreflexe erhalten zwischen 47 und 65 m einen glatten Distanz-Fade. Eigenes Fahrzeug innerhalb des vorhandenen Lichtbudgets bevorzugt, ungültige Fahrzeugkoordinaten ausgeschlossen; bestehende Schadenslogik und 8/16-Fahrzeuglimit unverändert. Keine zusätzlichen Assets, Kosten, Collider- oder Netzwerkänderungen; LA bleibt zurückgestellt.
+- 715 isolierte JS-Prüfungen der tatsächlichen Auswahlfunktion bestanden: Wertebereich, monotone Ausblendung, Nahbereich, Budget, eigenes Fahrzeug und ungültige Daten. JS-Syntax des aus Basis-HTML und relevanten Lichtpatches rekonstruierten wetLights geprüft; geänderten Servercode erneut abgerufen. Kein vollständiger Python-Import, Browser-/WebGL-/iPad-FPS-/Multiplayer-Test oder visuelle Abnahme. Keine Freigabe. Ausschließlich IV.
