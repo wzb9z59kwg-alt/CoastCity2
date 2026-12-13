@@ -1905,6 +1905,17 @@ def _iv_sea_fix(source):
     return source.replace(fn,"function ccIVSea(m,region){\n if(region!==0){m.floor(195,-550,550,550,-2,[.11,.44,.55],7);return;}\n const w=cc49Layout(),polys=w.islands.map(v=>v.poly);\n const edges=polys.flatMap(p=>p.map((a,i)=>[a,p[(i+1)%p.length]]));\n const seg=(x,z,a,b)=>{const dx=b[0]-a[0],dz=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz||1)));return Math.hypot(x-a[0]-t*dx,z-a[1]-t*dz);};\n function tile(x,z,size){const cx=x+size/2,cz=z+size/2,r=size*Math.SQRT1_2+1;\n const land=polys.some(p=>cc34Inside(p,cx,cz));\n const edge=edges.some(([a,b])=>seg(cx,cz,a,b)<=r+13);\n const bridge=w.bridges.some(v=>cc49Seg(cx,cz,v.a,v.b)<=r+v.w/2+3);\n const special=cx+r>=-520&&cx-r<=-365&&cz+r>=-76&&cz-r<=132;\n if(!land&&!edge&&!bridge&&!special){m.floor(x,z,x+size,z+size,-2,[.11,.44,.55],7);return;}\n if(size<=4||land&&!edge&&!bridge&&!special)return;\n const h=size/2;tile(x,z,h);tile(x+h,z,h);tile(x,z+h,h);tile(x+h,z+h,h);\n }\n for(let x=-5120;x<5120;x+=256)for(let z=-2816;z<2816;z+=256)tile(x,z,256);\n}\n".encode('utf-8')+fn,1)
 HTML=_iv_sea_fix(HTML)
 PEACEFUL_HTML=_iv_sea_fix(PEACEFUL_HTML)
+# Stable heading-up minimap: no nonlinear perspective distortion.
+def _iv_minimap_fix(source):
+    pattern=rb'function ccIVMiniProject\(x,z,y,p,a,k,W,H\)\{.*?\n\}'
+    source,n=_cc49re.subn(pattern,"function ccIVMiniProject(x,z,y,p,a,k,W,H){\n a=Number.isFinite(a)?a:0;const dx=x-p.x,dz=z-p.z,forward=Math.sin(a)*dx+Math.cos(a)*dz,right=-Math.cos(a)*dx+Math.sin(a)*dz;\n return [W/2+right*k,H/2-forward*k-Math.min(12,Math.max(0,y||0))*.35*k];\n}\n".encode('utf-8'),source,count=1,flags=_cc49re.S)
+    if n!=1: raise RuntimeError('IV minimap projection missing')
+    source=source.replace(b'ccIVMiniProject(x,z,y,p,p.a||0,k,W,H)',b'ccIVMiniProject(x,z,y,p,(roomAt?yaw:(car?car.a:p.a))||0,k,W,H)',1)
+    source=source.replace(b'ccIVMiniInfo(ctx,W,H,p.a||0,cc38Nav,regionIndex)',b'ccIVMiniInfo(ctx,W,H,(roomAt?yaw:(car?car.a:p.a))||0,cc38Nav,regionIndex)',1)
+    source=source.replace(b'let q=project(p.x,p.z),f=project(p.x+Math.sin(p.a||0)*10,p.z+Math.cos(p.a||0)*10)',b'let q=project(p.x,p.z),heading=(roomAt?yaw:(car?car.a:p.a))||0,f=project(p.x+Math.sin(heading)*10,p.z+Math.cos(heading)*10)',1)
+    return source
+HTML=_iv_minimap_fix(HTML)
+PEACEFUL_HTML=_iv_minimap_fix(PEACEFUL_HTML)
 # Deployment gate: never expose a build missing the live intro.
 if b'caventra.iv.intro.v2.' not in HTML or b'caventra.iv.intro.v2.' not in PEACEFUL_HTML:
     raise RuntimeError('IV live intro missing from assembled game HTML')
