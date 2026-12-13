@@ -71,6 +71,22 @@ if(dist<65. && light>.10 && interiorLight<.5 && vis>.08){
    col*=1.+(grain-.5)*.075*plasterFade;
    rough+=(grain-.5)*.08*plasterFade;
   }
+  // IV terrain and masonry: distance-filtered material variation.
+  if(M>31.5&&M<32.5&&n.y>.35){
+   vec2 terrainUV=mod(P.xz,128.);
+   float terrainFade=1.-smoothstep(20.,65.,dist);
+   float soil=noise2(terrainUV*.42);
+   float blades=noise2(terrainUV*8.);
+   col*=1.+terrainFade*((soil-.5)*.24+(blades-.5)*.08);
+   rough+=terrainFade*(soil-.5)*.12;
+  }
+  if(M>=33.4&&M<33.6&&abs(n.y)<.65){
+   vec2 stoneUV=vec2(abs(n.x)>.5?P.z:P.x,P.y);
+   vec2 course=stoneUV/vec2(.60,.30);
+   course.x+=.5*mod(floor(course.y),2.);
+   float stoneTint=noise2(floor(course)*.73);
+   col*=1.+(stoneTint-.5)*.19*(1.-smoothstep(12.,42.,dist));
+  }
   // IV multi-scale facade and road surface shading.
   if(M>33.2&&M<33.8&&abs(n.y)<.65){
    vec2 worldWall=vec2(abs(n.x)>.5?P.z:P.x,P.y);
@@ -141,6 +157,8 @@ if(M>4.1&&M<4.4){
  vec3 inside=warm*(.18+.82*occupied)*curtain;
  vec3 reflected=atmosphere(reflect(-v,n));
  vec3 glazing=mix(inside,reflected*(.68+.32*light),fresnel);
+ float frameShade=1.-smoothstep(.015,.10+dist*.002,min(fract(uv.y/2.7),1.-fract(uv.y/2.7)));
+ glazing*=1.-frameShade*.10*closeDetail;
  float dirt=noise2(uv*5.)*closeDetail;
  glazing*=1.-dirt*.08;
  float daylightGlass=(.28+.46*fresnel)*(.65+.35*closeDetail);
