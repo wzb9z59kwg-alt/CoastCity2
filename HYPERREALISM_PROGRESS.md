@@ -216,3 +216,10 @@ Ausgangspunkt `2b15761edfdf5195bf0fc94a34d2cf6e02e6c5d5`, Branch `caventra-coast
 
 - Code-Commit `dec1ff7a508ad8ad05812a45124f2b0e4f6e8380`: bisherige binäre Sternpunkte durch richtungsstabile prozedurale Sternzellen mit weichen Kanten, variierenden Größen und warmen/kühlen Farben ersetzt. Fiktiver Mond mit Oberflächenstruktur und Lichthof; Ausblendung bei Tageslicht, Nässe, Wolken und am Horizont. Fester Mondstand ist künstlerisch, keine astronomische Simulation. Ausschließlich Sky-Shader, keine Änderungen an Physik, Geometrie, Multiplayer oder LA.
 - 23.434 isolierte numerische Prüfungen der Sichtbarkeits-/Mondmasken, eindeutiger Quellanker und erneutes Abrufen des geänderten Servercodes bestanden. Keine tatsächliche GLSL-Kompilierung, kein Serverstart, Browser-/iPad-FPS-/visueller Test; Sternverteilung und Qualität im Spiel noch nicht bestätigt. Keine Assets, Kosten oder Freigabe. Ausschließlich IV; LA bleibt am Ende.
+
+
+## IV – Grafik: Fahrzeuglack, Grünflächen und Asphalt (13.12.2026)
+
+- Code-Commit `ff3fb59a48637fc4ac9062a56450060df18df313`: stärker winkelabhängige prozedurale Klarlackreflexion mit Himmel-/Bodenübergang und nässeabhängigem Glanz, zusätzliche großflächige Grasfarbvariation, Asphaltkörnung und unregelmäßige nasse Stellen (Nahbereich bis 38 m, eindeutiger optionaler Straßenanker). Keine echten Gebäude-Spiegelbilder, keine neuen Grashalm-Meshes oder Kollisionsänderungen.
+- Fix-Commit `220696a337276a6611cb63c1694a91d6b9b56fb7`: optionaler Mikrofacet-Pass akzeptiert jetzt auch den bereits vor seinem Aufruf ersetzten Schattenanker; bestehende Kompatibilitätsprüfung und Shader-Fallback bleiben erhalten. Tatsächliche Aktivierung im Browser nicht geprüft.
+- 64.003 isolierte numerische Prüfungen der Klarlack-, Pfützen- und Grasformeln sowie 16 synthetische Anker-Auswahlprüfungen in JS bestanden, geänderte Dateien erneut abgerufen. Kein vollständiger Python-Import, GLSL-Kompilierung, Browser-/iPad-FPS-/visueller Test. Keine externe Assets, keine Kosten, kein Deploy; nur IV, LA zurückgestellt. Grafikvergleich zu Hyperrealism nicht bestätigt.
