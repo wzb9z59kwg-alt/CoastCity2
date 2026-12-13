@@ -5,7 +5,7 @@ ANCHOR = 'col*=mix(vec3(.60,.69,.79),vec3(1.),vis);'
 IV_ANCHOR = 'col*=mix(vec3(.50,.62,.75),vec3(1.),vis);'
 MATERIAL_PASS = r'''
 // CC50: procedural roughness, micro-normal and GGX/Schlick direct reflection.
-if(dist<65. && light>.10 && interiorLight<.5 && vis>.08){
+if(dist<95. && light>.10 && interiorLight<.5){
  float rough=-1.,metal=0.,bump=0.;
  if(M>.5&&M<1.5){rough=.78;bump=.095;}
  else if(M>2.5&&M<3.5){rough=.29;bump=.012;}
@@ -15,7 +15,7 @@ if(dist<65. && light>.10 && interiorLight<.5 && vis>.08){
  else if(M>=33.4&&M<33.6){rough=.72;bump=.08;}
  else if(M>=33.6&&M<33.8){rough=.37;metal=.65;bump=.035;}
  if(rough>0.){
-  float fade=1.-smoothstep(18.,65.,dist);
+  float fade=1.-smoothstep(35.,95.,dist);
   float detail=1.-smoothstep(8.,38.,dist);
   vec3 mn=n;
   if(detail>.01){
@@ -104,14 +104,23 @@ if(dist<65. && light>.10 && interiorLight<.5 && vis>.08){
    col*=1.-wetSurface*.16;
    rough=mix(rough,rough*.65,wetSurface);
   }
-  // Diffuse sky fill on upward surfaces and reduced fill beneath overhangs.
-  float skyExposure=clamp(n.y*.5+.5,0.,1.);
-  vec3 diffuseSky=atmosphere(vec3(0.,1.,0.));
-  col+=min(vec3(.12),clamp(C*tint,0.,1.)*diffuseSky*skyExposure*.12*light*vis*fade);
+  // IV: analytic hemispherical irradiance. Unlike direct sun, indirect light
+  // remains visible inside the sun shadow; ground bounce warms vertical surfaces.
+  float skyExposure=clamp(mn.y*.5+.5,0.,1.);
+  vec3 diffuseSky=max(vec3(0.),atmosphere(vec3(0.,1.,0.)));
+  vec3 diffuseHorizon=max(vec3(0.),atmosphere(vec3(1.,0.,0.)));
+  vec3 skyIrradiance=mix(diffuseHorizon,diffuseSky,skyExposure);
+  vec3 groundBounce=vec3(.19,.16,.12)*(.35+.65*light)*(1.-wet*.45);
+  vec3 irradiance=skyIrradiance*skyExposure+groundBounce*(1.-skyExposure);
+  float nearContact=1.;
+  if(abs(n.y)<.65&&M>33.2&&M<33.8)nearContact=mix(.72,1.,smoothstep(.05,1.4,max(0.,P.y)));
+  vec3 diffuseAlbedo=clamp(C*tint,0.,1.)*(1.-metal*.85);
+  float indirectWeight=(.12+.18*(1.-clamp(vis,0.,1.)))*light*fade*nearContact;
+  col+=min(vec3(.19),diffuseAlbedo*irradiance*indirectWeight);
   rough=clamp(mix(rough,max(.24,rough*.48),wet*.78),.24,.96);
   vec3 v=(eye-P)/max(.001,dist),l=sunDirection;
   vec3 hs=v+l;vec3 hv=hs/max(.001,length(hs));
-  float nv=max(.02,dot(mn,v)),nl=max(0.,dot(mn,l)),nh=max(0.,dot(mn,hv));
+  float nv=clamp(dot(mn,v),.02,1.),nl=clamp(dot(mn,l),0.,1.),nh=clamp(dot(mn,hv),0.,1.);
   float vh=clamp(dot(v,hv),0.,1.);
   float a=rough*rough,a2=a*a,den=nh*nh*(a2-1.)+1.;
   float distribution=a2/max(.003,3.14159*den*den);
@@ -130,7 +139,8 @@ if(dist<65. && light>.10 && interiorLight<.5 && vis>.08){
   vec3 env=mix(groundEnv,skyEnv,horizon);
   vec3 envF=f0+(max(vec3(1.-rough),f0)-f0)*pow(1.-nv,5.);
   float envWeight=(1.-rough*.72)*(.25+.75*light)*fade;
-  col+=min(vec3(.32),env*envF*envWeight*vis);
+  float reflectionOcclusion=mix(.45,1.,clamp(vis,0.,1.))*nearContact;
+  col+=min(vec3(.32),max(vec3(0.),env)*envF*envWeight*reflectionOcclusion);
   // Preserve diffuse energy on metal and wet grazing surfaces.
   col*=1.-fade*clamp(metal*.22+wet*.08*pow(1.-nv,3.),0.,.30);
  }
