@@ -1929,7 +1929,7 @@ def _iv_audio_recovery(source):
     marker=b'</body>'
     pos=source.rfind(marker)
     if pos<0: raise RuntimeError('IV audio body missing')
-    source=source.replace(b'Ton ist beim Start aus. Zum Einschalten TON TESTEN dr\xc3\xbccken.',b'Ton startet beim ersten Antippen. Bei Problemen TON TESTEN dr\xc3\xbccken.')
+    source=source.replace('Ton ist beim Start aus. Zum Einschalten TON TESTEN drücken.'.encode('utf-8'),'Ton startet beim ersten Antippen. Bei Problemen TON TESTEN drücken.'.encode('utf-8'))
     source=source.replace(b'soundFailed=true;soundEnabled=false;console.warn',b'soundFailed=true;console.warn')
     return source[:source.rfind(marker)]+b'<script>'+_iv_audio_recovery_js.encode('utf-8')+b'</script>'+source[source.rfind(marker):]
 HTML=_iv_audio_recovery(HTML)
