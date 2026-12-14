@@ -2716,9 +2716,9 @@ function ivBasePlot(shops,roadDist){
  if(!airport)return null;
  const land=cc49Layout().islands;
  let best=null,score=Infinity;
- for(let dx=-220;dx<=220;dx+=5)for(let dz=-220;dz<=220;dz+=5){
+ for(let dx=-420;dx<=420;dx+=5)for(let dz=-420;dz<=420;dz+=5){
   const x=airport.x+dx,z=airport.z+dz,d=Math.hypot(dx,dz);
-  if(d<48||d>220||d>=score||cc46StuntReserve(x,z,16))continue;
+  if(d<48||d>420||d>=score||cc46StuntReserve(x,z,16))continue;
   if(Math.abs(x-(airport.x+7))<42&&Math.abs(z-(airport.z-2))<33)continue;
   if(x>155&&x<390||shops.some(o=>Math.abs(x-o.x)<(13+o.w)/2+7&&Math.abs(z-o.z)<(12+o.d)/2+8))continue;
   if(!land.some(i=>[-9,9].every(a=>[-9,10].every(b=>cc34Inside(i.poly,x+a,z+b)))))continue;
@@ -2788,7 +2788,7 @@ function ivBaseRoom(kind,bakery){
 function ivBaseOpen(kind,bakery,from){
  worldLeave();protectDoorTransition();resetInput();
  if(kind==='bakery'){enter(bakery);player.x=0;player.z=4.8;player.a=PI;yaw=PI;notice('Baeckerei');return;}
- if(kind==='surface'){roomAt=bakery;exit();notice('Flughafen - Ausgang');return;}
+ if(kind==='surface'){roomAt=bakery;exit();const a=shops.find(o=>o.type==='airport');if(a&&clearWalk(a.door.x,a.door.z)){Object.assign(player,{x:a.door.x,z:a.door.z,a:a.door.a||0});yaw=player.a;}notice('Flughafen - Ausgang');return;}
  const rooms=bakery.ivRooms||(bakery.ivRooms={});
  roomAt=rooms[kind]||(rooms[kind]=ivBaseRoom(kind,bakery));
  player.x=0;player.z=from==='runway'||from==='hangar'&&kind==='tunnel'?roomAt.d-3:-roomAt.d+3;
@@ -2846,11 +2846,12 @@ def _iv_military(source, peaceful=False):
         edit('function worldEnter(s){','function worldEnter(s){if(s.ivBase||s.type===\'bakery\'){worldSit=null;return;}')
         edit('function clearWalk(x,z){','function clearWalk(x,z){if(roomAt?.ivBase)return Math.abs(x)<roomAt.w-.35&&Math.abs(z)<roomAt.d-.35&&!roomAt.room.obs.some(o=>boxHit(x,z,.35,o));')
         edit('function ivAutoDoor(p,dx,dz){','function ivAutoDoor(p,dx,dz){if(roomAt?.ivBase)return false;')
-        edit("draw(roomAt.room.m);","draw(roomAt.room.m);")
+        edit("Math.abs(x)>7.8||Math.abs(z)>6.8||roomAt.room.obs", "Math.abs(x)>(roomAt.ivBase?roomAt.w-.1:7.8)||Math.abs(z)>(roomAt.ivBase?roomAt.d-.1:6.8)||roomAt.room.obs")
         # Add hints after the existing prompt logic, keeping other room actions.
         edit("if(performance.now()>toastUntil)$('toast').textContent='';","ivBaseHint();if(performance.now()>toastUntil)$('toast').textContent='';")
         if not peaceful:
             edit("drawPoliceAir();","drawPoliceAir();ivBasePatrol();")
+        print('IV military installed ('+('peace' if peaceful else 'main')+')',flush=True)
         return source
     except ValueError as exc:
         # A future incompatible shell must not make the game unbootable.
