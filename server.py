@@ -1923,6 +1923,18 @@ def _iv_facade_weather(source):
     return source.replace(anchor,"// IV: world-anchored facade weathering, broad detail only to avoid shimmer.\nif(interiorLight<.5 && M>33.2 && M<33.6 && abs(n.y)<.65 && dist<95.){\n vec2 ivWallUV=vec2(abs(n.x)>.5?P.z:P.x,P.y);\n float ivWallFade=1.-smoothstep(28.,95.,dist);\n float ivWallStreak=smoothstep(.35,.82,noise2(ivWallUV*vec2(1.7,.12)));\n float ivWallPatch=noise2(ivWallUV*.27);\n float ivWallBase=1.-smoothstep(.15,2.4,max(0.,P.y));\n float ivWallDirt=clamp(.17*ivWallStreak+.12*ivWallPatch+.16*ivWallBase,0.,.42);\n col*=mix(vec3(1.),vec3(.69,.66,.61),ivWallDirt*ivWallFade*(1.+.35*clamp(wet,0.,1.)));\n}\n".encode('utf-8')+anchor,1)
 HTML=_iv_facade_weather(HTML)
 PEACEFUL_HTML=_iv_facade_weather(PEACEFUL_HTML)
+# IV audio recovery: unlock on trusted Safari gestures and isolate soundtrack from FX.
+_iv_audio_recovery_js="(function(){\nlet lastGesture=-Infinity;\nfunction recover(e){\n if(!e.isTrusted||document.hidden)return;\n if(e.type==='keydown'&&e.repeat)return;\n const now=performance.now();if(now-lastGesture<80&&sound&&sound.c.state==='running')return;lastGesture=now;\n try{readSoundPrefs();soundEnabled=true;if(!soundSettings.muted){unlockSound();if(typeof ccIVMusicUpdate==='function')ccIVMusicUpdate(true);}}catch(err){console.warn('Audio recovery:',err.message);}\n}\nfor(const type of ['pointerup','touchend','click','keydown'])window.addEventListener(type,recover,true);\nconst oldTick=tickSound;tickSound=function(){try{oldTick();}catch(e){console.warn('Audio effect:',e.message);}try{if(typeof ccIVMusicUpdate==='function')ccIVMusicUpdate();}catch(e){console.warn('Soundtrack:',e.message);}};\nconst test=document.getElementById('sndtest');if(test)test.addEventListener('click',()=>{soundSettings.muted=false;if(soundSettings.music===0)soundSettings.music=.42;if(soundSettings.effects===0)soundSettings.effects=.70;saveSound();soundEnabled=true;unlockSound();if(typeof ccIVMusicUpdate==='function')ccIVMusicUpdate(true);updateSoundUI();},true);\n})();"
+def _iv_audio_recovery(source):
+    marker=b'</body>'
+    pos=source.rfind(marker)
+    if pos<0: raise RuntimeError('IV audio body missing')
+    source=source.replace(b'Ton ist beim Start aus. Zum Einschalten TON TESTEN dr\xc3\xbccken.',b'Ton startet beim ersten Antippen. Bei Problemen TON TESTEN dr\xc3\xbccken.')
+    source=source.replace(b'soundFailed=true;soundEnabled=false;console.warn',b'soundFailed=true;console.warn')
+    return source[:source.rfind(marker)]+b'<script>'+_iv_audio_recovery_js.encode('utf-8')+b'</script>'+source[source.rfind(marker):]
+HTML=_iv_audio_recovery(HTML)
+PEACEFUL_HTML=_iv_audio_recovery(PEACEFUL_HTML)
+
 # Deployment gate: never expose a build missing the live intro.
 if b'caventra.iv.intro.v4.' not in HTML or b'caventra.iv.intro.v4.' not in PEACEFUL_HTML:
     raise RuntimeError('IV live intro missing from assembled game HTML')
