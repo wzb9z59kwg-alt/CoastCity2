@@ -2178,7 +2178,7 @@ PEACEFUL_HTML=_iv_live(PEACEFUL_HTML)
 # IV-METRO: station network, animated platform and scheduled through trains.
 _IV_METRO=r"""
 var ivTrip=null,ivEntryMesh=null;
-let ivTimeOffset=0,ivStationCache=null,ivLastMetro=-Infinity;
+let ivClock=null,ivStationCache=null,ivLastMetro=-Infinity;
 const ivPlan=[
  [0,'Sunset',-92,-54],[0,'West Hills',-315,-200],[0,'Westpark',-535,115],
  [12,'Stunt Park',-1190,-360],[12,'West Airport',-1455,100],
@@ -2275,7 +2275,26 @@ function ivStations(){
  stops.lines=ivOrders(base);
  ivStationCache={world:regionWorld,stops};return stops;
 }
-function ivMetroNow(){return Date.now()+ivTimeOffset}
+// Estimate server time on a monotonic timeline. Ignore stale and slow responses.
+function ivMetroSample(server,sent,received){
+ const rtt=received-sent;
+ if(!Number.isSafeInteger(server)||server<=0||!Number.isFinite(rtt)||rtt<0||rtt>2000)return;
+ const target=server+rtt/2;
+ if(!ivClock){
+  // Keep the time base of a trip that began before the first sync.
+  if(ivTrip?.phase==='board'||ivTrip?.phase==='ride')return;
+  ivClock={at:received,time:target,sent,rtt};
+  return;
+ }
+ const c=ivClock,dt=received-c.at;
+ if(sent<=c.sent||dt<=0||rtt>c.rtt+40+dt*.02)return;
+ const predicted=c.time+dt;
+ // Correct by at most 5% of elapsed time so no train runs backwards.
+ const limit=dt*.05;
+ c.time=predicted+Math.max(-limit,Math.min(limit,(target-predicted)*.2));
+ c.at=received;c.sent=sent;c.rtt=Math.min(rtt,c.rtt+dt*.005);
+}
+function ivMetroNow(){return ivClock?ivClock.time+(performance.now()-ivClock.at):Date.now()}
 const ivCycle=14000,ivDwell=4500,ivRun=ivCycle-ivDwell,ivStairs=4600;
 const ivUnit=t=>Math.max(0,Math.min(1,t)),ivEase=t=>{t=ivUnit(t);return t*t*(3-2*t)};
 const ivAt=(st,i)=>st[(i%st.length+st.length)%st.length];
@@ -2973,7 +2992,8 @@ def _iv_metro(source):
     edit('if(!outside)drawFX()}', 'if(!outside){ivStreetMetro();drawFX()}}')
     edit('if(!mapOpen){render();','if(!mapOpen&&!ivTrip){render();')
     edit('dotUpdate(now);ccPadTick(dt);','dotUpdate(now);ivMetroTick(now);ccPadTick(dt);')
-    edit('ccChatReceive(q);if(q.live', 'ccChatReceive(q);if(Number.isFinite(q.metroTime))ivTimeOffset=q.metroTime-Date.now();if(q.live')
+    edit("let q=await owAPI('state',d);", "const ivSent=performance.now();let q=await owAPI('state',d);")
+    edit('ccChatReceive(q);if(q.live', 'ccChatReceive(q);ivMetroSample(q.metroTime,ivSent,performance.now());if(q.live')
     edit('function mpStateExtras(s){let o=actor();return {...s,visible:releaseStarted', 'function mpStateExtras(s){let o=actor();return {...s,visible:!ivTrip&&releaseStarted')
     edit('ivDrawMarkers(ctx,W,H,shops,project);','ivDrawMarkers(ctx,W,H,shops,project);ivMetroMap(ctx,project,mini);')
     edit("btn('$ Bank',", """btn('U1–U8',()=>{
@@ -3306,7 +3326,7 @@ _IV_SLOTS = {
     'tickCustomers':'function worldDrawCustomers(', 'drawCarDamage':'// Airport forecourt',
     'tickFX':'function drawFX(', 'tickNPC':'function impactFX(', 'physics':'// Render and interface',
     'ivWantedLevel':'function ivWantedHUD(', 'ivWantedHUD':'function applyIncidentReport(',
-    'ivStations':'function ivMetroNow(', 'ivDeparture':'function ivClosestStation(',
+    'ivStations':'// Estimate server time', 'ivDeparture':'function ivClosestStation(',
     'ivClosestStation':'function ivMetroMap(', 'ivMetroMap':'function ivStreetMetro(', 'ivPaintMetro':'const ivBoard=',
     'ivRideLabel':'function ivCanRide(', 'ivCanRide':'function ivPlatform(', 'ivMetroFrame':'function ivMetroTick(', 'ivMetroTick':'const ivBaseFeatures=',
     'ccChatReceive':'function ccChatRefresh(', 'ccChatRefresh':'function ccChatShow(',
