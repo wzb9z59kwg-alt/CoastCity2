@@ -2265,9 +2265,9 @@ function ivPaintMetro(g,w,h,F){
  const {phase,time,door,train,dir,stop,near,world}=F;
  const down=phase==='down',up=phase==='up',inside=phase==='ride',walk=phase==='board';
  const u=ivEase(time/ivStairs),walkT=ivEase(time/1550);
- const cz=down?-14+10*u:up?1+14.5*u:walk?-4+5*walkT:inside?1:-4;
+ const cz=down?-14+8.45*u:up?1+14.5*u:walk?-5.55+6.55*walkT:inside?1:-5.55;
  const cy=1.53+(down?4.7*(1-u):up?4.7*ivUnit((cz-6)/9):inside?.018*Math.sin(world*.25):walk?.05*Math.sin(walkT*14):0);
- const lens=Math.min(w*.82,h*.92),cx=w*.5,hy=h*(down?-.14+.63*u*u*u:up?.64:.49);
+ const lens=Math.min(w*.82,h*.92,(down||phase==='platform'||walk)?w*(.51+.31*(walk?walkT:0)):Infinity),cx=w*.5,hy=h*(down?-.14+.63*u*u*u:up?.64:.49);
  const px=(x,z)=>cx+x*lens/(z-cz),py=(y,z)=>hy+(cy-y)*lens/(z-cz);
  function panel(x,y,z,a,b,c){
   if(z<=cz+.08)return;
@@ -2309,11 +2309,69 @@ function ivPaintMetro(g,w,h,F){
    plane(a-.025,base+.92,z0,a+.025,base+.92+slope*4.7,z0+9,'#5de0ff');
   }
  }
+  const index=Math.max(0,ivPlan.findIndex(s=>s[1]===stop)),code=String(index+1).padStart(2,'0');
+ const [accent,dark,light]=[
+  ['#009987','#074449','#92f7df'],['#ce6430','#612f28','#ffcf81'],
+  ['#5970c9','#27366e','#aacbff'],['#af4079','#561d48','#ffb9cf'],
+  ['#0679ab','#083552','#8de5fa'],['#548740','#203f35','#c7ef93']
+ ][index%6];
+ const ink='#0b1c2b',paper='#effafa',steel='#698495';
+ function pillar(x,z){
+  panel(x-.27,0,z,.54,4,steel);panel(x-.24,0,z,.38,4,'#bed1d7');
+  panel(x-.27,0,z,.54,.27,ink);panel(x-.27,1.08,z,.54,1.02,accent);
+  panel(x-.27,2.1,z,.54,.055,light);panel(x-.27,3.54,z,.54,.42,dark);
+  sign('U1',x,1.77,z-.01,.22,paper);sign(code,x,1.39,z-.01,.18,paper);
+  for(let i=1;i<10;i++)panel(x-.27,i*.35,z,.54,.009,'#12203133');
+ }
+ function bench(x,z){
+  panel(x-1,.24,z,2,.095,ink);
+  for(const a of [-.84,.84])panel(x+a,0,z,.07,.45,steel);
+  for(let i=0;i<4;i++){
+   const a=x-1+i*.505;
+   panel(a,.37,z,.475,.54,dark);panel(a+.025,.45,z,.42,.42,accent);
+   panel(a,.35,z-.08,.48,.09,light);
+  }
+  for(const a of [-1,0,1])panel(x+a-.022,.33,z-.1,.044,.27,steel);
+ }
+ function kiosk(x,z,map){
+  panel(x-.64,0,z,1.28,2.18,ink);panel(x-.59,.09,z,1.18,2.04,steel);
+  panel(x-.56,1.79,z,1.12,.31,dark);
+  sign(map?'Netzplan':'Tickets',x,1.946,z-.01,.18,paper);
+  if(map){
+   panel(x-.54,.4,z,1.08,1.35,paper);
+   const coords=ivPlan.map(s=>[x-.48+(s[2]+1920)/6100,.55+(s[3]+1100)/2750]);
+   g.beginPath();for(const [a,b] of coords)g.lineTo(px(a,z),py(b,z));g.closePath();g.strokeStyle=dark;g.lineWidth=Math.max(1,.018*lens/(z-cz));g.stroke();
+   for(const [a,b] of coords)panel(a-.012,b-.012,z,.024,.024,accent);
+   const [a,b]=coords[index];panel(a-.044,b-.044,z,.088,.088,'#eb443a');
+   sign('SAN VELORA',x,1.62,z-.01,.093,ink);
+  }else{
+   panel(x-.51,.8,z,1.02,.92,ink);panel(x-.45,1.09,z,.61,.54,'#9bdefb');
+   sign('U1',x-.15,1.39,z-.01,.19,dark);
+   for(let i=0;i<3;i++)panel(x+.23,1.18+i*.16,z,.18,.09,i===2?light:steel);
+   panel(x-.42,.89,z,.81,.065,paper);panel(x-.39,.33,z,.78,.23,ink);
+   panel(x-.34,.51,z,.68,.028,light);
+  }
+ }
+ function mural(x,z){
+  panel(x-1.6,.57,z,3.2,1.87,dark);
+  panel(x-1.52,.65,z,3.04,1.71,light);
+  for(let i=0;i<15;i++){
+   const a=x-1.5+i*.2,b=.2+((index+5)*(i+1)*17%29)*.031;
+   panel(a,.66,z,.18,b,accent);
+   for(let k=0;k<3&&k*.16+.17<b;k++)panel(a+.04,.76+k*.16,z,.08,.05,paper);
+  }
+  sign(stop.toUpperCase(),x,2.09,z-.01,.21,dark);
+ }
  const sky=g.createLinearGradient(0,0,0,h);sky.addColorStop(0,'#071424');sky.addColorStop(1,'#425c72');g.fillStyle=sky;g.fillRect(0,0,w,h);
  if(up){
   panel(-12,4,19,24,10,'#91d5fa');panel(-6,4.7,17,12,3,'#374f66');
   panel(-3,6.1,16.9,6,.86,'#0c4082');sign('↑  '+stop,0,6.52,16.8,.4,'white');
-  plane(-8,0,3,8,0,6,'#849398');stairs(6,0,1,(time/175)%1);
+  plane(-8,0,3,8,0,6,'#849398');
+  if(cz<5.4){
+   for(const x of [-3.45,3.45]){panel(x-1.72,0,5.69,3.44,4,dark);mural(x,5.64);pillar(Math.sign(x)*1.99,5.55)}
+   panel(-1.72,2.52,5.55,3.44,.55,ink);sign('↑  Ausgang  ·  '+code,0,2.8,5.53,.24,light);
+  }
+  stairs(6,0,1,(time/175)%1);
  }else{
   const offset=dir*world,shift=offset%5;
   panel(-60,-2,9,120,9,'#0b111c');
@@ -2326,14 +2384,21 @@ function ivPaintMetro(g,w,h,F){
   // Platforms slide past the opposite windows on departure and approach.
   if(Math.abs(near)<28){
    const x=-dir*near;
-   panel(x-14,-.2,5.9,28,5,'#adc0c6');
-   for(let j=-13;j<=13;j++){panel(x+j,0,5.88,.018,4,'#8198a4')}
-   panel(x-14,1.09,5.86,28,.42,'#087aab');panel(x-14,3.2,5.85,28,1,'#193146');
+   panel(x-14,-.2,5.9,28,5,'#c4d2d3');
+   for(let j=-27;j<=27;j++)panel(x+j*.5,0,5.88,.012,4,'#9bafb4');
+   for(let j=0;j<=10;j++)panel(x-14,j*.32,5.88,28,.013,'#9bafb4');
+   panel(x-14,1.09,5.86,28,.42,accent);panel(x-14,3.2,5.85,28,1,dark);
    plane(x-14,0,3,x+14,0,6,'#869ba4');
-   for(let j=-10;j<=10;j+=5){
-    panel(x+j-1.6,1.25,5.72,3.2,.7,'#082b4a');sign(stop,x+j,1.61,5.7,.3,'#fff');
-    panel(x+j-1.8,3,5.5,3.6,.105,'#f3ffff');panel(x+j+2,0,4,.34,3.4,'#41596e');panel(x+j+2,1.2,3.98,.34,.44,'#ffd369');
-    panel(x+j-.88,.4,5,1.76,.12,'#396684');panel(x+j-.8,0,5,.1,.4,'#314251');panel(x+j+.7,0,5,.1,.4,'#314251');
+   plane(x-14,.01,3.24,x+14,.01,3.49,'#ffd658');
+   for(let j=-12;j<=12;j+=4){
+    const a=x+j;if(Math.abs(a)>2.6+w*(6-cz)/(2*lens))continue;
+    if(j%8)mural(a,5.74);
+    else{
+     panel(a-1.62,1.19,5.72,3.24,.89,dark);
+     sign(stop,a,1.72,5.7,.295,paper);sign('U1   /   '+code,a,1.39,5.7,.15,light);
+     bench(a,4.97);
+    }
+    panel(a-1.8,3,5.5,3.6,.105,'#f3ffff');pillar(a+2,4.38);
    }
   }
  }
@@ -2377,16 +2442,30 @@ function ivPaintMetro(g,w,h,F){
   if(cz<0)carriage(0,train,door,true);
  }
  if(cz<0){
-  plane(-40,0,-18,40,0,-.12,'#718495');
-  for(let j=-16;j<=0;j++)plane(j,.005,-10,j+.02,.005,-.12,'#4c6070');
-  plane(-30,.012,-.57,30,.012,-.29,'#ffce55');
-  plane(-30,4,-4,30,4,0,'#273b50');
-  for(const x of [-7,-3,3,7]){
-   panel(x-.2,0,-2,.4,4,'#243d50');panel(x-.2,1.35,-2.01,.4,.48,'#29bde4');
+  plane(-40,0,-18,40,0,-.12,'#8397a3');
+  for(let j=-15;j<=15;j++)plane(j,.005,-10,j+.016,.005,-.12,'#495f71');
+  for(let j=1;j<=9;j++)plane(-20,.008,-j,20,.008,-j+.02,'#526776');
+  plane(-30,.012,-.64,30,.012,-.32,'#ffd265');
+  for(let j=-50;j<50;j++)plane(j*.15,.014,-.59,j*.15+.04,.014,-.36,'#d5952b');
+  plane(-.17,.012,-10,.17,.012,-.58,'#ffcb55');
+  plane(-30,4,-5,30,4,0,'#1c3447');
+  for(let i=-16;i<=16;i++)plane(i*.6,3.98,-5,i*.6+.09,3.98,0,steel);
+  for(const z of [-.65,-2.5,-4.3]){
+   panel(-12,3.74,z,24,.23,ink);
+   for(let j=-10;j<=10;j+=3)panel(j,3.76,z,2.52,.083,'#e1ffff');
   }
-  for(const z of [-1,-3.6,-6])panel(-12,3.83,z,24,.11,'#ebffff');
-  panel(-2,2.88,-1,4,.66,'#09253e');sign('U1   '+F.origin,0,3.21,-1.03,.32,'white');
+  for(const x of [-7,-2.84,2.84,7])pillar(x,-1.23);
+  if(cz< -1.94){
+   kiosk(-2.34,-1.88,false);kiosk(2.34,-1.88,true);
+   bench(-4.65,-1.65);bench(4.65,-1.65);
+   for(const a of [-1.23,1.23])panel(a,2.57,-1.88,.038,1.37,steel);
+   panel(-1.68,2.05,-1.89,3.36,1.14,'#080f18');
+   panel(-1.68,2.78,-1.89,3.36,.41,dark);sign(code+'   '+F.origin,0,2.99,-1.9,.232,paper);panel(-1.68,2.76,-1.89,3.36,.035,light);
+   sign('U1   '+F.dest,0,2.56,-1.9,.204,'#ffd371');
+   sign(F.arrival||'Einfahrt',0,2.25,-1.9,.16,'#a4f6e5');
+  }
   if(down)stairs(-14,4.7,-1,(time/175)%1);
+
  }
  const shade=g.createLinearGradient(0,0,0,h);shade.addColorStop(0,'#001123bb');shade.addColorStop(.28,'#00112300');shade.addColorStop(.72,'#00112300');shade.addColorStop(1,'#001123cc');g.fillStyle=shade;g.fillRect(0,0,w,h);
 }
@@ -2519,7 +2598,7 @@ function ivMetroFrame(q,t){
  const scale=Math.min(1.5,devicePixelRatio||1,1280/Math.max(innerWidth,innerHeight));
  const w=Math.max(1,Math.floor(innerWidth*scale)),h=Math.max(1,Math.floor(innerHeight*scale));
  if(ivScreen.width!==w||ivScreen.height!==h){ivScreen.width=w;ivScreen.height=h}
- ivPaintMetro(ivG,w,h,{phase,time,train,door,world,near,dir:q.dir,stop,origin:q.from.name,dest:q.dest.name});
+ ivPaintMetro(ivG,w,h,{phase,time,train,door,world,near,dir:q.dir,stop,origin:q.from.name,dest:q.dest.name,arrival:p.left>0?"Abfahrt in "+Math.ceil(p.left/1000)+" s":"Einfahrt in "+Math.ceil((ivRun+p.left)/1000)+" s"});
  if(phase==='ride'){
   const g=ivG,k=Math.min(w*.26,h*.39)/6300;
   g.save();g.translate(w*.025,h*.28);g.scale(k,k);
