@@ -2152,18 +2152,50 @@ function ivClosestStation(p){
 function ivMetroMap(ctx,project,mini){
  const stops=ivStations();if(!stops.length)return;
  ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold 12px Arial';
+ // One minute per loop, including the eight seconds at each platform.
+ const phase=((ivMetroNow()%60000)+60000)%60000;
+ const i=Math.floor(phase/20000),u=Math.max(0,(phase%20000-8000)/12000);
+ const points=stops.map(s=>project(s.x,s.z));
+ const [ax,ay]=points[i],[bx,by]=points[(i+1)%points.length];
+ ctx.beginPath();ctx.moveTo(...points[0]);
+ for(let j=1;j<points.length;j++)ctx.lineTo(...points[j]);
+ // Separate the return track from the two almost collinear outbound legs.
+ const [x0,y0]=points[0],[x2,y2]=points[2];
+ const cx=(x0+x2)/2+(y2-y0)*.32,cy=(y0+y2)/2-(x2-x0)*.32;
+ ctx.quadraticCurveTo(cx,cy,x0,y0);ctx.strokeStyle='#458eff';ctx.lineWidth=mini?2:3;ctx.stroke();
+ const bend=i===2?2*u*(1-u):0;
+ const tx=ax+(bx-ax)*u+bend*(cx-(ax+bx)/2);
+ const ty=ay+(by-ay)*u+bend*(cy-(ay+by)/2);
  for(const s of stops){
-  const [x,y]=project(s.x,s.z);
+  const [x,y]=points[s.i];
   ctx.fillStyle='#094cc8';ctx.fillRect(x-9,y-9,18,18);ctx.fillStyle='white';ctx.fillText('U',x,y);
  }
+ ctx.beginPath();ctx.arc(tx,ty,u===0?14:5,0,Math.PI*2);
+ if(u>0){ctx.fillStyle='#ffcb48';ctx.fill()}
+ ctx.strokeStyle=u===0?'#ffcb48':'#061936';ctx.lineWidth=2;ctx.stroke();
  ctx.restore();
 }
 const ivBoard=document.createElement('button'),ivCab=document.createElement('div');
 ivBoard.type='button';ivBoard.hidden=ivCab.hidden=true;
 ivBoard.style.cssText='position:fixed;left:50%;bottom:26%;transform:translateX(-50%);z-index:615;background:#094cc8;color:white;border:1px solid white;padding:12px;border-radius:12px;touch-action:manipulation;pointer-events:auto';
-ivCab.style.cssText='position:fixed;inset:0;z-index:1500;background:#081427;color:white;text-align:center;padding:30vh 6vw 0;font:600 19px system-ui;pointer-events:auto';
+ivCab.style.cssText='position:fixed;inset:0;z-index:1500;background:#081427;color:white;text-align:center;overflow:auto;padding:12vh 6vw 24px;font:600 19px system-ui;pointer-events:auto';
 ivCab.innerHTML='<div style="color:#7dcaff">U1 · SAN VELORA</div><h2></h2><progress max="12000" style="width:72%;accent-color:#69dfff"></progress><p></p>';
+const ivRideChoice=document.createElement('button');
+ivRideChoice.type='button';
+ivRideChoice.style.cssText='padding:12px 18px;border:1px solid #69dfff;border-radius:12px;background:#10315a;color:white;font:inherit;touch-action:manipulation';
+ivCab.append(ivRideChoice);
 document.body.append(ivBoard,ivCab);
+function ivRideLabel(){
+ const {from,to,through}=ivTrip,next=ivStations()[(to.i+1)%3];
+ ivCab.querySelector('h2').textContent=from.name+' → '+to.name+(through?' → '+next.name:'');
+ ivRideChoice.textContent=through?'In '+to.name+' aussteigen':'Weiterfahren bis '+next.name;
+}
+ivRideChoice.onclick=e=>{
+ e.stopPropagation();
+ if(!ivTrip||ivMetroNow()>=ivTrip.arrive||regionIndex!==0)return;
+ ivTrip.through=!ivTrip.through;
+ ivRideLabel();
+};
 for(const node of [ivCab,ivBoard])for(const ev of ['pointerdown','pointerup','touchstart','touchend','mousedown','mouseup'])node.addEventListener(ev,e=>e.stopPropagation());
 function ivCanRide(){return active()&&!dot3D&&!car&&!roomAt&&!outdoor&&!race&&!wanted&&!mpDead&&!ccChatOpen&&regionIndex===0&&(free||!!onlineSession||story>=5)}
 ivBoard.onclick=e=>{
@@ -2172,10 +2204,10 @@ ivBoard.onclick=e=>{
  const s=ivClosestStation(player);
  if(!s||D(player,s)>4)return;
  const t=ivMetroNow(),depart=ivDeparture(s.i,t);
- if(depart-t>8000)return;
- ivTrip={to:ivStations()[(s.i+1)%3],depart,arrive:depart+12000};
+ if(depart<=t||depart-t>8000)return;
+ ivTrip={from:s,through:false,to:ivStations()[(s.i+1)%3],depart,arrive:depart+12000};
  resetInput();unlock();closeWheel();ivBoard.hidden=true;ivCab.hidden=false;
- ivCab.querySelector('h2').textContent=s.name+' → '+ivTrip.to.name;
+ ivRideLabel();
  ivLastMetro=-Infinity;ivMetroTick(performance.now());
 };
 function ivMetroTick(now){
@@ -2183,8 +2215,13 @@ function ivMetroTick(now){
  ivLastMetro=now;
  const t=ivMetroNow();
  if(ivTrip){
-  const {to,depart,arrive}=ivTrip;
   if(scene!=='play'||regionIndex!==0||mpDead||car||roomAt){ivTrip=null;ivCab.hidden=true;return}
+  if(ivTrip.through&&t>=ivTrip.arrive){
+   const from=ivTrip.to,depart=ivTrip.arrive+8000;
+   ivTrip={from,to:ivStations()[(from.i+1)%3],depart,arrive:depart+12000,through:false};
+   ivRideLabel();
+  }
+  const {to,depart,arrive}=ivTrip;
   ivCab.querySelector('progress').value=Math.max(0,t-depart);
   ivCab.querySelector('p').textContent=(t<depart?'Abfahrt in ':'Ankunft in ')+Math.max(0,Math.ceil(((t<depart?depart:arrive)-t)/1000))+' s';
   if(t<arrive)return;
@@ -2199,7 +2236,7 @@ function ivMetroTick(now){
  const s=ivClosestStation(player);
  if(!s||D(player,s)>4)return;
  const left=ivDeparture(s.i,t)-t;
- ivBoard.hidden=false;ivBoard.disabled=left>8000;
+ ivBoard.hidden=false;ivBoard.disabled=left<=0||left>8000;
  ivBoard.textContent='U1 → '+ivStations()[(s.i+1)%3].name+' · '+(left>8000?'Zug in '+Math.ceil((left-8000)/1000)+' s':'Einsteigen · '+Math.ceil(left/1000)+' s');
 }
 """
