@@ -1984,25 +1984,126 @@ if(region===0){
   add('Guthaben prüfen',()=>worldPage('Spielgeld $'+Math.floor(cash).toLocaleString('de-DE')));
  }else """+anchor)
     anchor='if(mini)ccIVMiniInfo(ctx,W,H,'
-    edit(anchor,"""ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold 13px Arial';
- for(const s of shops)if(s.type==='bank'){
-  const [x,y]=project(s.door.x,s.door.z);
-  if(x<-10||y<-10||x>W+10||y>H+10)continue;
-  ctx.fillStyle='#063c32';ctx.strokeStyle='#71ffbb';ctx.lineWidth=1.5;
-  ctx.beginPath();ctx.arc(x,y,8,0,Math.PI*2);ctx.fill();ctx.stroke();
-  ctx.fillStyle='#fff';ctx.fillText('$',x,y+.6);
- }
- ctx.restore();"""+anchor)
+    edit(anchor,"""ivDrawMarkers(ctx,W,H,shops,project);"""+anchor)
     anchor="btn('Übersicht',()=>"
     edit(anchor,"""btn('$ Bank',()=>{
   const pos=roomAt?roomAt.door:actor();
-  const bank=shops.filter(s=>s.type==='bank').sort((a,b)=>D(a.door,pos)-D(b.door,pos))[0];
+  const bank=ivFeatures.bank(pos,shops);
   if(!bank){notice('Banken gibt es in San Velora.');return;}
   way={...bank.door};routeKey='';updateRoute();redraw();closeMap();notice(bank.name);
  });"""+anchor)
     return source
 HTML=_iv_banks(HTML)
 PEACEFUL_HTML=_iv_banks(PEACEFUL_HTML)
+# Compatible client changes ship as a single immutable, same-origin module.
+# Never put player messages, ideas, account data or runtime input in this source.
+_IV_FEATURES=r"""({
+ css:`
+ body.cc76clean #ccChatToggle:not([hidden]){
+ display:block!important;position:fixed!important;top:calc(var(--top) + var(--map) + 7px)!important;
+ right:var(--right)!important;min-width:76px;min-height:40px;padding:6px 10px;
+ background:#102338ee;border:1px solid #78d6dd;pointer-events:auto!important;
+ touch-action:manipulation;z-index:610}
+ body #ccChatPanel:not([hidden]){z-index:980!important;right:max(8px,env(safe-area-inset-right));
+ top:max(8px,env(safe-area-inset-top));width:min(360px,94vw);max-height:72dvh!important}
+ #ccChatPanel #ccChatText{font-size:16px;min-height:38px}
+ #ccChatPanel #ccChatLog{min-height:38px;overflow-wrap:anywhere}
+ `,
+ chatTitle:'CAVENTRA CITY · LIVE-CHAT',
+ bank(pos,shops){return shops.filter(s=>s.type==='bank').sort((a,b)=>Math.hypot(a.door.x-pos.x,a.door.z-pos.z)-Math.hypot(b.door.x-pos.x,b.door.z-pos.z))[0]},
+ markers(ctx,W,H,shops,project){
+  ctx.save();
+  try{
+   ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold 13px Arial';
+   for(const s of shops)if(s.type==='bank'){
+    const [x,y]=project(s.door.x,s.door.z);
+    if(x<-10||y<-10||x>W+10||y>H+10)continue;
+    ctx.fillStyle='#063c32';ctx.strokeStyle='#71ffbb';ctx.lineWidth=1.5;
+    ctx.beginPath();ctx.arc(x,y,8,0,Math.PI*2);ctx.fill();ctx.stroke();
+    ctx.fillStyle='#fff';ctx.fillText('$',x,y+.6);
+   }
+  }finally{ctx.restore()}
+ }
+})"""
+_IV_REV=hashlib.sha256(_IV_FEATURES.encode()).hexdigest()[:20]
+_IV_MODULE=('export const api=1;export default '+_IV_FEATURES+';').encode()
+_IV_HOT=r"""
+const ivBaseFeatures=__FEATURES__;
+let ivFeatures=ivBaseFeatures,ivRevision='__REV__',ivLoading=false,ivRetry=0;
+const ivStyle=document.createElement('style');
+document.head.append(ivStyle);
+function ivInstall(next,rev){
+ if(!next||typeof next.css!=='string'||typeof next.chatTitle!=='string'||
+    typeof next.markers!=='function'||typeof next.bank!=='function')throw Error('Live module');
+ ivStyle.textContent=next.css;
+ const h=document.querySelector('#ccChatPanel header b');
+ if(h)h.textContent=next.chatTitle;
+ ivFeatures=next;ivRevision=rev;
+}
+async function ivRefresh(rev){
+ if(document.hidden||ivLoading||rev===ivRevision||Date.now()<ivRetry)return;
+ ivLoading=true;
+ try{
+  if(!rev){
+   const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),7000);
+   try{
+    const r=await fetch('/api/iv/live',{cache:'no-store',signal:ctl.signal});
+    if(!r.ok)return;
+    rev=(await r.json()).rev;
+   }finally{clearTimeout(timer)}
+  }
+  if(rev===ivRevision||typeof rev!=='string'||!/^[a-f0-9]{20}$/.test(rev))return;
+  const mod=await import('/iv-live/'+rev+'.mjs?try='+ivRetry);
+  if(mod.api!==1)throw Error('Live API');
+  ivInstall(mod.default,rev);
+  ivRetry=0;
+  if(mapOpen)drawMap($('map'),false);
+  if(scene==='play')notice('Aktualisierung übernommen');
+ }catch(e){ivRetry=Date.now()+15000}
+ finally{ivLoading=false}
+}
+function ivDrawMarkers(...args){
+ try{ivFeatures.markers(...args)}catch(e){ivInstall(ivBaseFeatures,'__REV__');ivRetry=Date.now()+60000}
+}
+setInterval(()=>{if(!onlineSession||owFails)ivRefresh()},15000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)ivRefresh()});
+window.addEventListener('online',()=>ivRefresh());
+async function ivRestoreLobby(epoch){
+ if(dot3D||!onlineSession||epoch!==onlineEpoch)return false;
+ try{
+  const d=await owAPI('join',{joinNonce:ivGetJoinNonce()});
+  if(!d?.token||!Number.isInteger(d.slot)||!Number.isInteger(d.leader))return false;
+  if(epoch!==onlineEpoch||!onlineSession){
+   owAPI('leave',{token:d.token}).catch(()=>{});return false;
+  }
+  ivJoinNonce=null;onlineEpoch++;owBusy=false;
+  mpClear();onlinePeers.clear();owDrivers.clear();owEvents=[];owLastHits.clear();
+  onlineSession={token:d.token,slot:d.slot};owLeader=d.leader;p2pHost=d.slot===owLeader;
+  mpJoinedWorld=true;mpRegion=null;mpLastCars=0;dotNavAt=-1e9;
+  ccChatSince=0;ccUnread=0;ccChatLog?.replaceChildren();
+  owFails=0;ccRetryAt=0;onlineUI();notice('Wieder verbunden');return true;
+ }catch(e){return false}
+}
+"""
+def _iv_live(source):
+    def edit(a,b):
+        nonlocal source
+        if source.count(a.encode())!=1: raise RuntimeError('Live anchor '+a[:45])
+        source=source.replace(a.encode(),b.encode(),1)
+    js=_IV_HOT.replace('__FEATURES__',_IV_FEATURES).replace('__REV__',_IV_REV)
+    edit('init(true);render();ccChatSetup();dotSetup();',js+'\ninit(true);render();ccChatSetup();ivInstall(ivBaseFeatures,ivRevision);dotSetup();')
+    edit('ccChatReceive(q);owFails=0;', 'ccChatReceive(q);if(q.live&&q.live!==ivRevision)ivRefresh(q.live);owFails=0;')
+    edit('ccChatToggle.hidden=!mpConnected();', "ccChatToggle.hidden=!mpConnected()||mapOpen||phoneOpen||(!dot3D&&scene!=='play');")
+    edit('ccChatRefresh();}\nfunction ccChatSetup()', "ccChatRefresh();if(value&&mpConnected())ccChatText.focus();else ccChatText.blur();}\nfunction ccChatSetup()")
+    edit('if(e.status===403||e.status===401||++owFails>=12){ccRetryAt=0;', """if(e.status===403&&!dot3D){
+      if(await ivRestoreLobby(epoch)||epoch!==onlineEpoch)return;
+      if(++owFails<12){ccRetryAt=performance.now()+2500;return;}
+    }
+    if(e.status===403||e.status===401||++owFails>=12){ccRetryAt=0;""")
+    return source
+HTML=_iv_live(HTML)
+PEACEFUL_HTML=_iv_live(PEACEFUL_HTML)
+
 
 # Deployment gate: never expose a build missing the live intro.
 if b'caventra.iv.intro.v4.' not in HTML or b'caventra.iv.intro.v4.' not in PEACEFUL_HTML:
@@ -2294,7 +2395,7 @@ def process(action,d):
                 del CHAT[:-80]
         since=int(num(d.get('chatSince'),0,1000000000))
         events=p['events'];p['events']=[]
-        return 200,{'leader':PLAYERS[regional_leader]['slot'],'players':[dict(q['state'],slot=q['slot'],agent=bool(q.get('agent')),netAt=q['last']) for k,q in PLAYERS.items() if k!=token],'world':({k:v for k,v in regional_world.items() if k!='cars'} if regional_world and d.get('knownWorld')==regional_world.get('netAt') else regional_world),'events':events,'count':len(PLAYERS),'chatAck':p['chatSeq'],'chat':[m for m in CHAT if m['id']>since][:40]}
+        return 200,{'leader':PLAYERS[regional_leader]['slot'],'players':[dict(q['state'],slot=q['slot'],agent=bool(q.get('agent')),netAt=q['last']) for k,q in PLAYERS.items() if k!=token],'world':({k:v for k,v in regional_world.items() if k!='cars'} if regional_world and d.get('knownWorld')==regional_world.get('netAt') else regional_world),'events':events,'count':len(PLAYERS),'live':_IV_REV,'chatAck':p['chatSeq'],'chat':[m for m in CHAT if m['id']>since][:40]}
 
 DOT_HTML=_city_brand(Path(__file__).with_name('dot.html').read_bytes())
 
@@ -2501,6 +2602,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.respond(200,_IDEA_DEVELOPER_HTML,'text/html; charset=utf-8')
         if os.environ.get('CAVENTRA_DEVELOPER_ONLY')=='1' and path not in ('/health','/api/iv/ideas/review'):
             return self.respond(404,{'error':'Nur Developer Center in dieser Vorschau. Spiel ist noch nicht freigegeben.'})
+        if path=='/api/iv/live':return self.respond(200,{'rev':_IV_REV})
+        if path=='/iv-live/'+_IV_REV+'.mjs':return self.respond(200,_IV_MODULE,'text/javascript; charset=utf-8')
         if path=='/api/iv/ideas/review':
             if not _idea_authorized(self.headers,self.client_address[0]):
                 return self.respond(403,{'error':'Nicht autorisiert.'})
