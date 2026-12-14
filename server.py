@@ -1934,6 +1934,75 @@ def _iv_audio_recovery(source):
     return source[:source.rfind(marker)]+b'<script>'+_iv_audio_recovery_js.encode('utf-8')+b'</script>'+source[source.rfind(marker):]
 HTML=_iv_audio_recovery(HTML)
 PEACEFUL_HTML=_iv_audio_recovery(PEACEFUL_HTML)
+# Physical branches use the existing doors, collision grid and shared wallet.
+def _iv_banks(source):
+    def edit(old,new):
+        nonlocal source
+        key=old.encode()
+        if source.count(key)!=1: raise RuntimeError('IV bank anchor: '+old)
+        source=source.replace(key,new.encode(),1)
+    anchor='if(region===0)cc41Shops(shops,roadDist);'
+    edit(anchor,anchor+"""
+if(region===0){
+ for(const island of cc49Layout().islands.slice(0,11)){
+  let best=null,score=Infinity;
+  for(let dx=-150;dx<=150;dx+=6)for(let dz=-150;dz<=150;dz+=6){
+   const x=island.x+dx,z=island.z+dz;
+   if(Math.hypot(dx,dz)>=score||cc46StuntReserve(x,z,16)||x>155&&x<390||
+      Math.abs(x+1370)<110&&Math.abs(z-30)<200||
+      shops.some(s=>D(s,{x,z})<Math.max(32,s.w+16)))continue;
+   if(![-9,9].every(a=>[-9,10].every(b=>cc34Inside(island.poly,x+a,z+b))))continue;
+   const r=roadDist(x,z),front=roadDist(x,z+7.4);
+   if(r<11||r>25||front<3||front>15)continue;
+   const value=Math.hypot(dx,dz)+3*Math.abs(front-6);
+   if(value<score){score=value;best={x,z};}
+  }
+  if(best)shops.push({...best,w:13,d:12,type:'bank',name:'BANK '+island.name});
+ }
+}
+""")
+    edit("if(o.x>=175||(!o.landmark","if((o.x>=175&&o.type!=='bank')||(!o.landmark")
+    anchor="if(s.type==='market'){for(let x of [-4,4])"
+    edit(anchor,"""if(s.type==='bank'){
+ b.floor(-7.8,-6.8,7.8,6.8,.02,[.48,.57,.59],9);
+ for(const x of [-5,5]){
+  prop(x,1,1.35,.9,1.85,[.09,.22,.26]);
+  b.box(x,1.06,.53,.98,.58,.06,[.17,.85,.67],5);
+  b.box(x,.78,.49,.65,.08,.14,[.7,.76,.78]);
+  for(let i=0;i<4;i++)for(let j=0;j<5;j++)
+   b.box(x+(i-1.5)*.62,.45+j*.43,6.82,.59,.4,.07,[.41,.48,.53]);
+ }
+ b.box(0,1.12,4.82,5.9,1.6,.06,[.51,.74,.78],4);
+ for(let x of [-2.9,-1,1,2.9])b.box(x,1.1,4.82,.08,1.7,.1,[.19,.25,.28]);
+ return {m:b.upload(),obs};
+ }"""+anchor)
+    edit("if(roomAt===home){if(atBed())","if(roomAt.type==='bank'){notice('Bank · Spielgeld $'+Math.floor(cash).toLocaleString('de-DE'));return}if(roomAt===home){if(atBed())")
+    edit("else if(type==='civic'){put","else if(type==='civic'||type==='bank'){put")
+    anchor="if(o.kind==='switch'){add(st.lights?"
+    edit(anchor,"""if(roomAt?.type==='bank'&&(o.kind==='counter'||(o.kind==='cabinet'&&!o.fixture))){
+  $('worldTitle').textContent=o.kind==='counter'?'Bankschalter':'Geldautomat';
+  add('Guthaben prüfen',()=>worldPage('Spielgeld $'+Math.floor(cash).toLocaleString('de-DE')));
+ }else """+anchor)
+    anchor='if(mini)ccIVMiniInfo(ctx,W,H,'
+    edit(anchor,"""ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold 13px Arial';
+ for(const s of shops)if(s.type==='bank'){
+  const [x,y]=project(s.door.x,s.door.z);
+  if(x<-10||y<-10||x>W+10||y>H+10)continue;
+  ctx.fillStyle='#063c32';ctx.strokeStyle='#71ffbb';ctx.lineWidth=1.5;
+  ctx.beginPath();ctx.arc(x,y,8,0,Math.PI*2);ctx.fill();ctx.stroke();
+  ctx.fillStyle='#fff';ctx.fillText('$',x,y+.6);
+ }
+ ctx.restore();"""+anchor)
+    anchor="btn('Übersicht',()=>"
+    edit(anchor,"""btn('$ Bank',()=>{
+  const pos=roomAt?roomAt.door:actor();
+  const bank=shops.filter(s=>s.type==='bank').sort((a,b)=>D(a.door,pos)-D(b.door,pos))[0];
+  if(!bank){notice('Banken gibt es in San Velora.');return;}
+  way={...bank.door};routeKey='';updateRoute();redraw();closeMap();notice(bank.name);
+ });"""+anchor)
+    return source
+HTML=_iv_banks(HTML)
+PEACEFUL_HTML=_iv_banks(PEACEFUL_HTML)
 
 # Deployment gate: never expose a build missing the live intro.
 if b'caventra.iv.intro.v4.' not in HTML or b'caventra.iv.intro.v4.' not in PEACEFUL_HTML:
