@@ -2015,6 +2015,14 @@ PEACEFUL_HTML=_iv_banks(PEACEFUL_HTML)
 # Never put player messages, ideas, account data or runtime input in this source.
 _IV_FEATURES=r"""({
  css:`
+ body #stats #stars{box-sizing:border-box;width:clamp(116px,17vw,156px);border:1px solid #ffffff38;
+ background:linear-gradient(115deg,#0c1729ed,#112337bb);border-radius:8px;
+ box-shadow:0 2px 6px #0005,inset 0 1px #ffffff12;line-height:0;margin-top:4px;
+ transform-origin:left center;pointer-events:none}
+ body #stats #stars svg{width:100%;height:auto;display:block}
+ body #stats #stars[data-level="6"]{background:linear-gradient(115deg,#530f20ed,#22111ee0);
+ border-color:#ff8c70;box-shadow:0 0 10px #ff431f66}
+ @media(max-width:500px){body #stats #stars{width:102px}}
  body.cc76clean #ccChatToggle:not([hidden]){
  display:block!important;position:fixed!important;top:calc(var(--top) + var(--map) + 7px)!important;
  right:var(--right)!important;min-width:76px;min-height:40px;padding:6px 10px;
@@ -2214,6 +2222,45 @@ def _iv_metro(source):
     return source
 HTML=_iv_metro(HTML)
 PEACEFUL_HTML=_iv_metro(PEACEFUL_HTML)
+# The HUD, incident counter and save loader share the same six-level scale.
+_IV_METER=r"""
+function ivWantedLevel(n){return Math.max(0,Math.min(6,Math.floor(Number(n)||0)))}
+function ivWantedHUD(value){
+ const row=$('stars'),level=ivWantedLevel(value),prev=Number(row.dataset.level||0);
+ if(row.dataset.level===String(level))return;
+ row.dataset.level=String(level);row.setAttribute('role','img');
+ row.setAttribute('aria-label','Fahndung '+level+' von 6');
+ if(!row.firstElementChild){
+  const shape='12,1.8 15.1,8.35 22.35,9.25 17,14.3 18.4,21.6 12,18 5.6,21.6 7,14.3 1.65,9.25 8.9,8.35';
+  let icons='';
+  for(let i=0;i<6;i++)icons+='<g transform="translate('+ (i*25+3) +' 3)"><polygon points="'+shape+'" stroke-linejoin="round" stroke-width="1.45"/><path d="M12 4.5L12 12 4.7 10.1 9.7 9.5Z" fill="#ffffff" opacity=".58"/></g>';
+  row.innerHTML='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 155 30" aria-hidden="true"><defs><linearGradient id="ivAmber" x2="0%" y2="100%"><stop stop-color="#fffad1"/><stop offset=".46" stop-color="#ffdc58"/><stop offset="1" stop-color="#ff930f"/></linearGradient><linearGradient id="ivFlame" x2="0%" y2="100%"><stop stop-color="#fff3ba"/><stop offset=".5" stop-color="#ff7541"/><stop offset="1" stop-color="#ff293d"/></linearGradient></defs>'+icons+'</svg>';
+ }
+ row.querySelectorAll('g').forEach((g,i)=>{
+  const on=i<level;
+  g.setAttribute('fill',on?(level===6?'url(#ivFlame)':'url(#ivAmber)'):'#26354a');
+  g.setAttribute('stroke',on?(level===6?'#ffbf90':'#fff6bb'):'#9cb0c4');
+  g.lastElementChild.setAttribute('stroke','none');g.lastElementChild.setAttribute('opacity',on?'.58':'0');
+ });
+ if(level>prev&&row.animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches)
+  row.animate([{transform:'scale(1)'},{transform:'scale(1.09)'},{transform:'scale(1)'}],{duration:320,easing:'ease-out'});
+}
+"""
+def _iv_meter(source):
+    def edit(a,b):
+        nonlocal source
+        if source.count(a.encode())!=1: raise RuntimeError('Wanted level anchor '+a[:45])
+        source=source.replace(a.encode(),b.encode(),1)
+    edit('function applyIncidentReport(){wanted=Math.min(5,wanted+1);',_IV_METER+'\nfunction applyIncidentReport(){wanted=ivWantedLevel(wanted+1);ivWantedHUD(wanted);')
+    edit('wanted=clamp(d.wanted||0,0,5);','wanted=ivWantedLevel(d.wanted);')
+    edit("$('stars').textContent='★'.repeat(wanted)+'☆'.repeat(5-wanted);",'ivWantedHUD(wanted);')
+    edit("el('stars').style.visibility=wanted?'visible':'hidden';","ivWantedHUD(wanted);el('stars').style.visibility=wanted?'visible':'hidden';")
+    # Keep the existing level 1–5 balance and allow extra pursuit at maximum.
+    edit('length<Math.min(2,wanted)&&guards.filter','length<(wanted===6?4:Math.min(2,wanted))&&guards.filter')
+    return source
+HTML=_iv_meter(HTML)
+PEACEFUL_HTML=_iv_meter(PEACEFUL_HTML)
+
 
 
 
