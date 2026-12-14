@@ -2155,117 +2155,398 @@ def _iv_live(source):
     return source
 HTML=_iv_live(HTML)
 PEACEFUL_HTML=_iv_live(PEACEFUL_HTML)
-# IV-METRO: U1 ring. Station entrances use reserved pedestrian space in front of shops.
+# IV-METRO: station network, animated platform and scheduled through trains.
 _IV_METRO=r"""
-var ivTrip=null;let ivTimeOffset=0,ivStationCache=null,ivLastMetro=-Infinity;
+var ivTrip=null,ivEntryMesh=null;
+let ivTimeOffset=0,ivStationCache=null,ivLastMetro=-Infinity;
+const ivPlan=[
+ [0,'Sunset',-92,-54],[0,'West Hills',-315,-200],[0,'Westpark',-535,115],
+ [12,'Stunt Park',-1190,-360],[12,'West Airport',-1455,100],
+ [11,'Race Island',-1760,90],[11,'Grand Prix',-1810,570],
+ [2,'North West',-610,1190],[2,'Summit',-390,1700],[2,'North Pier',60,1380],
+ [3,'North Coast',600,1440],[3,'Cap Marina',1110,1260],[3,'Nordkap',1390,1750],
+ [4,'Coral North',1860,1440],[5,'Cross Bay',2360,1160],
+ [6,'East North',3080,1250],[6,'East Point',3550,1570],
+ [7,'East Cove',3840,1020],[7,'Ocean Drive',3980,460],[7,'Lighthouse',3710,170],
+ [8,'South East',3020,555],[8,'Südhafen',2690,-65],
+ [1,'Central Bay',1580,550],[1,'Bay Plaza',1510,-110],
+ [9,'South Coast',1820,-750],[9,'Laguna',1240,-980],[9,'South Beach',575,-780],
+ [10,'Little Key',940,-270],[0,'Flughafen',275,35],[0,'Hafen',129,111],
+ [0,'Altstadt',-105,300],[0,'Markt',42,39]
+];
 function ivStations(){
  if(regionIndex!==0)return [];
- if(ivStationCache?.shops!==shops){
-  const stops=['garage','market','harbor'].map((type,i)=>{
-   const site=shops.find(s=>s.type===type);
-   return site?.door?{x:site.door.x,z:site.door.z+3.6,name:['Sunset','Markt','Hafen'][i],i}:null;
-  });
-  ivStationCache={shops,stops:stops.every(Boolean)?stops:[]};
+ if(ivStationCache?.world===regionWorld)return ivStationCache.stops;
+ const stops=[],islands=cc49Layout().islands;
+ // Stable sites, independent of traffic, players and destructible street furniture.
+ const props=regionWorld.streetProps.map(o=>({x:o.ox??o.x,z:o.oz??o.z,w:o.w,d:o.d,a:o.oa||0}));
+ for(const [island,name,tx,tz] of ivPlan){
+  const poly=islands[island].poly,candidates=[];
+  for(const r of roads){
+   const mid=r.pts[6];if(!mid||Math.hypot(mid.x-tx,mid.z-tz)>750)continue;
+   for(let j=1;j<r.pts.length;j+=2){
+    const a=r.pts[j-1],b=r.pts[j],len=D(a,b)||1;
+    for(const side of [-1,1]){
+     const k=side*(r.w/2+3.1)/len,x=b.x+(b.z-a.z)*k,z=b.z-(b.x-a.x)*k;
+     const dist=(x-tx)**2+(z-tz)**2;
+     if(dist<540**2)candidates.push({x,z,dist});
+    }
+   }
+  }
+  candidates.sort((a,b)=>a.dist-b.dist);
+  function fits(x,z,r){
+   return cc34Inside(poly,x,z)&&regionWorld.roadDist(x,z)>r&&
+    stops.every(p=>Math.hypot(x-p.x,z-p.z)>55)&&
+    !cc36Nearby(blocks,x,z,r).some(o=>boxHit(x,z,r,o))&&
+    !cc36Nearby(props,x,z,r).some(o=>boxHit(x,z,r,o));
+  }
+  let site=candidates.find(p=>fits(p.x,p.z,2.4))||candidates.find(p=>fits(p.x,p.z,1.3));
+  if(!site){
+   for(let j=0;j<8000&&!site;j++){
+    const r=6*Math.sqrt(j),x=tx+r*Math.cos(j*2.4),z=tz+r*Math.sin(j*2.4);
+    if(fits(x,z,1.25))site={x,z};
+   }
+  }
+  if(site)stops.push({x:site.x,z:site.z,name,island,i:stops.length});
  }
- return ivStationCache.stops;
+ ivStationCache={world:regionWorld,stops};return stops;
 }
 function ivMetroNow(){return Date.now()+ivTimeOffset}
+const ivCycle=14000,ivDwell=4500,ivRun=ivCycle-ivDwell,ivStairs=4600;
+const ivUnit=t=>Math.max(0,Math.min(1,t)),ivEase=t=>{t=ivUnit(t);return t*t*(3-2*t)};
+const ivAt=(st,i)=>st[(i%st.length+st.length)%st.length];
 function ivDeparture(i,t){
- const offset=20000*i+8000;
- return offset+60000*Math.ceil((t-offset)/60000);
+ return Math.floor(t/ivCycle)*ivCycle+ivDwell;
 }
 function ivClosestStation(p){
- return ivStations().slice().sort((a,b)=>D(a,p)-D(b,p))[0];
+ let best,dist=Infinity;
+ for(const s of ivStations()){const d=D(s,p);if(d<dist){best=s;dist=d}}
+ return best;
 }
 function ivMetroMap(ctx,project,mini){
  const stops=ivStations();if(!stops.length)return;
- ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold 12px Arial';
- // One minute per loop, including the eight seconds at each platform.
- const phase=((ivMetroNow()%60000)+60000)%60000;
- const i=Math.floor(phase/20000),u=Math.max(0,(phase%20000-8000)/12000);
- const points=stops.map(s=>project(s.x,s.z));
- const [ax,ay]=points[i],[bx,by]=points[(i+1)%points.length];
- ctx.beginPath();ctx.moveTo(...points[0]);
- for(let j=1;j<points.length;j++)ctx.lineTo(...points[j]);
- // Separate the return track from the two almost collinear outbound legs.
- const [x0,y0]=points[0],[x2,y2]=points[2];
- const cx=(x0+x2)/2+(y2-y0)*.32,cy=(y0+y2)/2-(x2-x0)*.32;
- ctx.quadraticCurveTo(cx,cy,x0,y0);ctx.strokeStyle='#458eff';ctx.lineWidth=mini?2:3;ctx.stroke();
- const bend=i===2?2*u*(1-u):0;
- const tx=ax+(bx-ax)*u+bend*(cx-(ax+bx)/2);
- const ty=ay+(by-ay)*u+bend*(cy-(ay+by)/2);
+ const pts=stops.map(s=>project(s.x,s.z));
+ ctx.save();ctx.beginPath();ctx.moveTo(...pts[0]);for(const p of pts.slice(1))ctx.lineTo(...p);
+ ctx.closePath();ctx.strokeStyle='#188fe0';ctx.lineWidth=mini?2:3;ctx.stroke();
+ ctx.font='bold 11px system-ui';ctx.textBaseline='middle';ctx.textAlign='center';
+ const near=ivClosestStation(player);
  for(const s of stops){
-  const [x,y]=points[s.i];
-  ctx.fillStyle='#094cc8';ctx.fillRect(x-9,y-9,18,18);ctx.fillStyle='white';ctx.fillText('U',x,y);
+  const [x,y]=pts[s.i],r=mini||s===near?9:6;
+  ctx.fillStyle='#063789';ctx.fillRect(x-r,y-r,2*r,2*r);
+  ctx.fillStyle='#fff';ctx.fillText('U',x,y);
+  if(!mini&&s===near){ctx.fillStyle='#082040';ctx.fillRect(x-48,y-27,96,16);ctx.fillStyle='#fff';ctx.fillText(s.name,x,y-19)}
  }
- ctx.beginPath();ctx.arc(tx,ty,u===0?14:5,0,Math.PI*2);
- if(u>0){ctx.fillStyle='#ffcb48';ctx.fill()}
- ctx.strokeStyle=u===0?'#ffcb48':'#061936';ctx.lineWidth=2;ctx.stroke();
  ctx.restore();
 }
-const ivBoard=document.createElement('button'),ivCab=document.createElement('div');
-ivBoard.type='button';ivBoard.hidden=ivCab.hidden=true;
-ivBoard.style.cssText='position:fixed;left:50%;bottom:26%;transform:translateX(-50%);z-index:615;background:#094cc8;color:white;border:1px solid white;padding:12px;border-radius:12px;touch-action:manipulation;pointer-events:auto';
-ivCab.style.cssText='position:fixed;inset:0;z-index:1500;background:#081427;color:white;text-align:center;overflow:auto;padding:12vh 6vw 24px;font:600 19px system-ui;pointer-events:auto';
-ivCab.innerHTML='<div style="color:#7dcaff">U1 · SAN VELORA</div><h2></h2><progress max="12000" style="width:72%;accent-color:#69dfff"></progress><p></p>';
-const ivRideChoice=document.createElement('button');
-ivRideChoice.type='button';
-ivRideChoice.style.cssText='padding:12px 18px;border:1px solid #69dfff;border-radius:12px;background:#10315a;color:white;font:inherit;touch-action:manipulation';
-ivCab.append(ivRideChoice);
-document.body.append(ivBoard,ivCab);
-function ivRideLabel(){
- const {from,to,through}=ivTrip,next=ivStations()[(to.i+1)%3];
- ivCab.querySelector('h2').textContent=from.name+' → '+to.name+(through?' → '+next.name:'');
- ivRideChoice.textContent=through?'In '+to.name+' aussteigen':'Weiterfahren bis '+next.name;
-}
-ivRideChoice.onclick=e=>{
- e.stopPropagation();
- if(!ivTrip||ivMetroNow()>=ivTrip.arrive||regionIndex!==0)return;
- ivTrip.through=!ivTrip.through;
- ivRideLabel();
-};
-for(const node of [ivCab,ivBoard])for(const ev of ['pointerdown','pointerup','touchstart','touchend','mousedown','mouseup'])node.addEventListener(ev,e=>e.stopPropagation());
-function ivCanRide(){return active()&&!dot3D&&!car&&!roomAt&&!outdoor&&!race&&!wanted&&!mpDead&&!ccChatOpen&&regionIndex===0&&(free||!!onlineSession||story>=5)}
-ivBoard.onclick=e=>{
- e.stopPropagation();
- if(!ivCanRide())return;
- const s=ivClosestStation(player);
- if(!s||D(player,s)>4)return;
- const t=ivMetroNow(),depart=ivDeparture(s.i,t);
- if(depart<=t||depart-t>8000)return;
- ivTrip={from:s,through:false,to:ivStations()[(s.i+1)%3],depart,arrive:depart+12000};
- resetInput();unlock();closeWheel();ivBoard.hidden=true;ivCab.hidden=false;
- ivRideLabel();
- ivLastMetro=-Infinity;ivMetroTick(performance.now());
-};
-function ivMetroTick(now){
- if(now-ivLastMetro<100)return;
- ivLastMetro=now;
- const t=ivMetroNow();
- if(ivTrip){
-  if(scene!=='play'||regionIndex!==0||mpDead||car||roomAt){ivTrip=null;ivCab.hidden=true;return}
-  if(ivTrip.through&&t>=ivTrip.arrive){
-   const from=ivTrip.to,depart=ivTrip.arrive+8000;
-   ivTrip={from,to:ivStations()[(from.i+1)%3],depart,arrive:depart+12000,through:false};
-   ivRideLabel();
+function ivStreetMetro(){
+ if(regionIndex!==0||roomAt||scene!=='play'||outdoor||ivTrip)return;
+ for(const s of ivStations()){
+  if(D(s,player)>145)continue;
+  if(!ivEntryMesh){
+   const b=new Mesh(),navy=[.025,.12,.34],silver=[.54,.63,.7],light=[.76,.94,1];
+   b.box(0,.02,0,2.3,.06,2.1,navy);
+   for(let j=0;j<8;j++)b.box(0,.09,j*.25-.9,1.85,.02,.055,silver);
+   for(const side of [-1,1]){
+    b.box(side,0,0,.12,.96,2.1,silver);b.box(side,.96,0,.14,.08,2.2,light,5);
+    b.box(side,0,-.96,.14,3.8,.14,navy);
+   }
+   b.box(0,3,-.96,2.36,1.35,.2,[.02,.24,.8],5);
+   for(const side of [-1,1]){
+    for(const x of [-.35,.35])b.box(x,3.3,-.96+side*.11,.17,.81,.04,light,5);
+    b.box(0,3.23,-.96+side*.11,.77,.17,.04,light,5);
+   }
+   ivEntryMesh=b.upload();bound=null;
   }
-  const {to,depart,arrive}=ivTrip;
-  ivCab.querySelector('progress').value=Math.max(0,t-depart);
-  ivCab.querySelector('p').textContent=(t<depart?'Abfahrt in ':'Ankunft in ')+Math.max(0,Math.ceil(((t<depart?depart:arrive)-t)/1000))+' s';
-  if(t<arrive)return;
-  ivTrip=null;ivCab.hidden=true;
-  const landing=[0,1,-1,2,-2].flatMap(dx=>[0,1,2].map(dz=>({x:to.x+dx,z:to.z+dz}))).find(p=>clearWalk(p.x,p.z));
-  if(!landing){notice('Ausgang blockiert · zurück am Start');return}
-  player.x=landing.x;player.z=landing.z;player.a=yaw=0;protectDoorTransition();routeKey='';updateRoute();
-  notice('U1 · '+to.name+' · Ausgestiegen');return;
+  draw(ivEntryMesh,s.x,0,s.z);
  }
- ivBoard.hidden=true;
- if(!ivCanRide())return;
+}
+// Perspective in metres. The platform, carriage and tunnel move in separate frames.
+function ivPaintMetro(g,w,h,F){
+ const {phase,time,door,train,dir,stop,near,world}=F;
+ const down=phase==='down',up=phase==='up',inside=phase==='ride',walk=phase==='board';
+ const u=ivEase(time/ivStairs),walkT=ivEase(time/1550);
+ const cz=down?-14+10*u:up?1+14.5*u:walk?-4+5*walkT:inside?1:-4;
+ const cy=1.53+(down?4.7*(1-u):up?4.7*ivUnit((cz-6)/9):inside?.018*Math.sin(world*.25):walk?.05*Math.sin(walkT*14):0);
+ const lens=Math.min(w*.82,h*.92),cx=w*.5,hy=h*(down?-.14+.63*u*u*u:up?.64:.49);
+ const px=(x,z)=>cx+x*lens/(z-cz),py=(y,z)=>hy+(cy-y)*lens/(z-cz);
+ function panel(x,y,z,a,b,c){
+  if(z<=cz+.08)return;
+  const k=lens/(z-cz),left=cx+x*k;
+  if(left>w||left+a*k<0)return;
+  g.fillStyle=c;g.fillRect(left,py(y+b,z),a*k+.55,b*k+.55);
+ }
+ function plane(x,y,z,X,Y,Z,c){
+  if(Z<=cz+.1)return;
+  if(z<cz+.1){const a=(cz+.1-z)/(Z-z);y+=(Y-y)*a;z=cz+.1}
+  g.fillStyle=c;g.beginPath();g.moveTo(px(x,z),py(y,z));g.lineTo(px(X,z),py(y,z));
+  g.lineTo(px(X,Z),py(Y,Z));g.lineTo(px(x,Z),py(Y,Z));g.closePath();g.fill();
+ }
+ function wall(x,y,z,Y,Z,c){
+  if(Z<=cz+.1)return;
+  z=Math.max(z,cz+.1);g.fillStyle=c;g.beginPath();g.moveTo(px(x,z),py(y,z));g.lineTo(px(x,z),py(Y,z));g.lineTo(px(x,Z),py(Y,Z));g.lineTo(px(x,Z),py(y,Z));g.closePath();g.fill();
+ }
+ function sign(t,x,y,z,size,c){
+  if(z<=cz+.25)return;
+  const n=lens*size/(z-cz);if(n<4||n>h)return;
+  g.font='800 '+n+'px sans-serif';g.fillStyle=c;g.textAlign='center';g.textBaseline='middle';g.fillText(t,px(x,z),py(y,z));
+ }
+ function stairs(z0,base,slope,progress){
+  for(const side of [-1,1]){
+   wall(side*1.72,-1,z0,10,z0+9.6,'#23384a');
+   plane(side*1.64-.065,base+2.55,z0,side*1.64+.065,base+2.55+slope*4.7,z0+9,'#def6f9');
+  }
+  for(let j=25;j>=-1;j--){
+   const q=Math.max(0,j+progress),q2=Math.min(25,j+1+progress);if(q>=q2)continue;
+   const z=z0+q*.36,y=base+slope*q*.188;
+   panel(-1.22,y-.19,z,2.44,.2,'#19252c');
+   plane(-1.22,y,z,1.22,y,z0+q2*.36,j%2?'#586873':'#687783');
+   panel(-1.22,y-.015,z,2.44,.025,'#ffd265');
+   for(const a of [-1.12,1.12])plane(a-.035,y+.01,z,a+.035,y+.01,z0+q2*.36,'#ffcb51');
+  }
+  for(const a of [-1.32,1.32]){
+   plane(a-.12,base+.86,z0,a+.12,base+.86+slope*4.7,z0+9,'#8097a4');
+   plane(a-.08,base+1,z0,a+.08,base+1+slope*4.7,z0+9,'#101d2c');
+   plane(a-.025,base+.92,z0,a+.025,base+.92+slope*4.7,z0+9,'#5de0ff');
+  }
+ }
+ const sky=g.createLinearGradient(0,0,0,h);sky.addColorStop(0,'#071424');sky.addColorStop(1,'#425c72');g.fillStyle=sky;g.fillRect(0,0,w,h);
+ if(up){
+  panel(-12,4,19,24,10,'#91d5fa');panel(-6,4.7,17,12,3,'#374f66');
+  panel(-3,6.1,16.9,6,.86,'#0c4082');sign('↑  '+stop,0,6.52,16.8,.4,'white');
+  plane(-8,0,3,8,0,6,'#849398');stairs(6,0,1,(time/175)%1);
+ }else{
+  const offset=dir*world,shift=offset%5;
+  panel(-60,-2,9,120,9,'#0b111c');
+  for(let i=-6;i<=6;i++){
+   const x=i*5-shift;
+   panel(x,0,8.5,4.93,4.6,'#1b2b3a');panel(x,1,8.4,5,.075,'#be6034');
+   panel(x,1.16,8.4,5,.055,'#c79854');panel(x,2.35,8.2,2,.095,'#d7faff');
+   panel(x,-.3,6,.23,5,'#0b1926');panel(x,2,5.98,.09,.38,'#59dff5');
+  }
+  // Platforms slide past the opposite windows on departure and approach.
+  if(Math.abs(near)<28){
+   const x=-dir*near;
+   panel(x-14,-.2,5.9,28,5,'#adc0c6');
+   for(let j=-13;j<=13;j++){panel(x+j,0,5.88,.018,4,'#8198a4')}
+   panel(x-14,1.09,5.86,28,.42,'#087aab');panel(x-14,3.2,5.85,28,1,'#193146');
+   plane(x-14,0,3,x+14,0,6,'#869ba4');
+   for(let j=-10;j<=10;j+=5){
+    panel(x+j-1.6,1.25,5.72,3.2,.7,'#082b4a');sign(stop,x+j,1.61,5.7,.3,'#fff');
+    panel(x+j-1.8,3,5.5,3.6,.105,'#f3ffff');panel(x+j+2,0,4,.34,3.4,'#41596e');panel(x+j+2,1.2,3.98,.34,.44,'#ffd369');
+    panel(x+j-.88,.4,5,1.76,.12,'#396684');panel(x+j-.8,0,5,.1,.4,'#314251');panel(x+j+.7,0,5,.1,.4,'#314251');
+   }
+  }
+ }
+ // The carriage has two sliding doors on each side and a clear centre aisle.
+ function carriage(z,x,open,outer){
+  const body=outer?'#d4e0e5':'#e0e7e8';
+  for(let i=-4;i<=4;i++){
+   const a=x+i*5.8;if(Math.abs(a)>3+w*(z-cz)/(2*lens))continue;
+   panel(a-2.9,-.16,z,5.8,.85,body);panel(a-2.9,.2,z,5.8,.3,'#007eaa');
+   panel(a-2.9,2.04,z,5.8,.92,body);panel(a-2.9,2.53,z,5.8,.25,'#103452');
+   for(const side of [-1,1]){
+    panel(a+side*2.8-.1,.65,z,.2,1.5,body);
+    panel(a+side*.88-.09,.65,z,.18,1.5,body);
+    panel(a+side*1.85-.88,.68,z,1.76,1.36,'rgba(15,54,78,.22)');
+    panel(a+side*1.85-.88,1.96,z,1.76,.075,'#233344');
+    const d=a+side*(.4+open*.79)-.4;
+    panel(d,0,z-.02,.79,.93,'#087ab0');panel(d,1.95,z-.02,.79,.26,'#087ab0');
+    for(const edge of [0,.67])panel(d+edge,.88,z-.02,.12,1.12,'#07527e');
+    for(const y of [.88,1.95])panel(d+.085,y,z-.04,.62,.05,'#102637');
+    panel(d+.12,.93,z-.02,.55,1.02,'rgba(73,132,161,.18)');
+    panel(d+(side===1?.01:.74),0,z-.06,.04,2.14,'#14283d');
+   }
+   panel(a-.92,2.18,z-.05,1.84,.28,'#081622');
+   sign('U1  ·  '+F.dest,a,2.32,z-.06,.122,'#ffd169');
+   panel(a-.44,2.09,z-.05,.88,.045,open>.1?'#47fcbd':'#ff8947');
+  }
+ }
+ if(!up||cz<3){
+  plane(train-26,0,0,train+26,0,3,'#405967');
+  plane(train-26,2.65,0,train+26,2.65,3,'#a7bcc3');
+  carriage(3,train,up?ivEase(time/430):inside?door:0,false);
+  for(const side of [-1,1]){
+   plane(train+side*.86-.05,0,0,train+side*.86+.05,0,3,'#ffbd4c');
+   plane(train+side*.88-.12,2.6,0,train+side*.88+.12,2.6,3,'#f5ffff');
+   const a=train+side*1.69;
+   panel(a-.63,.1,2.71,1.26,.5,'#124576');
+   for(let j=0;j<3;j++){panel(a-.61+j*.415,.47,2.66,.398,.58,'#14749d');panel(a-.61+j*.415,.5,2.4,.398,.09,'#44b9d1')}
+   panel(train+side*.96-.026,0,2.37,.052,2.66,'#ffc252');
+   panel(train+side*.96-.012,0,2.36,.012,2.66,'#fff1c5');
+  }
+  if(cz<0)carriage(0,train,door,true);
+ }
+ if(cz<0){
+  plane(-40,0,-18,40,0,-.12,'#718495');
+  for(let j=-16;j<=0;j++)plane(j,.005,-10,j+.02,.005,-.12,'#4c6070');
+  plane(-30,.012,-.57,30,.012,-.29,'#ffce55');
+  plane(-30,4,-4,30,4,0,'#273b50');
+  for(const x of [-7,-3,3,7]){
+   panel(x-.2,0,-2,.4,4,'#243d50');panel(x-.2,1.35,-2.01,.4,.48,'#29bde4');
+  }
+  for(const z of [-1,-3.6,-6])panel(-12,3.83,z,24,.11,'#ebffff');
+  panel(-2,2.88,-1,4,.66,'#09253e');sign('U1   '+F.origin,0,3.21,-1.03,.32,'white');
+  if(down)stairs(-14,4.7,-1,(time/175)%1);
+ }
+ const shade=g.createLinearGradient(0,0,0,h);shade.addColorStop(0,'#001123bb');shade.addColorStop(.28,'#00112300');shade.addColorStop(.72,'#00112300');shade.addColorStop(1,'#001123cc');g.fillStyle=shade;g.fillRect(0,0,w,h);
+}
+const ivBoard=document.createElement('button'),ivCab=document.createElement('section');
+ivBoard.type='button';ivBoard.hidden=ivCab.hidden=true;
+ivBoard.style.cssText='position:fixed;left:50%;bottom:27%;transform:translateX(-50%);z-index:615;background:#094cc8;color:white;border:1px solid white;padding:12px;border-radius:12px;touch-action:manipulation;pointer-events:auto';
+ivCab.id='ivTransit';
+ivCab.innerHTML=`<style>
+#ivTransit{position:fixed;inset:0;z-index:99999;background:#071523;color:white;pointer-events:auto;font:600 clamp(13px,2.1vmin,18px) system-ui}
+#ivTransit[hidden],#ivTransit [hidden]{display:none!important}
+#ivTransit canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#ivTransit header,#ivTransit footer{position:absolute;left:50%;transform:translateX(-50%);width:min(94%,660px);background:#07192de8;border:1px solid #ffffff36;border-radius:16px;padding:10px 14px;box-sizing:border-box;box-shadow:0 6px 24px #0004}
+#ivTransit header{top:max(env(safe-area-inset-top),10px);display:flex;align-items:center;gap:12px}
+#ivTransit header b{background:#087aca;padding:6px 10px;border-radius:8px;font-size:1.28em}
+#ivTransit header span{flex:1}
+#ivTransit footer{bottom:max(env(safe-area-inset-bottom),12px);text-align:center}
+#ivTransit footer div{display:flex;align-items:center;gap:7px;justify-content:center;flex-wrap:wrap}
+#ivTransit button,#ivTransit select{position:static;transform:none;width:auto;height:auto;max-width:100%;margin:0;border:1px solid #ffffff55;font:inherit;color:white;border-radius:9px;padding:10px;background:#1a3955;touch-action:manipulation;pointer-events:auto}
+#ivTransit select{min-width:0;flex:1}
+#ivTransit button.primary{background:#56e6c6;color:#062535}
+#ivTransit button:disabled{opacity:.64}
+#ivTransit progress{display:block;width:100%;height:6px;margin:6px 0 10px;accent-color:#5cecd0}
+</style><canvas></canvas><header><b>U1</b><span></span><small></small></header>
+<footer><span></span><progress max="1"></progress><div><select aria-label="Zielstation"></select><button type="button" class="primary">Einsteigen</button><button type="button">Ausgang</button></div></footer>`;
+document.body.append(ivBoard,ivCab);
+const ivUI=q=>ivCab.querySelector(q),ivScreen=ivUI('canvas'),ivG=ivScreen.getContext('2d',{alpha:false}),ivSelect=ivUI('select'),ivGo=ivUI('.primary'),ivExit=ivUI('button:last-child');
+for(const n of [ivCab,ivBoard])for(const ev of ['pointerdown','pointerup','touchstart','touchend','mousedown','mouseup','click','keydown','keyup'])n.addEventListener(ev,e=>e.stopPropagation());
+function ivPath(a,b,n){
+ const f=(b-a+n)%n,dir=f<=n/2?1:-1;return {dir,count:Math.min(f,n-f)};
+}
+function ivRideLabel(){
+ const q=ivTrip;if(!q)return;
+ const st=q.stops,plan=ivPath(q.from.i,q.dest.i,st.length);
+ if(!q.depart){q.dir=plan.dir;q.count=plan.count}
+ const platform=q.phase==='platform';
+ ivSelect.hidden=ivGo.hidden=!platform;ivExit.hidden=q.phase==='up'||q.phase==='board';
+ ivExit.textContent=q.phase==='ride'?'Nächster Halt · aussteigen':'Zur Straße';
+ ivUI('header span').textContent=platform?q.from.name+' · Ziel wählen':q.phase==='down'?q.from.name+' · Zum Bahnsteig':q.phase==='up'?q.dest.name+' · Ausgang':q.from.name+' → '+q.dest.name;
+ ivUI('header small').textContent=platform?q.count+' Halt'+(q.count===1?'':'e'):'San Velora';
+}
+function ivCanRide(){return active()&&!dot3D&&!car&&!roomAt&&!outdoor&&!race&&!wanted&&!mpDead&&!ccChatOpen&&regionIndex===0&&(free||!!onlineSession||story>=5)}
+function ivPlatform(q,t){
+ const depart=ivDeparture(q.from.i,t),left=depart-t;
+ return {depart,open:left>=2000&&left<=ivDwell-500,left};
+}
+function ivEndMetro(q,land){
+ ivTrip=null;ivCab.hidden=true;ivBoard.hidden=true;resetInput();
+ if(!land||regionIndex!==0||car||roomAt||mpDead||scene!=='play')return;
+ let exit=null;
+ for(let j=0;j<90&&!exit;j++){
+  const r=Math.sqrt(j)*.52,x=q.dest.x+r*Math.cos(j*2.4),z=q.dest.z+r*Math.sin(j*2.4);
+  if(regionWorld.roadDist(x,z)>.5&&clearWalk(x,z))exit={x,z};
+ }
+ if(!exit){notice('Ausgang blockiert · zurück am Start');return}
+ player.x=exit.x;player.z=exit.z;player.a=yaw=0;protectDoorTransition();
+ if(way&&D(way,q.from)<6)way=null;
+ routeKey='';updateRoute();notice('U1 · '+q.dest.name+' · Ausgestiegen');
+}
+ivBoard.onclick=()=>{
+ if(!ivCanRide()||!ivG)return;
+ const st=ivStations(),s=ivClosestStation(player);
+ if(!s||st.length<2||D(player,s)>5)return;
+ const dest=way&&D(s,way)>55?ivClosestStation(way):null;
+ ivTrip={phase:'down',start:ivMetroNow(),from:s,dest:dest&&dest!==s?dest:ivAt(st,s.i+1),stops:st};
+ ivSelect.disabled=ivGo.disabled=false;ivGo.textContent='Einsteigen';ivSelect.replaceChildren();
+ for(const p of st)if(p!==s){
+  const o=document.createElement('option');o.value=String(p.i);o.textContent=(p.i+1)+' · '+p.name;ivSelect.append(o);
+ }
+ ivSelect.value=String(ivTrip.dest.i);
+ resetInput();unlock();closeWheel();ivBoard.hidden=true;ivCab.hidden=false;
+ ivRideLabel();ivLastMetro=-Infinity;
+};
+ivSelect.onchange=()=>{
+ const q=ivTrip;if(q?.phase!=='platform')return;
+ const stop=q.stops[Number(ivSelect.value)];if(!stop||stop===q.from)return;
+ q.dest=stop;ivRideLabel();
+};
+ivGo.onclick=()=>{
+ const q=ivTrip;if(q?.phase!=='platform'||mpDead||wanted)return;
+ const t=ivMetroNow(),p=ivPlatform(q,t);if(!p.open){q.reserved=true;ivSelect.disabled=ivGo.disabled=true;ivGo.textContent='Einstieg geplant';return}
+ q.phase='board';q.start=t;q.depart=p.depart;q.arrive=p.depart+q.count*ivCycle-ivDwell;
+ ivRideLabel();
+};
+ivExit.onclick=()=>{
+ const q=ivTrip;if(!q)return;
+ const t=ivMetroNow();
+ if(q.phase==='ride'){
+  const steps=Math.max(1,Math.min(q.count,Math.ceil((t-q.depart)/ivCycle)));
+  q.count=steps;q.dest=ivAt(q.stops,q.from.i+steps*q.dir);q.arrive=q.depart+steps*ivCycle-ivDwell;
+  ivRideLabel();ivExit.hidden=true;
+ }else if(q.phase==='platform'||q.phase==='down')ivEndMetro(q,false);
+};
+function ivMetroFrame(q,t){
+ const st=q.stops,p=ivPlatform(q,t);
+ if(q.phase==='down'&&t>=q.start+ivStairs){q.phase='platform';q.start=t;ivRideLabel()}
+ if(q.phase==='platform'&&q.reserved&&p.open)ivGo.onclick();
+ if(q.phase==='board'&&t>=q.start+1550){q.phase='ride';ivRideLabel()}
+ if(q.phase==='ride'&&t>=q.arrive){q.phase='up';q.start=q.arrive;ivRideLabel()}
+ const phase=q.phase,time=Math.max(0,t-q.start);
+ if(phase==='up'&&time>=ivStairs){ivEndMetro(q,true);return}
+ let message='',progress=0,train=0,door=0,world=0,near=0,stop=q.from.name;
+ if(phase==='ride'){
+  const step=Math.max(0,Math.floor((t-q.depart+ivDwell)/ivCycle)),elapsed=t-q.depart-step*ivCycle;
+  const a=ivAt(st,q.from.i+q.dir*step),b=ivAt(st,a.i+q.dir);
+  const u=ivEase(elapsed/ivRun),meters=D(a,b);
+  if(step>0&&elapsed<0)door=ivEase((elapsed+ivDwell)/440)*ivEase(-elapsed/440);
+  world=u*meters;near=u<.5?world:world-meters;stop=u<.5?a.name:b.name;
+  q.position={x:a.x+(b.x-a.x)*u,z:a.z+(b.z-a.z)*u};
+  progress=(step+u)/q.count;
+  message=(elapsed<0?'Halt · '+a.name:'Nächster Halt · '+b.name)+'   /   '+Math.ceil((q.arrive-t)/1000)+' s bis '+q.dest.name;
+ }else if(phase==='up'||phase==='down'){
+  progress=ivUnit(time/ivStairs);message=phase==='up'?'Ausstieg · Rolltreppe zur Straße':'Rolltreppe · Gleis 1 und 2';
+ }else if(phase==='board'){
+  door=1;progress=ivUnit(time/1550);message='Einsteigen · Richtung '+q.dest.name;
+ }else{
+  const left=p.left;
+  train=q.dir*(left>0?0:left> -ivRun/2?42*ivEase(-left/4200):-42*ivEase((ivRun+left)/4200));
+  door=ivEase((ivDwell-left)/500)*ivEase(left/450);
+  ivGo.disabled=!!q.reserved;
+  progress=p.open?1:ivUnit((ivCycle+left-ivDwell)/ivCycle);
+  message=p.open?'Türen offen · '+Math.ceil((left-2000)/1000)+' s':left>ivDwell-500?'Zug hält':left>0?'Türen schließen':'Nächste Einfahrt in '+Math.ceil((ivRun+left)/1000)+' s';
+ }
+ if(phase==='down'){
+  const left=p.left;
+  train=q.dir*(left>0?0:left> -ivRun/2?42*ivEase(-left/4200):-42*ivEase((ivRun+left)/4200));
+  door=ivEase((ivDwell-left)/500)*ivEase(left/450);
+ }
+ const text=ivUI('footer span');if(text.textContent!==message)text.textContent=message;
+ ivUI('progress').value=progress;
+ const scale=Math.min(1.5,devicePixelRatio||1,1280/Math.max(innerWidth,innerHeight));
+ const w=Math.max(1,Math.floor(innerWidth*scale)),h=Math.max(1,Math.floor(innerHeight*scale));
+ if(ivScreen.width!==w||ivScreen.height!==h){ivScreen.width=w;ivScreen.height=h}
+ ivPaintMetro(ivG,w,h,{phase,time,train,door,world,near,dir:q.dir,stop,origin:q.from.name,dest:q.dest.name});
+ if(phase==='ride'){
+  const g=ivG,k=Math.min(w*.26,h*.39)/6300;
+  g.save();g.translate(w*.025,h*.28);g.scale(k,k);
+  g.fillStyle='#06152ade';g.fillRect(0,0,6300,3600);
+  const x=s=>s.x+2250,y=s=>2200-s.z;
+  g.beginPath();for(const a of st)g.lineTo(x(a),y(a));g.closePath();g.strokeStyle='#488abb';g.lineWidth=44;g.stroke();
+  g.beginPath();g.moveTo(x(q.from),y(q.from));
+  for(let i=1;i<=q.count;i++){const a=ivAt(st,q.from.i+i*q.dir);g.lineTo(x(a),y(a))}
+  g.strokeStyle='#4decca';g.lineWidth=68;g.stroke();
+  function dot(s,r,c){g.fillStyle=c;g.beginPath();g.arc(x(s),y(s),r,0,2*Math.PI);g.fill()}
+  for(const a of st)dot(a,53,'#e6f4ff');
+  dot(q.dest,135,'#ffc752');dot(q.position,158,'white');dot(q.position,105,'#0084e7');g.restore();
+ }
+}
+function ivMetroTick(now){
+ if(now-ivLastMetro<(ivTrip?30:140))return;
+ ivLastMetro=now;
+ if(ivTrip){
+  const q=ivTrip;
+  if(scene!=='play'||regionIndex!==0||mpDead||car||roomAt||wanted){ivEndMetro(q,false);return}
+  try{ivMetroFrame(q,ivMetroNow())}catch(err){ivEndMetro(q,false);notice('U1 · Fahrt unterbrochen');console.warn(err)}
+  return;
+ }
+ if(!ivCanRide()){ivBoard.hidden=true;return}
  const s=ivClosestStation(player);
- if(!s||D(player,s)>4)return;
- const left=ivDeparture(s.i,t)-t;
- ivBoard.hidden=false;ivBoard.disabled=left<=0||left>8000;
- ivBoard.textContent='U1 → '+ivStations()[(s.i+1)%3].name+' · '+(left>8000?'Zug in '+Math.ceil((left-8000)/1000)+' s':'Einsteigen · '+Math.ceil(left/1000)+' s');
+ ivBoard.hidden=!s||D(player,s)>5||!ivG;
+ if(!ivBoard.hidden)ivBoard.textContent='U1 · '+s.name+' · Rolltreppe ↓';
 }
 """
 def _iv_metro(source):
@@ -2275,6 +2556,8 @@ def _iv_metro(source):
         source=source.replace(a.encode(),b.encode(),1)
     edit('const ivBaseFeatures=',_IV_METRO+'\nconst ivBaseFeatures=')
     edit('function active(){return ', 'function active(){return !ivTrip&&')
+    edit('if(!outside)drawFX()}', 'if(!outside){ivStreetMetro();drawFX()}}')
+    edit('if(!mapOpen){render();','if(!mapOpen&&!ivTrip){render();')
     edit('dotUpdate(now);ccPadTick(dt);','dotUpdate(now);ivMetroTick(now);ccPadTick(dt);')
     edit('ccChatReceive(q);if(q.live', 'ccChatReceive(q);if(Number.isFinite(q.metroTime))ivTimeOffset=q.metroTime-Date.now();if(q.live')
     edit('function mpStateExtras(s){let o=actor();return {...s,visible:releaseStarted', 'function mpStateExtras(s){let o=actor();return {...s,visible:!ivTrip&&releaseStarted')
@@ -2342,8 +2625,8 @@ _IV_SLOTS = {
     'tickFX':'function drawFX(', 'tickNPC':'function impactFX(', 'physics':'// Render and interface',
     'ivWantedLevel':'function ivWantedHUD(', 'ivWantedHUD':'function applyIncidentReport(',
     'ivStations':'function ivMetroNow(', 'ivDeparture':'function ivClosestStation(',
-    'ivClosestStation':'function ivMetroMap(', 'ivMetroMap':'const ivBoard=',
-    'ivRideLabel':'ivRideChoice.onclick=', 'ivCanRide':'ivBoard.onclick=', 'ivMetroTick':'const ivBaseFeatures=',
+    'ivClosestStation':'function ivMetroMap(', 'ivMetroMap':'function ivStreetMetro(', 'ivPaintMetro':'const ivBoard=',
+    'ivRideLabel':'function ivCanRide(', 'ivCanRide':'function ivPlatform(', 'ivMetroFrame':'function ivMetroTick(', 'ivMetroTick':'const ivBaseFeatures=',
     'ccChatReceive':'function ccChatRefresh(', 'ccChatRefresh':'function ccChatShow(',
     'ccChatShow':'function ccChatSetup(', 'ccIVMiniProject':'function ccIVMiniBuildings(',
     'ccIVMiniBuildings':'function ccIVMiniBuilding(', 'ccIVMiniBuilding':'function ccIVMiniInfo(',
