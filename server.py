@@ -2708,6 +2708,157 @@ def _iv_meter(source):
 HTML=_iv_meter(HTML)
 PEACEFUL_HTML=_iv_meter(PEACEFUL_HTML)
 
+# IV: secret airport bakery, accessible bunker rooms, military exhibits and level-6 patrol.
+# Applied after all map and safety-mode edits; no changes to legacy branches.
+_IV_BASE_JS=r"""
+function ivBasePlot(shops,roadDist){
+ const airport=shops.find(o=>o.type==='airport');
+ if(!airport)return null;
+ const land=cc49Layout().islands;
+ let best=null,score=Infinity;
+ for(let dx=-220;dx<=220;dx+=5)for(let dz=-220;dz<=220;dz+=5){
+  const x=airport.x+dx,z=airport.z+dz,d=Math.hypot(dx,dz);
+  if(d<48||d>220||d>=score||cc46StuntReserve(x,z,16))continue;
+  if(Math.abs(x-(airport.x+7))<42&&Math.abs(z-(airport.z-2))<33)continue;
+  if(x>155&&x<390||shops.some(o=>Math.abs(x-o.x)<(13+o.w)/2+7&&Math.abs(z-o.z)<(12+o.d)/2+8))continue;
+  if(!land.some(i=>[-9,9].every(a=>[-9,10].every(b=>cc34Inside(i.poly,x+a,z+b)))))continue;
+  const rd=roadDist(x,z),front=roadDist(x,z+7.4);
+  if(rd<12||rd>29||front<2.8||front>19)continue;
+  best={x,z,w:13,d:12,type:'bakery',name:'AIRPORT BAECKEREI'};score=d;
+ }
+ return best;
+}
+function ivBaseVehicle(b,kind,x,z,scale=1){
+ const olive=[.31,.37,.27],dark=[.12,.15,.13],glass=[.23,.38,.43],metal=[.48,.53,.49];
+ const box=(X,Y,Z,w,h,d,c)=>b.box(x+X*scale,Y*scale,z+Z*scale,w*scale,h*scale,d*scale,c);
+ const ell=(X,Y,Z,w,h,d,c)=>b.ell(x+X*scale,Y*scale,z+Z*scale,w*scale,h*scale,d*scale,c,12,8);
+ if(kind==='tank'){
+  box(0,.35,0,3.8,1.15,5.7,olive);box(0,1.5,-.35,2.4,.85,2.8,olive);
+  box(0,1.83,2.05,.26,.26,3.2,metal);
+  for(const k of [-1,1]){box(k*1.72,.1,0,.78,.85,5.95,dark);for(let n=0;n<6;n++)ell(k*1.99,.53,-2.3+n*.92,.17,.42,.42,metal);}
+ }else if(kind==='heli'){
+  ell(0,1.25,0,1.05,.95,2.15,olive);ell(0,1.45,1.26,.88,.62,.86,glass);box(0,1.05,-2.8,.34,.38,3.5,olive);box(0,1.35,-4.25,.17,.95,.6,olive);
+  box(0,2.13,0,.21,.53,.21,metal);box(0,2.64,0,8.5,.09,.19,dark);box(0,2.66,0,.19,.09,7,dark);
+  for(const k of [-1,1]){box(k*.92,.13,0,.15,.13,3.3,metal);box(k*.92,.2,-.8,.14,.95,.14,metal);box(k*.92,.2,.8,.14,.95,.14,metal);}
+ }else{
+  ell(0,1.08,0,.79,.60,4.1,olive);ell(0,1.6,1.25,.57,.45,1.2,glass);
+  for(const k of [-1,1]){
+   b.tri([x,1.12*scale,z+1.4*scale],[x+k*3.5*scale,1.10*scale,z-1.6*scale],[x,1.10*scale,z-2.1*scale],olive);
+   box(k*.5,.35,-1.1,.22,.52,.52,dark);
+  }
+  box(0,1.28,-2.95,.16,1.4,1.1,olive);box(0,.23,2.4,.19,.62,.54,dark);
+ }
+}
+function ivBaseRoom(kind,bakery){
+ const w=kind==='runway'?14:kind==='hangar'?13:5.8;
+ const d=kind==='runway'?42:kind==='hangar'?14:12;
+ const h=kind==='runway'?8:kind==='hangar'?6:3.7;
+ const b=new Mesh(),obs=[],wall=[.39,.43,.43],floor=[.23,.27,.28],light=[.76,.94,.87],stripe=[.90,.69,.24];
+ b.floor(-w,-d,w,d,0,floor,1);
+ b.box(-w,0,0,.28,h,d*2,wall);b.box(w,0,0,.28,h,d*2,wall);
+ b.box(0,0,-d,w*2,h,.28,wall);b.box(0,0,d,w*2,h,.28,wall);
+ b.box(0,h,0,w*2,.18,d*2,[.24,.28,.29]);
+ for(let z=-d+2;z<d;z+=4){
+  b.box(0,h-.19,z,w*1.4,.09,.18,light,5);
+  for(const k of [-1,1]){b.box(k*(w-.24),.03,z,.22,h-.2,.28,[.26,.30,.31]);b.box(k*(w-.25),.06,z,.11,.08,1.4,stripe);}
+ }
+ const doors=[{x:0,z:-d+1.5,to:kind==='tunnel'?'bakery':kind==='hangar'?'tunnel':'hangar',label:'ZURUECK'}];
+ if(kind!=='runway')doors.push({x:0,z:d-1.5,to:kind==='tunnel'?'hangar':'runway',label:kind==='tunnel'?'HANGAR':'STARTBAHN'});
+ if(kind==='runway'){
+  b.floor(-5,-d+3,5,d-3,.025,[.12,.15,.16],1);
+  for(let z=-d+5;z<d-3;z+=5)b.box(0,.038,z,.13,.025,2.9,[.91,.92,.87]);
+  for(let z=-d+4;z<d-2;z+=3)for(const k of [-1,1])b.box(k*5.25,.03,z,.18,.09,.18,light,5);
+  b.box(0,.03,d-.5,10,.12,.25,stripe);
+  doors.push({x:0,z:d-1.5,to:'surface',label:'AUSGANG FLUGHAFEN'});
+  ivBaseVehicle(b,'jet',9,14,1);obs.push({x:9,z:14,w:7.3,d:8.5,h:2.8});
+ }else if(kind==='hangar'){
+  for(const [k,x,z,ww,dd] of [['tank',-8,-2,4.4,6.3],['heli',8,-1,8.7,8.0],['jet',-8,8,7.3,8.5]]){
+   b.floor(x-4.6,z-4.8,x+4.6,z+4.8,.025,[.33,.36,.33],1);
+   ivBaseVehicle(b,k,x,z,1);obs.push({x,z,w:ww,d:dd,h:2.8});
+  }
+  b.box(9,0,9,4,1.1,3,[.22,.30,.31]);obs.push({x:9,z:9,w:4,d:3,h:1.1});
+ }else{
+  for(const k of [-1,1])for(let z=-7;z<=7;z+=5){
+   b.box(k*4.8,0,z,1.0,2,1.4,[.27,.32,.32]);obs.push({x:k*4.8,z,w:1,d:1.4,h:2});
+  }
+ }
+ for(const p of doors){b.box(p.x,.02,p.z,2.5,.04,1.2,[.23,.65,.43],5);b.box(0,.08,p.z+(p.z<0?-.75:.75),2.6,2.7,.15,[.25,.39,.39]);}
+ return {type:'explore',id:'iv-base-'+kind,ivBase:kind,name:kind==='tunnel'?'MILITAERBUNKER - TUNNEL':kind==='hangar'?'MILITAERBASIS - HANGAR':'UNTERIRDISCHE STARTBAHN',door:bakery.door,room:{m:b.upload(),obs},w,d,portals:doors,bakery};
+}
+function ivBaseOpen(kind,bakery,from){
+ worldLeave();protectDoorTransition();resetInput();
+ if(kind==='bakery'){enter(bakery);player.x=0;player.z=4.8;player.a=PI;yaw=PI;notice('Baeckerei');return;}
+ if(kind==='surface'){roomAt=bakery;exit();notice('Flughafen - Ausgang');return;}
+ const rooms=bakery.ivRooms||(bakery.ivRooms={});
+ roomAt=rooms[kind]||(rooms[kind]=ivBaseRoom(kind,bakery));
+ player.x=0;player.z=from==='runway'||from==='hangar'&&kind==='tunnel'?roomAt.d-3:-roomAt.d+3;
+ player.a=player.z>0?PI:0;yaw=player.a;pitch=.12;jump=jv=0;aim=false;friendTransition();notice(roomAt.name);
+}
+function ivBaseAction(){
+ if(!roomAt||car)return false;
+ if(roomAt.type==='bakery'){
+  if(D(player,{x:0,z:5.4})<2.2){ivBaseOpen('tunnel',roomAt,'bakery');return true;}
+  return false;
+ }
+ if(!roomAt.ivBase)return false;
+ const p=roomAt.portals.find(q=>D(q,player)<2.7);
+ if(p){ivBaseOpen(p.to,roomAt.bakery,roomAt.ivBase);return true;}
+ notice('Folge den gruenen Bodenmarkierungen zum naechsten Abschnitt');return true;
+}
+function ivBaseHint(){
+ if(!active()||!roomAt)return;
+ if(roomAt.type==='bakery'&&D(player,{x:0,z:5.4})<2.2){$('act').textContent='HINTERTUER';$('prompt').textContent='E - Geheimer Eingang';$('prompt').style.display='block';}
+ else if(roomAt.ivBase){const p=roomAt.portals.find(q=>D(q,player)<2.7);$('act').textContent=p?p.label:'AKTION';$('prompt').textContent=p?'E - '+p.label:roomAt.name;$('prompt').style.display='block';}
+}
+let ivBasePatrolModels=null;
+function ivBasePatrol(){
+ if(wanted!==6||roomAt)return;
+ if(!ivBasePatrolModels){const a=new Mesh(),b=new Mesh();ivBaseVehicle(a,'jet',0,0);ivBaseVehicle(b,'tank',0,0);ivBasePatrolModels=[a.upload(),b.upload()];}
+ const p=actor(),a=clock*.15;
+ draw(ivBasePatrolModels[0],p.x+65*Math.sin(a),53,p.z+65*Math.cos(a),a+PI/2);
+ // Armoured escort uses the existing pursuit guards, on valid road positions.
+ for(const g of guards.slice(0,2))if(g.hp>0&&D(g,p)<70){
+  const n=nearestNode(g);
+  if(n&&D(n,g)<12&&!blocks.some(o=>boxHit(n.x,n.z,3,o)))draw(ivBasePatrolModels[1],n.x,0,n.z,g.a);
+ }
+}
+"""
+def _iv_military(source, peaceful=False):
+    original=source
+    def edit(a,b):
+        nonlocal source
+        key=a.encode()
+        if source.count(key)!=1: raise ValueError('military anchor '+a[:70])
+        source=source.replace(key,b.encode(),1)
+    try:
+        # Place the bakery before city meshes and door-clearance zones are generated.
+        edit('const forecourt=(()=>{', "if(region===0){const bakery=ivBasePlot(shops,roadDist);if(bakery)shops.push(bakery);}\nconst forecourt=(()=>{")
+        # Hoisted declarations must be visible to makeRegion(0); initialize the
+        # patrol cache separately, before the first rendered frame.
+        edit('function makeRegion(region){',_IV_BASE_JS.replace('let ivBasePatrolModels=null;','var ivBasePatrolModels;')+'\nfunction makeRegion(region){')
+        edit("if(s.type==='market'){for(let x of [-4,4])", """if(s.type==='bakery'){
+ b.floor(-7.8,-6.8,7.8,6.8,.02,[.65,.53,.38],1);
+ for(const x of [-5,5]){prop(x,2,2.0,4.5,1.05,[.55,.37,.21]);for(let z=.4;z<4;z+=.55)b.ell(x,1.17,z,.32,.12,.25,[.76,.51,.23],9,5);}
+ b.box(0,.05,6.65,1.85,2.6,.18,[.31,.24,.17]);b.box(.65,1.12,6.52,.12,.13,.1,[.74,.65,.43]);
+ return {m:b.upload(),obs};
+ }if(s.type==='market'){for(let x of [-4,4])""")
+        edit('function action(){if(!active())return;', 'function action(){if(!active())return;if(ivBaseAction())return;')
+        edit('function worldEnter(s){','function worldEnter(s){if(s.ivBase||s.type===\'bakery\'){worldSit=null;return;}')
+        edit('function clearWalk(x,z){','function clearWalk(x,z){if(roomAt?.ivBase)return Math.abs(x)<roomAt.w-.35&&Math.abs(z)<roomAt.d-.35&&!roomAt.room.obs.some(o=>boxHit(x,z,.35,o));')
+        edit('function ivAutoDoor(p,dx,dz){','function ivAutoDoor(p,dx,dz){if(roomAt?.ivBase)return false;')
+        edit("draw(roomAt.room.m);","draw(roomAt.room.m);")
+        # Add hints after the existing prompt logic, keeping other room actions.
+        edit("if(performance.now()>toastUntil)$('toast').textContent='';","ivBaseHint();if(performance.now()>toastUntil)$('toast').textContent='';")
+        if not peaceful:
+            edit("drawPoliceAir();","drawPoliceAir();ivBasePatrol();")
+        return source
+    except ValueError as exc:
+        # A future incompatible shell must not make the game unbootable.
+        print('IV military skipped:',exc,flush=True)
+        return original
+HTML=_iv_military(HTML)
+PEACEFUL_HTML=_iv_military(PEACEFUL_HTML,True)
+
 
 
 
