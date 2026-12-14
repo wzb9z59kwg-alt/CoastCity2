@@ -1916,6 +1916,13 @@ def _iv_minimap_fix(source):
     return source
 HTML=_iv_minimap_fix(HTML)
 PEACEFUL_HTML=_iv_minimap_fix(PEACEFUL_HTML)
+# IV day 1: static facade weathering, applied only to opaque masonry/concrete.
+def _iv_facade_weather(source):
+    anchor="float ivFogHeight=max(0.,(P.y+eye.y)*.5);".encode('utf-8')
+    if source.count(anchor)!=1: raise RuntimeError('IV facade weather anchor mismatch')
+    return source.replace(anchor,"// IV: world-anchored facade weathering, broad detail only to avoid shimmer.\nif(interiorLight<.5 && M>33.2 && M<33.6 && abs(n.y)<.65 && dist<95.){\n vec2 ivWallUV=vec2(abs(n.x)>.5?P.z:P.x,P.y);\n float ivWallFade=1.-smoothstep(28.,95.,dist);\n float ivWallStreak=smoothstep(.35,.82,noise2(ivWallUV*vec2(1.7,.12)));\n float ivWallPatch=noise2(ivWallUV*.27);\n float ivWallBase=1.-smoothstep(.15,2.4,max(0.,P.y));\n float ivWallDirt=clamp(.17*ivWallStreak+.12*ivWallPatch+.16*ivWallBase,0.,.42);\n col*=mix(vec3(1.),vec3(.69,.66,.61),ivWallDirt*ivWallFade*(1.+.35*clamp(wet,0.,1.)));\n}\n".encode('utf-8')+anchor,1)
+HTML=_iv_facade_weather(HTML)
+PEACEFUL_HTML=_iv_facade_weather(PEACEFUL_HTML)
 # Deployment gate: never expose a build missing the live intro.
 if b'caventra.iv.intro.v4.' not in HTML or b'caventra.iv.intro.v4.' not in PEACEFUL_HTML:
     raise RuntimeError('IV live intro missing from assembled game HTML')
