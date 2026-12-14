@@ -2757,7 +2757,7 @@ function ivBaseRoom(kind,bakery){
  b.floor(-w,-d,w,d,0,floor,1);
  b.box(-w,0,0,.28,h,d*2,wall);b.box(w,0,0,.28,h,d*2,wall);
  b.box(0,0,-d,w*2,h,.28,wall);b.box(0,0,d,w*2,h,.28,wall);
- b.box(0,h,0,w*2,.18,d*2,[.24,.28,.29]);
+ if(kind==='runway'){b.box(0,h,-12,w*2,.18,60,[.24,.28,.29]);}else b.box(0,h,0,w*2,.18,d*2,[.24,.28,.29]);
  for(let z=-d+2;z<d;z+=4){
   b.box(0,h-.19,z,w*1.4,.09,.18,light,5);
   for(const k of [-1,1]){b.box(k*(w-.24),.03,z,.22,h-.2,.28,[.26,.30,.31]);b.box(k*(w-.25),.06,z,.11,.08,1.4,stripe);}
@@ -2801,6 +2801,7 @@ function ivBaseAction(){
   return false;
  }
  if(!roomAt.ivBase)return false;
+ const craft=ivMilitaryNear();if(craft){ivMilitaryStart(craft);return true;}
  const p=roomAt.portals.find(q=>D(q,player)<2.7);
  if(p){ivBaseOpen(p.to,roomAt.bakery,roomAt.ivBase);return true;}
  notice('Folge den gruenen Bodenmarkierungen zum naechsten Abschnitt');return true;
@@ -2808,8 +2809,118 @@ function ivBaseAction(){
 function ivBaseHint(){
  if(!active()||!roomAt)return;
  if(roomAt.type==='bakery'&&D(player,{x:0,z:5.4})<2.2){$('act').textContent='HINTERTUER';$('prompt').textContent='E - Geheimer Eingang';$('prompt').style.display='block';}
- else if(roomAt.ivBase){const p=roomAt.portals.find(q=>D(q,player)<2.7);$('act').textContent=p?p.label:'AKTION';$('prompt').textContent=p?'E - '+p.label:roomAt.name;$('prompt').style.display='block';}
+ else if(roomAt.ivBase){const craft=ivMilitaryNear(),p=roomAt.portals.find(q=>D(q,player)<2.7);$('act').textContent=craft?'EINSTEIGEN':p?p.label:'AKTION';$('prompt').textContent=craft?'E - '+(craft==='jet'?'KAMPFJET':'HELIKOPTER')+' PILOTIEREN':p?'E - '+p.label:roomAt.name;$('prompt').style.display='block';}
 }
+
+var ivMilitaryModels;
+function ivMilitaryNear(){
+ if(!roomAt?.ivBase||car)return null;
+ const near=(x,z,w,d)=>Math.hypot(Math.max(0,Math.abs(player.x-x)-w/2),Math.max(0,Math.abs(player.z-z)-d/2))<2.1;
+ if(roomAt.ivBase==='runway'&&near(9,14,7.3,8.5))return 'jet';
+ if(roomAt.ivBase==='hangar'){
+  if(near(8,-1,8.7,8))return 'heli';
+  if(near(-8,8,7.3,8.5))return 'jet';
+ }
+ return null;
+}
+function ivMilitaryMesh(){
+ if(ivMilitaryModels)return ivMilitaryModels;
+ const jet=new Mesh(),heli=new Mesh(),hatch=new Mesh();
+ ivBaseVehicle(jet,'jet',0,0);ivBaseVehicle(heli,'heli',0,0);
+ hatch.box(0,0,0,14,.32,24,[.31,.35,.36]);
+ for(let z=-10;z<=10;z+=2)hatch.box(0,.32,z,13.8,.08,.13,[.51,.56,.54]);
+ return ivMilitaryModels={jet:jet.upload(),heli:heli.upload(),hatch:hatch.upload()};
+}
+function ivMilitaryStart(kind){
+ if(!roomAt?.ivBase||flight||!active())return;
+ const bakery=roomAt.bakery;
+ const rooms=bakery.ivRooms||(bakery.ivRooms={});
+ const runway=rooms.runway||(rooms.runway=ivBaseRoom('runway',bakery));
+ worldLeave();resetInput();closeWheel();unlock();roomAt=runway;
+ flight={ivMilitary:true,kind,mode:'pilot',phase:'underground',x:0,z:kind==='heli'?29:-32,h:0,v:0,a:0,pitch:0,bank:0,throttle:0,gear:true,airborne:false,vertical:0,t:0,hatch:0,runway,bakery,origin:regionIndex,d:{name:'San Velora'},destIndex:regionIndex,arrival:airfield.z};
+ airStage=0;airView=0;beginFlight();
+}
+function ivMilitaryCamera(f){
+ const a=f.a,dx=Math.sin(a),dz=Math.cos(a);
+ if(airView===1)return {e:[f.x+dx*1.1,f.h+1.85,f.z+dz*1.1],t:[f.x+dx*80,f.h+1.85+Math.sin(f.pitch)*60,f.z+dz*80],fov:67,off:0};
+ return {e:[f.x-dx*8,f.h+4.0,f.z-dz*8],t:[f.x+dx*5,f.h+1.2,f.z+dz*5],fov:65,off:0};
+}
+function ivMilitaryDraw(f){
+ const m=ivMilitaryMesh();
+ if(f.phase==='underground'){
+  draw(f.runway.room.m);draw(m.hatch,-7-f.hatch*14,8,30);draw(m.hatch,7+f.hatch*14,8,30);
+ }else{
+  draw(ground);draw(airfield.m);
+  if(Math.hypot(f.x-airportFront.x,f.z-airportFront.z)<520)drawAirportFront();
+  for(const o of chunks)if(Math.hypot(o.x-f.x,o.z-f.z)<Math.min(700,300+f.h*1.5))draw(o.m);
+ }
+ if(airView===0)draw(m[f.kind],f.x,f.h,f.z,f.a,white,unit,-f.pitch,[0,0,0,0],[0,0,0,0],f.bank);
+}
+function ivMilitaryHUD(f){
+ $('airread').innerHTML=(f.kind==='jet'?'KAMPFJET':'HELIKOPTER')+'<br>GESCHW '+Math.round(Math.abs(f.v)*3.6)+' km/h<br>HOEHE '+Math.round(f.h)+' m<br>SCHUB '+Math.round(f.throttle*100)+'%<br>HDG '+String(airHeading(f)).padStart(3,'0')+'°';
+ $('flightstatus').textContent=f.phase==='underground'?'MILITAERBASIS · START':f.h>0?'FREIER FLUG · SAN VELORA':'ROLLEN / BODEN';
+ $('airguide').textContent=f.phase==='underground'?(f.hatch<.99?'Startklappe oeffnet sich':f.kind==='jet'?'Schub + und Nase hoch halten':'Schub + zum senkrechten Start'):f.h>0?(f.kind==='jet'?'Zum Landen Richtung Flughafen, Schub senken, Fahrwerk ausfahren.':'Schub senken zum Landen; links/rechts steuern.'):'Bremse halten, um auszusteigen.';
+}
+function ivMilitaryEnd(ok,msg){
+ const f=flight;if(!f?.ivMilitary)return;
+ airHeld.clear();flight=null;airView=0;scene='play';$('airhud').style.display='none';$('airresult').style.display='none';
+ if(!ok||f.phase==='underground'){
+  roomAt=f.runway;Object.assign(player,{x:0,z:-34,a:0});yaw=0;pitch=.12;
+ }else{
+  roomAt=null;
+  const options=[{x:f.x+5,z:f.z},{x:f.x-5,z:f.z},{x:f.x,z:f.z+5},{x:f.x,z:f.z-5},shops.find(s=>s.type==='airport')?.door,f.bakery.door];
+  const q=options.find(q=>q&&clearWalk(q.x,q.z))||f.bakery.door;
+  Object.assign(player,{x:q.x,z:q.z,a:f.a});yaw=f.a;pitch=.28;
+ }
+ protectDoorTransition();resetInput();friendTransition();showHUD();hud();notice(msg);
+}
+function ivMilitarySurface(f){
+ f.phase='surface';roomAt=null;f.x=223;f.z=airfield.z-116;f.h=f.kind==='heli'?12:8;f.a=0;f.airborne=true;f.vertical=0;
+ notice('Startklappe offen · Freier Flug');
+}
+function ivMilitaryTick(f,dt){
+ clock+=dt;f.t+=dt;
+ const held=k=>Number(airHeld.has(k)),steer=held('airleft')-held('airright'),tilt=held('pitchup')-held('pitchdown'),brake=held('airbrake');
+ f.throttle=clamp(f.throttle+dt*.65*(held('throttleplus')-held('throttleminus')),0,1);
+ f.pitch=approach(f.pitch,tilt*.23,dt*.65);f.bank=approach(f.bank,-steer*.42,dt);
+ if(f.phase==='underground'){
+  if(f.throttle>.08||f.hatch>0)f.hatch=Math.min(1,f.hatch+dt*.75);
+  if(f.kind==='heli'){
+   if(f.hatch>=1)f.h+=dt*Math.max(0,(f.throttle-.28)*9);
+   if(f.h>=6.5){ivMilitarySurface(f);return;}
+  }else{
+   f.v=approach(f.v,brake?0:f.throttle*46,dt*(brake?22:14));
+   f.z+=f.v*dt;
+   if(f.z>=28&&f.hatch>=.99&&f.v>=20&&f.pitch>.045){ivMilitarySurface(f);return;}
+   if(f.z>34){ivMilitaryEnd(false,'Start abgebrochen · Nase frueher anheben');return;}
+  }
+  ivMilitaryHUD(f);return;
+ }
+ f.a+=steer*dt*(f.kind==='heli'?.85:.52);
+ if(f.kind==='heli'){
+  f.v=approach(f.v,held('pitchdown')*35-held('pitchup')*16,dt*13);
+  f.vertical=approach(f.vertical,(f.throttle-.42)*19,dt*12);
+ }else{
+  const ground=f.h<=.001;
+  f.v=approach(f.v,ground?(brake?0:f.throttle*64):17+f.throttle*85,dt*(ground&&brake?22:10));
+  if(!ground||f.v>=23&&f.pitch>.045){f.vertical=approach(f.vertical,f.v*Math.sin(f.pitch)*1.25-Math.max(0,24-f.v)*.7,dt*13);}
+  else f.vertical=0;
+ }
+ f.x+=Math.sin(f.a)*f.v*dt;f.z+=Math.cos(f.a)*f.v*dt;
+ const oldH=f.h;f.h=clamp(f.h+f.vertical*dt,0,450);
+ const runway=Math.abs(f.x-223)<13&&Math.abs(f.z-airfield.z)<140;
+ if(f.h===0){
+  if(oldH>0){
+   const safe=f.kind==='heli'?(Math.abs(f.vertical)<9&&Math.abs(f.v)<12&&clearWalk(f.x,f.z)):(runway&&f.gear&&Math.abs(f.vertical)<10&&f.v<58);
+   if(!safe){ivMilitaryEnd(false,'Landung fehlgeschlagen · zurueck zur Basis');return;}
+  }
+  if(f.kind==='heli'&&Math.abs(f.v)<1.5&&f.throttle<.4){ivMilitaryEnd(true,'Sicher gelandet');return;}
+  if(f.kind==='jet'&&(!runway||f.v<1.5&&brake)){ivMilitaryEnd(runway,runway?'Sicher gelandet':'Piste verlassen');return;}
+ }
+ if(Math.abs(f.x)>6500||Math.abs(f.z)>4500){ivMilitaryEnd(false,'Flugbereich verlassen');return;}
+ ivMilitaryHUD(f);
+}
+
 let ivBasePatrolModels=null;
 function ivBasePatrol(){
  if(wanted!==6||roomAt)return;
@@ -2851,6 +2962,11 @@ def _iv_military(source, peaceful=False):
         edit("if(performance.now()>toastUntil)$('toast').textContent='';","ivBaseHint();if(performance.now()>toastUntil)$('toast').textContent='';")
         if not peaceful:
             edit("drawPoliceAir();","drawPoliceAir();ivBasePatrol();")
+        edit('function aviationCamera(){','function aviationCamera(){if(flight?.ivMilitary)return ivMilitaryCamera(flight);')
+        edit('function drawAviation(){','function drawAviation(){if(flight?.ivMilitary){ivMilitaryDraw(flight);return;}')
+        edit('function airHUD(){','function airHUD(){if(flight?.ivMilitary){ivMilitaryHUD(flight);return;}')
+        edit('function airFinish(ok,reason){','function airFinish(ok,reason){if(flight?.ivMilitary){ivMilitaryEnd(false,reason);return;}')
+        edit('function tickAviation(dt){','function tickAviation(dt){if(flight?.ivMilitary){ivMilitaryTick(flight,dt);return;}')
         print('IV military installed ('+('peace' if peaceful else 'main')+')',flush=True)
         return source
     except ValueError as exc:
