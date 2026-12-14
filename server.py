@@ -2119,6 +2119,102 @@ def _iv_live(source):
     return source
 HTML=_iv_live(HTML)
 PEACEFUL_HTML=_iv_live(PEACEFUL_HTML)
+# IV-METRO: U1 ring. Station entrances use reserved pedestrian space in front of shops.
+_IV_METRO=r"""
+var ivTrip=null;let ivTimeOffset=0,ivStationCache=null,ivLastMetro=-Infinity;
+function ivStations(){
+ if(regionIndex!==0)return [];
+ if(ivStationCache?.shops!==shops){
+  const stops=['garage','market','harbor'].map((type,i)=>{
+   const site=shops.find(s=>s.type===type);
+   return site?.door?{x:site.door.x,z:site.door.z+3.6,name:['Sunset','Markt','Hafen'][i],i}:null;
+  });
+  ivStationCache={shops,stops:stops.every(Boolean)?stops:[]};
+ }
+ return ivStationCache.stops;
+}
+function ivMetroNow(){return Date.now()+ivTimeOffset}
+function ivDeparture(i,t){
+ const offset=20000*i+8000;
+ return offset+60000*Math.ceil((t-offset)/60000);
+}
+function ivClosestStation(p){
+ return ivStations().slice().sort((a,b)=>D(a,p)-D(b,p))[0];
+}
+function ivMetroMap(ctx,project,mini){
+ const stops=ivStations();if(!stops.length)return;
+ ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold 12px Arial';
+ for(const s of stops){
+  const [x,y]=project(s.x,s.z);
+  ctx.fillStyle='#094cc8';ctx.fillRect(x-9,y-9,18,18);ctx.fillStyle='white';ctx.fillText('U',x,y);
+ }
+ ctx.restore();
+}
+const ivBoard=document.createElement('button'),ivCab=document.createElement('div');
+ivBoard.type='button';ivBoard.hidden=ivCab.hidden=true;
+ivBoard.style.cssText='position:fixed;left:50%;bottom:26%;transform:translateX(-50%);z-index:615;background:#094cc8;color:white;border:1px solid white;padding:12px;border-radius:12px;touch-action:manipulation;pointer-events:auto';
+ivCab.style.cssText='position:fixed;inset:0;z-index:1500;background:#081427;color:white;text-align:center;padding:30vh 6vw 0;font:600 19px system-ui;pointer-events:auto';
+ivCab.innerHTML='<div style="color:#7dcaff">U1 · SAN VELORA</div><h2></h2><progress max="12000" style="width:72%;accent-color:#69dfff"></progress><p></p>';
+document.body.append(ivBoard,ivCab);
+for(const node of [ivCab,ivBoard])for(const ev of ['pointerdown','pointerup','touchstart','touchend','mousedown','mouseup'])node.addEventListener(ev,e=>e.stopPropagation());
+function ivCanRide(){return active()&&!dot3D&&!car&&!roomAt&&!outdoor&&!race&&!wanted&&!mpDead&&!ccChatOpen&&regionIndex===0&&(free||!!onlineSession||story>=5)}
+ivBoard.onclick=e=>{
+ e.stopPropagation();
+ if(!ivCanRide())return;
+ const s=ivClosestStation(player);
+ if(!s||D(player,s)>4)return;
+ const t=ivMetroNow(),depart=ivDeparture(s.i,t);
+ if(depart-t>8000)return;
+ ivTrip={to:ivStations()[(s.i+1)%3],depart,arrive:depart+12000};
+ resetInput();unlock();closeWheel();ivBoard.hidden=true;ivCab.hidden=false;
+ ivCab.querySelector('h2').textContent=s.name+' → '+ivTrip.to.name;
+ ivLastMetro=-Infinity;ivMetroTick(performance.now());
+};
+function ivMetroTick(now){
+ if(now-ivLastMetro<100)return;
+ ivLastMetro=now;
+ const t=ivMetroNow();
+ if(ivTrip){
+  const {to,depart,arrive}=ivTrip;
+  if(scene!=='play'||regionIndex!==0||mpDead||car||roomAt){ivTrip=null;ivCab.hidden=true;return}
+  ivCab.querySelector('progress').value=Math.max(0,t-depart);
+  ivCab.querySelector('p').textContent=(t<depart?'Abfahrt in ':'Ankunft in ')+Math.max(0,Math.ceil(((t<depart?depart:arrive)-t)/1000))+' s';
+  if(t<arrive)return;
+  ivTrip=null;ivCab.hidden=true;
+  const landing=[0,1,-1,2,-2].flatMap(dx=>[0,1,2].map(dz=>({x:to.x+dx,z:to.z+dz}))).find(p=>clearWalk(p.x,p.z));
+  if(!landing){notice('Ausgang blockiert · zurück am Start');return}
+  player.x=landing.x;player.z=landing.z;player.a=yaw=0;protectDoorTransition();routeKey='';updateRoute();
+  notice('U1 · '+to.name+' · Ausgestiegen');return;
+ }
+ ivBoard.hidden=true;
+ if(!ivCanRide())return;
+ const s=ivClosestStation(player);
+ if(!s||D(player,s)>4)return;
+ const left=ivDeparture(s.i,t)-t;
+ ivBoard.hidden=false;ivBoard.disabled=left>8000;
+ ivBoard.textContent='U1 → '+ivStations()[(s.i+1)%3].name+' · '+(left>8000?'Zug in '+Math.ceil((left-8000)/1000)+' s':'Einsteigen · '+Math.ceil(left/1000)+' s');
+}
+"""
+def _iv_metro(source):
+    def edit(a,b):
+        nonlocal source
+        if source.count(a.encode())!=1: raise RuntimeError('U1 anchor '+a[:45])
+        source=source.replace(a.encode(),b.encode(),1)
+    edit('const ivBaseFeatures=',_IV_METRO+'\nconst ivBaseFeatures=')
+    edit('function active(){return ', 'function active(){return !ivTrip&&')
+    edit('dotUpdate(now);ccPadTick(dt);','dotUpdate(now);ivMetroTick(now);ccPadTick(dt);')
+    edit('ccChatReceive(q);if(q.live', 'ccChatReceive(q);if(Number.isFinite(q.metroTime))ivTimeOffset=q.metroTime-Date.now();if(q.live')
+    edit('function mpStateExtras(s){let o=actor();return {...s,visible:releaseStarted', 'function mpStateExtras(s){let o=actor();return {...s,visible:!ivTrip&&releaseStarted')
+    edit('ivDrawMarkers(ctx,W,H,shops,project);','ivDrawMarkers(ctx,W,H,shops,project);ivMetroMap(ctx,project,mini);')
+    edit("btn('$ Bank',", """btn('U1',()=>{
+      const stop=ivClosestStation(roomAt?roomAt.door:actor());
+      if(!stop){notice('Die U1 fährt in San Velora.');return}
+      way={x:stop.x,z:stop.z};routeKey='';updateRoute();redraw();closeMap();notice('U1 · '+stop.name);
+    });btn('$ Bank',""")
+    return source
+HTML=_iv_metro(HTML)
+PEACEFUL_HTML=_iv_metro(PEACEFUL_HTML)
+
 
 
 # Deployment gate: never expose a build missing the live intro.
@@ -2411,7 +2507,7 @@ def process(action,d):
                 del CHAT[:-80]
         since=int(num(d.get('chatSince'),0,1000000000))
         events=p['events'];p['events']=[]
-        return 200,{'leader':PLAYERS[regional_leader]['slot'],'players':[dict(q['state'],slot=q['slot'],agent=bool(q.get('agent')),netAt=q['last']) for k,q in PLAYERS.items() if k!=token],'world':({k:v for k,v in regional_world.items() if k!='cars'} if regional_world and d.get('knownWorld')==regional_world.get('netAt') else regional_world),'events':events,'count':len(PLAYERS),'live':_IV_REV,'chatAck':p['chatSeq'],'chat':[m for m in CHAT if m['id']>since][:40]}
+        return 200,{'leader':PLAYERS[regional_leader]['slot'],'players':[dict(q['state'],slot=q['slot'],agent=bool(q.get('agent')),netAt=q['last']) for k,q in PLAYERS.items() if k!=token],'world':({k:v for k,v in regional_world.items() if k!='cars'} if regional_world and d.get('knownWorld')==regional_world.get('netAt') else regional_world),'events':events,'count':len(PLAYERS),'metroTime':int(time.time()*1000),'live':_IV_REV,'chatAck':p['chatSeq'],'chat':[m for m in CHAT if m['id']>since][:40]}
 
 DOT_HTML=_city_brand(Path(__file__).with_name('dot.html').read_bytes())
 
