@@ -2049,7 +2049,7 @@ _IV_FEATURES=r"""({
   }finally{ctx.restore()}
  }
 })"""
-_IV_REV=hashlib.sha256(_IV_FEATURES.encode()).hexdigest()[:20]
+_IV_REV='__IV_BUILD__'
 _IV_MODULE=('export const api=1;export default '+_IV_FEATURES+';').encode()
 _IV_HOT=r"""
 const ivBaseFeatures=__FEATURES__;
@@ -2064,8 +2064,39 @@ function ivInstall(next,rev){
  if(h)h.textContent=next.chatTitle;
  ivFeatures=next;ivRevision=rev;
 }
+var ivLiveFns;
+const ivLiveShell='__IV_SHELL__',ivLiveMode='__IV_MODE__',ivLiveNames=__IV_NAMES__;
+const ivSheet=document.querySelector('style'),ivStartCSS=ivSheet.textContent;
+let ivRejected='',ivPrevious=null;
+function ivRevertLive(){
+ const old=ivPrevious;
+ if(!old){ivLiveFns=undefined;ivInstall(ivBaseFeatures,'__IV_BUILD__');ivSheet.textContent=ivStartCSS;return}
+ ivRejected=ivRevision;ivPrevious=null;
+ ivLiveFns=old.logic;ivSheet.textContent=old.css;
+ ivInstall(old.features,old.rev);
+ ivStationCache=null;ivLastMetro=-Infinity;
+ notice('Update gestoppt · bisherige Version aktiv');
+}
+function ivUseLive(mod,rev){
+ if(mod.api!==2||mod.rev!==rev||mod.mode!==ivLiveMode||mod.shell!==ivLiveShell){
+  ivRejected=rev;notice('Neue Spielversion beim nächsten Öffnen · Partie läuft weiter');return;
+ }
+ if(typeof mod.css!=='string'||!mod.logic||!ivLiveNames.every(k=>typeof mod.logic[k]==='function'))throw Error('Live functions');
+ const previous={features:ivFeatures,rev:ivRevision,logic:ivLiveFns,css:ivSheet.textContent};
+ ivInstall(mod.default,rev);
+ ivPrevious=previous;ivLiveFns=mod.logic;ivRejected='';
+ try{
+  if(mod.css!==previous.css)ivSheet.textContent=mod.css;
+  ivStationCache=null;ivLastMetro=-Infinity;
+  const stars=$('stars');
+  if(stars){delete stars.dataset.level;stars.replaceChildren();ivWantedHUD(wanted)}
+  if(ivTrip)ivRideLabel();
+  if(mapOpen)drawMap($('map'),false);
+  if(ivRevision===rev&&scene==='play')notice('Aktualisierung übernommen');
+ }catch(e){if(ivRevision===rev)ivRevertLive()}
+}
 async function ivRefresh(rev){
- if(document.hidden||ivLoading||rev===ivRevision||Date.now()<ivRetry)return;
+ if(document.hidden||ivLoading||(rev&&rev===ivRejected)||rev===ivRevision||Date.now()<ivRetry)return;
  ivLoading=true;
  try{
   if(!rev){
@@ -2076,21 +2107,18 @@ async function ivRefresh(rev){
     rev=(await r.json()).rev;
    }finally{clearTimeout(timer)}
   }
-  if(rev===ivRevision||typeof rev!=='string'||!/^[a-f0-9]{20}$/.test(rev))return;
-  const mod=await import('/iv-live/'+rev+'.mjs?try='+ivRetry);
-  if(mod.api!==1)throw Error('Live API');
-  ivInstall(mod.default,rev);
-  ivRetry=0;
-  if(mapOpen)drawMap($('map'),false);
-  if(scene==='play')notice('Aktualisierung übernommen');
+  if(rev===ivRevision||rev===ivRejected||typeof rev!=='string'||!/^[a-f0-9]{20}$/.test(rev))return;
+  const mod=await import('/iv-live/'+ivLiveMode+'-'+rev+'.mjs?try='+ivRetry);
+  ivUseLive(mod,rev);ivRetry=0;
  }catch(e){ivRetry=Date.now()+15000}
  finally{ivLoading=false}
 }
 function ivDrawMarkers(...args){
- try{ivFeatures.markers(...args)}catch(e){ivInstall(ivBaseFeatures,'__REV__');ivRetry=Date.now()+60000}
+ try{ivFeatures.markers(...args)}catch(e){ivRevertLive();ivRetry=Date.now()+60000}
 }
 setInterval(()=>{if(!onlineSession||owFails)ivRefresh()},15000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)ivRefresh()});
+window.addEventListener('pageshow',e=>{if(e.persisted)ivRefresh()});
 window.addEventListener('online',()=>ivRefresh());
 async function ivRestoreLobby(epoch){
  if(dot3D||!onlineSession||epoch!==onlineEpoch)return false;
@@ -2300,6 +2328,90 @@ PEACEFUL_HTML=_iv_meter(PEACEFUL_HTML)
 
 
 
+
+
+# Functions in the main classic script share its global lexical environment with
+# same-origin ES modules. Leave every state variable and event listener in place.
+_IV_SLOTS = {
+    'drawMap':'function openMap(', 'hud':"$('start').onclick=", 'render':'function cc49Remaining(',
+    'worldHUD':'function worldClose(', 'updateRoute':'function cc36Bounds(',
+    'tickSound':'function updateSoundUI(', 'ccIVMusicChoice':'const ccIVMusic=',
+    'ccIVMusicUpdate':"document.addEventListener('visibilitychange'",
+    'tickRace':'function finishRace(', 'tickAnimals':'function drawAnimals(',
+    'tickCustomers':'function worldDrawCustomers(', 'drawCarDamage':'// Airport forecourt',
+    'tickFX':'function drawFX(', 'tickNPC':'function impactFX(', 'physics':'// Render and interface',
+    'ivWantedLevel':'function ivWantedHUD(', 'ivWantedHUD':'function applyIncidentReport(',
+    'ivStations':'function ivMetroNow(', 'ivDeparture':'function ivClosestStation(',
+    'ivClosestStation':'function ivMetroMap(', 'ivMetroMap':'const ivBoard=',
+    'ivRideLabel':'ivRideChoice.onclick=', 'ivCanRide':'ivBoard.onclick=', 'ivMetroTick':'const ivBaseFeatures=',
+    'ccChatReceive':'function ccChatRefresh(', 'ccChatRefresh':'function ccChatShow(',
+    'ccChatShow':'function ccChatSetup(', 'ccIVMiniProject':'function ccIVMiniBuildings(',
+    'ccIVMiniBuildings':'function ccIVMiniBuilding(', 'ccIVMiniBuilding':'function ccIVMiniInfo(',
+    'ccIVMiniInfo':'function drawMap(', 'ivLensStep':'function rainOverlay(',
+    'ivFinishExposure':'function ivFinishFrame(', 'ivFinishFrame':'function render('
+}
+
+def _iv_pack_live(data,mode):
+    source=data.decode()
+    parts=[]
+    # Only explicit, independently replaceable top-level declarations. If a
+    # boundary changes, leave that section in the non-replaceable shell.
+    for name,end in _IV_SLOTS.items():
+        anchor='\nfunction '+name+'('
+        if source.count(anchor)!=1: continue
+        start=source.index(anchor)+1
+        stop=source.find('\n'+end,start)
+        if stop<0: continue
+        body=source[start:stop].rstrip()
+        if not body.endswith('}') or '\nfunction ' in body or '\n</script' in body: continue
+        parts.append((start,start+len(body),name,body))
+    shell=source
+    for start,stop,name,body in sorted(parts,reverse=True):
+        # Keep references captured by the game's HUD and rendering decorators.
+        stub=('function '+name+'(){const f=ivLiveFns?.'+name+';'
+              'if(!f)return ivBase_'+name+'.apply(this,arguments);'
+              'try{return f.apply(this,arguments)}catch(err){ivRevertLive();return undefined}}')
+        source=source[:start]+stub+'\nfunction ivBase_'+body[len('function '):]+source[stop:]
+        shell=shell[:start]+'/* live '+name+' */'+shell[stop:]
+    css=source.split('<style>',1)[1].split('</style>',1)[0]
+    shell=shell.replace('<style>'+css+'</style>','<style></style>',1).replace(_IV_FEATURES,'__features__',1)
+    signature=hashlib.sha256(shell.encode()).hexdigest()[:24]
+    names=[p[2] for p in parts]
+    logic=',\n'.join(name+':'+body for _,_,name,body in parts)
+    module=('export const api=2, shell='+json.dumps(signature)+', mode='+json.dumps(mode)+
+            ', rev='+json.dumps(_IV_REV)+', css='+json.dumps(css)+', logic={\n'+logic+
+            '\n};\nexport default '+_IV_FEATURES+';')
+    source=source.replace('__IV_SHELL__',signature).replace('__IV_MODE__',mode).replace('__IV_NAMES__',json.dumps(names))
+    return source.replace('__IV_BUILD__',_IV_REV).encode(),module.encode()
+
+_IV_REV=hashlib.sha256(HTML+b'\0'+PEACEFUL_HTML+repr(_IV_SLOTS).encode()).hexdigest()[:20]
+HTML,_IV_MAIN_MODULE=_iv_pack_live(HTML,'main')
+PEACEFUL_HTML,_IV_PEACE_MODULE=_iv_pack_live(PEACEFUL_HTML,'peace')
+
+# The previous U1 client already imports API 1. Upgrade only unchanged, direct
+# global bindings. Never replace a function wrapped by another game system.
+_IV_MODULE+=b"""
+if(typeof ivLiveShell==='undefined' && typeof ivTrip!=='undefined' &&
+   typeof ivRideChoice!=='undefined' && typeof ivWantedHUD==='function'){
+ const mode=typeof ivLensStep==='function'?'main':'peace';
+ const key=Symbol.for('caventra.iv.live.v1');
+ const names=['ivWantedLevel','ivWantedHUD','updateRoute','ccIVMiniProject',
+ 'ccIVMiniBuildings','ccIVMiniBuilding','ccIVMiniInfo','tickFX','tickRace',
+ 'ccIVMusicChoice','ccIVMusicUpdate','tickAnimals','tickCustomers','worldHUD',
+ 'ccChatReceive','ccChatRefresh','ccChatShow','ivStations','ivDeparture',
+ 'ivClosestStation','ivMetroMap','ivRideLabel','ivCanRide','ivMetroTick'];
+ import('/iv-live/'+mode+'-__BUILD__.mjs').then(m=>{
+  if(m.api!==2||m.mode!==mode||m.rev!==ivRevision)return;
+  const old=window[key];
+  if(old&&old.shell!==m.shell)return;
+  if(!names.every(n=>typeof m.logic[n]==='function'&&typeof window[n]==='function'&&
+   (old?old.logic[n]===window[n]:String(window[n])===String(m.logic[n]))))return;
+  for(const n of names)window[n]=m.logic[n];
+  window[key]={shell:m.shell,logic:m.logic};
+  ivStationCache=null;
+ }).catch(()=>{});
+}
+""".replace(b'__BUILD__',_IV_REV.encode())
 
 # Deployment gate: never expose a build missing the live intro.
 if b'caventra.iv.intro.v4.' not in HTML or b'caventra.iv.intro.v4.' not in PEACEFUL_HTML:
@@ -2799,6 +2911,8 @@ class Handler(BaseHTTPRequestHandler):
         if os.environ.get('CAVENTRA_DEVELOPER_ONLY')=='1' and path not in ('/health','/api/iv/ideas/review'):
             return self.respond(404,{'error':'Nur Developer Center in dieser Vorschau. Spiel ist noch nicht freigegeben.'})
         if path=='/api/iv/live':return self.respond(200,{'rev':_IV_REV})
+        if path=='/iv-live/main-'+_IV_REV+'.mjs':return self.respond(200,_IV_MAIN_MODULE,'text/javascript; charset=utf-8')
+        if path=='/iv-live/peace-'+_IV_REV+'.mjs':return self.respond(200,_IV_PEACE_MODULE,'text/javascript; charset=utf-8')
         if path=='/iv-live/'+_IV_REV+'.mjs':return self.respond(200,_IV_MODULE,'text/javascript; charset=utf-8')
         if path=='/api/iv/ideas/review':
             if not _idea_authorized(self.headers,self.client_address[0]):
