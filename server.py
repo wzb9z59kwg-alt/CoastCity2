@@ -410,7 +410,7 @@ for _old, _new, _count in [
 
 # Coast City 10.3 aim-only firing.
 for _old, _new, _count in [
-    ("requestAnimationFrame(frame);\n</script>", "\n/* 10.3: aim before firing, all local and multiplayer shots. */\nconst cc103Shoot=shoot;\nshoot=function(){if(typeof ccPeaceTakePhoto==='undefined'&&weapon>0&&!aim){input.fire=false;return;}return cc103Shoot();};\n\nrequestAnimationFrame(frame);\n</script>", 1),
+    ("requestAnimationFrame(frame);\n</script>", "\n/* 10.3: aim before firing, all local and multiplayer shots. */\nconst cc103Shoot=shoot;\nshoot=function(){if(typeof ccPeaceTakePhoto==='undefined'&&weapon>0&&!aim){input.fire=false;notice('Erst ZIELEN aktivieren');return;}return cc103Shoot();};\n\nrequestAnimationFrame(frame);\n</script>", 1),
     ("Coast City OneWorld 10.2 – 3D-Open-World-Spiel", "Coast City OneWorld 10.3 – 3D-Open-World-Spiel", 1),
 ]:
     _old, _new = _old.encode('utf-8'), _new.encode('utf-8')
@@ -938,6 +938,15 @@ _ccCharJS=r"""
    if(poseMode==='seat'||poseMode==='entry'){
     const b=poseMode==='seat'?1:clamp(action,0,1),hip=.86,weight=clamp((hip+.08-Y)/.16,0,1)*b;
     if(weight>0){const u=Math.max(0,hip-Y),fy=hip-Math.max(0,u-.39),fz=Z+Math.min(u,.39);v[o+1]=mix(Y,fy,weight)-.36*b;v[o+2]=mix(Z,fz,weight);v[o+4]=mix(N,Math.abs(F),weight);v[o+5]=mix(F,-N,weight);}else v[o+1]-=.36*b;
+   }else if(poseMode==='jump'||poseMode==='land'){
+    // Smooth airborne tuck and grounded recovery for imported character meshes.
+    const u=clamp(action,0,1),tuck=poseMode==='jump'?Math.pow(Math.sin(Math.PI*u),1.25):u;
+    const leg=clamp((.88-Y)/.70,0,1),knee=clamp((.78-Y)/.36,0,1)*clamp((Y-.06)/.22,0,1);
+    const arm=clamp((Math.abs(X)-.16)/.14,0,1)*clamp((Y-.69)/.28,0,1)*clamp((1.62-Y)/.18,0,1);
+    const asym=X>0?1:.70;
+    v[o+1]+=tuck*(poseMode==='jump'?(.16*leg*asym+.08*knee):.07*leg);
+    v[o+2]+=tuck*(poseMode==='jump'?(.20*knee*asym+.10*leg):.12*knee);
+    v[o+1]+=arm*tuck*.12;v[o+2]+=arm*tuck*(poseMode==='jump'?.18:.09);
    }else if(poseMode==='action'||poseMode==='swim'){
     const arm=clamp((Math.abs(X)-.16)/.12,0,1)*clamp((Y-.72)/.25,0,1)*clamp((1.57-Y)/.15,0,1),k=arm*action;
     v[o+1]+=k*.19;v[o+2]+=k*.19;
@@ -1003,13 +1012,18 @@ _ccCharJS=r"""
   else if(mode<-.5){poseMode='seat';action=1;}
   else if(own&&vehicleEntry){if(vehicleEntry.t<vehicleEntry.walkTime){clip='walk';phase=vehicleEntry.t*1.6;}else{poseMode='entry';action=clamp((vehicleEntry.t-vehicleEntry.walkTime)/1.5,0,1);}}
   else if(own&&!car&&cc94Swim(player)){poseMode='swim';action=.5+.5*Math.sin(clock*5);}
+  else if(own&&!car&&(jump>0||jv>0||player.landingUntil>clock)){
+   clip='idle';phase=0;
+   if(jump>0||jv>0){poseMode='jump';action=clamp((4.5-jv)/9,0,1);}
+   else{poseMode='land';const k=clamp((player.landingUntil-clock)/.24,0,1);action=Math.sin(k*Math.PI);}
+  }
   else if(mode>1.5||mode<0){poseMode='action';action=clamp(Math.max(Math.abs(joints?.[2]||0),Math.abs(joints?.[3]||0),.35),0,1);}
   const danceTime=own?cc49DancePhase():p?.cc49DanceSince!=null?((now-p.cc49DanceSince)/1000%9.9+9.9)%9.9+.001:0;
   if(danceTime&&poseMode==='stand'&&!move&&m.clips.dance){clip='dance';phase=(danceTime-.001)/9.9;}
-  const amount=clip==='dance'?0:own?gestureAmount:0,elapsed=now-recoilAt;
+  const amount=clip==='dance'||poseMode==='jump'||poseMode==='land'?0:own?gestureAmount:0,elapsed=now-recoilAt;
   // Older packs still render the imported model if an optional arm clip is missing.
   if(amount>.1&&!m.clips.aim&&poseMode==='stand'){poseMode='action';action=amount;}
-  let fall=character?.[2]||tilt||0,yy=y;if(fall)yy-=Math.sin(Math.min(Math.abs(fall),Math.PI/2))*.55;
+  let fall=character?.[2]||tilt||0,yy=poseMode==='land'?-.11*action:y;if(fall)yy-=Math.sin(Math.min(Math.abs(fall),Math.PI/2))*.55;
   const gait=poseMode==='stand'&&clip!=='dance'&&!fall?ivLocomotion(p,clip,phase,speed,now):{clip,phase,transition:null};
   drawModel(m,gait.clip,gait.phase,x,yy,z,a,fall,amount,clamp(elapsed/240,0,1),poseMode,size,action,roll,gait.transition);
  }
@@ -1992,7 +2006,1400 @@ if(region===0){
  for(let x of [-2.9,-1,1,2.9])b.box(x,1.1,4.82,.08,1.7,.1,[.19,.25,.28]);
  return {m:b.upload(),obs};
  }"""+anchor)
-    edit("if(roomAt===home){if(atBed())","if(roomAt.type==='bank'){notice('Bank · Spielgeld $'+Math.floor(cash).toLocaleString('de-DE'));return}if(roomAt===home){if(atBed())")
+    edit("if(roomAt===home){if(atBed())","""if(roomAt.type==='bank'){
+ if(typeof ccPeaceTakePhoto!=='undefined'){notice('Bank · Spielgeld 
+    edit("else if(type==='civic'){put","else if(type==='civic'||type==='bank'){put")
+    anchor="if(o.kind==='switch'){add(st.lights?"
+    edit(anchor,"""if(roomAt?.type==='bank'&&(o.kind==='counter'||(o.kind==='cabinet'&&!o.fixture))){
+  $('worldTitle').textContent=o.kind==='counter'?'Bankschalter':'Geldautomat';
+  add('Guthaben prüfen',()=>worldPage('Spielgeld $'+Math.floor(cash).toLocaleString('de-DE')));
+ }else """+anchor)
+    anchor='if(mini)ccIVMiniInfo(ctx,W,H,'
+    edit(anchor,"""ivDrawMarkers(ctx,W,H,shops,project);"""+anchor)
+    anchor="btn('Übersicht',()=>"
+    edit(anchor,"""btn('$ Bank',()=>{
+  const pos=roomAt?roomAt.door:actor();
+  const bank=ivFeatures.bank(pos,shops);
+  if(!bank){notice('Banken gibt es in San Velora.');return;}
+  way={...bank.door};routeKey='';updateRoute();redraw();closeMap();notice(bank.name);
+ });"""+anchor)
+    return source
+HTML=_iv_banks(HTML)
+PEACEFUL_HTML=_iv_banks(PEACEFUL_HTML)
+# Compatible client changes ship as a single immutable, same-origin module.
+# Never put player messages, ideas, account data or runtime input in this source.
+_IV_FEATURES=r"""({
+ css:`
+ body #stats #stars{box-sizing:border-box;width:clamp(116px,17vw,156px);border:1px solid #ffffff38;
+ background:linear-gradient(115deg,#0c1729ed,#112337bb);border-radius:8px;
+ box-shadow:0 2px 6px #0005,inset 0 1px #ffffff12;line-height:0;margin-top:4px;
+ transform-origin:left center;pointer-events:none}
+ body #stats #stars svg{width:100%;height:auto;display:block}
+ body #stats #stars[data-level="6"]{background:linear-gradient(115deg,#530f20ed,#22111ee0);
+ border-color:#ff8c70;box-shadow:0 0 10px #ff431f66}
+ @media(max-width:500px){body #stats #stars{width:102px}}
+ body.cc76clean #ccChatToggle:not([hidden]){
+ display:block!important;position:fixed!important;top:calc(var(--top) + var(--map) + 7px)!important;
+ right:var(--right)!important;min-width:76px;min-height:40px;padding:6px 10px;
+ background:#102338ee;border:1px solid #78d6dd;pointer-events:auto!important;
+ touch-action:manipulation;z-index:610}
+ body #ccChatPanel:not([hidden]){z-index:980!important;right:max(8px,env(safe-area-inset-right));
+ top:max(8px,env(safe-area-inset-top));width:min(360px,94vw);max-height:72dvh!important}
+ #ccChatPanel #ccChatText{font-size:16px;min-height:38px}
+ #ccChatPanel #ccChatLog{min-height:38px;overflow-wrap:anywhere}
+ `,
+ chatTitle:'CAVENTRA CITY · LIVE-CHAT',
+ bank(pos,shops){return shops.filter(s=>s.type==='bank').sort((a,b)=>Math.hypot(a.door.x-pos.x,a.door.z-pos.z)-Math.hypot(b.door.x-pos.x,b.door.z-pos.z))[0]},
+ markers(ctx,W,H,shops,project){
+  ctx.save();
+  try{
+   ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold 13px Arial';
+   for(const s of shops)if(s.type==='bank'){
+    const [x,y]=project(s.door.x,s.door.z);
+    if(x<-10||y<-10||x>W+10||y>H+10)continue;
+    ctx.fillStyle='#063c32';ctx.strokeStyle='#71ffbb';ctx.lineWidth=1.5;
+    ctx.beginPath();ctx.arc(x,y,8,0,Math.PI*2);ctx.fill();ctx.stroke();
+    ctx.fillStyle='#fff';ctx.fillText('$',x,y+.6);
+   }
+  }finally{ctx.restore()}
+ }
+})"""
+_IV_REV='__IV_BUILD__'
+_IV_MODULE=('export const api=1;export default '+_IV_FEATURES+';').encode()
+_IV_HOT=r"""
+const ivBaseFeatures=__FEATURES__;
+let ivFeatures=ivBaseFeatures,ivRevision='__REV__',ivLoading=false,ivRetry=0;
+const ivStyle=document.createElement('style');
+document.head.append(ivStyle);
+function ivInstall(next,rev){
+ if(!next||typeof next.css!=='string'||typeof next.chatTitle!=='string'||
+    typeof next.markers!=='function'||typeof next.bank!=='function')throw Error('Live module');
+ ivStyle.textContent=next.css;
+ const h=document.querySelector('#ccChatPanel header b');
+ if(h)h.textContent=next.chatTitle;
+ ivFeatures=next;ivRevision=rev;
+}
+var ivLiveFns;
+const ivLiveShell='__IV_SHELL__',ivLiveMode='__IV_MODE__',ivLiveNames=__IV_NAMES__;
+const ivSheet=document.querySelector('style'),ivStartCSS=ivSheet.textContent;
+let ivRejected='',ivPrevious=null;
+function ivRevertLive(){
+ const old=ivPrevious;
+ if(!old){ivLiveFns=undefined;ivInstall(ivBaseFeatures,'__IV_BUILD__');ivSheet.textContent=ivStartCSS;return}
+ ivRejected=ivRevision;ivPrevious=null;
+ ivLiveFns=old.logic;ivSheet.textContent=old.css;
+ ivInstall(old.features,old.rev);
+ ivStationCache=null;ivLastMetro=-Infinity;
+ notice('Update gestoppt · bisherige Version aktiv');
+}
+function ivUseLive(mod,rev){
+ if(mod.api!==2||mod.rev!==rev||mod.mode!==ivLiveMode||mod.shell!==ivLiveShell){
+  ivRejected=rev;notice('Neue Spielversion beim nächsten Öffnen · Partie läuft weiter');return;
+ }
+ if(typeof mod.css!=='string'||!mod.logic||!ivLiveNames.every(k=>typeof mod.logic[k]==='function'))throw Error('Live functions');
+ const previous={features:ivFeatures,rev:ivRevision,logic:ivLiveFns,css:ivSheet.textContent};
+ ivInstall(mod.default,rev);
+ ivPrevious=previous;ivLiveFns=mod.logic;ivRejected='';
+ try{
+  if(mod.css!==previous.css)ivSheet.textContent=mod.css;
+  ivStationCache=null;ivLastMetro=-Infinity;
+  const stars=$('stars');
+  if(stars){delete stars.dataset.level;stars.replaceChildren();ivWantedHUD(wanted)}
+  if(ivTrip)ivRideLabel();
+  if(mapOpen)drawMap($('map'),false);
+  if(ivRevision===rev&&scene==='play')notice('Aktualisierung übernommen');
+ }catch(e){if(ivRevision===rev)ivRevertLive()}
+}
+async function ivRefresh(rev){
+ if(document.hidden||ivLoading||(rev&&rev===ivRejected)||rev===ivRevision||Date.now()<ivRetry)return;
+ ivLoading=true;
+ try{
+  if(!rev){
+   const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),7000);
+   try{
+    const r=await fetch('/api/iv/live',{cache:'no-store',signal:ctl.signal});
+    if(!r.ok)return;
+    rev=(await r.json()).rev;
+   }finally{clearTimeout(timer)}
+  }
+  if(rev===ivRevision||rev===ivRejected||typeof rev!=='string'||!/^[a-f0-9]{20}$/.test(rev))return;
+  const mod=await import('/iv-live/'+ivLiveMode+'-'+rev+'.mjs?try='+ivRetry);
+  ivUseLive(mod,rev);ivRetry=0;
+ }catch(e){ivRetry=Date.now()+15000}
+ finally{ivLoading=false}
+}
+function ivDrawMarkers(...args){
+ try{ivFeatures.markers(...args)}catch(e){ivRevertLive();ivRetry=Date.now()+60000}
+}
+setInterval(()=>{if(!onlineSession||owFails)ivRefresh()},15000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)ivRefresh()});
+window.addEventListener('pageshow',e=>{if(e.persisted)ivRefresh()});
+window.addEventListener('online',()=>ivRefresh());
+async function ivRestoreLobby(epoch){
+ if(dot3D||!onlineSession||epoch!==onlineEpoch)return false;
+ try{
+  const d=await owAPI('join',{joinNonce:ivGetJoinNonce()});
+  if(!d?.token||!Number.isInteger(d.slot)||!Number.isInteger(d.leader))return false;
+  if(epoch!==onlineEpoch||!onlineSession){
+   owAPI('leave',{token:d.token}).catch(()=>{});return false;
+  }
+  ivJoinNonce=null;onlineEpoch++;owBusy=false;
+  mpClear();onlinePeers.clear();owDrivers.clear();owEvents=[];owLastHits.clear();
+  onlineSession={token:d.token,slot:d.slot};owLeader=d.leader;p2pHost=d.slot===owLeader;
+  mpJoinedWorld=true;mpRegion=null;mpLastCars=0;dotNavAt=-1e9;
+  ccChatSince=0;ccUnread=0;ccChatLog?.replaceChildren();
+  owFails=0;ccRetryAt=0;onlineUI();notice('Wieder verbunden');return true;
+ }catch(e){return false}
+}
+"""
+def _iv_live(source):
+    def edit(a,b):
+        nonlocal source
+        if source.count(a.encode())!=1: raise RuntimeError('Live anchor '+a[:45])
+        source=source.replace(a.encode(),b.encode(),1)
+    js=_IV_HOT.replace('__FEATURES__',_IV_FEATURES).replace('__REV__',_IV_REV)
+    edit('init(true);render();ccChatSetup();dotSetup();',js+'\ninit(true);render();ccChatSetup();ivInstall(ivBaseFeatures,ivRevision);dotSetup();')
+    edit('ccChatReceive(q);owFails=0;', 'ccChatReceive(q);if(q.live&&q.live!==ivRevision)ivRefresh(q.live);owFails=0;')
+    edit('ccChatToggle.hidden=!mpConnected();', "ccChatToggle.hidden=!mpConnected()||mapOpen||phoneOpen||(!dot3D&&scene!=='play');")
+    edit('ccChatRefresh();}\nfunction ccChatSetup()', "ccChatRefresh();if(value&&mpConnected())ccChatText.focus();else ccChatText.blur();}\nfunction ccChatSetup()")
+    edit('if(e.status===403||e.status===401||++owFails>=12){ccRetryAt=0;', """if(e.status===403&&!dot3D){
+      if(await ivRestoreLobby(epoch)||epoch!==onlineEpoch)return;
+      if(++owFails<12){ccRetryAt=performance.now()+2500;return;}
+    }
+    if(e.status===403||e.status===401||++owFails>=12){ccRetryAt=0;""")
+    return source
+HTML=_iv_live(HTML)
+PEACEFUL_HTML=_iv_live(PEACEFUL_HTML)
+# IV-METRO: station network, animated platform and scheduled through trains.
+_IV_METRO=r"""
+var ivTrip=null,ivEntryMesh=null;
+let ivTimeOffset=0,ivStationCache=null,ivLastMetro=-Infinity;
+const ivPlan=[
+ [0,'Sunset',-92,-54],[0,'West Hills',-315,-200],[0,'Westpark',-535,115],
+ [12,'Stunt Park',-1190,-360],[12,'West Airport',-1455,100],
+ [11,'Race Island',-1760,90],[11,'Grand Prix',-1810,570],
+ [2,'North West',-610,1190],[2,'Summit',-390,1700],[2,'North Pier',60,1380],
+ [3,'North Coast',600,1440],[3,'Cap Marina',1110,1260],[3,'Nordkap',1390,1750],
+ [4,'Coral North',1860,1440],[5,'Cross Bay',2360,1160],
+ [6,'East North',3080,1250],[6,'East Point',3550,1570],
+ [7,'East Cove',3840,1020],[7,'Ocean Drive',3980,460],[7,'Lighthouse',3710,170],
+ [8,'South East',3020,555],[8,'Südhafen',2690,-65],
+ [1,'Central Bay',1580,550],[1,'Bay Plaza',1510,-110],
+ [9,'South Coast',1820,-750],[9,'Laguna',1240,-980],[9,'South Beach',575,-780],
+ [10,'Little Key',940,-270],[0,'Flughafen',275,35],[0,'Hafen',129,111],
+ [0,'Altstadt',-105,300],[0,'Markt',42,39]
+];
+function ivStations(){
+ if(regionIndex!==0)return [];
+ if(ivStationCache?.world===regionWorld)return ivStationCache.stops;
+ const stops=[],islands=cc49Layout().islands;
+ // Stable sites, independent of traffic, players and destructible street furniture.
+ const props=regionWorld.streetProps.map(o=>({x:o.ox??o.x,z:o.oz??o.z,w:o.w,d:o.d,a:o.oa||0}));
+ for(const [island,name,tx,tz] of ivPlan){
+  const poly=islands[island].poly,candidates=[];
+  for(const r of roads){
+   const mid=r.pts[6];if(!mid||Math.hypot(mid.x-tx,mid.z-tz)>750)continue;
+   for(let j=1;j<r.pts.length;j+=2){
+    const a=r.pts[j-1],b=r.pts[j],len=D(a,b)||1;
+    for(const side of [-1,1]){
+     const k=side*(r.w/2+3.1)/len,x=b.x+(b.z-a.z)*k,z=b.z-(b.x-a.x)*k;
+     const dist=(x-tx)**2+(z-tz)**2;
+     if(dist<540**2)candidates.push({x,z,dist});
+    }
+   }
+  }
+  candidates.sort((a,b)=>a.dist-b.dist);
+  function fits(x,z,r){
+   return cc34Inside(poly,x,z)&&regionWorld.roadDist(x,z)>r&&
+    stops.every(p=>Math.hypot(x-p.x,z-p.z)>55)&&
+    !cc36Nearby(blocks,x,z,r).some(o=>boxHit(x,z,r,o))&&
+    !cc36Nearby(props,x,z,r).some(o=>boxHit(x,z,r,o));
+  }
+  let site=candidates.find(p=>fits(p.x,p.z,2.4))||candidates.find(p=>fits(p.x,p.z,1.3));
+  if(!site){
+   for(let j=0;j<8000&&!site;j++){
+    const r=6*Math.sqrt(j),x=tx+r*Math.cos(j*2.4),z=tz+r*Math.sin(j*2.4);
+    if(fits(x,z,1.25))site={x,z};
+   }
+  }
+  if(site)stops.push({x:site.x,z:site.z,name,island,i:stops.length});
+ }
+ ivStationCache={world:regionWorld,stops};return stops;
+}
+function ivMetroNow(){return Date.now()+ivTimeOffset}
+const ivCycle=14000,ivDwell=4500,ivRun=ivCycle-ivDwell,ivStairs=4600;
+const ivUnit=t=>Math.max(0,Math.min(1,t)),ivEase=t=>{t=ivUnit(t);return t*t*(3-2*t)};
+const ivAt=(st,i)=>st[(i%st.length+st.length)%st.length];
+function ivDeparture(i,t){
+ return Math.floor(t/ivCycle)*ivCycle+ivDwell;
+}
+function ivClosestStation(p){
+ let best,dist=Infinity;
+ for(const s of ivStations()){const d=D(s,p);if(d<dist){best=s;dist=d}}
+ return best;
+}
+function ivMetroMap(ctx,project,mini){
+ const stops=ivStations();if(!stops.length)return;
+ const pts=stops.map(s=>project(s.x,s.z));
+ ctx.save();ctx.beginPath();ctx.moveTo(...pts[0]);for(const p of pts.slice(1))ctx.lineTo(...p);
+ ctx.closePath();ctx.strokeStyle='#188fe0';ctx.lineWidth=mini?2:3;ctx.stroke();
+ ctx.font='bold 11px system-ui';ctx.textBaseline='middle';ctx.textAlign='center';
+ const near=ivClosestStation(player);
+ for(const s of stops){
+  const [x,y]=pts[s.i],r=mini||s===near?9:6;
+  ctx.fillStyle='#063789';ctx.fillRect(x-r,y-r,2*r,2*r);
+  ctx.fillStyle='#fff';ctx.fillText('U',x,y);
+  if(!mini&&s===near){ctx.fillStyle='#082040';ctx.fillRect(x-48,y-27,96,16);ctx.fillStyle='#fff';ctx.fillText(s.name,x,y-19)}
+ }
+ ctx.restore();
+}
+function ivStreetMetro(){
+ if(regionIndex!==0||roomAt||scene!=='play'||outdoor||ivTrip)return;
+ for(const s of ivStations()){
+  if(D(s,player)>145)continue;
+  if(!ivEntryMesh){
+   const b=new Mesh(),navy=[.025,.12,.34],silver=[.54,.63,.7],light=[.76,.94,1];
+   b.box(0,.02,0,2.3,.06,2.1,navy);
+   for(let j=0;j<8;j++)b.box(0,.09,j*.25-.9,1.85,.02,.055,silver);
+   for(const side of [-1,1]){
+    b.box(side,0,0,.12,.96,2.1,silver);b.box(side,.96,0,.14,.08,2.2,light,5);
+    b.box(side,0,-.96,.14,3.8,.14,navy);
+   }
+   b.box(0,3,-.96,2.36,1.35,.2,[.02,.24,.8],5);
+   for(const side of [-1,1]){
+    for(const x of [-.35,.35])b.box(x,3.3,-.96+side*.11,.17,.81,.04,light,5);
+    b.box(0,3.23,-.96+side*.11,.77,.17,.04,light,5);
+   }
+   ivEntryMesh=b.upload();bound=null;
+  }
+  draw(ivEntryMesh,s.x,0,s.z);
+ }
+}
+// Perspective in metres. The platform, carriage and tunnel move in separate frames.
+function ivPaintMetro(g,w,h,F){
+ const {phase,time,door,train,dir,stop,near,world}=F;
+ const down=phase==='down',up=phase==='up',inside=phase==='ride',walk=phase==='board';
+ const u=ivEase(time/ivStairs),walkT=ivEase(time/1550);
+ const cz=down?-14+8.45*u:up?1+14.5*u:walk?-5.55+6.55*walkT:inside?1:-5.55;
+ const cy=1.53+(down?4.7*(1-u):up?4.7*ivUnit((cz-6)/9):inside?.018*Math.sin(world*.25):walk?.05*Math.sin(walkT*14):0);
+ const lens=Math.min(w*.82,h*.92,(down||phase==='platform'||walk)?w*(.51+.31*(walk?walkT:0)):Infinity),cx=w*.5,hy=h*(down?-.14+.63*u*u*u:up?.64:.49);
+ const px=(x,z)=>cx+x*lens/(z-cz),py=(y,z)=>hy+(cy-y)*lens/(z-cz);
+ function panel(x,y,z,a,b,c){
+  if(z<=cz+.08)return;
+  const k=lens/(z-cz),left=cx+x*k;
+  if(left>w||left+a*k<0)return;
+  g.fillStyle=c;g.fillRect(left,py(y+b,z),a*k+.55,b*k+.55);
+ }
+ function plane(x,y,z,X,Y,Z,c){
+  if(Z<=cz+.1)return;
+  if(z<cz+.1){const a=(cz+.1-z)/(Z-z);y+=(Y-y)*a;z=cz+.1}
+  g.fillStyle=c;g.beginPath();g.moveTo(px(x,z),py(y,z));g.lineTo(px(X,z),py(y,z));
+  g.lineTo(px(X,Z),py(Y,Z));g.lineTo(px(x,Z),py(Y,Z));g.closePath();g.fill();
+ }
+ function wall(x,y,z,Y,Z,c){
+  if(Z<=cz+.1)return;
+  z=Math.max(z,cz+.1);g.fillStyle=c;g.beginPath();g.moveTo(px(x,z),py(y,z));g.lineTo(px(x,z),py(Y,z));g.lineTo(px(x,Z),py(Y,Z));g.lineTo(px(x,Z),py(y,Z));g.closePath();g.fill();
+ }
+ function sign(t,x,y,z,size,c){
+  if(z<=cz+.25)return;
+  const n=lens*size/(z-cz);if(n<4||n>h)return;
+  g.font='800 '+n+'px sans-serif';g.fillStyle=c;g.textAlign='center';g.textBaseline='middle';g.fillText(t,px(x,z),py(y,z));
+ }
+ function stairs(z0,base,slope,progress){
+  for(const side of [-1,1]){
+   wall(side*1.72,-1,z0,10,z0+9.6,'#23384a');
+   plane(side*1.64-.065,base+2.55,z0,side*1.64+.065,base+2.55+slope*4.7,z0+9,'#def6f9');
+  }
+  for(let j=25;j>=-1;j--){
+   const q=Math.max(0,j+progress),q2=Math.min(25,j+1+progress);if(q>=q2)continue;
+   const z=z0+q*.36,y=base+slope*q*.188;
+   panel(-1.22,y-.19,z,2.44,.2,'#19252c');
+   plane(-1.22,y,z,1.22,y,z0+q2*.36,j%2?'#586873':'#687783');
+   panel(-1.22,y-.015,z,2.44,.025,'#ffd265');
+   for(const a of [-1.12,1.12])plane(a-.035,y+.01,z,a+.035,y+.01,z0+q2*.36,'#ffcb51');
+  }
+  for(const a of [-1.32,1.32]){
+   plane(a-.12,base+.86,z0,a+.12,base+.86+slope*4.7,z0+9,'#8097a4');
+   plane(a-.08,base+1,z0,a+.08,base+1+slope*4.7,z0+9,'#101d2c');
+   plane(a-.025,base+.92,z0,a+.025,base+.92+slope*4.7,z0+9,'#5de0ff');
+  }
+ }
+  const index=Math.max(0,ivPlan.findIndex(s=>s[1]===stop)),code=String(index+1).padStart(2,'0');
+ const [accent,dark,light]=[
+  ['#009987','#074449','#92f7df'],['#ce6430','#612f28','#ffcf81'],
+  ['#5970c9','#27366e','#aacbff'],['#af4079','#561d48','#ffb9cf'],
+  ['#0679ab','#083552','#8de5fa'],['#548740','#203f35','#c7ef93']
+ ][index%6];
+ const ink='#0b1c2b',paper='#effafa',steel='#698495';
+ function pillar(x,z){
+  panel(x-.27,0,z,.54,4,steel);panel(x-.24,0,z,.38,4,'#bed1d7');
+  panel(x-.27,0,z,.54,.27,ink);panel(x-.27,1.08,z,.54,1.02,accent);
+  panel(x-.27,2.1,z,.54,.055,light);panel(x-.27,3.54,z,.54,.42,dark);
+  sign('U1',x,1.77,z-.01,.22,paper);sign(code,x,1.39,z-.01,.18,paper);
+  for(let i=1;i<10;i++)panel(x-.27,i*.35,z,.54,.009,'#12203133');
+ }
+ function bench(x,z){
+  panel(x-1,.24,z,2,.095,ink);
+  for(const a of [-.84,.84])panel(x+a,0,z,.07,.45,steel);
+  for(let i=0;i<4;i++){
+   const a=x-1+i*.505;
+   panel(a,.37,z,.475,.54,dark);panel(a+.025,.45,z,.42,.42,accent);
+   panel(a,.35,z-.08,.48,.09,light);
+  }
+  for(const a of [-1,0,1])panel(x+a-.022,.33,z-.1,.044,.27,steel);
+ }
+ function kiosk(x,z,map){
+  panel(x-.64,0,z,1.28,2.18,ink);panel(x-.59,.09,z,1.18,2.04,steel);
+  panel(x-.56,1.79,z,1.12,.31,dark);
+  sign(map?'Netzplan':'Tickets',x,1.946,z-.01,.18,paper);
+  if(map){
+   panel(x-.54,.4,z,1.08,1.35,paper);
+   const coords=ivPlan.map(s=>[x-.48+(s[2]+1920)/6100,.55+(s[3]+1100)/2750]);
+   g.beginPath();for(const [a,b] of coords)g.lineTo(px(a,z),py(b,z));g.closePath();g.strokeStyle=dark;g.lineWidth=Math.max(1,.018*lens/(z-cz));g.stroke();
+   for(const [a,b] of coords)panel(a-.012,b-.012,z,.024,.024,accent);
+   const [a,b]=coords[index];panel(a-.044,b-.044,z,.088,.088,'#eb443a');
+   sign('SAN VELORA',x,1.62,z-.01,.093,ink);
+  }else{
+   panel(x-.51,.8,z,1.02,.92,ink);panel(x-.45,1.09,z,.61,.54,'#9bdefb');
+   sign('U1',x-.15,1.39,z-.01,.19,dark);
+   for(let i=0;i<3;i++)panel(x+.23,1.18+i*.16,z,.18,.09,i===2?light:steel);
+   panel(x-.42,.89,z,.81,.065,paper);panel(x-.39,.33,z,.78,.23,ink);
+   panel(x-.34,.51,z,.68,.028,light);
+  }
+ }
+ function mural(x,z){
+  panel(x-1.6,.57,z,3.2,1.87,dark);
+  panel(x-1.52,.65,z,3.04,1.71,light);
+  for(let i=0;i<15;i++){
+   const a=x-1.5+i*.2,b=.2+((index+5)*(i+1)*17%29)*.031;
+   panel(a,.66,z,.18,b,accent);
+   for(let k=0;k<3&&k*.16+.17<b;k++)panel(a+.04,.76+k*.16,z,.08,.05,paper);
+  }
+  sign(stop.toUpperCase(),x,2.09,z-.01,.21,dark);
+ }
+ const sky=g.createLinearGradient(0,0,0,h);sky.addColorStop(0,'#071424');sky.addColorStop(1,'#425c72');g.fillStyle=sky;g.fillRect(0,0,w,h);
+ if(up){
+  panel(-12,4,19,24,10,'#91d5fa');panel(-6,4.7,17,12,3,'#374f66');
+  panel(-3,6.1,16.9,6,.86,'#0c4082');sign('↑  '+stop,0,6.52,16.8,.4,'white');
+  plane(-8,0,3,8,0,6,'#849398');
+  if(cz<5.4){
+   for(const x of [-3.45,3.45]){panel(x-1.72,0,5.69,3.44,4,dark);mural(x,5.64);pillar(Math.sign(x)*1.99,5.55)}
+   panel(-1.72,2.52,5.55,3.44,.55,ink);sign('↑  Ausgang  ·  '+code,0,2.8,5.53,.24,light);
+  }
+  stairs(6,0,1,(time/175)%1);
+ }else{
+  const offset=dir*world,shift=offset%5;
+  panel(-60,-2,9,120,9,'#0b111c');
+  for(let i=-6;i<=6;i++){
+   const x=i*5-shift;
+   panel(x,0,8.5,4.93,4.6,'#1b2b3a');panel(x,1,8.4,5,.075,'#be6034');
+   panel(x,1.16,8.4,5,.055,'#c79854');panel(x,2.35,8.2,2,.095,'#d7faff');
+   panel(x,-.3,6,.23,5,'#0b1926');panel(x,2,5.98,.09,.38,'#59dff5');
+  }
+  // Platforms slide past the opposite windows on departure and approach.
+  if(Math.abs(near)<28){
+   const x=-dir*near;
+   panel(x-14,-.2,5.9,28,5,'#c4d2d3');
+   for(let j=-27;j<=27;j++)panel(x+j*.5,0,5.88,.012,4,'#9bafb4');
+   for(let j=0;j<=10;j++)panel(x-14,j*.32,5.88,28,.013,'#9bafb4');
+   panel(x-14,1.09,5.86,28,.42,accent);panel(x-14,3.2,5.85,28,1,dark);
+   plane(x-14,0,3,x+14,0,6,'#869ba4');
+   plane(x-14,.01,3.24,x+14,.01,3.49,'#ffd658');
+   for(let j=-12;j<=12;j+=4){
+    const a=x+j;if(Math.abs(a)>2.6+w*(6-cz)/(2*lens))continue;
+    if(j%8)mural(a,5.74);
+    else{
+     panel(a-1.62,1.19,5.72,3.24,.89,dark);
+     sign(stop,a,1.72,5.7,.295,paper);sign('U1   /   '+code,a,1.39,5.7,.15,light);
+     bench(a,4.97);
+    }
+    panel(a-1.8,3,5.5,3.6,.105,'#f3ffff');pillar(a+2,4.38);
+   }
+  }
+ }
+ // The carriage has two sliding doors on each side and a clear centre aisle.
+ function carriage(z,x,open,outer){
+  const body=outer?'#d4e0e5':'#e0e7e8';
+  for(let i=-4;i<=4;i++){
+   const a=x+i*5.8;if(Math.abs(a)>3+w*(z-cz)/(2*lens))continue;
+   panel(a-2.9,-.16,z,5.8,.85,body);panel(a-2.9,.2,z,5.8,.3,'#007eaa');
+   panel(a-2.9,2.04,z,5.8,.92,body);panel(a-2.9,2.53,z,5.8,.25,'#103452');
+   for(const side of [-1,1]){
+    panel(a+side*2.8-.1,.65,z,.2,1.5,body);
+    panel(a+side*.88-.09,.65,z,.18,1.5,body);
+    panel(a+side*1.85-.88,.68,z,1.76,1.36,'rgba(15,54,78,.22)');
+    panel(a+side*1.85-.88,1.96,z,1.76,.075,'#233344');
+    const d=a+side*(.4+open*.79)-.4;
+    panel(d,0,z-.02,.79,.93,'#087ab0');panel(d,1.95,z-.02,.79,.26,'#087ab0');
+    for(const edge of [0,.67])panel(d+edge,.88,z-.02,.12,1.12,'#07527e');
+    for(const y of [.88,1.95])panel(d+.085,y,z-.04,.62,.05,'#102637');
+    panel(d+.12,.93,z-.02,.55,1.02,'rgba(73,132,161,.18)');
+    panel(d+(side===1?.01:.74),0,z-.06,.04,2.14,'#14283d');
+   }
+   panel(a-.92,2.18,z-.05,1.84,.28,'#081622');
+   sign('U1  ·  '+F.dest,a,2.32,z-.06,.122,'#ffd169');
+   panel(a-.44,2.09,z-.05,.88,.045,open>.1?'#47fcbd':'#ff8947');
+  }
+ }
+ if(!up||cz<3){
+  plane(train-26,0,0,train+26,0,3,'#405967');
+  plane(train-26,2.65,0,train+26,2.65,3,'#a7bcc3');
+  carriage(3,train,up?ivEase(time/430):inside?door:0,false);
+  for(const side of [-1,1]){
+   plane(train+side*.86-.05,0,0,train+side*.86+.05,0,3,'#ffbd4c');
+   plane(train+side*.88-.12,2.6,0,train+side*.88+.12,2.6,3,'#f5ffff');
+   const a=train+side*1.69;
+   panel(a-.63,.1,2.71,1.26,.5,'#124576');
+   for(let j=0;j<3;j++){panel(a-.61+j*.415,.47,2.66,.398,.58,'#14749d');panel(a-.61+j*.415,.5,2.4,.398,.09,'#44b9d1')}
+   panel(train+side*.96-.026,0,2.37,.052,2.66,'#ffc252');
+   panel(train+side*.96-.012,0,2.36,.012,2.66,'#fff1c5');
+  }
+  if(cz<0)carriage(0,train,door,true);
+ }
+ if(cz<0){
+  plane(-40,0,-18,40,0,-.12,'#8397a3');
+  for(let j=-15;j<=15;j++)plane(j,.005,-10,j+.016,.005,-.12,'#495f71');
+  for(let j=1;j<=9;j++)plane(-20,.008,-j,20,.008,-j+.02,'#526776');
+  plane(-30,.012,-.64,30,.012,-.32,'#ffd265');
+  for(let j=-50;j<50;j++)plane(j*.15,.014,-.59,j*.15+.04,.014,-.36,'#d5952b');
+  plane(-.17,.012,-10,.17,.012,-.58,'#ffcb55');
+  plane(-30,4,-5,30,4,0,'#1c3447');
+  for(let i=-16;i<=16;i++)plane(i*.6,3.98,-5,i*.6+.09,3.98,0,steel);
+  for(const z of [-.65,-2.5,-4.3]){
+   panel(-12,3.74,z,24,.23,ink);
+   for(let j=-10;j<=10;j+=3)panel(j,3.76,z,2.52,.083,'#e1ffff');
+  }
+  for(const x of [-7,-2.84,2.84,7])pillar(x,-1.23);
+  if(cz< -1.94){
+   kiosk(-2.34,-1.88,false);kiosk(2.34,-1.88,true);
+   bench(-4.65,-1.65);bench(4.65,-1.65);
+   for(const a of [-1.23,1.23])panel(a,2.57,-1.88,.038,1.37,steel);
+   panel(-1.68,2.05,-1.89,3.36,1.14,'#080f18');
+   panel(-1.68,2.78,-1.89,3.36,.41,dark);sign(code+'   '+F.origin,0,2.99,-1.9,.232,paper);panel(-1.68,2.76,-1.89,3.36,.035,light);
+   sign('U1   '+F.dest,0,2.56,-1.9,.204,'#ffd371');
+   sign(F.arrival||'Einfahrt',0,2.25,-1.9,.16,'#a4f6e5');
+  }
+  if(down)stairs(-14,4.7,-1,(time/175)%1);
+
+ }
+ const shade=g.createLinearGradient(0,0,0,h);shade.addColorStop(0,'#001123bb');shade.addColorStop(.28,'#00112300');shade.addColorStop(.72,'#00112300');shade.addColorStop(1,'#001123cc');g.fillStyle=shade;g.fillRect(0,0,w,h);
+}
+const ivBoard=document.createElement('button'),ivCab=document.createElement('section');
+ivBoard.type='button';ivBoard.hidden=ivCab.hidden=true;
+ivBoard.style.cssText='position:fixed;left:50%;bottom:27%;transform:translateX(-50%);z-index:615;background:#094cc8;color:white;border:1px solid white;padding:12px;border-radius:12px;touch-action:manipulation;pointer-events:auto';
+ivCab.id='ivTransit';
+ivCab.innerHTML=`<style>
+#ivTransit{position:fixed;inset:0;z-index:99999;background:#071523;color:white;pointer-events:auto;font:600 clamp(13px,2.1vmin,18px) system-ui}
+#ivTransit[hidden],#ivTransit [hidden]{display:none!important}
+#ivTransit canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#ivTransit header,#ivTransit footer{position:absolute;left:50%;transform:translateX(-50%);width:min(94%,660px);background:#07192de8;border:1px solid #ffffff36;border-radius:16px;padding:10px 14px;box-sizing:border-box;box-shadow:0 6px 24px #0004}
+#ivTransit header{top:max(env(safe-area-inset-top),10px);display:flex;align-items:center;gap:12px}
+#ivTransit header b{background:#087aca;padding:6px 10px;border-radius:8px;font-size:1.28em}
+#ivTransit header span{flex:1}
+#ivTransit footer{bottom:max(env(safe-area-inset-bottom),12px);text-align:center}
+#ivTransit footer div{display:flex;align-items:center;gap:7px;justify-content:center;flex-wrap:wrap}
+#ivTransit button,#ivTransit select{position:static;transform:none;width:auto;height:auto;max-width:100%;margin:0;border:1px solid #ffffff55;font:inherit;color:white;border-radius:9px;padding:10px;background:#1a3955;touch-action:manipulation;pointer-events:auto}
+#ivTransit select{min-width:0;flex:1}
+#ivTransit button.primary{background:#56e6c6;color:#062535}
+#ivTransit button:disabled{opacity:.64}
+#ivTransit progress{display:block;width:100%;height:6px;margin:6px 0 10px;accent-color:#5cecd0}
+</style><canvas></canvas><header><b>U1</b><span></span><small></small></header>
+<footer><span></span><progress max="1"></progress><div><select aria-label="Zielstation"></select><button type="button" class="primary">Einsteigen</button><button type="button">Ausgang</button></div></footer>`;
+document.body.append(ivBoard,ivCab);
+const ivUI=q=>ivCab.querySelector(q),ivScreen=ivUI('canvas'),ivG=ivScreen.getContext('2d',{alpha:false}),ivSelect=ivUI('select'),ivGo=ivUI('.primary'),ivExit=ivUI('button:last-child');
+for(const n of [ivCab,ivBoard])for(const ev of ['pointerdown','pointerup','touchstart','touchend','mousedown','mouseup','click','keydown','keyup'])n.addEventListener(ev,e=>e.stopPropagation());
+function ivPath(a,b,n){
+ const f=(b-a+n)%n,dir=f<=n/2?1:-1;return {dir,count:Math.min(f,n-f)};
+}
+function ivRideLabel(){
+ const q=ivTrip;if(!q)return;
+ const st=q.stops,plan=ivPath(q.from.i,q.dest.i,st.length);
+ if(!q.depart){q.dir=plan.dir;q.count=plan.count}
+ const platform=q.phase==='platform';
+ ivSelect.hidden=ivGo.hidden=!platform;ivExit.hidden=q.phase==='up'||q.phase==='board';
+ ivExit.textContent=q.phase==='ride'?'Nächster Halt · aussteigen':'Zur Straße';
+ ivUI('header span').textContent=platform?q.from.name+' · Ziel wählen':q.phase==='down'?q.from.name+' · Zum Bahnsteig':q.phase==='up'?q.dest.name+' · Ausgang':q.from.name+' → '+q.dest.name;
+ ivUI('header small').textContent=platform?q.count+' Halt'+(q.count===1?'':'e'):'San Velora';
+}
+function ivCanRide(){return active()&&!dot3D&&!car&&!roomAt&&!outdoor&&!race&&!wanted&&!mpDead&&!ccChatOpen&&regionIndex===0&&(free||!!onlineSession||story>=5)}
+function ivPlatform(q,t){
+ const depart=ivDeparture(q.from.i,t),left=depart-t;
+ return {depart,open:left>=2000&&left<=ivDwell-500,left};
+}
+function ivEndMetro(q,land){
+ ivTrip=null;ivCab.hidden=true;ivBoard.hidden=true;resetInput();
+ if(!land||regionIndex!==0||car||roomAt||mpDead||scene!=='play')return;
+ let exit=null;
+ for(let j=0;j<90&&!exit;j++){
+  const r=Math.sqrt(j)*.52,x=q.dest.x+r*Math.cos(j*2.4),z=q.dest.z+r*Math.sin(j*2.4);
+  if(regionWorld.roadDist(x,z)>.5&&clearWalk(x,z))exit={x,z};
+ }
+ if(!exit){notice('Ausgang blockiert · zurück am Start');return}
+ player.x=exit.x;player.z=exit.z;player.a=yaw=0;protectDoorTransition();
+ if(way&&D(way,q.from)<6)way=null;
+ routeKey='';updateRoute();notice('U1 · '+q.dest.name+' · Ausgestiegen');
+}
+ivBoard.onclick=()=>{
+ if(!ivCanRide()||!ivG)return;
+ const st=ivStations(),s=ivClosestStation(player);
+ if(!s||st.length<2||D(player,s)>5)return;
+ const dest=way&&D(s,way)>55?ivClosestStation(way):null;
+ ivTrip={phase:'down',start:ivMetroNow(),from:s,dest:dest&&dest!==s?dest:ivAt(st,s.i+1),stops:st};
+ ivSelect.disabled=ivGo.disabled=false;ivGo.textContent='Einsteigen';ivSelect.replaceChildren();
+ for(const p of st)if(p!==s){
+  const o=document.createElement('option');o.value=String(p.i);o.textContent=(p.i+1)+' · '+p.name;ivSelect.append(o);
+ }
+ ivSelect.value=String(ivTrip.dest.i);
+ resetInput();unlock();closeWheel();ivBoard.hidden=true;ivCab.hidden=false;
+ ivRideLabel();ivLastMetro=-Infinity;
+};
+ivSelect.onchange=()=>{
+ const q=ivTrip;if(q?.phase!=='platform')return;
+ const stop=q.stops[Number(ivSelect.value)];if(!stop||stop===q.from)return;
+ q.dest=stop;ivRideLabel();
+};
+ivGo.onclick=()=>{
+ const q=ivTrip;if(q?.phase!=='platform'||mpDead||wanted)return;
+ const t=ivMetroNow(),p=ivPlatform(q,t);if(!p.open){q.reserved=true;ivSelect.disabled=ivGo.disabled=true;ivGo.textContent='Einstieg geplant';return}
+ q.phase='board';q.start=t;q.depart=p.depart;q.arrive=p.depart+q.count*ivCycle-ivDwell;
+ ivRideLabel();
+};
+ivExit.onclick=()=>{
+ const q=ivTrip;if(!q)return;
+ const t=ivMetroNow();
+ if(q.phase==='ride'){
+  const steps=Math.max(1,Math.min(q.count,Math.ceil((t-q.depart)/ivCycle)));
+  q.count=steps;q.dest=ivAt(q.stops,q.from.i+steps*q.dir);q.arrive=q.depart+steps*ivCycle-ivDwell;
+  ivRideLabel();ivExit.hidden=true;
+ }else if(q.phase==='platform'||q.phase==='down')ivEndMetro(q,false);
+};
+function ivMetroFrame(q,t){
+ const st=q.stops,p=ivPlatform(q,t);
+ if(q.phase==='down'&&t>=q.start+ivStairs){q.phase='platform';q.start=t;ivRideLabel()}
+ if(q.phase==='platform'&&q.reserved&&p.open)ivGo.onclick();
+ if(q.phase==='board'&&t>=q.start+1550){q.phase='ride';ivRideLabel()}
+ if(q.phase==='ride'&&t>=q.arrive){q.phase='up';q.start=q.arrive;ivRideLabel()}
+ const phase=q.phase,time=Math.max(0,t-q.start);
+ if(phase==='up'&&time>=ivStairs){ivEndMetro(q,true);return}
+ let message='',progress=0,train=0,door=0,world=0,near=0,stop=q.from.name;
+ if(phase==='ride'){
+  const step=Math.max(0,Math.floor((t-q.depart+ivDwell)/ivCycle)),elapsed=t-q.depart-step*ivCycle;
+  const a=ivAt(st,q.from.i+q.dir*step),b=ivAt(st,a.i+q.dir);
+  const u=ivEase(elapsed/ivRun),meters=D(a,b);
+  if(step>0&&elapsed<0)door=ivEase((elapsed+ivDwell)/440)*ivEase(-elapsed/440);
+  world=u*meters;near=u<.5?world:world-meters;stop=u<.5?a.name:b.name;
+  q.position={x:a.x+(b.x-a.x)*u,z:a.z+(b.z-a.z)*u};
+  progress=(step+u)/q.count;
+  message=(elapsed<0?'Halt · '+a.name:'Nächster Halt · '+b.name)+'   /   '+Math.ceil((q.arrive-t)/1000)+' s bis '+q.dest.name;
+ }else if(phase==='up'||phase==='down'){
+  progress=ivUnit(time/ivStairs);message=phase==='up'?'Ausstieg · Rolltreppe zur Straße':'Rolltreppe · Gleis 1 und 2';
+ }else if(phase==='board'){
+  door=1;progress=ivUnit(time/1550);message='Einsteigen · Richtung '+q.dest.name;
+ }else{
+  const left=p.left;
+  train=q.dir*(left>0?0:left> -ivRun/2?42*ivEase(-left/4200):-42*ivEase((ivRun+left)/4200));
+  door=ivEase((ivDwell-left)/500)*ivEase(left/450);
+  ivGo.disabled=!!q.reserved;
+  progress=p.open?1:ivUnit((ivCycle+left-ivDwell)/ivCycle);
+  message=p.open?'Türen offen · '+Math.ceil((left-2000)/1000)+' s':left>ivDwell-500?'Zug hält':left>0?'Türen schließen':'Nächste Einfahrt in '+Math.ceil((ivRun+left)/1000)+' s';
+ }
+ if(phase==='down'){
+  const left=p.left;
+  train=q.dir*(left>0?0:left> -ivRun/2?42*ivEase(-left/4200):-42*ivEase((ivRun+left)/4200));
+  door=ivEase((ivDwell-left)/500)*ivEase(left/450);
+ }
+ const text=ivUI('footer span');if(text.textContent!==message)text.textContent=message;
+ ivUI('progress').value=progress;
+ const scale=Math.min(1.5,devicePixelRatio||1,1280/Math.max(innerWidth,innerHeight));
+ const w=Math.max(1,Math.floor(innerWidth*scale)),h=Math.max(1,Math.floor(innerHeight*scale));
+ if(ivScreen.width!==w||ivScreen.height!==h){ivScreen.width=w;ivScreen.height=h}
+ ivPaintMetro(ivG,w,h,{phase,time,train,door,world,near,dir:q.dir,stop,origin:q.from.name,dest:q.dest.name,arrival:p.left>0?"Abfahrt in "+Math.ceil(p.left/1000)+" s":"Einfahrt in "+Math.ceil((ivRun+p.left)/1000)+" s"});
+ if(phase==='ride'){
+  const g=ivG,k=Math.min(w*.26,h*.39)/6300;
+  g.save();g.translate(w*.025,h*.28);g.scale(k,k);
+  g.fillStyle='#06152ade';g.fillRect(0,0,6300,3600);
+  const x=s=>s.x+2250,y=s=>2200-s.z;
+  g.beginPath();for(const a of st)g.lineTo(x(a),y(a));g.closePath();g.strokeStyle='#488abb';g.lineWidth=44;g.stroke();
+  g.beginPath();g.moveTo(x(q.from),y(q.from));
+  for(let i=1;i<=q.count;i++){const a=ivAt(st,q.from.i+i*q.dir);g.lineTo(x(a),y(a))}
+  g.strokeStyle='#4decca';g.lineWidth=68;g.stroke();
+  function dot(s,r,c){g.fillStyle=c;g.beginPath();g.arc(x(s),y(s),r,0,2*Math.PI);g.fill()}
+  for(const a of st)dot(a,53,'#e6f4ff');
+  dot(q.dest,135,'#ffc752');dot(q.position,158,'white');dot(q.position,105,'#0084e7');g.restore();
+ }
+}
+function ivMetroTick(now){
+ if(now-ivLastMetro<(ivTrip?30:140))return;
+ ivLastMetro=now;
+ if(ivTrip){
+  const q=ivTrip;
+  if(scene!=='play'||regionIndex!==0||mpDead||car||roomAt||wanted){ivEndMetro(q,false);return}
+  try{ivMetroFrame(q,ivMetroNow())}catch(err){ivEndMetro(q,false);notice('U1 · Fahrt unterbrochen');console.warn(err)}
+  return;
+ }
+ if(!ivCanRide()){ivBoard.hidden=true;return}
+ const s=ivClosestStation(player);
+ ivBoard.hidden=!s||D(player,s)>5||!ivG;
+ if(!ivBoard.hidden)ivBoard.textContent='U1 · '+s.name+' · Rolltreppe ↓';
+}
+"""
+def _iv_metro(source):
+    def edit(a,b):
+        nonlocal source
+        if source.count(a.encode())!=1: raise RuntimeError('U1 anchor '+a[:45])
+        source=source.replace(a.encode(),b.encode(),1)
+    edit('const ivBaseFeatures=',_IV_METRO+'\nconst ivBaseFeatures=')
+    edit('function active(){return ', 'function active(){return !ivTrip&&')
+    edit('if(!outside)drawFX()}', 'if(!outside){ivStreetMetro();drawFX()}}')
+    edit('if(!mapOpen){render();','if(!mapOpen&&!ivTrip){render();')
+    edit('dotUpdate(now);ccPadTick(dt);','dotUpdate(now);ivMetroTick(now);ccPadTick(dt);')
+    edit('ccChatReceive(q);if(q.live', 'ccChatReceive(q);if(Number.isFinite(q.metroTime))ivTimeOffset=q.metroTime-Date.now();if(q.live')
+    edit('function mpStateExtras(s){let o=actor();return {...s,visible:releaseStarted', 'function mpStateExtras(s){let o=actor();return {...s,visible:!ivTrip&&releaseStarted')
+    edit('ivDrawMarkers(ctx,W,H,shops,project);','ivDrawMarkers(ctx,W,H,shops,project);ivMetroMap(ctx,project,mini);')
+    edit("btn('$ Bank',", """btn('U1',()=>{
+      const stop=ivClosestStation(roomAt?roomAt.door:actor());
+      if(!stop){notice('Die U1 fährt in San Velora.');return}
+      way={x:stop.x,z:stop.z};routeKey='';updateRoute();redraw();closeMap();notice('U1 · '+stop.name);
+    });btn('$ Bank',""")
+    return source
+HTML=_iv_metro(HTML)
+PEACEFUL_HTML=_iv_metro(PEACEFUL_HTML)
+# The HUD, incident counter and save loader share the same six-level scale.
+_IV_METER=r"""
+function ivWantedLevel(n){return Math.max(0,Math.min(6,Math.floor(Number(n)||0)))}
+function ivWantedHUD(value){
+ const row=$('stars'),level=ivWantedLevel(value),prev=Number(row.dataset.level||0);
+ if(row.dataset.level===String(level))return;
+ row.dataset.level=String(level);row.setAttribute('role','img');
+ row.setAttribute('aria-label','Fahndung '+level+' von 6');
+ if(!row.firstElementChild){
+  const shape='12,1.8 15.1,8.35 22.35,9.25 17,14.3 18.4,21.6 12,18 5.6,21.6 7,14.3 1.65,9.25 8.9,8.35';
+  let icons='';
+  for(let i=0;i<6;i++)icons+='<g transform="translate('+ (i*25+3) +' 3)"><polygon points="'+shape+'" stroke-linejoin="round" stroke-width="1.45"/><path d="M12 4.5L12 12 4.7 10.1 9.7 9.5Z" fill="#ffffff" opacity=".58"/></g>';
+  row.innerHTML='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 155 30" aria-hidden="true"><defs><linearGradient id="ivAmber" x2="0%" y2="100%"><stop stop-color="#fffad1"/><stop offset=".46" stop-color="#ffdc58"/><stop offset="1" stop-color="#ff930f"/></linearGradient><linearGradient id="ivFlame" x2="0%" y2="100%"><stop stop-color="#fff3ba"/><stop offset=".5" stop-color="#ff7541"/><stop offset="1" stop-color="#ff293d"/></linearGradient></defs>'+icons+'</svg>';
+ }
+ row.querySelectorAll('g').forEach((g,i)=>{
+  const on=i<level;
+  g.setAttribute('fill',on?(level===6?'url(#ivFlame)':'url(#ivAmber)'):'#26354a');
+  g.setAttribute('stroke',on?(level===6?'#ffbf90':'#fff6bb'):'#9cb0c4');
+  g.lastElementChild.setAttribute('stroke','none');g.lastElementChild.setAttribute('opacity',on?'.58':'0');
+ });
+ if(level>prev&&row.animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches)
+  row.animate([{transform:'scale(1)'},{transform:'scale(1.09)'},{transform:'scale(1)'}],{duration:320,easing:'ease-out'});
+}
+"""
+def _iv_meter(source):
+    def edit(a,b):
+        nonlocal source
+        if source.count(a.encode())!=1: raise RuntimeError('Wanted level anchor '+a[:45])
+        source=source.replace(a.encode(),b.encode(),1)
+    edit('function applyIncidentReport(){wanted=Math.min(5,wanted+1);',_IV_METER+'\nfunction applyIncidentReport(){wanted=ivWantedLevel(wanted+1);ivWantedHUD(wanted);')
+    edit('wanted=clamp(d.wanted||0,0,5);','wanted=ivWantedLevel(d.wanted);')
+    edit("$('stars').textContent='★'.repeat(wanted)+'☆'.repeat(5-wanted);",'ivWantedHUD(wanted);')
+    edit("el('stars').style.visibility=wanted?'visible':'hidden';","ivWantedHUD(wanted);el('stars').style.visibility=wanted?'visible':'hidden';")
+    # Keep the existing level 1–5 balance and allow extra pursuit at maximum.
+    edit('length<Math.min(2,wanted)&&guards.filter','length<(wanted===6?4:Math.min(2,wanted))&&guards.filter')
+    return source
+HTML=_iv_meter(HTML)
+PEACEFUL_HTML=_iv_meter(PEACEFUL_HTML)
+
+
+
+
+
+# Functions in the main classic script share its global lexical environment with
+# same-origin ES modules. Leave every state variable and event listener in place.
+_IV_SLOTS = {
+    'drawMap':'function openMap(', 'hud':"$('start').onclick=", 'render':'function cc49Remaining(',
+    'worldHUD':'function worldClose(', 'updateRoute':'function cc36Bounds(',
+    'tickSound':'function updateSoundUI(', 'ccIVMusicChoice':'const ccIVMusic=',
+    'ccIVMusicUpdate':"document.addEventListener('visibilitychange'",
+    'tickRace':'function finishRace(', 'tickAnimals':'function drawAnimals(',
+    'tickCustomers':'function worldDrawCustomers(', 'drawCarDamage':'// Airport forecourt',
+    'tickFX':'function drawFX(', 'tickNPC':'function impactFX(', 'physics':'// Render and interface',
+    'ivWantedLevel':'function ivWantedHUD(', 'ivWantedHUD':'function applyIncidentReport(',
+    'ivStations':'function ivMetroNow(', 'ivDeparture':'function ivClosestStation(',
+    'ivClosestStation':'function ivMetroMap(', 'ivMetroMap':'function ivStreetMetro(', 'ivPaintMetro':'const ivBoard=',
+    'ivRideLabel':'function ivCanRide(', 'ivCanRide':'function ivPlatform(', 'ivMetroFrame':'function ivMetroTick(', 'ivMetroTick':'const ivBaseFeatures=',
+    'ccChatReceive':'function ccChatRefresh(', 'ccChatRefresh':'function ccChatShow(',
+    'ccChatShow':'function ccChatSetup(', 'ccIVMiniProject':'function ccIVMiniBuildings(',
+    'ccIVMiniBuildings':'function ccIVMiniBuilding(', 'ccIVMiniBuilding':'function ccIVMiniInfo(',
+    'ccIVMiniInfo':'function drawMap(', 'ivLensStep':'function rainOverlay(',
+    'ivFinishExposure':'function ivFinishFrame(', 'ivFinishFrame':'function render('
+}
+
+def _iv_pack_live(data,mode):
+    source=data.decode()
+    parts=[]
+    # Only explicit, independently replaceable top-level declarations. If a
+    # boundary changes, leave that section in the non-replaceable shell.
+    for name,end in _IV_SLOTS.items():
+        anchor='\nfunction '+name+'('
+        if source.count(anchor)!=1: continue
+        start=source.index(anchor)+1
+        stop=source.find('\n'+end,start)
+        if stop<0: continue
+        body=source[start:stop].rstrip()
+        if not body.endswith('}') or '\nfunction ' in body or '\n</script' in body: continue
+        parts.append((start,start+len(body),name,body))
+    shell=source
+    for start,stop,name,body in sorted(parts,reverse=True):
+        # Keep references captured by the game's HUD and rendering decorators.
+        stub=('function '+name+'(){const f=ivLiveFns?.'+name+';'
+              'if(!f)return ivBase_'+name+'.apply(this,arguments);'
+              'try{return f.apply(this,arguments)}catch(err){ivRevertLive();return undefined}}')
+        source=source[:start]+stub+'\nfunction ivBase_'+body[len('function '):]+source[stop:]
+        shell=shell[:start]+'/* live '+name+' */'+shell[stop:]
+    css=source.split('<style>',1)[1].split('</style>',1)[0]
+    shell=shell.replace('<style>'+css+'</style>','<style></style>',1).replace(_IV_FEATURES,'__features__',1)
+    signature=hashlib.sha256(shell.encode()).hexdigest()[:24]
+    names=[p[2] for p in parts]
+    logic=',\n'.join(name+':'+body for _,_,name,body in parts)
+    module=('export const api=2, shell='+json.dumps(signature)+', mode='+json.dumps(mode)+
+            ', rev='+json.dumps(_IV_REV)+', css='+json.dumps(css)+', logic={\n'+logic+
+            '\n};\nexport default '+_IV_FEATURES+';')
+    source=source.replace('__IV_SHELL__',signature).replace('__IV_MODE__',mode).replace('__IV_NAMES__',json.dumps(names))
+    return source.replace('__IV_BUILD__',_IV_REV).encode(),module.encode()
+
+_IV_REV=hashlib.sha256(HTML+b'\0'+PEACEFUL_HTML+repr(_IV_SLOTS).encode()).hexdigest()[:20]
+HTML,_IV_MAIN_MODULE=_iv_pack_live(HTML,'main')
+PEACEFUL_HTML,_IV_PEACE_MODULE=_iv_pack_live(PEACEFUL_HTML,'peace')
+
+# The previous U1 client already imports API 1. Upgrade only unchanged, direct
+# global bindings. Never replace a function wrapped by another game system.
+_IV_MODULE+=b"""
+if(typeof ivLiveShell==='undefined' && typeof ivTrip!=='undefined' &&
+   typeof ivRideChoice!=='undefined' && typeof ivWantedHUD==='function'){
+ const mode=typeof ivLensStep==='function'?'main':'peace';
+ const key=Symbol.for('caventra.iv.live.v1');
+ const names=['ivWantedLevel','ivWantedHUD','updateRoute','ccIVMiniProject',
+ 'ccIVMiniBuildings','ccIVMiniBuilding','ccIVMiniInfo','tickFX','tickRace',
+ 'ccIVMusicChoice','ccIVMusicUpdate','tickAnimals','tickCustomers','worldHUD',
+ 'ccChatReceive','ccChatRefresh','ccChatShow','ivStations','ivDeparture',
+ 'ivClosestStation','ivMetroMap','ivRideLabel','ivCanRide','ivMetroTick'];
+ import('/iv-live/'+mode+'-__BUILD__.mjs').then(m=>{
+  if(m.api!==2||m.mode!==mode||m.rev!==ivRevision)return;
+  const old=window[key];
+  if(old&&old.shell!==m.shell)return;
+  if(!names.every(n=>typeof m.logic[n]==='function'&&typeof window[n]==='function'&&
+   (old?old.logic[n]===window[n]:String(window[n])===String(m.logic[n]))))return;
+  for(const n of names)window[n]=m.logic[n];
+  window[key]={shell:m.shell,logic:m.logic};
+  ivStationCache=null;
+ }).catch(()=>{});
+}
+""".replace(b'__BUILD__',_IV_REV.encode())
+
+# Deployment gate: never expose a build missing the live intro.
+if b'caventra.iv.intro.v4.' not in HTML or b'caventra.iv.intro.v4.' not in PEACEFUL_HTML:
+    raise RuntimeError('IV live intro missing from assembled game HTML')
+HTML_GZIP=gzip.compress(HTML,compresslevel=6,mtime=0)
+HTML_ETAG='"'+hashlib.sha256(HTML).hexdigest()+'"'
+HTML_GZIP_ETAG='"'+hashlib.sha256(HTML_GZIP).hexdigest()+'"'
+PEACEFUL_GZIP=gzip.compress(PEACEFUL_HTML,compresslevel=6,mtime=0)
+PEACEFUL_ETAG='"'+hashlib.sha256(PEACEFUL_HTML).hexdigest()+'"'
+PEACEFUL_GZIP_ETAG='"'+hashlib.sha256(PEACEFUL_GZIP).hexdigest()+'"'
+
+LOCK=threading.Lock(); PLAYERS={}; MAX_PLAYERS=30; TTL=60
+WORLD=None; LEADER=None; NAV=None; CHAT=[]; CHAT_ID=0
+ISLAND_WORLDS={}
+def island_leader(region):
+    return next((k for k,p in PLAYERS.items() if not p.get('agent') and p['state']['region']==region),None)
+
+def num(v,lo,hi,default=0):
+    return max(lo,min(hi,v)) if type(v) is int or (type(v) is float and math.isfinite(v)) else default
+
+def txt(v,n): return v[:n] if isinstance(v,str) else ''
+def color(v): return [num(x,0,1,.5) for x in v] if isinstance(v,list) and len(v)==3 else [.18,.52,.78]
+def car(d):
+    if not isinstance(d,dict) or not txt(d.get('id'),29): return None
+    return dict(airY=num(d.get('airY'),0,100),airPitch=num(d.get('airPitch'),-100,100),airRoll=num(d.get('airRoll'),-100,100),id=txt(d['id'],29),sport=d.get('sport') if d.get('sport') in ('starter','sunset','midnight','sand','coast-lambo','coast-bolide') else '',x=num(d.get('x'),-5200,5200),z=num(d.get('z'),-5200,5200),a=num(d.get('a'),-1e6,1e6)%(2*math.pi),v=num(d.get('v'),-200,200),kind=int(num(d.get('kind'),0,1)),t=color(d.get('t')),damage=num(d.get('damage'),0,100),panels=[num(x,0,100) for x in d.get('panels',[])[:4]] if isinstance(d.get('panels'),list) and len(d['panels'])==4 else [0]*4,driver=int(num(d.get('driver'),0,MAX_PLAYERS)))
+LOOK_LIMITS={'skin':5,'hair':6,'shirt':8,'pants':5}
+LOOK_OPTIONS={'haircut':('short','long','curl','bun','bald'),'wear':('tee','hoodie','jacket','coat'),'cap':('0','1'),'glasses':('0','1'),'pack':('0','1'),'shorts':('0','1'),'build':('0.88','1','1.14')}
+LOOK_DEFAULT={'skin':2,'hair':0,'shirt':0,'pants':0,'haircut':'short','wear':'tee','cap':'0','glasses':'0','pack':'0','shorts':'0','build':'1'}
+def clean_look(d):
+    if not isinstance(d,dict):return None
+    out=LOOK_DEFAULT.copy()
+    for k,n in LOOK_LIMITS.items():
+        v=d.get(k)
+        if type(v) is int and 0<=v<n:out[k]=v
+    for k,options in LOOK_OPTIONS.items():
+        v=d.get(k)
+        if isinstance(v,str) and v in options:out[k]=v
+    return out
+def state(d):
+    d=d if isinstance(d,dict) else {}
+    return dict(name=txt(d.get('name'),20),x=num(d.get('x'),-5200,5200),z=num(d.get('z'),-5200,5200),a=num(d.get('a'),-1e6,1e6)%(2*math.pi),region=int(num(d.get('region'),0,3)),visible=d.get('visible') is True,car=d.get('car') is True,kind=int(num(d.get('kind'),0,1)),color=color(d.get('color')),phase=num(d.get('phase'),-1e7,1e7),room=txt(d.get('room'),120),seat=d.get('seat') if d.get('seat') in ('driver','passenger','foot') else 'foot',carId=txt(d.get('carId'),29),seatIndex=int(num(d.get('seatIndex'),-1,3,-1)),hp=num(d.get('hp'),0,500,500),dead=d.get('dead') is True,weapon=int(num(d.get('weapon'),0,4)),meal=d.get('meal') is True,look=clean_look(d.get('look')),avatar=int(num(d.get('avatar'),0,5)),dance=num(d.get('dance'),0,9.901),drive=car(d.get('drive')))
+def tidy(now):
+    global LEADER,WORLD,NAV
+    for token,p in list(PLAYERS.items()):
+        if now-p['seen']>TTL: del PLAYERS[token]
+    if LEADER not in PLAYERS:
+        LEADER=next((k for k,p in PLAYERS.items() if not p.get('agent')),None)
+        if LEADER is None:
+            WORLD=None; NAV=None; CHAT.clear(); ISLAND_WORLDS.clear(); DAMAGE_WORLDS.clear(); SEAT_BOOK.clear(); NPC_WORLDS.clear()
+            for k,q in list(PLAYERS.items()):
+                if q.get('agent'): del PLAYERS[k]
+        else: NAV=None
+
+
+DAMAGE_WORLDS={}
+def sync_damage(token,p,region,d,now):
+    world=DAMAGE_WORLDS.setdefault(region,{'rev':0,'objects':{},'hits':{}})
+    objects=world['objects'];hits=world['hits']
+    for k,v in list(hits.items()):
+        if now-v['at']>12:del hits[k]
+    incoming=d.get('damage')
+    for item in incoming[:48] if isinstance(incoming,list) else []:
+        if not isinstance(item,dict):continue
+        key=txt(item.get('id'),60);gen=int(num(item.get('g'),1,1000000000));claim=item.get('claim') is True
+        if not key or not gen:continue
+        kind=key[0];old=objects.get(key)
+        row={'id':key,'g':gen,'owner':p['slot'],'at':now}
+        if kind in ('p','s'):
+            if not key[1:].isdigit() or int(key[1:])>100000:continue
+            if old and old['token']==token and gen<old['g']:continue
+            if not claim and (not old or old['token']!=token or old['g']!=gen):continue
+            if kind=='p':
+                v=item.get('values')
+                if not isinstance(v,list) or len(v)!=12:continue
+                row.update(values=[num(x,-1000,1000) for x in v],moving=item.get('moving') is True,knocked=item.get('knocked') is True)
+            else:
+                if old:continue
+                row.update(fallA=num(item.get('fallA'),-100,100))
+            if len(objects)>=5000 and not old:continue
+            world['rev']+=1;row.update(rev=world['rev'],token=token);objects[key]=row
+        elif kind=='e' and claim:
+            cid=txt(item.get('carId'),29);phase=int(num(item.get('phase'),1,2))
+            if not cid or key!='e'+cid or old and old['phase']>=phase:continue
+            row.update(carId=cid,phase=phase,x=num(item.get('x'),-1000,1000),z=num(item.get('z'),-1000,1000),a=num(item.get('a'),-100,100),wet=item.get('wet') is True,launched=item.get('launched') is True,panels=[num(v,0,100) for v in item['panels']] if isinstance(item.get('panels'),list) and len(item['panels'])==4 else [65,35,30,30],flight={k:num(item['flight'].get(k),-1000 if k in ('x','z') else -20,1000 if k in ('x','z') else 20) for k in ('x','z','a','vx','vz','vy','spin','roll','pitch')} if isinstance(item.get('flight'),dict) else None)
+            if len(objects)>=5000 and not old:continue
+            world['rev']+=1;row.update(rev=world['rev'],token=token);objects[key]=row
+        elif kind=='h' and claim:
+            if old or len(objects)>=5000:continue
+            cid=txt(item.get('carId'),29);prop=int(num(item.get('prop'),-1,100000,-1))
+            if not cid and prop<0:continue
+            row.update(carId=cid,prop=prop,u=num(item.get('u'),-3,3),v=num(item.get('v'),-3,3),y=num(item.get('y'),-1,4),tire=int(num(item.get('tire'),-1,3,-1)),glass=int(num(item.get('glass'),-1,3,-1)))
+            world['rev']+=1;row.update(rev=world['rev'],token=token);objects[key]=row
+        elif kind=='g' and claim:
+            hitkey=(token,gen)
+            if hitkey in hits:continue
+            row.update(x=num(item.get('x'),-1000,1000),z=num(item.get('z'),-1000,1000));world['rev']+=1;row['rev']=world['rev'];hits[hitkey]=row
+        elif kind=='c' and claim:
+            hitkey=(token,gen)
+            if hitkey in hits:continue
+            target=int(num(item.get('target'),1,MAX_PLAYERS));cid=txt(item.get('carId'),29)
+            if not cid or not any(q['slot']==target and q['state']['region']==region for q in PLAYERS.values()):continue
+            row.update(target=target,carId=cid,amount=num(item.get('amount'),0,100),zone=int(num(item.get('zone'),0,3)))
+            world['rev']+=1;row['rev']=world['rev'];hits[hitkey]=row
+    cursor=int(num(d.get('damageCursor'),0,world['rev']))
+    changes=sorted((v for v in [*objects.values(),*hits.values()] if v['rev']>cursor),key=lambda v:v['rev'])[:100]
+    out=[dict({k:x for k,x in v.items() if k not in ('token','at')},age=max(0,now-v['at'])) for v in changes]
+    return out, changes[-1]['rev'] if changes else world['rev']
+
+
+SEAT_BOOK={}
+def latest_player(p):
+    return p.get('motion',p['state']) if p.get('motionAt',0)>=p['last'] else p['state']
+def seat_cleanup(now):
+    for key,res in list(SEAT_BOOK.items()):
+        token,region,cid,idx=res['token'],key[0],key[1],key[2]
+        p=PLAYERS.get(token)
+        if p is None:
+            del SEAT_BOOK[key];continue
+        s=latest_player(p)
+        if s['region']==region and s['seat']=='passenger' and s['carId']==cid and s.get('seatIndex')==idx and not s['dead']:
+            res['until']=now+5
+        elif now>res['until']:
+            del SEAT_BOOK[key]
+def seat_request(token,p,d,now):
+    seat_cleanup(now)
+    cid=txt(d.get('carId'),29);region=int(num(d.get('region'),0,3))
+    if d.get('op')=='leave':
+        for k,r in list(SEAT_BOOK.items()):
+            if r['token']==token and k[:2]==(region,cid):del SEAT_BOOK[k]
+        return 200,{'ok':True}
+    if not cid or d.get('op')!='board':return 400,{'error':'Ungültiger Sitzplatz.'}
+    s=latest_player(p)
+    if s['region']!=region or s['dead'] or s['room'] or s['seat']!='foot':return 409,{'error':'Du musst neben dem Auto stehen.'}
+    driver=next((v for k,q in PLAYERS.items() if k!=token and (v:=latest_player(q))['region']==region and v['visible'] and not v['dead'] and v['seat']=='driver' and v['carId']==cid),None)
+    if driver is None:return 409,{'error':'Fahrer nicht verfügbar.'}
+    pose=driver['drive'] or driver
+    if math.hypot(s['x']-pose['x'],s['z']-pose['z'])>9 or abs(pose.get('v',0))>4 or pose.get('airY',0)>.7:return 409,{'error':'Das Auto muss in deiner Nähe stehen.'}
+    for k,r in list(SEAT_BOOK.items()):
+        if r['token']==token:
+            if k[:2]==(region,cid):return 200,{'seatIndex':k[2]}
+            del SEAT_BOOK[k]
+    taken={k[2] for k in SEAT_BOOK if k[:2]==(region,cid)}
+    for q in PLAYERS.values():
+        v=latest_player(q)
+        if v['region']==region and v['seat']=='passenger' and v['carId']==cid and not v['dead']:taken.add(v.get('seatIndex',-1))
+    idx=next((i for i in (1,2,3) if i not in taken),None)
+    if idx is None:return 409,{'error':'Auto voll (4/4).'}
+    SEAT_BOOK[(region,cid,idx)]={'token':token,'until':now+5}
+    return 200,{'seatIndex':idx}
+
+
+NPC_WORLDS={}
+def sync_npcs(token,p,region,d,now):
+    w=NPC_WORLDS.setdefault(region,{'rev':0,'rows':{},'shots':[],'seq':0})
+    rows=w['rows'];host=island_leader(region)
+    incoming=d.get('npcRows')
+    if token==host and isinstance(incoming,list):
+        nxt={}
+        for r in incoming[:140]:
+            if not isinstance(r,list) or len(r)!=16:continue
+            key=txt(r[0],40)
+            if not key:continue
+            h=num(r[5],0,100)
+            if key in rows:h=min(h,rows[key][5])
+            nxt[key]=[key,num(r[1],-1000,1000),num(r[2],-1000,1000),num(r[3],-100,100),int(num(r[4],0,100)),h,int(num(r[6],0,100)),num(r[7],-100,100),num(r[8],0,1),num(r[9],-2,2),num(r[10],0,20),int(num(r[11],0,10000)),num(r[12],0,1000),-1 if r[13]==-1 else 1,num(r[14],-100,100),int(h<=0)]
+        w['rows']=rows=nxt;w['rev']+=1
+    ev=d.get('npcEvents')
+    for e in ev[:32] if isinstance(ev,list) else []:
+        if not isinstance(e,list) or len(e)!=4 or type(e[0]) is not int or e[0]<=p.get('npcSeq',0):continue
+        p['npcSeq']=e[0]
+        if e[1]=='hit' and token!=host:
+            key=txt(e[2],40);r=rows.get(key);s=p.get('motion',p['state'])
+            if r is not None and math.hypot(s['x']-r[1],s['z']-r[2])<70:
+                r[5]=max(0,r[5]-num(e[3],0,25));r[15]=int(r[5]<=0);w['rev']+=1
+        elif e[1]=='shot':
+            s=p.get('motion',p['state']);x=num(e[2],-1000,1000);z=num(e[3],-1000,1000)
+            if math.hypot(s['x']-x,s['z']-z)<8:
+                w['seq']+=1;w['shots'].append([w['seq'],p['slot'],x,z,now])
+    w['shots']=[v for v in w['shots'][-100:] if now-v[4]<3]
+    return {'npcRev':w['rev'],'npcRows':list(rows.values()) if d.get('npcKnown')!=w['rev'] else None,'npcShots':[v[:4] for v in w['shots'] if v[0]>num(d.get('npcShotAt'),0,1e12)]}
+
+def process(action,d):
+    global WORLD,LEADER,NAV,CHAT_ID
+    now=time.monotonic()
+    with LOCK:
+        tidy(now)
+        if action in ('join','dot/join','dot3d/join'):
+            agent=action!='join'; legacy=action=='dot/join'
+            name=d.get('name','')
+            account=''.join(c for c in name if (c.isalnum() or c in '_-'))[:20] if isinstance(name,str) and not agent else None
+            if not agent and (not account or len(account)<2):return 400,{'error':'Bitte einen Spielnamen eingeben.'}
+            # IV: recover a lost join response only with the original secret nonce.
+            join_nonce=d.get('joinNonce') if not agent else None
+            if not isinstance(join_nonce,str) or len(join_nonce)!=32 or any(c not in '0123456789abcdef' for c in join_nonce):join_nonce=None
+            if account:
+                for existing_token,q in PLAYERS.items():
+                    if (q.get('account') or '').casefold()!=account.casefold():continue
+                    if join_nonce and q.get('joinNonce') and secrets.compare_digest(q['joinNonce'],join_nonce) and not q.get('agent'):
+                        q['seen']=now
+                        return 200,{'token':existing_token,'slot':q['slot'],'leader':PLAYERS[LEADER]['slot']}
+                    return 409,{'error':'Name bereits online. Anderen Spitznamen wählen oder erneut versuchen.'}
+            if agent and (LEADER is None or WORLD is None or (legacy and NAV is None) or not PLAYERS[LEADER]['state']['visible']):return 409,{'error':'Zuerst muss ein Mensch im 3D-Spiel online sein.'}
+            if len(PLAYERS)>=MAX_PLAYERS:return 409,{'error':f'Die gemeinsame Welt ist voll ({MAX_PLAYERS}/{MAX_PLAYERS}).'}
+            slot=next(i for i in range(1,MAX_PLAYERS+1) if all(p['slot']!=i for p in PLAYERS.values()))
+            token=secrets.token_urlsafe(32);PLAYERS[token]={'slot':slot,'seen':now,'state':state({}),'events':[],'last':0,'agent':agent,'legacy':legacy,'follow':False,'stepAt':now,'chatSeq':0,'chatAt':-1e9,'account':account,'joinNonce':join_nonce,'account_token':d.get('account_token'),'accountChecked':now}
+            if LEADER is None:LEADER=token
+            if legacy: dot_spawn(PLAYERS[token])
+            return 200,{'token':token,'slot':slot,'leader':PLAYERS[LEADER]['slot']}
+        if action=='admin-cheat':
+            token=d.get('token'); p=PLAYERS.get(token) if isinstance(token,str) else None
+            # Public game-only cheat code, never used for account or server administration.
+            if token and not p:return 403,{'error':'Sitzung beendet.'}
+            code='537300'
+            given=d.get('code')
+            if not isinstance(given,str) or not secrets.compare_digest(code,given.strip()):return 403,{'error':'Admin-Code falsch.'}
+            cmd=d.get('cmd');amount=d.get('amount')
+            if cmd=='tank':
+                if p:
+                    region=latest_player(p)['region'];host=island_leader(region)
+                    if host and host!=token:
+                        if len(PLAYERS[host]['events'])>=80:return 409,{'error':'Welt beschäftigt. Bitte erneut versuchen.'}
+                        PLAYERS[host]['events'].append({'type':'adminTank','from':p['slot']})
+                        return 200,{'ok':True,'queued':True}
+                return 200,{'ok':True}
+            if cmd=='grant' and type(amount)==int and 1<=amount<=1000000000:return 200,{'ok':True,'amount':amount}
+            return 400,{'error':'Ungültiger Betrag.'}
+        token=d.get('token');p=PLAYERS.get(token) if isinstance(token,str) else None
+        if p is None:return 403,{'error':'Sitzung beendet. Erneut Online spielen drücken.'}
+        if action=='leave':del PLAYERS[token];tidy(now);return 200,{'ok':True}
+        if action=='dot/step':
+            if not p.get('legacy'):return 403,{'error':'Nur Dot-Client'}
+            if now-p['last']<.18:return 429,{'error':'Bitte langsamer.'}
+            p['last']=p['seen']=now
+            return 200,dot_step(p,d,now)
+        if p.get('legacy'):return 403,{'error':'Dot verwendet die Agentensteuerung.'}
+        if action=='seat':return seat_request(token,p,d,now)
+        if action=='motion':
+            if now-p.get('motionAt',0)<.035:return 429,{'error':'Zu viele Bewegungsanfragen'}
+            p['motionAt']=p['seen']=now;p['motion']=state(d.get('state'))
+            region=p['motion']['region']; peers=[]
+            for k,q in PLAYERS.items():
+                if k==token:continue
+                stamp=q.get('motionAt',0);s=q.get('motion') if stamp>=q['last'] else q['state']
+                if s is None:s=q['state'];stamp=q['last']
+                if s['region']!=region:continue
+                peers.append(dict(slot=q['slot'],netAt=max(stamp,q['last']),x=s['x'],z=s['z'],a=s['a'],region=s['region'],room=s['room'],seat=s['seat'],drive=s['drive']))
+            damage,cursor=sync_damage(token,p,region,d,now)
+            return 200,{'players':peers,'damage':damage,'damageCursor':cursor,**sync_npcs(token,p,region,d,now)}
+        if LEADER is None: return 409,{'error':'Kein aktiver menschlicher Spieler.'}
+        if action!='state':return 404,{'error':'Unbekannte Aktion'}
+        if now-p['last']<.06:return 429,{'error':'Zu viele Anfragen'}
+        p['last']=p['seen']=now;p['state']=state(d.get('state'))
+        if p.get('account'):p['state']['name']=p['account']
+        region=p['state']['region']
+        regional_leader=island_leader(region)
+        # Agents initially meet the lobby host; human players stay on their own island.
+        if regional_leader is None and p.get('agent'):
+            regional_leader=LEADER
+            region=PLAYERS[LEADER]['state']['region']
+        if regional_leader is None: regional_leader=LEADER
+        if token==regional_leader:
+            w=d.get('world')
+            if isinstance(w,dict):
+                weather=w.get('weather');weather=weather if isinstance(weather,dict) else {}
+                world={'region':region,'netAt':now,'weather':{'time':num(weather.get('time'),0,1e10),'mode':int(num(weather.get('mode'),0,3,3))},'cars':[c for a in w.get('cars',[])[:160] if (c:=car(a))] if isinstance(w.get('cars'),list) else []}
+                ISLAND_WORLDS[region]=(token,world)
+                if token==LEADER:
+                    if isinstance(w.get('nav'),dict):NAV=clean_nav(w['nav'],region)
+                    WORLD=world
+        cached=ISLAND_WORLDS.get(region)
+        regional_world=cached[1] if cached and cached[0]==regional_leader else None
+        for e in (d.get('events',[])[:12] if isinstance(d.get('events'),list) else []):
+            if not isinstance(e,dict):continue
+            target=next((q for q in PLAYERS.values() if q['slot']==e.get('to') and q is not p),None)
+            typ=e.get('type')
+            if target is None or target.get('legacy') or typ not in ('claim','claimResult','release','hit','mealInvite','mealAccept','spawnCar','spawnResult'):continue
+            if target['state']['region']!=p['state']['region']:continue
+            if typ in ('claim','release','spawnCar') and target is not PLAYERS[regional_leader]:continue
+            if typ in ('claimResult','spawnResult') and token!=regional_leader:continue
+            event={'type':typ,'from':p['slot'],'id':txt(e.get('id'),29),'ok':e.get('ok') is True,'kind':e.get('kind') if e.get('kind') in ('shot','punch') else '', 'seq':int(num(e.get('seq'),0,1e9))}
+            if len(target['events'])<80:target['events'].append(event)
+        # At-least-once delivery with per-session duplicate suppression.
+        msg=d.get('chat')
+        if isinstance(msg,dict):
+            seq=msg.get('seq'); body=' '.join(txt(msg.get('text'),400).split())
+            if type(seq) is int and p['chatSeq']<seq<=1000000000 and body and now-p['chatAt']>=.5:
+                p['chatSeq']=seq;p['chatAt']=now;CHAT_ID+=1
+                CHAT.append({'id':CHAT_ID,'slot':p['slot'],'agent':bool(p['agent']),'text':body})
+                del CHAT[:-80]
+        since=int(num(d.get('chatSince'),0,1000000000))
+        events=p['events'];p['events']=[]
+        return 200,{'leader':PLAYERS[regional_leader]['slot'],'players':[dict(q['state'],slot=q['slot'],agent=bool(q.get('agent')),netAt=q['last']) for k,q in PLAYERS.items() if k!=token],'world':({k:v for k,v in regional_world.items() if k!='cars'} if regional_world and d.get('knownWorld')==regional_world.get('netAt') else regional_world),'events':events,'count':len(PLAYERS),'metroTime':int(time.time()*1000),'live':_IV_REV,'chatAck':p['chatSeq'],'chat':[m for m in CHAT if m['id']>since][:40]}
+
+DOT_HTML=_city_brand(Path(__file__).with_name('dot.html').read_bytes())
+
+def clean_nav(n,region):
+    def rows(key,size,limit):
+        a=n.get(key,[])
+        return [[num(v,-1000,1000) for v in x] for x in a[:limit] if isinstance(x,list) and len(x)==size] if isinstance(a,list) else []
+    return {'region':region,'blocks':rows('blocks',5,1800),'roads':rows('roads',4,1800)}
+
+def dot_clear(x,z):
+    if not NAV or not WORLD or NAV['region']!=WORLD['region'] or not (-360<x<174 and abs(z)<360):return False
+    obstacles=NAV['blocks']+[[c['x'],c['z'],2.3,4.7,c['a']] for c in WORLD['cars']]
+    for X,Z,w,d,a in obstacles:
+        dx=x-X;dz=z-Z;u=math.cos(a)*dx-math.sin(a)*dz;v=math.sin(a)*dx+math.cos(a)*dz
+        if math.hypot(max(0,abs(u)-w/2),max(0,abs(v)-d/2))<.4:return False
+    return True
+
+def dot_spawn(p):
+    leader=PLAYERS.get(LEADER,{}).get('state',{})
+    if not leader.get('visible') or leader.get('room') or not WORLD or not NAV or NAV['region']!=WORLD['region']:return False
+    x,z=leader['x'],leader['z']
+    for r in (3,5,8,12,20,35):
+        for i in range(24):
+            a=i*math.tau/24;X=x+math.sin(a)*r;Z=z+math.cos(a)*r
+            if dot_clear(X,Z):
+                p['state']=state({'x':X,'z':Z,'a':leader['a'],'region':leader['region'],'visible':True,'hp':500,'color':[.65,.3,.9]});return True
+    return False
+
+def dot_step(p,d,now):
+    dt=min(.65,max(0,now-p['stepAt']));p['stepAt']=now
+    q=p['state'];host=PLAYERS.get(LEADER,{}).get('state',{});cmd=d.get('cmd','idle');message='Bereit'
+    if cmd=='follow':p['follow']=True
+    elif cmd in ('stop','north','south','east','west'):p['follow']=False
+    if not WORLD or not NAV or NAV['region']!=WORLD['region']:
+        q['visible']=False;message='Warte auf die Spielwelt.'
+    else:
+        if not q['visible'] or q['region']!=WORLD['region']:
+            if not dot_spawn(p):message='Warte auf einen Mitspieler im Freien.'
+            q=p['state']
+        if q['visible']:
+            dx,dz={'north':(0,1),'south':(0,-1),'east':(1,0),'west':(-1,0)}.get(cmd,(0,0))
+            if p['follow'] and host.get('visible') and not host.get('room') and host.get('region')==q['region']:
+                dx=host['x']-q['x'];dz=host['z']-q['z']
+                if math.hypot(dx,dz)<4:dx=dz=0;message='Beim Mitspieler.'
+            elif p['follow']:message='Warte auf deinen Mitspieler im Freien.'
+            length=math.hypot(dx,dz)
+            if length>0:
+                a=math.atan2(dx,dz);step=min(3.2*dt,length);moved=0
+                for _ in range(max(1,math.ceil(step/.25))):
+                    ds=step/max(1,math.ceil(step/.25));found=False
+                    for da in ([0,.65,-.65,1.3,-1.3] if p['follow'] else [0]):
+                        b=a+da;X=q['x']+math.sin(b)*ds;Z=q['z']+math.cos(b)*ds
+                        if dot_clear(X,Z):q['x']=X;q['z']=Z;q['a']=b;moved+=ds;found=True;break
+                    if not found:break
+                q['phase']=(q['phase']+moved*3.1)%math.tau
+                message='Unterwegs' if moved else 'Hindernis – andere Richtung wählen.'
+    return {'self':dict(q,slot=p['slot']),'players':[dict(a['state'],slot=a['slot'],agent=bool(a.get('agent'))) for a in PLAYERS.values() if a is not p], 'follow':p['follow'],'message':message,'roads':NAV['roads'] if NAV else [],'region':WORLD['region'] if WORLD else None,'weather':WORLD['weather'] if WORLD else None}
+
+class LobbyServer(ThreadingHTTPServer):
+    request_queue_size=128
+    daemon_threads=True
+
+
+# Real Miami has its own lobby; the Classic game uses a separate world.
+import coast_accounts
+MIAMI_LOCK=threading.Lock()
+MIAMI_PLAYERS={}
+MIAMI_MAX=30
+MIAMI_TTL=18
+def miami_number(v,lo,hi,default=0):
+    try:
+        n=float(v)
+        return max(lo,min(hi,n)) if math.isfinite(n) else default
+    except (TypeError,ValueError,OverflowError):
+        return default
+def miami_process(action,d):
+    now=time.monotonic()
+    with MIAMI_LOCK:
+        for k,r in list(MIAMI_PLAYERS.items()):
+            if now-r['seen']>MIAMI_TTL:del MIAMI_PLAYERS[k]
+        if action=='join':
+            account=coast_accounts.identity(d.get('account_token'))
+            if not account:return 403,{'error':'Bitte zuerst ein Coast-Konto anmelden.'}
+            if any(r.get('account')==account for r in MIAMI_PLAYERS.values()):return 409,{'error':'Konto bereits online.'}
+            if len(MIAMI_PLAYERS)>=MIAMI_MAX:return 409,{'error':'Miami ist voll (30/30).'}
+            slot=next(i for i in range(1,MIAMI_MAX+1) if all(r['slot']!=i for r in MIAMI_PLAYERS.values()))
+            name=d.get('name','')
+            name=''.join(ch for ch in name if ch.isprintable()).strip()[:20] if isinstance(name,str) else ''
+            token=secrets.token_urlsafe(32)
+            MIAMI_PLAYERS[token]={'account':account,'account_token':d.get('account_token'),'slot':slot,'name':account,'alt':0,'seen':now,'last':0,'lon':-80.1301,'lat':25.7806,'heading':10,'v':0,'drive':False}
+            return 200,{'token':token,'slot':slot,'count':len(MIAMI_PLAYERS),'max':MIAMI_MAX}
+        token=d.get('token')
+        r=MIAMI_PLAYERS.get(token) if isinstance(token,str) else None
+        if not r:return 403,{'error':'Verbindung beendet. Bitte erneut online starten.'}
+        if action!='leave' and not coast_accounts.identity(r.get('account_token')):
+            MIAMI_PLAYERS.pop(token,None)
+            return 403,{'error':'Konto gesperrt oder Sitzung beendet.'}
+        if action=='leave':
+            del MIAMI_PLAYERS[token]
+            return 200,{'ok':True}
+        if action!='state':return 404,{'error':'Unbekannte Aktion'}
+        if now-r['last']<.06:return 429,{'error':'Zu viele Anfragen'}
+        r['seen']=r['last']=now
+        r.update(lon=miami_number(d.get('lon'),-80.42,-79.96,r['lon']),lat=miami_number(d.get('lat'),25.58,26.06,r['lat']),heading=miami_number(d.get('heading'),0,360,r['heading']),v=miami_number(d.get('v'),-10,40,0),drive=d.get('drive') is True,alt=miami_number(d.get('alt'),0,250,0))
+        peers=[{k:q[k] for k in ('slot','name','lon','lat','heading','v','drive','alt')} for t,q in MIAMI_PLAYERS.items() if t!=token]
+        return 200,{'peers':peers,'count':len(MIAMI_PLAYERS),'max':MIAMI_MAX}
+
+
+# County GIS building data. Fixed provider, bounded tiles, short-lived server cache.
+import urllib.request, urllib.parse
+from collections import OrderedDict
+MIAMI_BUILDINGS_URL='https://services.arcgis.com/8Pc9XBTAsYuxx9Ny/arcgis/rest/services/BuildingFootprint2D_gdb/FeatureServer/0/query'
+MIAMI_BUILDINGS_CACHE=OrderedDict()
+MIAMI_BUILDINGS_LOCK=threading.Lock()
+def miami_buildings(ix,iz):
+    if not (-9<=ix<=5 and -8<=iz<=7):return 400,{'error':'Kachel ausserhalb der Karte'}
+    k=(ix,iz)
+    with MIAMI_BUILDINGS_LOCK:
+        if k in MIAMI_BUILDINGS_CACHE:
+            MIAMI_BUILDINGS_CACHE.move_to_end(k)
+            return 200,MIAMI_BUILDINGS_CACHE[k]
+    # The existing gameplay map is compressed, not 1:1 geographically.
+    lon=lambda x:-80.214+x/4200
+    lat=lambda z:25.780-z/4650
+    x,z=ix*96,iz*96
+    bounds=(lon(x),lat(z+96),lon(x+96),lat(z))
+    p={'f':'geojson','where':'1=1','geometry':','.join(map(str,bounds)),'geometryType':'esriGeometryEnvelope','inSR':'4326','outSR':'4326','spatialRel':'esriSpatialRelIntersects','returnGeometry':'true','outFields':'OBJECTID,HEIGHT,TYPE','orderByFields':'OBJECTID','resultRecordCount':'1000','geometryPrecision':'6'}
+    features=[]
+    try:
+        # Paginate instead of silently treating the first page as a complete tile.
+        for off in range(0,6000,1000):
+            p['resultOffset']=str(off)
+            req=urllib.request.Request(MIAMI_BUILDINGS_URL+'?'+urllib.parse.urlencode(p),headers={'User-Agent':'CoastCity/15 (public building footprint visualization)','Accept':'application/json'})
+            with urllib.request.urlopen(req,timeout=12) as res:
+                page=json.loads(res.read(8000000))
+            if page.get('error'):raise ValueError(str(page['error'])[:200])
+            batch=page.get('features',[])
+            if not isinstance(batch,list):raise ValueError('invalid features')
+            features.extend(batch)
+            if len(batch)<1000:break
+        result={'features':features,'partial':len(features)>=6000,'source':'Miami-Dade County BuildingFootprint2D'}
+        with MIAMI_BUILDINGS_LOCK:
+            MIAMI_BUILDINGS_CACHE[k]=result
+            while len(MIAMI_BUILDINGS_CACHE)>64:MIAMI_BUILDINGS_CACHE.popitem(last=False)
+        return 200,result
+    except Exception as e:
+        print('Miami GIS tile',k,str(e)[:200],flush=True)
+        return 502,{'error':'Gebäudedaten vorübergehend nicht verfügbar'}
+
+class Handler(BaseHTTPRequestHandler):
+    protocol_version='HTTP/1.1'
+    def game_html(self, peaceful=False):
+        # Precompressed once at process start; API responses remain uncached.
+        accepted={}
+        for value in self.headers.get('Accept-Encoding','').lower().split(','):
+            parts=value.strip().split(';'); coding=parts[0].strip(); q=1.0
+            for param in parts[1:]:
+                key,sep,val=param.strip().partition('=')
+                if sep and key.strip()=='q':
+                    try:q=float(val.strip())
+                    except ValueError:q=0.0
+            accepted[coding]=q
+        zipped=accepted.get('gzip',accepted.get('*',0))>0
+        body,etag=((PEACEFUL_GZIP,PEACEFUL_GZIP_ETAG) if zipped else (PEACEFUL_HTML,PEACEFUL_ETAG)) if peaceful else ((HTML_GZIP,HTML_GZIP_ETAG) if zipped else (HTML,HTML_ETAG))
+        validators=[v.strip().removeprefix('W/') for v in self.headers.get('If-None-Match','').split(',')]
+        unchanged=etag in validators or '*' in validators
+        self.send_response(304 if unchanged else 200)
+        self.send_header('Content-Type','text/html; charset=utf-8')
+        self.send_header('Cache-Control','private, no-cache')
+        self.send_header('Vary','Accept-Encoding')
+        self.send_header('ETag',etag)
+        self.send_header('X-Content-Type-Options','nosniff')
+        self.send_header('Referrer-Policy','no-referrer')
+        if self.path.split('?')[0] in ('/dot','/dot/'):self.send_header('X-Robots-Tag','noindex')
+        if zipped:self.send_header('Content-Encoding','gzip')
+        if not unchanged:self.send_header('Content-Length',str(len(body)))
+        self.end_headers()
+        if not unchanged:
+            try:self.wfile.write(body)
+            except (BrokenPipeError,ConnectionResetError):pass
+    def respond(self,status,body,mime='application/json; charset=utf-8'):
+        if not isinstance(body,bytes):body=json.dumps(body,ensure_ascii=False,allow_nan=False,separators=(',',':')).encode()
+        zipped=mime.startswith('application/json') and len(body)>1024 and 'gzip' in self.headers.get('Accept-Encoding','').lower()
+        if zipped:body=gzip.compress(body,compresslevel=1,mtime=0)
+        self.send_response(status);self.send_header('Content-Type',mime);self.send_header('Content-Length',str(len(body)));self.send_header('Cache-Control','no-store');self.send_header('X-Content-Type-Options','nosniff');self.send_header('Referrer-Policy','no-referrer');
+        if zipped:self.send_header('Content-Encoding','gzip');self.send_header('Vary','Accept-Encoding')
+        if self.path.split('?')[0] in ('/developer','/developer/'):
+            self.send_header('X-Frame-Options','DENY');self.send_header('X-Robots-Tag','noindex, nofollow');self.send_header('Content-Security-Policy',"frame-ancestors 'none'")
+        if self.path.split('?')[0] in ('/dot','/dot/','/dot-map','/dot-map/','/health'):self.send_header('X-Robots-Tag','noindex')
+        self.end_headers()
+        try:self.wfile.write(body)
+        except (BrokenPipeError,ConnectionResetError):pass
+    def allowed(self):
+        pw=os.environ.get('LOBBY_PASSWORD','')
+        if not pw or self.path=='/health':return True
+        try:given=base64.b64decode(self.headers.get('Authorization','').split(' ',1)[1],validate=True).split(b':',1)[1]
+        except (IndexError,ValueError):given=b''
+        if secrets.compare_digest(given,pw.encode()):return True
+        self.send_response(401);self.send_header('WWW-Authenticate','Basic realm="Coast City", charset="UTF-8"');self.send_header('Content-Length','0');self.end_headers();return False
+    def do_GET(self):
+        if not self.allowed():return
+        path=self.path.split('?')[0]
+        if path in ('/developer','/developer/'):
+            return self.respond(200,_IDEA_DEVELOPER_HTML,'text/html; charset=utf-8')
+        if os.environ.get('CAVENTRA_DEVELOPER_ONLY')=='1' and path not in ('/health','/api/iv/ideas/review'):
+            return self.respond(404,{'error':'Nur Developer Center in dieser Vorschau. Spiel ist noch nicht freigegeben.'})
+        if path=='/api/iv/live':return self.respond(200,{'rev':_IV_REV})
+        if path=='/iv-live/main-'+_IV_REV+'.mjs':return self.respond(200,_IV_MAIN_MODULE,'text/javascript; charset=utf-8')
+        if path=='/iv-live/peace-'+_IV_REV+'.mjs':return self.respond(200,_IV_PEACE_MODULE,'text/javascript; charset=utf-8')
+        if path=='/iv-live/'+_IV_REV+'.mjs':return self.respond(200,_IV_MODULE,'text/javascript; charset=utf-8')
+        if path=='/api/iv/ideas/review':
+            if not _idea_authorized(self.headers,self.client_address[0]):
+                return self.respond(403,{'error':'Nicht autorisiert.'})
+            q=urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+            status,body=_idea_export(q.get('status',['pending_review'])[0])
+            return self.respond(status,body)
+        if path in ('/iv-la-preview','/iv-la-world.js'):
+            if os.environ.get('CAVENTRA_IV_LA_PREVIEW')!='1':return self.respond(404,{'error':'LA-Entwicklungsansicht deaktiviert.'})
+            name,mime=('iv_la_preview.html','text/html; charset=utf-8') if path=='/iv-la-preview' else ('iv_la_world.js','application/javascript; charset=utf-8')
+            p=Path(__file__).with_name(name)
+            if not p.is_file():return self.respond(503,{'error':'LA-Entwicklungsdatei fehlt.'})
+            return self.respond(200,p.read_bytes(),mime)
+        if path=='/assets/characters.ccpack':
+            p=Path(__file__).with_name('characters.ccpack')
+            if not p.is_file():return self.respond(503,{'error':'Character pack not published yet'})
+            return self.respond(200,p.read_bytes(),'application/octet-stream')
+        if path=='/api/miami/buildings':
+            try:
+                q=urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+                ix,iz=int(q['x'][0]),int(q['z'][0])
+            except (ValueError,KeyError,IndexError):return self.respond(400,{'error':'Ungültige Kachel'})
+            status,body=miami_buildings(ix,iz)
+            return self.respond(status,body)
+        if path in ('/miami','/miami/','/miami.html'):return self.respond(200,Path(__file__).with_name('miami.html').read_bytes(),'text/html; charset=utf-8')
+        if path=='/robots.txt':return self.respond(200,"User-agent: *\nAllow: /\nDisallow: /api/\nSitemap: https://caventra-coast-iv.onrender.com/sitemap.xml\n".encode('utf-8'),'text/plain; charset=utf-8')
+        if path=='/sitemap.xml':return self.respond(200,"<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\"><url><loc>https://caventra-coast-iv.onrender.com/</loc></url><url><loc>https://caventra-coast-iv.onrender.com/spielinfo</loc></url></urlset>\n".encode('utf-8'),'application/xml; charset=utf-8')
+        if path in ('/spielinfo','/spielinfo/'):return self.respond(200,"<!doctype html>\n<html lang=\"de\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>Caventra City – Deine Stadt. Deine Regeln.</title><meta name=\"description\" content=\"Willkommen in Caventra City, einem Open-World-Spiel, in dem du selbst entscheidest, wie du deine Geschichte schreibst.\"><meta name=\"robots\" content=\"index,follow,max-snippet:-1\"><link rel=\"canonical\" href=\"https://caventra-coast-iv.onrender.com/spielinfo\"><meta property=\"og:type\" content=\"website\"><meta property=\"og:title\" content=\"Caventra City – Deine Stadt. Deine Regeln.\"><meta property=\"og:description\" content=\"Willkommen in Caventra City, einem Open-World-Spiel, in dem du selbst entscheidest, wie du deine Geschichte schreibst.\"><meta property=\"og:url\" content=\"https://caventra-coast-iv.onrender.com/spielinfo\"><meta property=\"og:site_name\" content=\"Caventra City\"><meta name=\"twitter:card\" content=\"summary\"><meta name=\"author\" content=\"Theo Zorbas\">\n<style>\n*{box-sizing:border-box}body{margin:0;background:#101b27;color:#edf4fa;font:16px/1.65 system-ui,sans-serif}main{max-width:800px;margin:auto;padding:36px 22px 60px}header{border-bottom:1px solid #53677a;padding-bottom:24px}h1{font-size:clamp(34px,7vw,64px);line-height:1.1;margin:8px 0 16px}h2{font-size:23px;margin-top:30px}a{color:#a8defa}.play{display:inline-block;background:#a5e6ca;color:#10271f;border-radius:10px;padding:12px 20px;text-decoration:none;font-weight:700}small,footer{color:#aabfce}footer{margin-top:32px;border-top:1px solid #53677a;padding-top:16px}li{margin:6px 0}\nh1{overflow-wrap:anywhere;text-wrap:balance}li::marker,strong{color:#a5e6ca}</style>\n<script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"VideoGame\",\"name\":\"Caventra City\",\"alternateName\":\"Coast City OneWorld\",\"url\":\"https://caventra-coast-iv.onrender.com/\",\"description\":\"Willkommen in Caventra City, einem Open-World-Spiel, in dem du selbst entscheidest, wie du deine Geschichte schreibst.\",\"genre\":[\"Open World\",\"Action\",\"Driving\"],\"gamePlatform\":\"Web browser\",\"inLanguage\":\"de\",\"isAccessibleForFree\":true,\"applicationCategory\":\"GameApplication\",\"operatingSystem\":\"Web browser\",\"offers\":{\"@type\":\"Offer\",\"price\":\"0\",\"priceCurrency\":\"EUR\",\"url\":\"https://caventra-coast-iv.onrender.com/\"},\"creator\":{\"@type\":\"Person\",\"name\":\"Theo Zorbas\"}}</script>\n</head><body><main><header><h1>Caventra City – Deine Stadt. Deine Regeln.</h1><p>Willkommen in Caventra City, einem Open-World-Spiel, in dem du selbst entscheidest, wie du deine Geschichte schreibst.</p></header>\n<section><h2>Über das Spiel</h2>\n<p>Caventra City ist ein 3D-Open-World-Actionspiel, das eine frei erkundbare Spielwelt mit actionreichen Missionen, Fahrzeugen und realistischen Elementen verbindet. Als Spieler kannst du dich frei durch die Stadt bewegen, verschiedene Aktivitäten ausführen, Geld verdienen und deinen eigenen Weg bestimmen.</p>\n<p>Erkunde eine riesige, lebendige Spielwelt mit modernen Städten, beeindruckenden Landschaften, Flughäfen, Geschäften und zahlreichen Fahrzeugen. Erlebe spannende Missionen, rasante Verfolgungsjagden und entdecke versteckte Orte.</p></section>\n<section><h2>Spielfunktionen</h2><ul>\n<li><strong>Open World:</strong> Eine frei erkundbare und abwechslungsreiche 3D-Spielwelt.</li>\n<li><strong>Story-Modus:</strong> Erlebe spannende Geschichten und abwechslungsreiche Missionen.</li>\n<li><strong>Online-Modus:</strong> Erkunde die Spielwelt gemeinsam mit deinen Freunden.</li>\n<li><strong>Fahrzeuge:</strong> Fahre und kaufe verschiedene Fahrzeuge.</li>\n<li><strong>Wirtschaftssystem:</strong> Verdiene Geld und nutze es für deine persönlichen Ziele.</li>\n<li><strong>Action:</strong> Erlebe spannende Herausforderungen und Verfolgungsjagden.</li>\n<li><strong>Spielerische Freiheit:</strong> Entscheide selbst, was du wann und wo machen möchtest.</li>\n</ul></section>\n<section><h2>Entwicklung und Zukunft</h2>\n<p>Caventra City steht für Freiheit, Action, Realismus und ein einzigartiges Spielerlebnis. Das Spiel wird kontinuierlich weiterentwickelt, um die Grafik, die Spielphysik, die Spielmechaniken und die Spielwelt immer weiter zu verbessern.</p>\n<p>Ziel ist es, eine immersive und abwechslungsreiche Spielwelt zu erschaffen, in der jeder Spieler sein eigenes Abenteuer erleben kann.</p></section>\n<footer><p>Entwickelt von Theo Zorbas.</p>\n<p>Eine Stadt. Unzählige Möglichkeiten. Deine Geschichte beginnt hier.</p>\n<p><strong>WELCOME TO Caventra City.</strong></p><a class=\"play\" href=\"/\">Zur Spielseite</a></footer></main></body></html>".encode('utf-8'),'text/html; charset=utf-8')
+        if path in ('/peaceful','/peaceful/'):self.game_html(peaceful=True)
+        elif path in ('/','/index.html','/dot','/dot/'):self.game_html()
+        elif self.path.split('?')[0] in ('/dot-map','/dot-map/'):self.respond(200,DOT_HTML,'text/html; charset=utf-8')
+        elif path=='/health':self.respond(200,{'ok':True,'version':'caventra-coast-iv-dev','maxPlayers':MAX_PLAYERS,'htmlBytes':len(HTML),'gzipBytes':len(HTML_GZIP)})
+        else:self.respond(404,{'error':'Nicht gefunden.'})
+    def do_POST(self):
+        if not self.allowed():return
+        if os.environ.get('CAVENTRA_DEVELOPER_ONLY')=='1' and self.path not in ('/api/iv/ideas','/api/iv/ideas/decision'):
+            self.close_connection=True
+            return self.respond(404,{'error':'Nur Ideen-API in dieser Vorschau.'})
+        if self.path=='/api/iv/ideas/decision':
+            if not _idea_authorized(self.headers,self.client_address[0]):
+                self.close_connection=True
+                return self.respond(403,{'error':'Nicht autorisiert.'})
+            try:
+                if self.headers.get('Sec-Fetch-Site') in ('cross-site','same-site'):raise ValueError()
+                if self.headers.get('Content-Type','').split(';')[0].strip().lower()!='application/json' or self.headers.get('Transfer-Encoding'):raise ValueError()
+                n=int(self.headers.get('Content-Length','0'));self.connection.settimeout(8)
+                if not 0<n<=1024:raise ValueError()
+                d=json.loads(self.rfile.read(n))
+                if not isinstance(d,dict):raise ValueError()
+            except (ValueError,OSError,UnicodeError):
+                self.close_connection=True
+                return self.respond(400,{'error':'Ungültige Anfrage.'})
+            status,body=_idea_decide(d)
+            return self.respond(status,body)
+        if self.path=='/api/iv/ideas':
+            try:
+                if self.headers.get('Sec-Fetch-Site') in ('cross-site','same-site'):raise ValueError()
+                if self.headers.get('Content-Type','').split(';')[0].strip().lower()!='application/json':raise ValueError()
+                if self.headers.get('Transfer-Encoding'):raise ValueError()
+                n=int(self.headers.get('Content-Length','0'));self.connection.settimeout(8)
+                if not 0<n<=8192:raise ValueError()
+                d=json.loads(self.rfile.read(n))
+                if not isinstance(d,dict):raise ValueError()
+            except (ValueError,OSError,UnicodeError):
+                self.close_connection=True
+                return self.respond(400,{'error':'Ungültige Anfrage.'})
+            status,body=_idea_submit(d,self.client_address[0])
+            return self.respond(status,body)
+        if self.path in tuple('/api/account/'+a for a in ('register','login','profile','logout','pay','buy','admin')):
+            try:
+                n=int(self.headers.get('Content-Length','0'));self.connection.settimeout(8)
+                if not 0<n<=4096:raise ValueError()
+                d=json.loads(self.rfile.read(n))
+                if not isinstance(d,dict):raise ValueError()
+            except (ValueError,OSError):return self.respond(400,{'error':'Ungültige Anfrage.'})
+            status,body=coast_accounts.process(self.path.rsplit('/',1)[1],d,self.client_address[0])
+            return self.respond(status,body)
+        if self.path in ('/api/miami/join','/api/miami/state','/api/miami/leave'):
+            try:
+                n=int(self.headers.get('Content-Length','0'));self.connection.settimeout(8)
+                if not 0<n<=4096:raise ValueError()
+                d=json.loads(self.rfile.read(n))
+                if not isinstance(d,dict):raise ValueError()
+            except (ValueError,OSError):return self.respond(400,{'error':'Ungültige Anfrage.'})
+            status,body=miami_process(self.path.rsplit('/',1)[1],d)
+            return self.respond(status,body)
+        if self.path not in ('/api/join','/api/state','/api/motion','/api/seat','/api/leave','/api/dot/join','/api/dot/step','/api/dot3d/join','/api/admin-cheat'):
+            self.close_connection=True
+            return self.respond(404,{'error':'Nicht gefunden.'})
+        try:
+            if self.headers.get('Transfer-Encoding'):raise ValueError()
+            n=int(self.headers.get('Content-Length','0'));self.connection.settimeout(8)
+            if not 0<n<=131072:raise ValueError()
+            raw=self.rfile.read(n)
+            if len(raw)!=n:raise ValueError()
+            d=json.loads(raw)
+            if not isinstance(d,dict):raise ValueError()
+        except (ValueError,OSError):
+            self.close_connection=True
+            return self.respond(400,{'error':'Ungültige Anfrage.'})
+        status,body=process(self.path[5:],d);self.respond(status,body)
+    def log_message(self,*args):pass
+if __name__=='__main__':
+    port=int(os.environ.get('PORT','8080'));print(f'COAST CITY OneWorld: port {port}',flush=True);LobbyServer((os.environ.get('HOST','0.0.0.0' if 'PORT' in os.environ else '127.0.0.1'),port),Handler).serve_forever()
++Math.floor(cash).toLocaleString('de-DE'));return;}
+ if(D(player,{x:0,z:3.3})>=2.5){notice('Gehe zur Mitte des Bankschalters');return;}
+ if(pending){notice('Arcade-Nebenmission läuft');return;}
+ if(robbed.has(roomAt)){notice('Nebenmission bereits abgeschlossen');return;}
+ pending={shop:roomAt,time:3};notice('BANK-ARCADE-NEBENMISSION GESTARTET');return;
+ }if(roomAt===home){if(atBed())""")
     edit("else if(type==='civic'){put","else if(type==='civic'||type==='bank'){put")
     anchor="if(o.kind==='switch'){add(st.lights?"
     edit(anchor,"""if(roomAt?.type==='bank'&&(o.kind==='counter'||(o.kind==='cabinet'&&!o.fixture))){
