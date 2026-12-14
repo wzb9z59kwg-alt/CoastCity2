@@ -1147,6 +1147,7 @@ _IDEA_CATEGORIES={'graphics','world','gameplay','controls','performance','access
 def _idea_db():
     db=_idea_sqlite.connect(os.environ.get('CAVENTRA_IDEA_DB',str(Path(__file__).with_name('caventra-ideas.sqlite3'))),timeout=3)
     db.execute("CREATE TABLE IF NOT EXISTS ideas (id TEXT PRIMARY KEY, created INTEGER NOT NULL, category TEXT NOT NULL, body TEXT NOT NULL, digest TEXT UNIQUE NOT NULL, status TEXT NOT NULL DEFAULT 'pending_review')")
+    db.execute("CREATE TABLE IF NOT EXISTS idea_builds (id TEXT PRIMARY KEY, revision TEXT NOT NULL, tested INTEGER NOT NULL)")
     return db
 def _idea_validate(d):
     category=d.get('category')
@@ -1185,12 +1186,12 @@ def _idea_submit(d,client):
         except _idea_sqlite.Error:
             return 503,{'error':'Ideenspeicher vorübergehend nicht verfügbar.'}
 def _idea_export(state='pending_review'):
-    if state not in ('pending_review','queued','rejected'):return 400,{'error':'Unbekannter Status.'}
+    if state not in ('pending_review','queued','implemented','rejected'):return 400,{'error':'Unbekannter Status.'}
     try:
         from contextlib import closing
         with closing(_idea_db()) as db:
-            rows=db.execute("SELECT id,created,category,body,status FROM ideas WHERE status=? ORDER BY created,id LIMIT 100",(state,)).fetchall()
-        return 200,{'ideas':[dict(zip(('id','created','category','idea','status'),r)) for r in rows]}
+            rows=db.execute("SELECT i.id,i.created,i.category,i.body,i.status,b.revision FROM ideas i LEFT JOIN idea_builds b ON b.id=i.id WHERE i.status=? ORDER BY i.created,i.id LIMIT 100",(state,)).fetchall()
+        return 200,{'ideas':[dict(zip(('id','created','category','idea','status','revision'),r)) for r in rows]}
     except _idea_sqlite.Error:
         return 503,{'error':'Ideenspeicher vorübergehend nicht verfügbar.'}
 
@@ -1225,14 +1226,20 @@ def _idea_authorized(headers,client):
 
 def _idea_decide(d):
     ident,decision=d.get('id'),d.get('decision')
-    if not isinstance(ident,str) or not _idea_re.fullmatch(r'[A-Za-z0-9_-]{16}',ident) or decision not in ('queue','reject'):
+    if not isinstance(ident,str) or not _idea_re.fullmatch(r'[A-Za-z0-9_-]{16}',ident) or decision not in ('queue','reject','implement'):
         return 400,{'error':'Ungültige Entscheidung.'}
-    state='queued' if decision=='queue' else 'rejected'
+    state={'queue':'queued','reject':'rejected','implement':'implemented'}[decision]
+    revision=d.get('revision')
+    if decision=='implement' and (not isinstance(revision,str) or not _idea_re.fullmatch('[a-f0-9]{40}',revision) or d.get('tested') is not True):
+        return 400,{'error':'Bitte geprüften Commit und Testbestätigung angeben.'}
+    previous='queued' if decision=='implement' else 'pending_review'
     try:
         from contextlib import closing
         with _IDEA_LOCK,closing(_idea_db()) as db,db:
-            result=db.execute("UPDATE ideas SET status=? WHERE id=? AND status='pending_review'",(state,ident))
+            result=db.execute("UPDATE ideas SET status=? WHERE id=? AND status=?",(state,ident,previous))
             if result.rowcount!=1:return 409,{'error':'Idee fehlt oder wurde bereits entschieden.'}
+            if decision=='implement':
+                db.execute("INSERT INTO idea_builds VALUES (?,?,?)",(ident,revision,int(time.time())))
         return 200,{'id':ident,'status':state}
     except _idea_sqlite.Error:
         return 503,{'error':'Ideenspeicher vorübergehend nicht verfügbar.'}
@@ -1244,17 +1251,26 @@ _IDEA_DEVELOPER_HTML=r"""<!doctype html>
 </style></head><body><main>
 <header><div><div class="tag">CAVENTRA COAST IV / Entwicklungsbereich</div><h1>Developer Center</h1></div><a href="/">Zum Spiel</a></header>
 <section class="panel" id="access"><h2>Privater Zugriff</h2><p class="muted">Kein Konto erforderlich. Der Entwickler-Schlüssel wird nur für diese Sitzung im Arbeitsspeicher gehalten. Bitte ausschließlich über HTTPS öffnen.</p><form id="accessForm"><label for="key">Entwickler-Schlüssel</label><div class="row"><input id="key" type="password" required minlength="32" autocomplete="off" spellcheck="false"><button type="submit">Öffnen</button></div></form></section>
-<section id="dashboard" hidden><div class="panel"><div class="row"><label for="filter">Ideenstatus</label><select id="filter"><option value="pending_review">Offene Ideen</option><option value="queued">Zur Entwicklung vorgemerkt</option><option value="rejected">Abgelehnt</option></select><button id="refresh" type="button">Aktualisieren</button><button id="lock" type="button">Sperren</button></div><p class="muted">Programmieren stellt eine Idee zur Entwicklung an. KI-Bewertung, Tests und Veröffentlichung benötigen eine getrennte Anbindung und erfolgen nicht durch diesen Knopf.</p></div><div id="items"></div></section>
+<section id="dashboard" hidden><div class="panel"><div class="row"><label for="filter">Ideenstatus</label><select id="filter"><option value="pending_review">Offene Ideen</option><option value="queued">Zur Entwicklung vorgemerkt</option><option value="implemented">Im Code umgesetzt</option><option value="rejected">Abgelehnt</option></select><button id="refresh" type="button">Aktualisieren</button><button id="lock" type="button">Sperren</button></div><p class="muted">„Programmieren“ merkt die Idee für die stündliche Bearbeitung vor. „Im Code umgesetzt“ zeigt getestete Änderungen mit Commit. Die Veröffentlichung erfolgt separat.</p></div><div id="items"></div></section>
 <p id="notice" role="status" aria-live="polite"></p></main>
 <script>
 (()=>{'use strict';const el=id=>document.getElementById(id);let token='',epoch=0;
 const note=t=>el('notice').textContent=t;
 const make=(tag,parent,value,cls)=>{const n=document.createElement(tag);if(value)n.textContent=value;if(cls)n.className=cls;parent.append(n);return n;};
-const states={pending_review:'Offen',queued:'Zur Entwicklung vorgemerkt',rejected:'Abgelehnt'};
+const states={pending_review:'Offen',queued:'Zur Entwicklung vorgemerkt',implemented:'Im Code umgesetzt',rejected:'Abgelehnt'};
 const categories={graphics:'Grafik',world:'Stadt & Welt',gameplay:'Spielspaß',controls:'Steuerung',performance:'Performance',accessibility:'Barrierefreiheit',other:'Sonstiges'};
 function lock(){epoch++;token='';el('key').value='';el('dashboard').hidden=true;el('access').hidden=false;el('items').replaceChildren();note('Gesperrt.');}
 async function request(path,data){const options={cache:'no-store',credentials:'same-origin',headers:{'X-Idea-Developer-Key':encodeURIComponent(token)}};if(data){options.method='POST';options.headers['Content-Type']='application/json';options.body=JSON.stringify(data);}const r=await fetch(path,options);if(r.status===403)throw Error('Zugriff verweigert. Schlüssel oder Serverkonfiguration prüfen.');const j=await r.json();if(!r.ok)throw Error(j.error||'Anfrage fehlgeschlagen.');return j;}
-function render(rows){const list=el('items');list.replaceChildren();if(!rows.length){make('p',list,'Keine Ideen in diesem Status.','muted');return;}for(const item of rows){const a=make('article',list);make('small',a,(categories[item.category]||'Sonstiges')+' / '+(states[item.status]||'Unbekannt'));make('p',a,item.idea);make('small',a,'ID '+item.id+' / '+new Date(item.created*1000).toLocaleString('de-DE'));if(item.status==='pending_review'){const row=make('div',a,'','row');const yes=make('button',row,'Programmieren','primary'),no=make('button',row,'Ablehnen','danger');yes.type=no.type='button';const decide=async decision=>{const current=epoch;yes.disabled=no.disabled=true;try{await request('/api/iv/ideas/decision',{id:item.id,decision});if(current!==epoch)return;await load();}catch(e){if(current===epoch){note(e.message);yes.disabled=no.disabled=false;}}};yes.onclick=()=>decide('queue');no.onclick=()=>decide('reject');}}}
+function render(rows){const list=el('items');list.replaceChildren();if(!rows.length){make('p',list,'Keine Ideen in diesem Status.','muted');return;}for(const item of rows){const a=make('article',list);make('small',a,(categories[item.category]||'Sonstiges')+' / '+(states[item.status]||'Unbekannt'));make('p',a,item.idea);make('small',a,'ID '+item.id+' / '+new Date(item.created*1000).toLocaleString('de-DE'));if(item.revision)make('small',a,' · Commit '+item.revision);
+if(item.status==='queued'){
+ const f=make('form',a,'','row'),input=make('input',f),label=make('label',f),check=make('input',label),save=make('button',f,'Umsetzung bestätigen','primary');
+ input.placeholder='Git-Commit (40 Zeichen)';input.required=true;input.pattern='[a-f0-9]{40}';input.setAttribute('aria-label','Git-Commit');
+ check.type='checkbox';check.required=true;label.append(' Funktion getestet');
+ f.onsubmit=async e=>{e.preventDefault();const current=epoch;save.disabled=true;
+ try{await request('/api/iv/ideas/decision',{id:item.id,decision:'implement',revision:input.value,tested:check.checked});if(current===epoch)await load();}
+ catch(err){if(current===epoch){note(err.message);save.disabled=false;}}};
+}
+if(item.status==='pending_review'){const row=make('div',a,'','row');const yes=make('button',row,'Programmieren','primary'),no=make('button',row,'Ablehnen','danger');yes.type=no.type='button';const decide=async decision=>{const current=epoch;yes.disabled=no.disabled=true;try{await request('/api/iv/ideas/decision',{id:item.id,decision});if(current!==epoch)return;await load();}catch(e){if(current===epoch){note(e.message);yes.disabled=no.disabled=false;}}};yes.onclick=()=>decide('queue');no.onclick=()=>decide('reject');}}}
 async function load(){const current=++epoch;note('Lade Ideen...');try{const data=await request('/api/iv/ideas/review?status='+encodeURIComponent(el('filter').value));if(current!==epoch)return;el('access').hidden=true;el('dashboard').hidden=false;render(data.ideas);note(data.ideas.length+' Ideen angezeigt (maximal 100).');}catch(e){if(current===epoch){el('items').replaceChildren();note(e.message);}}}
 el('accessForm').addEventListener('submit',e=>{e.preventDefault();token=el('key').value;el('key').value='';load();});el('refresh').onclick=load;el('filter').onchange=load;el('lock').onclick=lock;window.addEventListener('pagehide',lock);
 })();
