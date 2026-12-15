@@ -3446,6 +3446,43 @@ if(typeof ivLiveShell==='undefined' && typeof ivTrip!=='undefined' &&
 # Deployment gate: never expose a build missing the live intro.
 if b'caventra.iv.intro.v4.' not in HTML or b'caventra.iv.intro.v4.' not in PEACEFUL_HTML:
     raise RuntimeError('IV live intro missing from assembled game HTML')
+# Caventra City installable web app. Keep gameplay and online APIs network-first.
+import struct as _pwa_struct, zlib as _pwa_zlib
+def _caventra_app_icon(size):
+    def chunk(tag, data):
+        return _pwa_struct.pack('>I',len(data))+tag+data+_pwa_struct.pack('>I',_pwa_zlib.crc32(tag+data)&0xffffffff)
+    rows=[]
+    for y in range(size):
+        row=bytearray([0])
+        for x in range(size):
+            u,v=x/size,y/size
+            color=(18,25,36)
+            if .19<u<.81 and .77<v<.81:color=(115,190,224)
+            for left,right,top in ((.23,.38,.43),(.42,.57,.24),(.61,.76,.35)):
+                if left<u<right and top<v<.77:
+                    color=(225,240,250)
+                    if int((u-left)*35)%2==1 and int((v-top)*27)%3==1:color=(60,111,143)
+            row.extend(color)
+        rows.append(row)
+    return b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',_pwa_struct.pack('>IIBBBBB',size,size,8,2,0,0,0))+chunk(b'IDAT',_pwa_zlib.compress(b''.join(rows)))+chunk(b'IEND',b'')
+_CAVENTRA_APP_ICONS={s:_caventra_app_icon(s) for s in (180,192,512)}
+CAVENTRA_APP_MANIFEST={
+    'id':'/','name':'Caventra City','short_name':'Caventra City',
+    'start_url':'/','scope':'/','display':'standalone',
+    'background_color':'#121924','theme_color':'#121924',
+    'icons':[{'src':'/app-icon-%d.png'%s,'sizes':'%dx%d'%(s,s),'type':'image/png','purpose':'any'} for s in (192,512)]
+}
+_CAVENTRA_APP_SW=b"""self.addEventListener('install',()=>self.skipWaiting());
+self.addEventListener('activate',event=>event.waitUntil(self.clients.claim()));
+self.addEventListener('fetch',event=>{
+  const r=event.request,u=new URL(r.url);
+  if(r.method!=='GET'||r.mode!=='navigate'||u.origin!==self.location.origin||u.pathname!=='/')return;
+  event.respondWith(fetch(r).catch(()=>new Response('<!doctype html><meta name="viewport" content="width=device-width"><title>Caventra City</title><p>Caventra City needs an internet connection.</p><a href="/">Try again</a>',{headers:{'Content-Type':'text/html; charset=utf-8'}})));
+});"""
+_CAVENTRA_APP_HEAD=b"""<link rel="manifest" href="/app.webmanifest"><link rel="apple-touch-icon" href="/app-icon-180.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Caventra City"><meta name="theme-color" content="#121924"><script>if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('/app-sw.js').catch(()=>{}));}</script>"""
+if b'</head>' in HTML:
+    HTML=HTML.replace(b'</head>',_CAVENTRA_APP_HEAD+b'</head>',1)
+
 HTML_GZIP=gzip.compress(HTML,compresslevel=6,mtime=0)
 HTML_ETAG='"'+hashlib.sha256(HTML).hexdigest()+'"'
 HTML_GZIP_ETAG='"'+hashlib.sha256(HTML_GZIP).hexdigest()+'"'
@@ -3940,6 +3977,12 @@ class Handler(BaseHTTPRequestHandler):
             return self.respond(200,_IDEA_DEVELOPER_HTML,'text/html; charset=utf-8')
         if os.environ.get('CAVENTRA_DEVELOPER_ONLY')=='1' and path not in ('/health','/api/iv/ideas/review'):
             return self.respond(404,{'error':'Nur Developer Center in dieser Vorschau. Spiel ist noch nicht freigegeben.'})
+        if path=='/app.webmanifest':
+            return self.respond(200,json.dumps(CAVENTRA_APP_MANIFEST).encode(),'application/manifest+json; charset=utf-8')
+        if path=='/app-sw.js':
+            return self.respond(200,_CAVENTRA_APP_SW,'text/javascript; charset=utf-8')
+        for _app_size,_app_icon in _CAVENTRA_APP_ICONS.items():
+            if path=='/app-icon-%d.png'%_app_size:return self.respond(200,_app_icon,'image/png')
         if path=='/api/iv/live':return self.respond(200,{'rev':_IV_REV})
         if path=='/iv-live/main-'+_IV_REV+'.mjs':return self.respond(200,_IV_MAIN_MODULE,'text/javascript; charset=utf-8')
         if path=='/iv-live/peace-'+_IV_REV+'.mjs':return self.respond(200,_IV_PEACE_MODULE,'text/javascript; charset=utf-8')
