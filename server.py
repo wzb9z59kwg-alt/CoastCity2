@@ -3414,6 +3414,85 @@ def _iv_pack_live(data,mode):
     source=source.replace('__IV_SHELL__',signature).replace('__IV_MODE__',mode).replace('__IV_NAMES__',json.dumps(names))
     return source.replace('__IV_BUILD__',_IV_REV).encode(),module.encode()
 
+# IV app: durable local checkpoint and IndexedDB recovery.
+_CAVENTRA_SAVE_JS=r"""
+<script>
+(()=>{
+'use strict';
+if(location.pathname!=='/'&&location.pathname!=='/index.html')return;
+if(new URLSearchParams(location.search).get('dot')==='1')return;
+if(typeof releasePack!=='function'||typeof releaseValid!=='function')return;
+const key='coast-city-save-v1',mirror=key+'-backup',app=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true||new URLSearchParams(location.search).get('app')==='1';
+let dbPromise,lastSavedAt=0,lastCash,writing=false;
+function valid(d){try{return releaseValid(d)&&Number.isFinite(d.stamp)}catch(_){return false}}
+function newest(...list){return list.filter(valid).sort((a,b)=>b.stamp-a.stamp)[0]||null}
+function read(k){try{return JSON.parse(localStorage.getItem(k)||'null')}catch(_){return null}}
+function db(){
+ if(!dbPromise)dbPromise=new Promise((resolve,reject)=>{
+  const req=indexedDB.open('caventra-player-checkpoints',1);
+  req.onupgradeneeded=()=>req.result.createObjectStore('saves');
+  req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);req.onblocked=()=>reject(Error('Storage blocked'));
+ }).catch(e=>{dbPromise=null;throw e});
+ return dbPromise;
+}
+async function dbRead(){const d=await db();return new Promise((ok,no)=>{const r=d.transaction('saves','readonly').objectStore('saves').get(key);r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}
+async function dbWrite(value){const d=await db();return new Promise((ok,no)=>{const tx=d.transaction('saves','readwrite'),st=tx.objectStore('saves'),r=st.get(key);r.onsuccess=()=>{if(!valid(r.result)||r.result.stamp<=value.stamp)st.put(value,key)};tx.oncomplete=()=>ok(true);tx.onabort=tx.onerror=()=>no(tx.error)})}
+function store(d){
+ let ok=false;const raw=JSON.stringify(d);
+ try{localStorage.setItem(key,raw);ok=true}catch(_){}
+ try{localStorage.setItem(mirror,raw);ok=true}catch(_){}
+ return ok;
+}
+function menu(){
+ if(scene!=='menu')return;
+ releaseMenu();
+ if(app&&valid(releaseSaved)&&$('start'))$('start').textContent='SPIEL FORTSETZEN';
+}
+const initial=newest(releaseSaved,read(key),read(mirror));
+if(initial){releaseSaved=initial;store(initial);menu()}
+dbRead().then(d=>{
+ if(releaseStarted||scene!=='menu')return;
+ const recovered=newest(releaseSaved,d);
+ if(recovered){releaseSaved=recovered;store(recovered);menu();dbWrite(recovered).catch(()=>{})}
+}).catch(()=>{});
+const prevStart=$('start').onclick;
+$('start').onclick=function(...args){
+ if(app&&scene==='menu'&&valid(releaseSaved)&&!releaseBusy){if(releaseRestore(releaseSaved))return;}
+ return prevStart.apply(this,args);
+};
+if(app){
+ const newStory=document.createElement('button');newStory.textContent='NEUE STORY';newStory.id='ccAppNewStory';
+ const start=$('start');start.insertAdjacentElement('afterend',newStory);
+ newStory.addEventListener('click',()=>{if(scene==='menu')releaseNew('story')});
+ const oldMenu=releaseMenu;releaseMenu=function(...args){const result=oldMenu.apply(this,args);newStory.hidden=scene!=='menu'||!valid(releaseSaved);if(scene==='menu'&&valid(releaseSaved))start.textContent='SPIEL FORTSETZEN';return result};
+ menu();
+}
+releaseSave=async function(manual=false){
+ if(!releaseSafe()){if(manual)releaseStatusSet('Erst aktiven Auftrag / Interaktion beenden.');return false}
+ if(releaseBusy||writing)return false;
+ let d;try{d=releasePack();if(!valid(d))return false}catch(_){return false}
+ const epoch=releaseEpoch;writing=true;releaseBusy=true;
+ try{
+  const local=store(d);const backup=dbWrite(d).catch(()=>false);
+  if(!local&&!(await backup)){if(manual)releaseStatusSet('Speicher nicht verfuegbar.');return false}
+  if(epoch!==releaseEpoch)return false;
+  releaseSaved=d;releaseAutoAt=clock;lastSavedAt=Date.now();lastCash=d.cash;
+  if(manual){releaseStatusSet('Spielstand gespeichert');releaseMenu()}
+  return true;
+ }finally{writing=false;releaseBusy=false}
+};
+function checkpoint(){if(releaseStarted&&releaseSafe()&&!releaseBusy)releaseSave(false).catch(()=>{})}
+setInterval(()=>{if(document.hidden||!releaseStarted)return;if(Date.now()-lastSavedAt>=5000||cash!==lastCash)checkpoint()},2000);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)checkpoint()});
+window.addEventListener('pagehide',checkpoint);
+if(app&&navigator.storage?.persist){document.addEventListener('pointerdown',()=>navigator.storage.persist().catch(()=>{}),{once:true})}
+})();
+</script>
+"""
+HTML=HTML.replace(b'cash=Math.max(0,d.cash);',b'cash=d.cash;',1)
+if b'</body>' not in HTML:raise RuntimeError('IV app checkpoint insertion point missing')
+HTML=HTML.replace(b'</body>',_CAVENTRA_SAVE_JS.encode()+b'</body>',1)
+
 _IV_REV=hashlib.sha256(HTML+b'\0'+PEACEFUL_HTML+repr(_IV_SLOTS).encode()).hexdigest()[:20]
 HTML,_IV_MAIN_MODULE=_iv_pack_live(HTML,'main')
 PEACEFUL_HTML,_IV_PEACE_MODULE=_iv_pack_live(PEACEFUL_HTML,'peace')
@@ -3468,16 +3547,34 @@ def _caventra_app_icon(size):
 _CAVENTRA_APP_ICONS={s:_caventra_app_icon(s) for s in (180,192,512)}
 CAVENTRA_APP_MANIFEST={
     'id':'/','name':'Caventra City','short_name':'Caventra City',
-    'start_url':'/','scope':'/','display':'standalone',
+    'start_url':'/?app=1','scope':'/','display':'standalone',
     'background_color':'#121924','theme_color':'#121924',
     'icons':[{'src':'/app-icon-%d.png'%s,'sizes':'%dx%d'%(s,s),'type':'image/png','purpose':'any'} for s in (192,512)]
 }
-_CAVENTRA_APP_SW=b"""self.addEventListener('install',()=>self.skipWaiting());
-self.addEventListener('activate',event=>event.waitUntil(self.clients.claim()));
+_CAVENTRA_APP_SW=b"""const CACHE='caventra-app-v2',SHELL='/?app=1';
+const fallback=()=>new Response('<!doctype html><meta name="viewport" content="width=device-width"><title>Caventra City</title><p>Connect to the internet for the first launch.</p><a href="/?app=1">Try again</a>',{headers:{'Content-Type':'text/html; charset=utf-8'}});
+async function updateShell(c){const r=await fetch(SHELL,{cache:'no-cache'});if(r.ok&&r.headers.get('Content-Type')?.includes('text/html'))await c.put(SHELL,r.clone());return r}
+self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(CACHE).then(updateShell).catch(()=>{}))});
+self.addEventListener('activate',e=>e.waitUntil(Promise.all([self.clients.claim(),caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('caventra-app-')&&k!==CACHE).map(k=>caches.delete(k))))])));
 self.addEventListener('fetch',event=>{
-  const r=event.request,u=new URL(r.url);
-  if(r.method!=='GET'||r.mode!=='navigate'||u.origin!==self.location.origin||u.pathname!=='/')return;
-  event.respondWith(fetch(r).catch(()=>new Response('<!doctype html><meta name="viewport" content="width=device-width"><title>Caventra City</title><p>Caventra City needs an internet connection.</p><a href="/">Try again</a>',{headers:{'Content-Type':'text/html; charset=utf-8'}})));
+ const r=event.request,u=new URL(r.url);
+ if(r.method!=='GET'||u.origin!==self.location.origin||r.headers.has('Authorization'))return;
+ if(r.mode==='navigate'&&u.pathname==='/'&&u.search==='?app=1'){
+   const work=caches.open(CACHE).then(async c=>{
+     const cached=await c.match(SHELL),fresh=updateShell(c).catch(()=>null);
+     return {cached,fresh};
+   });
+   event.waitUntil(work.then(v=>v.fresh).catch(()=>{}));
+   event.respondWith(work.then(async v=>v.cached||await v.fresh||fallback()).catch(()=>fetch(r).catch(fallback)));
+   return;
+ }
+ if((u.pathname==='/assets/characters.ccpack'&&u.searchParams.has('v'))||/^\\/iv-live\\/(main-|peace-)?[a-f0-9]{20}\\.mjs$/.test(u.pathname)){
+   event.respondWith(caches.open(CACHE).then(async c=>{
+     const hit=await c.match(r);if(hit)return hit;
+     const res=await fetch(r);if(res.ok){try{await c.put(r,res.clone());const modules=(await c.keys()).filter(k=>new URL(k.url).pathname.startsWith('/iv-live/'));while(modules.length>12)await c.delete(modules.shift())}catch(_){}}
+     return res;
+   }).catch(()=>fetch(r)));
+ }
 });"""
 _CAVENTRA_APP_HEAD=b"""<link rel="manifest" href="/app.webmanifest"><link rel="apple-touch-icon" href="/app-icon-180.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Caventra City"><meta name="theme-color" content="#121924"><script>if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('/app-sw.js').catch(()=>{}));}</script>"""
 if b'</head>' in HTML:
