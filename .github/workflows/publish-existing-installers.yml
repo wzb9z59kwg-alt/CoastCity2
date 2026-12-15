@@ -1,0 +1,21 @@
+name: Publish already-built Caventra installers
+on:
+  push:
+    branches: [caventra-download]
+    paths: ['.github/workflows/publish-existing-installers.yml']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Publish completed Windows and Linux test packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p packages
+          gh run download 49588240378 --repo "$GITHUB_REPOSITORY" -n desktop-windows-latest -D packages
+          gh run download 49588240378 --repo "$GITHUB_REPOSITORY" -n desktop-ubuntu-latest -D packages
+          gh release create caventra-native-test-desktop-49588240378 packages/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "Caventra City Windows and Linux test" --notes "Native desktop wrapper using existing WebGL game. Internet required."
