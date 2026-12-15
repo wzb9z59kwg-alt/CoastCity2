@@ -4077,6 +4077,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.respond(200,_IDEA_DEVELOPER_HTML,'text/html; charset=utf-8')
         if os.environ.get('CAVENTRA_DEVELOPER_ONLY')=='1' and path not in ('/health','/api/iv/ideas/review'):
             return self.respond(404,{'error':'Nur Developer Center in dieser Vorschau. Spiel ist noch nicht freigegeben.'})
+        if path in ('/release','/release/'):
+            return self.respond(200,CAVENTRA_RELEASE_PAGE,'text/html; charset=utf-8')
+        if path=='/api/iv/release':return self.respond(200,_release_report())
         if path in ('/testlab','/testlab/'):
             return self.respond(200,CAVENTRA_TEST_LAB_HTML,'text/html; charset=utf-8')
         if path=='/app.webmanifest':
@@ -4191,5 +4194,109 @@ class Handler(BaseHTTPRequestHandler):
             return self.respond(400,{'error':'Ungültige Anfrage.'})
         status,body=process(self.path[5:],d);self.respond(status,body)
     def log_message(self,*args):pass
+CAVENTRA_RELEASE_PAGE="<!doctype html><html lang=\"de\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta name=\"robots\" content=\"noindex,nofollow\"><title>Caventra City · Release Control</title><style>\n:root{color-scheme:dark;--bg:#0b111c;--panel:#142033;--line:#30415b;--green:#76e2c2;--muted:#a9bad0}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 90% 0,#223751,transparent 50%),var(--bg);color:#eff5ff;font:15px/1.55 system-ui,sans-serif}main{max-width:1000px;margin:auto;padding:26px 18px 56px}nav{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap}a{color:var(--green)}h1{font-size:clamp(34px,6vw,64px);line-height:1.04;margin:16px 0}h2{font-size:21px;margin:0 0 12px}.hero{padding:38px 0 22px}.eyebrow{font-size:12px;letter-spacing:.15em;font-weight:800;color:var(--green)}p,small{color:var(--muted)}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px}.panel{padding:20px;background:var(--panel);border:1px solid var(--line);border-radius:16px;min-width:0}.big{font-size:clamp(23px,4vw,36px);font-weight:800;overflow-wrap:anywhere;line-height:1.2}.wide{margin-top:14px}.row{display:flex;gap:12px;justify-content:space-between;align-items:center;padding:11px 0;border-bottom:1px solid var(--line)}.row:last-child{border-bottom:0}.label{font-weight:700}.tag{border:1px solid var(--line);border-radius:99px;padding:4px 10px;white-space:nowrap;font-size:12px}.ok{color:var(--green)}.bad{color:#ffb6a8}.warn{color:#ffe2a0}button{background:var(--green);color:#09221e;border:0;border-radius:10px;padding:11px 15px;font:inherit;font-weight:750;cursor:pointer}button:disabled{opacity:.5}.actions{display:flex;gap:12px;align-items:center;flex-wrap:wrap}footer{margin-top:22px;font-size:13px;color:var(--muted)}.flow{display:flex;gap:9px;flex-wrap:wrap;margin:15px 0}.flow span{padding:8px 11px;background:#1e3048;border-radius:8px;font-size:13px}\n</style></head><body><main><nav><strong>CAVENTRA CITY / IV</strong><div><a href=\"/\">Spiel</a> · <a href=\"/testlab\">Test Lab</a> · <a href=\"/developer\">Developer Center</a></div></nav><section class=\"hero\"><span class=\"eyebrow\">RELEASE ENGINEERING</span><h1>Release Control</h1><p>Ein technisches Sicherheitsnetz für neue Versionen. Kritische Fehler blockieren den Serverstart, statt als fehlerhafte neue Version freigegeben zu werden.</p><div class=\"flow\"><span>1 · Code prüfen</span><span>2 · Lokalen Server testen</span><span>3 · Start freigeben</span></div><div class=\"actions\"><button id=\"refresh\">Aktualisieren</button><small id=\"updated\" role=\"status\">Lade Prüfbericht …</small></div></section><div class=\"grid\" aria-live=\"polite\"><section class=\"panel\"><h2>Freigabe</h2><div class=\"big\" id=\"status\">—</div><small>Letzter erfolgreicher Serverstart</small></section><section class=\"panel\"><h2>Build</h2><div class=\"big\" id=\"rev\">—</div><small id=\"commit\"></small></section><section class=\"panel\"><h2>Prüfungen</h2><div class=\"big\" id=\"count\">—</div><small id=\"warn\"></small></section></div><section class=\"panel wide\"><h2>Automatische Freigabeprüfungen</h2><p>Die Ergebnisse kommen direkt vom laufenden Server, nicht aus einer manuell gepflegten Liste.</p><div id=\"checks\"></div></section><section class=\"panel wide\"><h2>Was diese Freigabe nicht beweist</h2><p>Grafikqualität, echtes Multiplayer-Spiel mit mehreren Geräten, Steuerung, Spielstand und Missionen müssen weiterhin im Spiel getestet werden. Diese Seite zeigt nur den gerade laufenden Build, nicht den Verlauf gescheiterter Render-Deployments. Ein abgelehnter Build kann hier nicht selbst erscheinen.</p><a href=\"/testlab\">Manuelle Spieltests öffnen</a></section><footer>Keine Zugangsdaten, keine Spielerdaten, keine Änderungen per öffentlichem Dashboard.</footer></main><script>\nconst $=id=>document.getElementById(id);function put(id,v){$(id).textContent=v}\nasync function load(){$('refresh').disabled=true;const c=new AbortController(),t=setTimeout(()=>c.abort(),10000);try{const r=await fetch('/api/iv/release',{cache:'no-store',signal:c.signal});if(!r.ok)throw Error('HTTP '+r.status);const d=await r.json();if(!Array.isArray(d.checks))throw Error('Prüfbericht fehlt');put('status',d.ready?'Freigegeben':'Nicht freigegeben');$('status').className='big '+(d.ready?'ok':'bad');put('rev',d.revision||'—');put('commit',d.commit?'Commit '+d.commit:'Commit-ID nicht verfügbar');put('count',d.checks.filter(x=>x.status==='pass').length+' / '+d.checks.length);put('warn',d.checks.filter(x=>x.status==='warning').length+' Hinweise');put('updated','Serverprüfung: '+new Date(d.checkedAt*1000).toLocaleString('de-DE'));const root=$('checks');root.replaceChildren();for(const x of d.checks){const row=document.createElement('div');row.className='row';const left=document.createElement('div'),name=document.createElement('div'),detail=document.createElement('small'),tag=document.createElement('span');name.className='label';name.textContent=x.name;detail.textContent=x.detail;left.append(name,detail);tag.className='tag '+(x.status==='pass'?'ok':x.status==='warning'?'warn':'bad');tag.textContent=x.status==='pass'?'Bestanden':x.status==='warning'?'Hinweis':'Fehler';row.append(left,tag);root.append(row)}}catch(e){put('updated','Prüfbericht nicht erreichbar.');put('status','Unbekannt');$('status').className='big';put('rev','—');put('count','—');put('commit','');put('warn','');$('checks').replaceChildren()}finally{clearTimeout(t);$('refresh').disabled=false}}$('refresh').onclick=load;load();\n</script></body></html>".encode('utf-8')
+
+# Release gate: static integrity tests run during Render's existing import
+# build command; read-only HTTP integration tests run before public bind.
+_RELEASE_CHECKS=[]
+_RELEASE_READY=False
+_RELEASE_CHECKED_AT=0
+def _release_check(name, detail, test, critical=True):
+    try:
+        if not test(): raise RuntimeError('check returned false')
+    except Exception:
+        _RELEASE_CHECKS.append({'name':name,'detail':detail,'status':'fail' if critical else 'warning'})
+        if critical:
+            raise RuntimeError('Caventra release blocked: '+name) from None
+    else:
+        _RELEASE_CHECKS.append({'name':name,'detail':detail,'status':'pass'})
+
+def _release_static():
+    _release_check('Spiel-HTML','Hauptspiel und friedliche Version sind vollständige HTML-Dokumente.',
+        lambda: all(len(x)>100000 and b'</body>' in x.lower() and b'<!doctype html' in x[:200].lower() for x in (HTML,PEACEFUL_HTML)))
+    _release_check('Komprimierung','Gzip-Daten entsprechen exakt beiden Spielversionen.',
+        lambda: gzip.decompress(HTML_GZIP)==HTML and gzip.decompress(PEACEFUL_GZIP)==PEACEFUL_HTML)
+    _release_check('Cache-Integrität','ETags stimmen mit dem Inhalt der vier Varianten überein.',
+        lambda: all(et=='"'+hashlib.sha256(data).hexdigest()+'"' for et,data in ((HTML_ETAG,HTML),(HTML_GZIP_ETAG,HTML_GZIP),(PEACEFUL_ETAG,PEACEFUL_HTML),(PEACEFUL_GZIP_ETAG,PEACEFUL_GZIP))))
+    _release_check('Live-Update-Version','Revisions-ID und beide Live-Module stimmen überein.',
+        lambda: len(_IV_REV)==20 and all(c in '0123456789abcdef' for c in _IV_REV) and all(_IV_REV.encode() in x and b'export const api=2' in x for x in (_IV_MAIN_MODULE,_IV_PEACE_MODULE)))
+    _release_check('App-Startdateien','Manifest, Service Worker und App-Symbole sind vorhanden.',
+        lambda: CAVENTRA_APP_MANIFEST.get('display')=='standalone' and CAVENTRA_APP_MANIFEST.get('start_url')=='/?app=1' and b'addEventListener' in _CAVENTRA_APP_SW and all(_CAVENTRA_APP_ICONS.get(n,b'').startswith(bytes.fromhex('89504e470d0a1a0a')) for n in (180,192,512)))
+    _release_check('Charakterpaket','Datei für zusätzliche 3D-Charaktere ist vorhanden.',
+        lambda: Path(__file__).with_name('characters.ccpack').is_file(),critical=False)
+
+def _release_report():
+    commit=os.environ.get('RENDER_GIT_COMMIT','')
+    return {'ready':_RELEASE_READY,'revision':_IV_REV,'commit':commit[:12] if len(commit)>=12 and all(c in '0123456789abcdefABCDEF' for c in commit) else '', 'checkedAt':_RELEASE_CHECKED_AT,'checks':list(_RELEASE_CHECKS)}
+
+def _release_http():
+    global _RELEASE_READY,_RELEASE_CHECKED_AT
+    import http.client
+    class _ProbeHandler(Handler):
+        def log_message(self,*args):pass
+    probe=LobbyServer(('127.0.0.1',0),_ProbeHandler)
+    thread=threading.Thread(target=probe.serve_forever,daemon=True)
+    thread.start()
+    def request(path,method='GET',headers=None,body=None):
+        h=dict(headers or {})
+        password=os.environ.get('LOBBY_PASSWORD','')
+        if password: h['Authorization']='Basic '+base64.b64encode(('release:'+password).encode()).decode()
+        conn=http.client.HTTPConnection('127.0.0.1',probe.server_port,timeout=5)
+        try:
+            conn.request(method,path,body=body,headers=h)
+            response=conn.getresponse()
+            return response.status,dict((k.lower(),v) for k,v in response.getheaders()),response.read()
+        finally:conn.close()
+    def health():
+        status,h,b=request('/health')
+        d=json.loads(b)
+        return status==200 and d.get('ok') is True and d.get('maxPlayers')==MAX_PLAYERS
+    def shell():
+        status,h,b=request('/')
+        return status==200 and 'text/html' in h.get('content-type','') and b==HTML
+    def cache():
+        status,h,b=request('/',headers={'Accept-Encoding':'gzip'})
+        if status!=200 or h.get('content-encoding')!='gzip' or gzip.decompress(b)!=HTML:return False
+        return request('/',headers={'Accept-Encoding':'gzip','If-None-Match':h.get('etag','')})[0]==304
+    def live():
+        status,h,b=request('/api/iv/live')
+        if status!=200 or json.loads(b).get('rev')!=_IV_REV:return False
+        for mode,expected in (('main',_IV_MAIN_MODULE),('peace',_IV_PEACE_MODULE)):
+            st,hd,body=request('/iv-live/'+mode+'-'+_IV_REV+'.mjs')
+            if st!=200 or 'javascript' not in hd.get('content-type','') or body!=expected:return False
+        return True
+    def app():
+        status,h,b=request('/app.webmanifest')
+        if status!=200 or json.loads(b)!=CAVENTRA_APP_MANIFEST:return False
+        st,hd,body=request('/app-sw.js')
+        return st==200 and 'javascript' in hd.get('content-type','') and body==_CAVENTRA_APP_SW
+    try:
+        _release_check('HTTP-Server','Health-Endpunkt meldet einen funktionsfähigen Server.',health)
+        _release_check('Developer Center','Nicht autorisierte Abrufe privater Ideen werden abgelehnt.',
+            lambda: request('/api/iv/ideas/review')[0]==403)
+        if os.environ.get('CAVENTRA_DEVELOPER_ONLY')!='1':
+            _release_check('Spielstart über HTTP','Startseite liefert den vollständigen Spielcode.',shell)
+            _release_check('HTTP-Cache','Komprimierte Startseite und 304-Antwort funktionieren.',cache)
+            _release_check('Live-Update über HTTP','Revisions-Endpunkt und beide Live-Module liefern die erwarteten Inhalte.',live)
+            _release_check('App über HTTP','Manifest und Service Worker sind erreichbar.',app)
+            _release_check('Ungültige Multiplayer-Anfrage','Fehlerhafte JSON-Anfragen werden ohne Beitritt abgelehnt.',
+                lambda: request('/api/join',method='POST',headers={'Content-Type':'application/json'},body=b'{')[0]==400)
+            _release_check('Test Lab','Diagnoseseite ist über HTTP erreichbar.',
+                lambda: request('/testlab')[0]==200)
+            _release_check('Release-Dashboard','Diese Seite und ihr JSON-Bericht sind erreichbar.',
+                lambda: request('/release')[0]==200 and request('/api/iv/release')[0]==200)
+        _RELEASE_READY=True
+        _RELEASE_CHECKED_AT=int(time.time())
+        print('Caventra Release Guard: passed '+str(len(_RELEASE_CHECKS))+' checks (including optional warnings)',flush=True)
+    finally:
+        probe.shutdown()
+        probe.server_close()
+        thread.join(timeout=2)
+        with _IDEA_AUTH_LOCK:
+            _IDEA_AUTH_FAILURES.pop('127.0.0.1',None)
+
+_release_static()
+
 if __name__=='__main__':
+    _release_http()
     port=int(os.environ.get('PORT','8080'));print(f'COAST CITY OneWorld: port {port}',flush=True);LobbyServer((os.environ.get('HOST','0.0.0.0' if 'PORT' in os.environ else '127.0.0.1'),port),Handler).serve_forever()
