@@ -1,0 +1,2 @@
+# Caventra City iOS test app
+Open CaventraCity.xcodeproj in Xcode on a Mac. In Signing & Capabilities choose your own Apple development team and a unique bundle identifier if needed. Connect your iPhone or iPad, choose it as the destination and Run. Free Personal Team provisioning expires after seven days. Public TestFlight distribution requires an eligible Apple Developer Program account. Do not share passwords or signing keys in chat. This source is not an installable IPA and uses the existing WebGL game server.

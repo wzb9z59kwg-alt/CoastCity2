@@ -1,0 +1,40 @@
+name: Build macOS fallback app bundles
+on:
+  push:
+    branches: [caventra-download]
+    paths: ['.github/workflows/mac-zip.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  mac-zip:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Package unsigned macOS bundles
+        working-directory: native/desktop
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/mac-packages" "$RUNNER_TEMP/mac-out"
+          version=$(npm view electron version)
+          for arch in x64 arm64; do
+            npx --yes @electron/packager . "Caventra City" --platform=darwin --arch="$arch" --electron-version="$version" --out="$RUNNER_TEMP/mac-out" --app-bundle-id=com.caventra.city --overwrite --prune=false
+            (cd "$RUNNER_TEMP/mac-out/Caventra City-darwin-$arch" && zip -qry "$RUNNER_TEMP/mac-packages/Caventra-City-mac-$arch.zip" "Caventra City.app")
+          done
+      - name: Publish macOS fallback test builds
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "caventra-native-test-mac-${GITHUB_RUN_ID}" "$RUNNER_TEMP"/mac-packages/*.zip --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "Caventra City macOS unsigned tests" --notes "Unsigned, unnotarized cross-built app bundles; execution on macOS is not verified. These are not signed DMGs."
+  ios-compile:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile unsigned iOS test app
+        run: xcodebuild -project native/ios/CaventraCity.xcodeproj -target CaventraCity -configuration Debug -sdk iphoneos CODE_SIGNING_ALLOWED=NO build
