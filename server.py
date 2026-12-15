@@ -1159,9 +1159,12 @@ _IDEA_LOCK=threading.Lock()
 _IDEA_RECENT=_idea_deque()
 _IDEA_CATEGORIES={'graphics','world','gameplay','controls','performance','accessibility','other'}
 def _idea_db():
-    db=_idea_sqlite.connect(os.environ.get('CAVENTRA_IDEA_DB',str(Path(__file__).with_name('caventra-ideas.sqlite3'))),timeout=3)
+    db=_idea_sqlite.connect(os.environ.get('CAVENTRA_IDEA_DB',str(Path(__file__).with_name('caventra-ideas.sqlite3'))),timeout=8)
+    db.execute('PRAGMA busy_timeout=8000')
+    db.execute('PRAGMA synchronous=FULL')
     db.execute("CREATE TABLE IF NOT EXISTS ideas (id TEXT PRIMARY KEY, created INTEGER NOT NULL, category TEXT NOT NULL, body TEXT NOT NULL, digest TEXT UNIQUE NOT NULL, status TEXT NOT NULL DEFAULT 'pending_review')")
     db.execute("CREATE TABLE IF NOT EXISTS idea_builds (id TEXT PRIMARY KEY, revision TEXT NOT NULL, tested INTEGER NOT NULL)")
+    db.execute("CREATE TABLE IF NOT EXISTS idea_worker (id INTEGER PRIMARY KEY CHECK(id=1), last_read INTEGER NOT NULL)")
     return db
 def _idea_validate(d):
     category=d.get('category')
@@ -1199,13 +1202,28 @@ def _idea_submit(d,client):
             return 201,{'id':ident,'status':'pending_review'}
         except _idea_sqlite.Error:
             return 503,{'error':'Ideenspeicher vorübergehend nicht verfügbar.'}
-def _idea_export(state='pending_review'):
-    if state not in ('pending_review','queued','implemented','rejected'):return 400,{'error':'Unbekannter Status.'}
+def _idea_export(state='pending_review',worker=False):
+    if state not in ('pending_review','queued','implemented','rejected','backup'):
+        return 400,{'error':'Unbekannter Status.'}
     try:
         from contextlib import closing
-        with closing(_idea_db()) as db:
-            rows=db.execute("SELECT i.id,i.created,i.category,i.body,i.status,b.revision FROM ideas i LEFT JOIN idea_builds b ON b.id=i.id WHERE i.status=? ORDER BY i.created,i.id LIMIT 100",(state,)).fetchall()
-        return 200,{'ideas':[dict(zip(('id','created','category','idea','status','revision'),r)) for r in rows]}
+        with _IDEA_LOCK,closing(_idea_db()) as db,db:
+            fields=('id','created','category','idea','status','revision')
+            query="SELECT i.id,i.created,i.category,i.body,i.status,b.revision FROM ideas i LEFT JOIN idea_builds b ON b.id=i.id"
+            if state=='backup':
+                rows=db.execute(query+" ORDER BY i.created,i.id LIMIT 5001").fetchall()
+                if len(rows)>5000:return 503,{'error':'Sicherung zu groß. Bitte Administrator kontaktieren.'}
+                return 200,{'format':'caventra-ideas-v1','exported':int(time.time()),'ideas':[dict(zip(fields,r)) for r in rows]}
+            rows=db.execute(query+" WHERE i.status=? ORDER BY i.created,i.id LIMIT 100",(state,)).fetchall()
+            counts=dict(db.execute("SELECT status,count(*) FROM ideas GROUP BY status"))
+            if worker:
+                db.execute("INSERT INTO idea_worker(id,last_read) VALUES(1,?) ON CONFLICT(id) DO UPDATE SET last_read=excluded.last_read",(int(time.time()),))
+            last=db.execute("SELECT last_read FROM idea_worker WHERE id=1").fetchone()
+        return 200,{'ideas':[dict(zip(fields,r)) for r in rows],
+                    'counts':{k:counts.get(k,0) for k in ('pending_review','queued','implemented','rejected')},
+                    'automation':{'token_configured':len(os.environ.get('CAVENTRA_IDEA_REVIEW_TOKEN',''))>=32,
+                                  'last_successful_read':last[0] if last else None},
+                    'storage':{'external_path_configured':bool(os.environ.get('CAVENTRA_IDEA_DB'))}}
     except _idea_sqlite.Error:
         return 503,{'error':'Ideenspeicher vorübergehend nicht verfügbar.'}
 
@@ -1232,7 +1250,7 @@ def _idea_authorized(headers,client):
             ok=False
         if ok:
             _IDEA_AUTH_FAILURES.pop(client,None)
-            return True
+            return 'worker' if len(token)>=32 and 0<len(api)<=4096 and secrets.compare_digest(api.encode('utf-8'),token.encode('utf-8')) else 'human'
         if client not in _IDEA_AUTH_FAILURES and len(_IDEA_AUTH_FAILURES)>=2048:
             return False
         _IDEA_AUTH_FAILURES[client]=(start,count+1)
@@ -1265,16 +1283,16 @@ _IDEA_DEVELOPER_HTML=r"""<!doctype html>
 </style></head><body><main>
 <header><div><div class="tag">CAVENTRA COAST IV / Entwicklungsbereich</div><h1>Developer Center</h1></div><a href="/">Zum Spiel</a></header>
 <section class="panel" id="access"><h2>Privater Zugriff</h2><p class="muted">Kein Konto erforderlich. Der Entwickler-Schlüssel wird nur für diese Sitzung im Arbeitsspeicher gehalten. Bitte ausschließlich über HTTPS öffnen.</p><form id="accessForm"><label for="key">Entwickler-Schlüssel</label><div class="row"><input id="key" type="password" required minlength="32" autocomplete="off" spellcheck="false"><button type="submit">Öffnen</button></div></form></section>
-<section id="dashboard" hidden><div class="panel"><div class="row"><label for="filter">Ideenstatus</label><select id="filter"><option value="pending_review">Offene Ideen</option><option value="queued">Zur Entwicklung vorgemerkt</option><option value="implemented">Im Code umgesetzt</option><option value="rejected">Abgelehnt</option></select><button id="refresh" type="button">Aktualisieren</button><button id="lock" type="button">Sperren</button></div><p class="muted">„Programmieren“ merkt die Idee für die stündliche Bearbeitung vor. „Im Code umgesetzt“ zeigt getestete Änderungen mit Commit. Die Veröffentlichung erfolgt separat.</p></div><div id="items"></div></section>
+<section id="dashboard" hidden><div class="panel"><div class="row"><label for="filter">Ideenstatus</label><select id="filter"><option value="pending_review">Offene Ideen</option><option value="queued">Zur Entwicklung vorgemerkt</option><option value="implemented">Im Code umgesetzt</option><option value="rejected">Abgelehnt</option></select><button id="refresh" type="button">Aktualisieren</button><button id="backup" type="button">Ideen sichern (JSON)</button><button id="lock" type="button">Sperren</button></div><p class="muted">„Programmieren“ merkt die Idee für die stündliche Bearbeitung vor. „Im Code umgesetzt“ zeigt getestete Änderungen mit Commit. Die Veröffentlichung erfolgt separat.</p><p id="workerStatus" class="muted" role="status"></p><p id="storageStatus" class="muted"></p><p id="counts" class="muted"></p></div><div id="items"></div></section>
 <p id="notice" role="status" aria-live="polite"></p></main>
 <script>
-(()=>{'use strict';const el=id=>document.getElementById(id);let token='',epoch=0;
+(()=>{'use strict';const el=id=>document.getElementById(id);let token='',epoch=0,inFlight=0;
 const note=t=>el('notice').textContent=t;
 const make=(tag,parent,value,cls)=>{const n=document.createElement(tag);if(value)n.textContent=value;if(cls)n.className=cls;parent.append(n);return n;};
 const states={pending_review:'Offen',queued:'Zur Entwicklung vorgemerkt',implemented:'Im Code umgesetzt',rejected:'Abgelehnt'};
 const categories={graphics:'Grafik',world:'Stadt & Welt',gameplay:'Spielspaß',controls:'Steuerung',performance:'Performance',accessibility:'Barrierefreiheit',other:'Sonstiges'};
 function lock(){epoch++;token='';el('key').value='';el('dashboard').hidden=true;el('access').hidden=false;el('items').replaceChildren();note('Gesperrt.');}
-async function request(path,data){const options={cache:'no-store',credentials:'same-origin',headers:{'X-Idea-Developer-Key':encodeURIComponent(token)}};if(data){options.method='POST';options.headers['Content-Type']='application/json';options.body=JSON.stringify(data);}const r=await fetch(path,options);if(r.status===403)throw Error('Zugriff verweigert. Schlüssel oder Serverkonfiguration prüfen.');const j=await r.json();if(!r.ok)throw Error(j.error||'Anfrage fehlgeschlagen.');return j;}
+async function request(path,data){const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),30000);inFlight++;try{const options={cache:'no-store',credentials:'same-origin',signal:controller.signal,headers:{'X-Idea-Developer-Key':encodeURIComponent(token)}};if(data){options.method='POST';options.headers['Content-Type']='application/json';options.body=JSON.stringify(data);}const r=await fetch(path,options);if(r.status===403)throw Error('Zugriff verweigert. Schlüssel oder Serverkonfiguration prüfen.');const j=await r.json();if(!r.ok)throw Error(j.error||'Anfrage fehlgeschlagen.');return j;}catch(e){if(e.name==='AbortError')throw Error('Zeitüberschreitung. Server antwortet nicht; bitte erneut aktualisieren.');throw e;}finally{clearTimeout(timer);inFlight--;}}
 function render(rows){const list=el('items');list.replaceChildren();if(!rows.length){make('p',list,'Keine Ideen in diesem Status.','muted');return;}for(const item of rows){const a=make('article',list);make('small',a,(categories[item.category]||'Sonstiges')+' / '+(states[item.status]||'Unbekannt'));make('p',a,item.idea);make('small',a,'ID '+item.id+' / '+new Date(item.created*1000).toLocaleString('de-DE'));if(item.revision)make('small',a,' · Commit '+item.revision);
 if(item.status==='queued'){
  const f=make('form',a,'','row'),input=make('input',f),label=make('label',f),check=make('input',label),save=make('button',f,'Umsetzung bestätigen','primary');
@@ -1285,8 +1303,8 @@ if(item.status==='queued'){
  catch(err){if(current===epoch){note(err.message);save.disabled=false;}}};
 }
 if(item.status==='pending_review'){const row=make('div',a,'','row');const yes=make('button',row,'Programmieren','primary'),no=make('button',row,'Ablehnen','danger');yes.type=no.type='button';const decide=async decision=>{const current=epoch;yes.disabled=no.disabled=true;try{await request('/api/iv/ideas/decision',{id:item.id,decision});if(current!==epoch)return;await load();}catch(e){if(current===epoch){note(e.message);yes.disabled=no.disabled=false;}}};yes.onclick=()=>decide('queue');no.onclick=()=>decide('reject');}}}
-async function load(){const current=++epoch;note('Lade Ideen...');try{const data=await request('/api/iv/ideas/review?status='+encodeURIComponent(el('filter').value));if(current!==epoch)return;el('access').hidden=true;el('dashboard').hidden=false;render(data.ideas);note(data.ideas.length+' Ideen angezeigt (maximal 100).');}catch(e){if(current===epoch){el('items').replaceChildren();note(e.message);}}}
-el('accessForm').addEventListener('submit',e=>{e.preventDefault();token=el('key').value;el('key').value='';load();});el('refresh').onclick=load;el('filter').onchange=load;el('lock').onclick=lock;window.addEventListener('pagehide',lock);
+async function load(){const current=++epoch;note('Lade Ideen...');try{const data=await request('/api/iv/ideas/review?status='+encodeURIComponent(el('filter').value));if(current!==epoch)return;el('access').hidden=true;el('dashboard').hidden=false;render(data.ideas);const a=data.automation||{},c=data.counts||{},last=a.last_successful_read;el('workerStatus').textContent=!a.token_configured?'Automatisierung: API-Zugang fehlt. Automatische Prüfung nicht bestätigt.':!last?'Automatisierung: noch kein erfolgreicher API-Abruf.':(Date.now()/1000-last>5400?'Automatisierung: letzter Abruf vor mehr als 90 Minuten – prüfen. ':'Automatisierung: letzter erfolgreicher Abruf ') + new Date(last*1000).toLocaleString('de-DE')+' (kein Umsetzungsnachweis).';el('storageStatus').textContent=data.storage?.external_path_configured?'Externer Datenbankpfad konfiguriert; Dauerhaftigkeit muss am Hosting geprüft werden.':'Achtung: lokaler Ideenspeicher kann bei Neustart verloren gehen. Bitte Ideen sichern.';el('counts').textContent='Offen: '+(c.pending_review??0)+' · Vorgemerkt: '+(c.queued??0)+' · Umgesetzt: '+(c.implemented??0)+' · Abgelehnt: '+(c.rejected??0);note(data.ideas.length+' Ideen angezeigt (maximal 100) · '+new Date().toLocaleTimeString('de-DE'));}catch(e){if(current===epoch){el('items').replaceChildren();el('workerStatus').textContent='Aktueller Automatisierungsstatus unbekannt.';el('counts').textContent='';note(e.message);}}}
+el('accessForm').addEventListener('submit',e=>{e.preventDefault();token=el('key').value;el('key').value='';load();});el('refresh').onclick=load;el('filter').onchange=load;el('lock').onclick=lock;el('backup').onclick=async()=>{const current=epoch;try{const data=await request('/api/iv/ideas/review?status=backup');if(current!==epoch)return;const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='caventra-ideen-sicherung-'+new Date().toISOString().slice(0,10)+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);note('Sicherung mit '+data.ideas.length+' Ideen erstellt.');}catch(e){if(current===epoch)note(e.message);}};setInterval(()=>{if(!document.hidden&&!el('dashboard').hidden&&!inFlight&&el('filter').value!=='queued')load();},30000);window.addEventListener('pagehide',lock);
 })();
 </script></body></html>""".encode('utf-8')
 
@@ -3922,10 +3940,11 @@ class Handler(BaseHTTPRequestHandler):
         if path=='/iv-live/peace-'+_IV_REV+'.mjs':return self.respond(200,_IV_PEACE_MODULE,'text/javascript; charset=utf-8')
         if path=='/iv-live/'+_IV_REV+'.mjs':return self.respond(200,_IV_MODULE,'text/javascript; charset=utf-8')
         if path=='/api/iv/ideas/review':
-            if not _idea_authorized(self.headers,self.client_address[0]):
+            role=_idea_authorized(self.headers,self.client_address[0])
+            if not role:
                 return self.respond(403,{'error':'Nicht autorisiert.'})
             q=urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
-            status,body=_idea_export(q.get('status',['pending_review'])[0])
+            status,body=_idea_export(q.get('status',['pending_review'])[0],worker=role=='worker')
             return self.respond(status,body)
         if path in ('/iv-la-preview','/iv-la-world.js'):
             if os.environ.get('CAVENTRA_IV_LA_PREVIEW')!='1':return self.respond(404,{'error':'LA-Entwicklungsansicht deaktiviert.'})
