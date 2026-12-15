@@ -2662,8 +2662,20 @@ function ivPlotMap(q){
  ivLine.value=String(q.manual);
  ivUI('.ivSummary').textContent=(all?'Insel antippen':'Station antippen')+' · '+q.from.name+' → '+q.dest.name+' · U'+(q.line.id+1)+' · '+q.count+' Halte';
 }
+function ivDestinations(q){
+ ivSelect.replaceChildren();
+ for(const p of q.stops)if(p!==q.from)ivOption(ivSelect,p.i,(p.i+1)+' · '+p.name);
+ ivSelect.value=String(q.dest.i);
+}
 ivMapBtn.onclick=()=>{
- const q=ivTrip;if(!ivIsHall()||q.arrived)return;
+ const q=ivTrip;if(!ivIsHall())return;
+ if(q.arrived){
+  // Keep the physical platform separate from the planned destination.
+  const here=q.dest,next=ivAt(q.line.order,q.line.pos.get(here.i)+q.dir);
+  Object.assign(q,{from:here,dest:next,arrived:false,manual:-1,early:false,auto:false,
+   route:null,line:null,depart:null,arrive:null,position:null,blocked:false});
+  ivDestinations(q);ivSetRoute(q,ivMetroNow());
+ }
  ivRelease();q.auto=false;ivIsland.replaceChildren();ivOption(ivIsland,-1,'Alle Inseln');
  cc49Layout().islands.forEach((v,i)=>ivOption(ivIsland,i,v.name));ivIsland.value='-1';
  q.mapAt=ivMetroNow();ivPlanBox.hidden=false;ivPlotMap(q);
@@ -2740,7 +2752,8 @@ function ivWalkHall(q,dt,t){
  q.y=ivFloor(q.x,q.z,t);
  q.gait=Math.min(1,Math.hypot(vx,vz)/3.55);q.stride+=dt*q.gait*12;
  if(q.gait>.05)q.face=Math.atan2(vx,vz);
- if(q.z>=13.6){ivEndMetro(q,q.arrived);return}
+ if(q.z<10)q.blocked=false;
+ if(q.z>=13.6){ivEndMetro(q,q.arrived,true);return}
  const atDoor=!q.arrived&&q.z< -4.85&&Math.abs(q.x)<2.3;
  if(q.atDoor!==atDoor){q.atDoor=atDoor;q.reserved=false;ivSelect.disabled=ivGo.disabled=false;ivRideLabel()}
 }
@@ -2845,7 +2858,7 @@ function ivHallFrame(q,t){
  if(!q.arrived)ivSetRoute(q,t);
  const p=ivPlatform(q,t);
  if(q.atDoor&&q.auto&&p.open){ivStartRide(q,t,p);return}
- const text=q.arrived?'Über die Rolltreppe zum Ausgang':q.z>0?'Rolltreppe · Mit Stick oder WASD gehen':!q.atDoor?'Zur Mitte der gelben Linie gehen':p.open?'Türen offen':p.left>0?'Türen schließen':'Einfahrt in '+Math.ceil((ivRun+p.left)/1000)+' s';
+ const text=q.blocked?'Ausgang belegt · Erneut zur Tür gehen oder umsteigen':q.arrived?'Rolltreppe zum Ausgang oder direkt umsteigen':q.z>0?'Rolltreppe · Mit Stick oder WASD gehen':!q.atDoor?'Zur Mitte der gelben Linie gehen':p.open?'Türen offen':p.left>0?'Türen schließen':'Einfahrt in '+Math.ceil((ivRun+p.left)/1000)+' s';
  const hint=ivUI('footer span');if(hint.textContent!==text)hint.textContent=text;
 
  ivRenderHall(q,t,p,ivG,ivScreen.width,ivScreen.height);
@@ -2854,7 +2867,8 @@ function ivHallFrame(q,t){
 function ivRideLabel(){
  const q=ivTrip;if(!q||!q.line)return;
  const hall=q.phase==='hall';
- ivStick.hidden=!hall;ivMapBtn.hidden=!hall||q.arrived;
+ ivStick.hidden=!hall;ivMapBtn.hidden=!hall;
+ ivMapBtn.textContent=q.arrived?'Umsteigen':'Zielkarte';
  ivExit.hidden=q.phase!=='ride'||!!q.early;ivExit.textContent='Nächster Halt · aussteigen';
  ivGo.hidden=!hall||q.arrived||(!q.atDoor&&!q.auto);
  ivGo.textContent=q.auto?'Automatik stoppen':'Einsteigen';
@@ -2870,18 +2884,22 @@ function ivPlatform(q,t){
  const shift=q.line.id*1750,depart=ivDeparture(q.from.i,t-shift)+shift,left=depart-t;
  return {depart,open:left>=2000&&left<=ivDwell-500,left};
 }
-function ivEndMetro(q,land){
- ivRelease();ivPlanBox.hidden=true;ivTrip=null;ivCab.hidden=true;ivBoard.hidden=true;resetInput();
- if(!land||regionIndex!==0||car||roomAt||mpDead||scene!=='play')return;
+function ivEndMetro(q,land,street=land){
+ ivRelease();ivPlanBox.hidden=true;ivBoard.hidden=true;resetInput();
+ const here=land?q.dest:q.from;
+ if(!street||(!land&&here===q.origin)||regionIndex!==0||car||roomAt||mpDead||scene!=='play'||wanted||q.phase!=='hall'){
+  ivTrip=null;ivCab.hidden=true;return;
+ }
  let exit=null;
  for(let j=0;j<90&&!exit;j++){
-  const r=Math.sqrt(j)*.52,x=q.dest.x+r*Math.cos(j*2.4),z=q.dest.z+r*Math.sin(j*2.4);
+  const r=Math.sqrt(j)*.52,x=here.x+r*Math.cos(j*2.4),z=here.z+r*Math.sin(j*2.4);
   if(regionWorld.roadDist(x,z)>.5&&clearWalk(x,z))exit={x,z};
  }
- if(!exit){notice('Ausgang blockiert · zurück am Start');return}
+ if(!exit){q.z=12.3;q.y=5;q.blocked=true;q.auto=false;ivRideLabel();return}
+ ivTrip=null;ivCab.hidden=true;
  player.x=exit.x;player.z=exit.z;player.a=yaw=0;protectDoorTransition();
- if(way&&D(way,q.from)<6)way=null;
- routeKey='';updateRoute();notice('U'+(q.line.id+1)+' · '+q.dest.name+' · Ausgestiegen');
+ if(way&&D(way,q.origin)<6)way=null;
+ routeKey='';updateRoute();notice('U-Bahn · '+here.name+' · Ausgestiegen');
 }
 ivBoard.onclick=()=>{
  if(!ivCanRide()||!ivG)return;
@@ -2889,11 +2907,8 @@ ivBoard.onclick=()=>{
  if(!s||st.length<2||D(player,s)>5)return;
  const dest=way&&D(s,way)>55?ivClosestStation(way):null;
  ivTrip={phase:'hall',manual:-1,auto:false,start:ivMetroNow(),from:s,dest:dest&&dest!==s?dest:ivAt(st.lines[0].order,st.lines[0].pos.get(s.i)+1),stops:st};
- ivSelect.disabled=ivGo.disabled=false;ivGo.textContent='Einsteigen';ivSelect.replaceChildren();
- for(const p of st)if(p!==s){
-  const o=document.createElement('option');o.value=String(p.i);o.textContent=(p.i+1)+' · '+p.name;ivSelect.append(o);
- }
- ivSelect.value=String(ivTrip.dest.i);
+ ivTrip.origin=s;
+ ivSelect.disabled=ivGo.disabled=false;ivGo.textContent='Einsteigen';ivDestinations(ivTrip);
  resetInput();unlock();closeWheel();ivBoard.hidden=true;ivCab.hidden=false;
  ivPlanBox.hidden=true;ivEnterHall(ivTrip,false);ivSetRoute(ivTrip,ivMetroNow());ivLastMetro=-Infinity;
 };
@@ -2922,7 +2937,7 @@ ivExit.onclick=()=>{
   const steps=Math.max(1,Math.min(q.count,Math.ceil((t-q.depart)/ivCycle)));
   q.count=steps;q.dest=q.route[steps];q.arrive=q.depart+steps*ivCycle-ivDwell;
   q.early=true;ivRideLabel();ivExit.hidden=true;
- }else if(q.phase==='hall'&&q.z>10)ivEndMetro(q,q.arrived);
+ }else if(q.phase==='hall'&&q.z>10)ivEndMetro(q,q.arrived,true);
 };
 function ivMetroFrame(q,t){
  const st=q.stops;
