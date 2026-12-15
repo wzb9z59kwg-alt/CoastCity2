@@ -906,8 +906,8 @@ _ccCharJS=r"""
    const clips={};for(const k of ['idle','walk','run','aim','recoil','dance']){const c=m.clips[k];if(!c&&['aim','recoil','dance'].includes(k))continue;if(!c||!Number.isInteger(c.frames)||c.frames<1||c.frames>40)throw Error('Animation fehlt.');clips[k]={count:c.frames,data:new Int16Array(part(c.offset,n*12*c.frames))};}
    // Group coincident vertices with compatible normals once, preserve sharp creases.
    const groups=new Map(),rest=clips.idle.data;
-   for(let j=0;j<n;j++){const k=j*6,key=[rest[k],rest[k+1],rest[k+2]].map(v=>Math.round(v/2)).join(',');if(!groups.has(key))groups.set(key,[]);groups.get(key).push(j);}
-   const seams=Array.from(groups.values()).filter(g=>g.length>1&&g.length<=16);
+   for(let j=0;j<n;j++){const k=j*6,key=[rest[k],rest[k+1],rest[k+2]].map(v=>Math.round(v/5)).join(',');if(!groups.has(key))groups.set(key,[]);groups.get(key).push(j);}
+   const seams=Array.from(groups.values()).filter(g=>g.length>1&&g.length<=32);
    return {n,ix,colors,clips,seams,gpu:null,name:names[i],frame:''};
   });
  }
@@ -951,6 +951,9 @@ _ccCharJS=r"""
     v[o+1]+=tuck*(poseMode==='jump'?(.16*leg*asym+.08*knee):.07*leg);
     v[o+2]+=tuck*(poseMode==='jump'?(.20*knee*asym+.10*leg):.12*knee);
     v[o+1]+=arm*tuck*.12;v[o+2]+=arm*tuck*(poseMode==='jump'?.18:.09);
+   }else if(['ambientPhone','ambientChat','ambientWave','ambientLook'].includes(poseMode)){
+    const hand=clamp((X-.14)/.23,0,1)*clamp((Y-.63)/.32,0,1)*clamp((1.65-Y)/.26,0,1),other=clamp((-X-.16)/.22,0,1)*clamp((Y-.65)/.30,0,1)*clamp((1.58-Y)/.20,0,1);
+    const w=hand*action;v[o+1]+=w*(poseMode==='ambientWave'?.43:.24);v[o+2]+=w*(poseMode==='ambientPhone'?.25:.14);v[o]-=w*(poseMode==='ambientPhone'?.13:.03);if(poseMode==='ambientChat'){v[o+1]+=other*action*.12;v[o+2]+=other*action*.10;}if(poseMode==='ambientLook'){const head=clamp((Y-1.42)/.26,0,1),a=.12*action*head;v[o]=X*Math.cos(a)+Z*Math.sin(a);v[o+2]=Z*Math.cos(a)-X*Math.sin(a);}
    }else if(poseMode==='action'||poseMode==='swim'){
     const arm=clamp((Math.abs(X)-.16)/.12,0,1)*clamp((Y-.72)/.25,0,1)*clamp((1.57-Y)/.15,0,1),k=arm*action;
     v[o+1]+=k*.19;v[o+2]+=k*.19;
@@ -958,7 +961,7 @@ _ccCharJS=r"""
     v[o+1]=Y*Math.cos(action)-Z*Math.sin(action);v[o+2]=Y*Math.sin(action)+Z*Math.cos(action);v[o+4]=N*Math.cos(action)-F*Math.sin(action);v[o+5]=N*Math.sin(action)+F*Math.cos(action);
    }
    const nn=Math.hypot(v[o+3],v[o+4],v[o+5]);if(nn>1e-5){v[o+3]/=nn;v[o+4]/=nn;v[o+5]/=nn;}else{v[o+3]=0;v[o+4]=1;v[o+5]=0;}
-   }for(const group of m.seams||[]){for(const j of group){const a=j*10;let x=0,y=0,z=0;for(const k of group){const b=k*10;if(v[a+3]*v[b+3]+v[a+4]*v[b+4]+v[a+5]*v[b+5]>.65){x+=v[b+3];y+=v[b+4];z+=v[b+5];}}const l=Math.hypot(x,y,z);if(l>1e-5){v[a+3]=x/l;v[a+4]=y/l;v[a+5]=z/l;}}}gl.bufferSubData(gl.ARRAY_BUFFER,0,v);m.frame=k;}
+   }for(const group of m.seams||[]){const normals=group.map(j=>[v[j*10+3],v[j*10+4],v[j*10+5]]);for(let i=0;i<group.length;i++){const a=group[i]*10,n=normals[i];let x=0,y=0,z=0;for(const q of normals){if(n[0]*q[0]+n[1]*q[1]+n[2]*q[2]>.32){x+=q[0];y+=q[1];z+=q[2];}}const l=Math.hypot(x,y,z);if(l>1e-5){v[a+3]=x/l;v[a+4]=y/l;v[a+5]=z/l;}}}gl.bufferSubData(gl.ARRAY_BUFFER,0,v);m.frame=k;}
   for(const [k,n,o] of [['p',3,0],['n',3,12],['c',3,24],['m',1,36]])gl.vertexAttribPointer(A[k],n,gl.FLOAT,false,40,o);
   gl.uniform4f(U.pose,x,y,z,a);gl.uniform3fv(U.scale,size);gl.uniform3fv(U.tint,white);gl.uniform2f(U.bend,tilt||0,roll||0);gl.uniform4f(U.character,0,0,0,0);gl.uniform4f(U.joints,0,0,0,0);gl.uniform4f(U.face,0,0,0,0);
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,g.i);gl.drawElements(gl.TRIANGLES,m.ix.length,gl.UNSIGNED_SHORT,0);bound=null;
@@ -1027,6 +1030,11 @@ _ccCharJS=r"""
    else{poseMode='land';const k=clamp((player.landingUntil-clock)/.24,0,1);action=Math.sin(k*Math.PI);}
   }
   else if(mode>1.5||mode<0){poseMode='action';action=clamp(Math.max(Math.abs(joints?.[2]||0),Math.abs(joints?.[3]||0),.35),0,1);}
+  if(!own&&p&&!Number.isInteger(p.slot)&&!tilt&&!p.dead&&!p.motion&&!p.stun&&D(p,actor())<42){
+   const gesture=p.gesture?.until>clock?p.gesture.type:null,chat=p.chatUntil>clock;
+   if(gesture||chat){poseMode=chat?'ambientChat':gesture==='wave'?'ambientWave':'ambientPhone';clip='idle';phase=0;action=chat?.40+.30*Math.sin(clock*3+(p.identity?.seed||0)):gesture==='wave'?.62+.30*Math.sin(clock*6):.85;}
+   else if(clip==='idle'&&p.identity){poseMode='ambientLook';action=.5+.5*Math.sin(clock*.8+p.identity.seed);}
+  }
   const danceTime=own?cc49DancePhase():p?.cc49DanceSince!=null?((now-p.cc49DanceSince)/1000%9.9+9.9)%9.9+.001:0;
   if(danceTime&&poseMode==='stand'&&!move&&m.clips.dance){clip='dance';phase=(danceTime-.001)/9.9;}
   const amount=clip==='dance'||poseMode==='jump'||poseMode==='land'?0:own?gestureAmount:p?.ivAiming?1:0,elapsed=own?now-recoilAt:Infinity;
@@ -1039,7 +1047,7 @@ _ccCharJS=r"""
  human=function(p,phase=0,kind=0,tilt=0){
   const own=p===player,peer=!own&&p&&Number.isInteger(p.slot),id=own?selection:peer?(Number.isInteger(p.avatar)&&p.avatar>=3?p.avatar-3:p.slot%3):p&&Number.isFinite(p.x)?Math.abs(Math.floor(p.kind||kind||0))%3:-1,model=models[id];
   if(own){const now=performance.now(),isAiming=!!aim&&!!weapon,dt=Math.min(.05,Math.max(0,(now-gestureAt)/1000));gestureAt=now;gestureAmount+=((isAiming?1:0)-gestureAmount)*(1-Math.exp(-dt*20));if(Number.isFinite(window.ivShotVisualAt)&&window.ivShotVisualAt>recoilAt)recoilAt=window.ivShotVisualAt;else if(isAiming&&shot>previousShot+.015)recoilAt=now;previousShot=shot;}
-  if(!model||failed||(!own&&!peer&&D(p,actor())>30))return oldHuman(p,phase,kind,tilt);
+  if(!model||failed||(!own&&!peer&&D(p,actor())>(fps>42?52:32)))return oldHuman(p,phase,kind,tilt);
   const oldDraw=draw;let seen=false;
   try{
    draw=function(mesh,x=0,y=0,z=0,a=0,t=white,size=unit,bend=0,character=[0,0,0,0],joints=[0,0,0,0],roll=0,face=[0,0,0,0]){
@@ -2171,7 +2179,7 @@ async function ivRefresh(rev){
 function ivDrawMarkers(...args){
  try{ivFeatures.markers(...args)}catch(e){ivRevertLive();ivRetry=Date.now()+60000}
 }
-setInterval(()=>{ivRefresh()},10000);
+setInterval(()=>{ivRefresh()},5000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)ivRefresh()});
 window.addEventListener('pageshow',e=>{if(e.persisted)ivRefresh()});
 window.addEventListener('online',()=>ivRefresh());
@@ -3410,7 +3418,7 @@ def _iv_pack_live(data,mode):
         # Keep references captured by the game's HUD and rendering decorators.
         stub=('function '+name+'(){const f=ivLiveFns?.'+name+';'
               'if(!f)return ivBase_'+name+'.apply(this,arguments);'
-              'try{return f.apply(this,arguments)}catch(err){ivRevertLive();return undefined}}')
+              'try{return f.apply(this,arguments)}catch(err){ivRevertLive();return ivBase_'+name+'.apply(this,arguments)}}')
         source=source[:start]+stub+'\nfunction ivBase_'+body[len('function '):]+source[stop:]
         shell=shell[:start]+'/* live '+name+' */'+shell[stop:]
     css=source.split('<style>',1)[1].split('</style>',1)[0]
@@ -3613,6 +3621,30 @@ if HTML.count(_iv_old_aim)==1:
     HTML=HTML.replace(_iv_old_aim,_iv_right_aim,1)
 else:
     print('IV shoulder camera: base anchor unavailable',flush=True)
+
+# IV nearby ambient pedestrian behavior, preserving existing route and collision logic.
+_iv_old_step=b"function pedestrianStep(p,dt){let id=personProfile(p);if(id.restUntil>clock){p.phase=0;return true;}if(clock>id.stopAt){id.restUntil=clock+1.7+(id.id%5)*.5;id.stopAt=id.restUntil+13+id.id%23;p.phase=0;return true;}return false;}"
+_iv_new_step=b"""function pedestrianStep(p,dt){
+ let id=personProfile(p),near=!roomAt&&D(p,actor())<42;
+ if(id.restUntil>clock){p.phase=0;return true;}
+ if(clock>id.stopAt){
+  id.restUntil=clock+(near?3.5:1.7)+(id.id%5)*.5;
+  id.stopAt=id.restUntil+(near?8:18)+id.id%19;
+  if(near&&!p.stun&&!p.dead&&!p.motion&&!(p.gesture?.until>clock)&&!(p.chatUntil>clock)&&!(p.panicUntil>clock)){
+   const turn=Math.floor(clock/10+id.id)%4;
+   if(turn===0||turn===1)p.gesture={type:'phone',until:id.restUntil};
+   else if(turn===2){const q=people.find(q=>q!==p&&!q.dead&&!q.stun&&D(q,p)<3);if(q)p.gesture={type:'wave',until:clock+1.5,face:{x:q.x,z:q.z}};}
+  }
+  p.phase=0;return true;
+ }
+ return false;
+}"""
+if HTML.count(_iv_old_step)==1:
+    HTML=HTML.replace(_iv_old_step,_iv_new_step,1)
+else:
+    print('IV ambient pedestrian anchor skipped',flush=True)
+# Add independent pedestrian functions to the supported live-update interface.
+_IV_SLOTS.update({'pedestrianStep':'function pedestrianAvoid(', 'pedestrianMotion':'function personFace('})
 
 _IV_REV=hashlib.sha256(HTML+b'\0'+PEACEFUL_HTML+repr(_IV_SLOTS).encode()).hexdigest()[:20]
 HTML,_IV_MAIN_MODULE=_iv_pack_live(HTML,'main')
