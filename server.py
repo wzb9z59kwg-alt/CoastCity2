@@ -552,9 +552,9 @@ for _motion_old,_motion_new in [
     ("vec3 j=vec3(side*.235,1.43,0.);float shoulderWeight=1.-smoothstep(1.34,1.50,p.y);q=rx(q-j,shoulder*shoulderWeight)+j;nn=rx(nn,shoulder*shoulderWeight);", "vec3 j=vec3(side*.235,1.43,0.);float shoulderWeight=1.-smoothstep(1.34,1.50,p.y);q=rx(q-j,shoulder*shoulderWeight)+j;nn=rx(nn,shoulder*shoulderWeight);if(!social&&character.w<1.5&&abs(fall)<.01){float freeArm=1.-character.y;float spread=side*(.045+.085*armRun)*freeArm*shoulderWeight;float armTwist=side*armCycle*.075*armMove*freeArm*shoulderWeight;q=rz(ry(q-j,armTwist),spread)+j;nn=rz(ry(nn,armTwist),spread);}"),
     ("{float flex=1.-smoothstep(1.035,1.165,p.y);vec3 j=vec3(side*.265,1.10,0.);q=rx(q-j,elbow*flex)+j;nn=rx(nn,elbow*flex);}", "{if(!social&&character.w<1.5&&abs(fall)<.01){vec3 wrist=vec3(side*.265,.835,0.);float wristWeight=1.-smoothstep(.80,.88,p.y);float wristFlex=sin(character.x-.45)*side*.075*armMove*(1.-character.y)*wristWeight;q=rx(q-wrist,wristFlex)+wrist;nn=rx(nn,wristFlex);}float flex=1.-smoothstep(1.045,1.155,p.y);vec3 j=vec3(side*.265,1.10,0.);q=rx(q-j,elbow*flex)+j;nn=rx(nn,elbow*flex);}"),
     ("q.y+=(.018-.016*cos(character.x*2.))*character.w*amp;q.x+=sin(character.x)*.019*character.w*amp;", "float motionBlend=smoothstep(.01,.38,character.w)*amp;float running=smoothstep(.56,.96,character.w);float rootDrop=(mix(.018,.060,running)*(.5+.5*cos(character.x*2.))+.022*running)*motionBlend;q.y-=rootDrop;q.x+=sin(character.x)*mix(.010,.018,running)*motionBlend;"),
-    ("if(walked>.0001)walkPhase=(walkPhase+walked*TAU/mix(.95,2.25,clamp(actualSpeed/6.5,0,1)))%TAU;", "if(walked>.0001){const runMix=smoothstepReal(2.4,6.2,actualSpeed),cycleLength=mix(.78,1.60,runMix);walkPhase=(walkPhase+walked*TAU/cycleLength)%TAU;}"),
-    ("o.humanPhase=((o.humanPhase||0)+distance*TAU/mix(.82,1.95,clamp(speed/6.5,0,1)))%TAU;", "o.humanPhase=((o.humanPhase||0)+distance*TAU/mix(.78,1.60,smoothstepReal(2.4,6.2,speed)))%TAU;"),
-    ("speed*dt*TAU/(.82+.78*id.walk)", "speed*dt*TAU/mix(.78,1.60,smoothstepReal(2.4,6.2,speed))"),
+    ("if(walked>.0001)walkPhase=(walkPhase+walked*TAU/mix(.95,2.25,clamp(actualSpeed/6.5,0,1)))%TAU;", "if(walked>.0001){const runMix=smoothstepReal(2.4,6.2,actualSpeed),cycleLength=mix(1.40,2.30,runMix);walkPhase=(walkPhase+walked*TAU/cycleLength)%TAU;}"),
+    ("o.humanPhase=((o.humanPhase||0)+distance*TAU/mix(.82,1.95,clamp(speed/6.5,0,1)))%TAU;", "o.humanPhase=((o.humanPhase||0)+distance*TAU/mix(1.40,2.30,smoothstepReal(2.4,6.2,speed)))%TAU;"),
+    ("speed*dt*TAU/(.82+.78*id.walk)", "speed*dt*TAU/mix(1.40,2.30,smoothstepReal(2.4,6.2,speed))"),
     ("q.y=max(q.y,.04);if(character.w>4.5)", "q.y=max(q.y,.018);if(character.w>4.5)"),
 ]:
     _motion_old,_motion_new=_motion_old.encode('utf-8'),_motion_new.encode('utf-8')
@@ -581,7 +581,7 @@ for _env_old,_env_new in [
     HTML=HTML.replace(_env_old,_env_new,1)
 # 30: expanded county and arcade vehicle feature.
 for _m30a,_m30b in [
-    ("function human(p,phase=0,kind=0,tilt=0){", "function human(p,phase=0,kind=0,tilt=0){if(p===player&&!car&&!tilt&&scene==='play'&&!mapOpen&&!phoneOpen){const speed=player.walkSpeed||0;if(speed>.035){const cycle=mix(.78,1.60,smoothstepReal(2.4,6.2,speed));phase=(phase+Math.min(1/30,Math.max(0,acc))*speed*TAU/cycle)%TAU;}}"),
+    ("function human(p,phase=0,kind=0,tilt=0){", "function human(p,phase=0,kind=0,tilt=0){if(p===player&&!car&&!tilt&&scene==='play'&&!mapOpen&&!phoneOpen){const speed=player.walkSpeed||0;if(speed>.035){const cycle=mix(1.40,2.30,smoothstepReal(2.4,6.2,speed));phase=(phase+Math.min(1/60,Math.max(0,acc))*speed*TAU/cycle)%TAU;}}"),
 ]:
     _m30a,_m30b=_m30a.encode('utf-8'),_m30b.encode('utf-8')
     if HTML.count(_m30a)==1:HTML=HTML.replace(_m30a,_m30b,1)
@@ -1014,7 +1014,7 @@ _ccCharJS=r"""
   let clip=move?(speed>5.3?'run':'walk'):'idle',phase=move?(character[0]||0)/TAU:(now/4000+((p?.slot||0)*.173))%1,poseMode='stand',action=0;
   if(!own&&p&&mode>=0&&mode<1.5&&!tilt&&Number.isFinite(p.x)&&Number.isFinite(p.z)){
    let st=ivNPCStride.get(p);if(!st||now-st.at>350||st.region!==regionIndex||st.room!==roomAt){st={x:p.x,z:p.z,at:now,phase:0,speed:0,region:regionIndex,room:roomAt};ivNPCStride.set(p,st);}
-   const dt=(now-st.at)/1000;if(dt>=.045){const d=Math.hypot(p.x-st.x,p.z-st.z);const v=d<3?Math.min(9,d/dt):0;st.speed=mix(st.speed,v,1-Math.exp(-dt*12));if(d<3)st.phase=(st.phase+d/mix(.9,1.65,clamp((st.speed-2.2)/4,0,1)))%1;st.x=p.x;st.z=p.z;st.at=now;}
+   const dt=(now-st.at)/1000;if(dt>=.045){const d=Math.hypot(p.x-st.x,p.z-st.z);const v=d<3?Math.min(9,d/dt):0;st.speed=mix(st.speed,v,1-Math.exp(-dt*12));if(d<3)st.phase=(st.phase+d/mix(1.45,2.35,clamp((st.speed-2.2)/4,0,1)))%1;st.x=p.x;st.z=p.z;st.at=now;}
    speed=st.speed;clip=speed>.20?(speed>5.3?'run':'walk'):'idle';phase=clip==='idle'?0:st.phase;
   }
   if(mode< -2.5){poseMode='lie';action=face?.[0]||0;}
@@ -3593,6 +3593,27 @@ _IV_SLOTS.update({
 _iv_shot_anchor=b"soundEvent('shot');ccShotPanic();"
 if HTML.count(_iv_shot_anchor)==1:
     HTML=HTML.replace(_iv_shot_anchor,b"window.ivShotVisualAt=performance.now();soundEvent('shot');ccShotPanic();",1)
+# IV over-the-shoulder presentation; same camera-relative input and aim projection.
+_iv_old_aim=b"if(aim&&!car){let e=[p.x-Math.sin(yaw)*2.5-Math.cos(yaw)*.65,1.65+jump,p.z-Math.cos(yaw)*2.5+Math.sin(yaw)*.65];return {e,t:e.map((v,i)=>v+[Math.sin(yaw)*Math.cos(pitch),-Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch)][i]*20),fov:48,off:0}}"
+_iv_right_aim=b"""if(aim&&!car){
+ const sy=Math.sin(yaw),cy=Math.cos(yaw),cp=Math.cos(pitch);
+ const shoulder=[p.x,1.43+jump,p.z];
+ const offset=[-.0+cy*.58-sy*1.72,.17,-sy*.58-cy*1.72];
+ let fraction=1;
+ for(let i=1;i<=16;i++){
+  const k=i/16,x=shoulder[0]+offset[0]*k,y=shoulder[1]+offset[1]*k,z=shoulder[2]+offset[2]*k;
+  const blocked=roomAt?(Math.abs(x)>7.55||Math.abs(z)>6.55||roomAt.room.obs.some(o=>y<o.h+.10&&boxHit(x,z,.12,o))):blocks.some(o=>y<o.h+.10&&boxHit(x,z,.12,o));
+  if(blocked){fraction=Math.max(.08,(i-1)/16);break;}
+ }
+ const e=shoulder.map((v,i)=>v+offset[i]*fraction);
+ const f=[sy*cp,-Math.sin(pitch),cy*cp];
+ return {e,t:e.map((v,i)=>v+f[i]*20),fov:46,off:0}
+}"""
+if HTML.count(_iv_old_aim)==1:
+    HTML=HTML.replace(_iv_old_aim,_iv_right_aim,1)
+else:
+    print('IV shoulder camera: base anchor unavailable',flush=True)
+
 _IV_REV=hashlib.sha256(HTML+b'\0'+PEACEFUL_HTML+repr(_IV_SLOTS).encode()).hexdigest()[:20]
 HTML,_IV_MAIN_MODULE=_iv_pack_live(HTML,'main')
 PEACEFUL_HTML,_IV_PEACE_MODULE=_iv_pack_live(PEACEFUL_HTML,'peace')
