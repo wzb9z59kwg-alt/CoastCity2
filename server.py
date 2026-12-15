@@ -3728,6 +3728,21 @@ if b'</head>' in HTML:
 elif b'<style>' in HTML:
     HTML=HTML.replace(b'<style>',_CAVENTRA_APP_HEAD+b'<style>',1)
 
+
+# IV: collision-safe building exits for both gameplay variants.
+def _iv_safe_door_exit(source):
+    pairs = [("function exit(){if(!roomAt)return;worldLeave();", "function ccIVDoorExitPoint(s){\n const door=s.door,a=door.a||0,previous=roomAt,fx=Math.sin(a),fz=Math.cos(a),lx=Math.cos(a),lz=-Math.sin(a);\n roomAt=null;\n try{\n  const safe=(x,z)=>clearWalk(x,z)&&!cars.some(c=>boxHit(x,z,.65,c));\n  if(safe(door.x,door.z))return {x:door.x,z:door.z};\n  for(let radius=.5;radius<=8;radius+=.5){\n   for(const offset of [0,.45,-.45,.85,-.85,1.2,-1.2,Math.PI/2,-Math.PI/2]){\n    const f=radius*Math.cos(offset),l=radius*Math.sin(offset),x=door.x+fx*f+lx*l,z=door.z+fz*f+lz*l;\n    if(safe(x,z))return {x,z};\n   }\n  }\n  return null;\n }finally{roomAt=previous;}\n}\nfunction exit(){if(!roomAt)return;const safeExit=ccIVDoorExitPoint(roomAt);if(!safeExit){notice('Ausgang blockiert - bitte einen Moment warten.');resetInput();return;}worldLeave();"), ("let out=s.door;if(s.type==='explore'){let a=s.door.a||0;for(let [f,l] of [[0,0],[.7,0],[0,.7],[0,-.7],[1.4,0],[.7,1.4],[.7,-1.4]]){let x=s.door.x+Math.sin(a)*f+Math.cos(a)*l,z=s.door.z+Math.cos(a)*f-Math.sin(a)*l;if(clearWalk(x,z)){out={x,z};break;}}}", "let out=safeExit;")]
+    for old,new in pairs:
+        a,b=old.encode('utf-8'),new.encode('utf-8')
+        if source.count(a)!=1:
+            print('IV safe door exit skipped: incompatible anchor',flush=True)
+            return source
+    for old,new in pairs:
+        source=source.replace(old.encode('utf-8'),new.encode('utf-8'),1)
+    return source
+HTML=_iv_safe_door_exit(HTML)
+PEACEFUL_HTML=_iv_safe_door_exit(PEACEFUL_HTML)
+
 HTML_GZIP=gzip.compress(HTML,compresslevel=6,mtime=0)
 HTML_ETAG='"'+hashlib.sha256(HTML).hexdigest()+'"'
 HTML_GZIP_ETAG='"'+hashlib.sha256(HTML_GZIP).hexdigest()+'"'
