@@ -935,7 +935,7 @@ _ccCharJS=r"""
   return {clip,phase,transition};
  }
  function drawModel(m,clip,phase,x,y,z,a,tilt,gesture=0,recoil=0,poseMode='stand',size=unit,action=0,roll=0,transition=null){
-  const g=gpu(m),c=m.clips[clip],frame=ivClipFrame(c,phase,clip==='dance'?32:16),step=frame.step,blend=frame.blend,prev=transition&&transition.weight>0?m.clips[transition.clip]:null,pf=prev?ivClipFrame(prev,transition.phase):null,tw=pf?transition.weight:0,pose=m.clips.aim?.data,fx=m.clips.recoil;gesture=pose?Math.round(clamp(gesture,0,1)*16)/16:0;const ri=fx?Math.min(fx.count-1,Math.floor(clamp(recoil,0,1)*(fx.count-1))):0,k=clip+':'+step+':'+blend+':'+gesture+':'+ri+':'+poseMode+':'+Math.round(action*12)+(pf?':'+transition.clip+':'+pf.step+':'+pf.blend+':'+tw:'');
+  const g=gpu(m),c=m.clips[clip],frame=ivClipFrame(c,phase,clip==='dance'?32:16),step=frame.step,blend=frame.blend,prev=transition&&transition.weight>0?m.clips[transition.clip]:null,pf=prev?ivClipFrame(prev,transition.phase):null,tw=pf?transition.weight:0,pose=m.clips.aim?.data,fx=m.clips.recoil;gesture=pose?Math.round(clamp(gesture,0,1)*16)/16:0;const ri=fx?Math.min(fx.count-1,Math.floor(clamp(recoil,0,1)*(fx.count-1))):0,k=clip+':'+step+':'+blend+':'+gesture+':'+ri+':'+poseMode+':'+Math.round(action*((poseMode==='jump'||poseMode==='land')?32:12))+(pf?':'+transition.clip+':'+pf.step+':'+pf.blend+':'+tw:'');
   gl.bindBuffer(gl.ARRAY_BUFFER,g.b);if(m.frame!==k){const v=g.verts,data=c.data,start=step*m.n*6,next=((step+1)%c.count)*m.n*6;for(let j=0;j<m.n;j++){const o=j*10,p=start+j*6,q=next+j*6;for(let a=0;a<6;a++){let n=data[p+a]*(1-blend)+data[q+a]*blend;if(pf){const off=j*6+a,from=prev.data[pf.step*m.n*6+off]*(1-pf.blend)+prev.data[pf.next*m.n*6+off]*pf.blend;n=n*(1-tw)+from*tw;}if(gesture){const i=j*6+a,base=m.clips.idle.data[i],delta=pose[i]-base;const kick=fx?fx.data[ri*m.n*6+i]-pose[i]:0;n+=gesture*(delta+kick);}v[o+a]=n/(a<3?1000:32767);}
    // Approximate whole-body action poses on the imported mesh, never switch character.
    let X=v[o],Y=v[o+1],Z=v[o+2],N=v[o+4],F=v[o+5];
@@ -943,14 +943,25 @@ _ccCharJS=r"""
     const b=poseMode==='seat'?1:clamp(action,0,1),hip=.86,weight=clamp((hip+.08-Y)/.16,0,1)*b;
     if(weight>0){const u=Math.max(0,hip-Y),fy=hip-Math.max(0,u-.39),fz=Z+Math.min(u,.39);v[o+1]=mix(Y,fy,weight)-.36*b;v[o+2]=mix(Z,fz,weight);v[o+4]=mix(N,Math.abs(F),weight);v[o+5]=mix(F,-N,weight);}else v[o+1]-=.36*b;
    }else if(poseMode==='jump'||poseMode==='land'){
-    // Smooth airborne tuck and grounded recovery for imported character meshes.
-    const u=clamp(action,0,1),tuck=poseMode==='jump'?Math.pow(Math.sin(Math.PI*u),1.25):u;
-    const leg=clamp((.88-Y)/.70,0,1),knee=clamp((.78-Y)/.36,0,1)*clamp((Y-.06)/.22,0,1);
-    const arm=clamp((Math.abs(X)-.16)/.14,0,1)*clamp((Y-.69)/.28,0,1)*clamp((1.62-Y)/.18,0,1);
-    const asym=X>0?1:.70;
-    v[o+1]+=tuck*(poseMode==='jump'?(.16*leg*asym+.08*knee):.07*leg);
-    v[o+2]+=tuck*(poseMode==='jump'?(.20*knee*asym+.10*leg):.12*knee);
-    v[o+1]+=arm*tuck*.12;v[o+2]+=arm*tuck*(poseMode==='jump'?.18:.09);
+    // Keep feet anchored during landing; articulated leg and arm arcs in the air.
+    const u=clamp(action,0,1),air=poseMode==='jump',smooth=t=>{t=clamp(t,0,1);return t*t*(3-2*t);};
+    const tuck=air?smooth(u/.30)*(1-smooth((u-.56)/.44)):u;
+    const leg=clamp((.88-Y)/.72,0,1),foot=clamp((.20-Y)/.16,0,1);
+    const arm=clamp((Math.abs(X)-.15)/.18,0,1)*clamp((Y-.60)/.20,0,1)*clamp((1.57-Y)/.23,0,1);
+    const side=X>0?1:-1,asym=side>0?1:.76;
+    if(air){
+     const hip=.88,dy=Y-hip,theta=tuck*(.25+.17*asym)*clamp((hip-Y)/.22,0,1),ct=Math.cos(theta),st=Math.sin(theta);
+     v[o+1]=hip+dy*ct+Z*st+.045*tuck*leg;
+     v[o+2]=Z*ct-dy*st-.17*tuck*foot;
+     v[o+4]=N*ct+F*st;v[o+5]=F*ct-N*st;
+     const swing=Math.sin(Math.PI*u),reach=arm*swing;
+     v[o+1]+=reach*.15;v[o+2]+=reach*(.18+side*.045);
+    }else{
+     // Compress the body above the planted soles instead of moving the model through the ground.
+     v[o+1]=Y*(1-.085*tuck);
+     v[o+2]+=tuck*(.16*Math.sin(Math.PI*clamp(Y/.90,0,1))+.045*clamp((Y-.9)/.6,0,1));
+     v[o+1]+=arm*tuck*.06;v[o+2]+=arm*tuck*.13;
+    }
    }else if(['ambientPhone','ambientChat','ambientWave','ambientLook'].includes(poseMode)){
     const hand=clamp((X-.14)/.23,0,1)*clamp((Y-.63)/.32,0,1)*clamp((1.65-Y)/.26,0,1),other=clamp((-X-.16)/.22,0,1)*clamp((Y-.65)/.30,0,1)*clamp((1.58-Y)/.20,0,1);
     const w=hand*action;v[o+1]+=w*(poseMode==='ambientWave'?.43:.24);v[o+2]+=w*(poseMode==='ambientPhone'?.25:.14);v[o]-=w*(poseMode==='ambientPhone'?.13:.03);if(poseMode==='ambientChat'){v[o+1]+=other*action*.12;v[o+2]+=other*action*.10;}if(poseMode==='ambientLook'){const head=clamp((Y-1.42)/.26,0,1),a=.12*action*head;v[o]=X*Math.cos(a)+Z*Math.sin(a);v[o+2]=Z*Math.cos(a)-X*Math.sin(a);}
@@ -1027,7 +1038,7 @@ _ccCharJS=r"""
   else if(own&&!car&&(jump>0||jv>0||player.landingUntil>clock)){
    clip='idle';phase=0;
    if(jump>0||jv>0){poseMode='jump';action=clamp((4.5-jv)/9,0,1);}
-   else{poseMode='land';const k=clamp((player.landingUntil-clock)/.24,0,1);action=Math.sin(k*Math.PI);}
+   else{poseMode='land';const t=1-clamp((player.landingUntil-clock)/.32,0,1),ease=t=>t*t*(3-2*t);action=t<.24?ease(t/.24):1-ease((t-.24)/.76);}
   }
   else if(mode>1.5||mode<0){poseMode='action';action=clamp(Math.max(Math.abs(joints?.[2]||0),Math.abs(joints?.[3]||0),.35),0,1);}
   if(!own&&p&&!Number.isInteger(p.slot)&&!tilt&&!p.dead&&!p.motion&&!p.stun&&D(p,actor())<42){
@@ -1040,7 +1051,7 @@ _ccCharJS=r"""
   const amount=clip==='dance'||poseMode==='jump'||poseMode==='land'?0:own?gestureAmount:p?.ivAiming?1:0,elapsed=own?now-recoilAt:Infinity;
   // Older packs still render the imported model if an optional arm clip is missing.
   if(amount>.1&&!m.clips.aim&&poseMode==='stand'){poseMode='action';action=amount;}
-  let fall=character?.[2]||tilt||0,yy=poseMode==='land'?-.11*action:y;if(fall)yy-=Math.sin(Math.min(Math.abs(fall),Math.PI/2))*.55;
+  let fall=character?.[2]||tilt||0,yy=poseMode==='land'?0:y;if(fall)yy-=Math.sin(Math.min(Math.abs(fall),Math.PI/2))*.55;
   const gait=poseMode==='stand'&&clip!=='dance'&&!fall?ivLocomotion(p,clip,phase,speed,now):{clip,phase,transition:null};
   drawModel(m,gait.clip,gait.phase,x,yy,z,a,fall,amount,clamp(elapsed/240,0,1),poseMode,size,action,roll,gait.transition);
  }
@@ -3645,6 +3656,10 @@ else:
     print('IV ambient pedestrian anchor skipped',flush=True)
 # Add independent pedestrian functions to the supported live-update interface.
 _IV_SLOTS.update({'pedestrianStep':'function pedestrianAvoid(', 'pedestrianMotion':'function personFace('})
+
+# IV: consistent landing duration for the pose renderer and base character fallback.
+HTML=HTML.replace(b'player.landingUntil=clock+.24;',b'player.landingUntil=clock+.32;',1)
+HTML=HTML.replace(b"(p.landingUntil-clock)/.24",b"(p.landingUntil-clock)/.32",1)
 
 _IV_REV=hashlib.sha256(HTML+b'\0'+PEACEFUL_HTML+repr(_IV_SLOTS).encode()).hexdigest()[:20]
 HTML,_IV_MAIN_MODULE=_iv_pack_live(HTML,'main')
