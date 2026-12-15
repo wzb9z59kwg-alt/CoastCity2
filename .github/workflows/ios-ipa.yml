@@ -1,0 +1,27 @@
+name: Build iPad and iPhone test IPA
+on:
+  push:
+    branches: [caventra-download]
+    paths: ['native/ios/**', '.github/workflows/ios-ipa.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ios:
+    runs-on: macos-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile device app
+        run: |
+          set -euo pipefail
+          xcodebuild -project native/ios/CaventraCity.xcodeproj -target CaventraCity -configuration Release -sdk iphoneos CODE_SIGNING_ALLOWED=NO CONFIGURATION_BUILD_DIR="$RUNNER_TEMP/ios-build" build
+          mkdir -p "$RUNNER_TEMP/ipa/Payload"
+          ditto "$RUNNER_TEMP/ios-build/CaventraCity.app" "$RUNNER_TEMP/ipa/Payload/CaventraCity.app"
+          (cd "$RUNNER_TEMP/ipa" && /usr/bin/zip -qry "$RUNNER_TEMP/Caventra-City-iOS-unsigned.ipa" Payload)
+      - name: Publish unsigned IPA for personal testing
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "caventra-native-test-ios-${GITHUB_RUN_ID}" "$RUNNER_TEMP/Caventra-City-iOS-unsigned.ipa" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "Caventra City iOS unsigned test" --notes "Requires personal Apple signing before installation. Not a direct-install app or TestFlight release. Device testing not yet performed."
