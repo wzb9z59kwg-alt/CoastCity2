@@ -1,0 +1,34 @@
+{
+  "name": "caventra-city",
+  "version": "0.1.0",
+  "description": "Caventra City desktop app",
+  "main": "main.js",
+  "author": "Caventra City",
+  "private": true,
+  "build": {
+    "appId": "com.caventra.city",
+    "productName": "Caventra City",
+    "files": [
+      "main.js",
+      "package.json"
+    ],
+    "artifactName": "Caventra-City-${os}-${arch}.${ext}",
+    "win": {
+      "target": [
+        "nsis"
+      ]
+    },
+    "mac": {
+      "target": [
+        "dmg"
+      ],
+      "identity": null
+    },
+    "linux": {
+      "target": [
+        "AppImage"
+      ],
+      "category": "Game"
+    }
+  }
+}

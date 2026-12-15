@@ -1,0 +1,4 @@
+const {app,BrowserWindow,session}=require('electron');
+const url='https://caventra-coast-iv.onrender.com/?app=1';
+const origin=new URL(url).origin;
+app.whenReady().then(()=>{const w=new BrowserWindow({width:1280,height:800,backgroundColor:'#121924',autoHideMenuBar:true,webPreferences:{nodeIntegration:false,contextIsolation:true,sandbox:true,partition:'persist:caventra'}});w.webContents.setWindowOpenHandler(()=>({action:'deny'}));w.webContents.on('will-navigate',(e,u)=>{if(new URL(u).origin!==origin)e.preventDefault()});w.webContents.session.setPermissionRequestHandler((wc,p,cb)=>cb(false));w.loadURL(url);});app.on('window-all-closed',()=>app.quit());

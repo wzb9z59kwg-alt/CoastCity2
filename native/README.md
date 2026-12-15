@@ -1,0 +1,2 @@
+# Caventra City native app test builds
+Android: native fullscreen Activity and WebView; initial debug-signed APK, not a Play Store release. A permanent private signing key is needed before distributing updates. Windows, macOS and Linux: Electron packages, persistent local profile. macOS is unsigned/unnotarized. iOS: SwiftUI/WKWebView source only, requires an Xcode project, Apple signing and a permitted distribution channel; no installable IPA is provided. All clients use the same online game server and WebGL engine, not a native 3D rewrite. The first launch needs internet.

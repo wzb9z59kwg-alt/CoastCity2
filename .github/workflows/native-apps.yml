@@ -1,0 +1,87 @@
+name: Build Caventra City native apps
+on:
+  push:
+    branches: [caventra-download]
+    paths: ['native/**', '.github/workflows/native-apps.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Build native APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdk="$ANDROID_HOME"
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+          bt="$sdk/build-tools/35.0.0"
+          jar="$sdk/platforms/android-35/android.jar"
+          mkdir -p build/classes build/dex out
+          "$bt/aapt2" compile --dir native/android/res -o build/res.zip
+          "$bt/aapt2" link -I "$jar" --manifest native/android/AndroidManifest.xml -o build/base.apk build/res.zip
+          javac --release 8 -cp "$jar" -d build/classes native/android/MainActivity.java
+          "$bt/d8" --min-api 26 --lib "$jar" --output build/dex $(find build/classes -name '*.class')
+          (cd build/dex && zip -q ../base.apk classes.dex)
+          "$bt/zipalign" -f -p 4 build/base.apk build/aligned.apk
+          keytool -genkeypair -keystore build/test.jks -storepass android -keypass android -alias androiddebugkey -dname "CN=Caventra City Test" -keyalg RSA -keysize 2048 -validity 3650
+          "$bt/apksigner" sign --ks build/test.jks --ks-pass pass:android --key-pass pass:android --out out/Caventra-City-Android-test.apk build/aligned.apk
+          "$bt/apksigner" verify --verbose out/Caventra-City-Android-test.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: out/*.apk
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target: --win
+          - os: macos-latest
+            target: --mac
+          - os: ubuntu-latest
+            target: --linux
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Package desktop app
+        working-directory: native/desktop
+        run: |
+          npm install --save-dev electron electron-builder
+          npx electron-builder ${{ matrix.target }} --publish never
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-${{ matrix.os }}
+          path: |
+            native/desktop/dist/*.exe
+            native/desktop/dist/*.dmg
+            native/desktop/dist/*.AppImage
+  publish:
+    needs: [android, desktop]
+    if: ${{ always() && !cancelled() && (needs.android.result == 'success' || needs.desktop.result == 'success') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: packages
+          merge-multiple: true
+      - name: Publish test installers
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=caventra-native-test-${GITHUB_RUN_NUMBER}
+          gh release create "$tag" packages/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "Caventra City native test ${GITHUB_RUN_NUMBER}" --notes "Test installers. Android uses a temporary test signing key; macOS is not notarized. Internet required. No signed iOS build."
