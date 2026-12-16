@@ -3669,6 +3669,65 @@ for _iv_city_old,_iv_city_new in [("function expTick(dt){if(!expJob)return;let j
     _iv_city_a,_iv_city_b=_iv_city_old.encode(),_iv_city_new.encode()
     if HTML.count(_iv_city_a)==1: HTML=HTML.replace(_iv_city_a,_iv_city_b,1)
     else: print('IV city life anchor skipped',flush=True)
+# IV police: road junctions are too sparse on the expanded map. Keep dispatch
+# independent of junction spacing, and show a small ambient patrol at zero stars.
+def _iv_restore_police(source):
+    import re
+    before=b'let p=actor();if(!wanted){guards=guards.filter(g=>g.dead);return}'
+    after=r"""let p=actor();
+   if(race)return;
+   if(ivPoliceNext>clock+2)ivPoliceNext=clock;
+   if(!wanted){
+    guards=guards.filter(g=>g.dead||(g.ivPatrol&&g.hp>0&&D(g,p)<55));
+    if(!guards.some(g=>g.ivPatrol&&g.hp>0)&&clock>=ivPoliceNext){
+     ivPoliceNext=clock+2;
+     ivPoliceSpawn(p,true);
+    }
+    for(const g of guards){
+     if(!g.ivPatrol||g.hp<=0||tickNPC(g,dt))continue;
+     g.ivPatrolTurn=(g.ivPatrolTurn||0)-dt;
+     if(g.ivPatrolTurn<=0){g.ivPatrolTurn=4;g.ivPatrolHeading=g.a+.7;}
+     g.a=turn(g.a,g.ivPatrolHeading,dt*2);
+     let x=g.x+Math.sin(g.a)*dt*1.25,z=g.z+Math.cos(g.a)*dt*1.25;
+     if(D({x,z},p)<48&&clearWalk(x,z)){g.x=x;g.z=z;g.phase+=dt*4;}
+     else{g.ivPatrolHeading=g.a+1.6;g.ivPatrolTurn=3;}
+    }
+    return;
+   }
+   for(const g of guards)if(g.ivPatrol){g.ivPatrol=false;g.wait=2;}""".encode()
+    if source.count(before)!=1:
+        print('IV police: pursuit body anchor missing',flush=True)
+        return source
+    pattern=rb'if\(guards\.filter\(g=>g\.hp>0\)\.length<[^\n]+?if\(n\)guards\.push\(\{x:n\.x,z:n\.z,a:0,phase:0,wait:2,hp:GUARD_HP,maxHP:GUARD_HP,stun:0\}\)\}'
+    matches=list(re.finditer(pattern,source))
+    if len(matches)!=1:
+        print('IV police: dispatch anchor missing',flush=True)
+        return source
+    helper=r"""let ivPoliceNext=0;
+function ivPoliceSpawn(p,patrol=false){
+ const free=q=>clearWalk(q.x,q.z)&&D(q,p)>=8&&guards.every(g=>g.hp<=0||D(g,q)>5);
+ const base=Number.isFinite(p.a)?p.a:yaw;
+ // Try collision-checked positions along the player's vicinity rather than
+ // requiring an intersection within a fixed annulus.
+ for(const radius of [24,32,16,40,10]){
+  for(let i=0;i<16;i++){
+   const a=base+(i%2===0?1:-1)*Math.ceil(i/2)*Math.PI/8;
+   const q={x:p.x+Math.sin(a)*radius,z:p.z+Math.cos(a)*radius};
+   if(!free(q))continue;
+   guards.push({x:q.x,z:q.z,a:angle(q,p),phase:0,wait:2,hp:GUARD_HP,maxHP:GUARD_HP,stun:0,ivPatrol:patrol,ivPatrolTurn:0});
+   return true;
+  }
+ }
+ return false;
+}
+""".encode()
+    source=source[:matches[0].start()]+b'if(guards.filter(g=>g.hp>0).length<Math.min(6,wanted)&&clock>=ivPoliceNext){ivPoliceNext=clock+.65;ivPoliceSpawn(p);}' +source[matches[0].end():]
+    source=source.replace(before,after,1)
+    source=source.replace(b'function pursuit(dt){',helper+b'function pursuit(dt){',1)
+    return source
+
+HTML=_iv_restore_police(HTML)
+
 _IV_REV=hashlib.sha256(HTML+b'\0'+PEACEFUL_HTML+repr(_IV_SLOTS).encode()).hexdigest()[:20]
 HTML,_IV_MAIN_MODULE=_iv_pack_live(HTML,'main')
 PEACEFUL_HTML,_IV_PEACE_MODULE=_iv_pack_live(PEACEFUL_HTML,'peace')
