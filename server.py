@@ -990,7 +990,7 @@ _ccCharJS=r"""
   return n?[sx/n,sy/n,sz/n]:[.25,.95,.15];
  }
 
- const ccBackGear=[];
+ const ccBackGear=[],ccHandGear=[];
  function ccLoadoutOn(){return !/^\/peaceful(?:\/|$)/.test(location.pathname);}
  function ccBackMesh(i){
   if(ccBackGear[i])return ccBackGear[i];
@@ -998,9 +998,14 @@ _ccCharJS=r"""
   const x=[0,-.22,-.085,.085,-.14,.14][i],y=[0,.98,1.22,1.28,.92,.92][i],z=-.29;
   if(i<4){const l=[0,.20,.35,.49][i];b.box(0,0,0,.085,.085,l,d);b.box(0,-.08,.01,.075,.16,.095,c);b.box(0,.081,0,.052,.025,l*.8,c);
    const a=[0,-.24,-.40,.43][i],co=Math.cos(a),si=Math.sin(a);
-   for(let j=0;j<b.v.length;j+=10){const X=b.v[j],Y=b.v[j+1],Z=b.v[j+2],N=b.v[j+3],M=b.v[j+4],F=b.v[j+5];b.v[j]=x+X*co+Z*si;b.v[j+1]=y-X*si+Z*co;b.v[j+2]=z+Y;b.v[j+3]=N*co+F*si;b.v[j+4]=-N*si+F*co;b.v[j+5]=M;}
+   for(let j=0;j<b.v.length;j+=10){const X=b.v[j],Y=b.v[j+1],Z=b.v[j+2],N=b.v[j+3],M=b.v[j+4],F=b.v[j+5];b.v[j]=x+X*co+Z*si;b.v[j+1]=y-X*si+Z*co;b.v[j+2]=z-Y;b.v[j+3]=N*co+F*si;b.v[j+4]=-N*si+F*co;b.v[j+5]=-M;}
   }else if(i===4)b.ell(x,y,z,.045,.06,.045,[.25,.31,.25],10,6);else b.box(x,y-.04,z,.12,.08,.08,[.27,.28,.22]);
   bound=null;return ccBackGear[i]=b.upload();
+ }
+ function ccHandExtra(i,m,x,y,z,a,size,amount,drawFn){
+  if(!ccHandGear[i]){const b=new Mesh();if(i===4)b.ell(0,0,0,.045,.06,.045,[.25,.31,.25],10,6);else b.box(0,-.04,0,.12,.08,.08,[.27,.28,.22]);ccHandGear[i]=b.upload();bound=null;}
+  const h=m?.gpu?handPosition(m,amount):[.265,.82,.055],c=Math.cos(a),q=Math.sin(a);
+  drawFn(ccHandGear[i],x+c*h[0]*size[0]+q*h[2]*size[2],y+h[1]*size[1],z-q*h[0]*size[0]+c*h[2]*size[2],a,white,size);
  }
  function ccBackDraw(p,x,y,z,a,size,bend,roll,held,drawFn){
   if(!ccLoadoutOn()||p.dead||(p===player&&mpDead))return;
@@ -1089,7 +1094,8 @@ _ccCharJS=r"""
      if(imported)renderPose(model,x,y,z,a,size,bend,character,joints,roll,face,own,p);else oldDraw.apply(this,arguments);
      if((own||peer)&&ccLoadoutOn()){
       const held=ccHeld(p,character?.[3]||0,tilt);
-      ccBackDraw(p,x,y,z,a,size,bend,roll,held>=4?0:held,oldDraw);
+      ccBackDraw(p,x,y,z,a,size,bend,roll,held,oldDraw);
+      if(held>=4&&held<=5)ccHandExtra(held,imported?model:null,x,y,z,a,size,own?gestureAmount:p.ivAiming?1:0,oldDraw);
       if(held>0&&held<4&&(imported||!((own&&aim)||(peer&&p.ivAiming))))showEquipment(imported?model:null,p,x,y,z,a,own?gestureAmount:p.ivAiming?1:0,own?performance.now()-recoilAt:Infinity,oldDraw);
      }return;}
     if((own||peer)&&ccLoadoutOn()&&carriedEquipment.includes(mesh)){
