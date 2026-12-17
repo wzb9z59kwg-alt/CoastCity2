@@ -989,9 +989,32 @@ _ccCharJS=r"""
   if(!n){for(let i=0;i<v.length;i+=10){if(v[i]>.19&&v[i+1]>.65&&v[i+1]<1.12){sx+=v[i];sy+=v[i+1];sz+=v[i+2];n++;}}}
   return n?[sx/n,sy/n,sz/n]:[.25,.95,.15];
  }
+
+ const ccBackGear=[];
+ function ccLoadoutOn(){return !/^\/peaceful(?:\/|$)/.test(location.pathname);}
+ function ccBackMesh(i){
+  if(ccBackGear[i])return ccBackGear[i];
+  const b=new Mesh(),c=[.12,.14,.17],d=[.24,.26,.29];
+  const x=[0,-.22,-.085,.085,-.14,.14][i],y=[0,.98,1.22,1.28,.92,.92][i],z=-.29;
+  if(i<4){const l=[0,.20,.35,.49][i];b.box(0,0,0,.085,.085,l,d);b.box(0,-.08,.01,.075,.16,.095,c);b.box(0,.081,0,.052,.025,l*.8,c);
+   const a=[0,-.24,-.40,.43][i],co=Math.cos(a),si=Math.sin(a);
+   for(let j=0;j<b.v.length;j+=10){const X=b.v[j],Y=b.v[j+1],Z=b.v[j+2],N=b.v[j+3],M=b.v[j+4],F=b.v[j+5];b.v[j]=x+X*co+Z*si;b.v[j+1]=y-X*si+Z*co;b.v[j+2]=z+Y;b.v[j+3]=N*co+F*si;b.v[j+4]=-N*si+F*co;b.v[j+5]=M;}
+  }else if(i===4)b.ell(x,y,z,.045,.06,.045,[.25,.31,.25],10,6);else b.box(x,y-.04,z,.12,.08,.08,[.27,.28,.22]);
+  bound=null;return ccBackGear[i]=b.upload();
+ }
+ function ccBackDraw(p,x,y,z,a,size,bend,roll,held,drawFn){
+  if(!ccLoadoutOn()||p.dead||(p===player&&mpDead))return;
+  for(let i=1;i<=5;i++)if(i!==held)drawFn(ccBackMesh(i),x,y,z,a,white,size,bend,[0,0,0,0],[0,0,0,0],roll);
+ }
+ function ccHeld(p,mode,tilt){
+  if(!ccLoadoutOn()||tilt||mode<-.5||p.dead)return 0;
+  if(p===player)return car||vehicleEntry||mpDead||cc49DancePhase()?0:Number(weapon)||0;
+  return p.car||p.cc49DanceSince!=null?0:Number(p.weapon)||0;
+ }
+
  function showEquipment(m,p,x,y,z,a,amount,elapsed,drawFn){
   const equipped=p===player?weapon:p?.weapon;if(!(equipped>0&&equipped<4&&carriedEquipment[equipped]))return;
-  const h=handPosition(m,amount),c=Math.cos(a),q=Math.sin(a);
+  const h=m?.gpu?handPosition(m,amount):[.265,.82,.055],c=Math.cos(a),q=Math.sin(a);
   // Use the existing fictional in-game equipment mesh, positioned at the animated hand.
   const tx=x+c*(h[0]-.265)+q*(h[2]-.055),tz=z-q*(h[0]-.265)+c*(h[2]-.055);
   drawFn(carriedEquipment[equipped],tx,y+h[1]-.82,tz,a,white,unit,0,[0,0,0,0],[0,0,0,0]);
@@ -1058,12 +1081,21 @@ _ccCharJS=r"""
  human=function(p,phase=0,kind=0,tilt=0){
   const own=p===player,peer=!own&&p&&Number.isInteger(p.slot),id=own?selection:peer?(Number.isInteger(p.avatar)&&p.avatar>=3?p.avatar-3:p.slot%3):p&&Number.isFinite(p.x)?Math.abs(Math.floor(p.kind||kind||0))%3:-1,model=models[id];
   if(own){const now=performance.now(),isAiming=!!aim&&!!weapon,dt=Math.min(.05,Math.max(0,(now-gestureAt)/1000));gestureAt=now;gestureAmount+=((isAiming?1:0)-gestureAmount)*(1-Math.exp(-dt*20));if(Number.isFinite(window.ivShotVisualAt)&&window.ivShotVisualAt>recoilAt)recoilAt=window.ivShotVisualAt;else if(isAiming&&shot>previousShot+.015)recoilAt=now;previousShot=shot;}
-  if(!model||failed||(!own&&!peer&&D(p,actor())>(fps>42?52:32)))return oldHuman(p,phase,kind,tilt);
+  if(!own&&!peer&&(!model||failed||D(p,actor())>(fps>42?52:32)))return oldHuman(p,phase,kind,tilt);
   const oldDraw=draw;let seen=false;
   try{
    draw=function(mesh,x=0,y=0,z=0,a=0,t=white,size=unit,bend=0,character=[0,0,0,0],joints=[0,0,0,0],roll=0,face=[0,0,0,0]){
-    if(!seen){seen=true;renderPose(model,x,y,z,a,size,bend,character,joints,roll,face,own,p);if(!tilt&&((own&&!vehicleEntry&&!car&&!cc49DancePhase())||(peer&&!p.car&&p.ivAiming)))showEquipment(model,p,x,y,z,a,own?gestureAmount:1,own?performance.now()-recoilAt:Infinity,oldDraw);return;}
-    if((own||(peer&&p.ivAiming))&&carriedEquipment.includes(mesh))return;
+    if(!seen){seen=true;const imported=model&&!failed;
+     if(imported)renderPose(model,x,y,z,a,size,bend,character,joints,roll,face,own,p);else oldDraw.apply(this,arguments);
+     if((own||peer)&&ccLoadoutOn()){
+      const held=ccHeld(p,character?.[3]||0,tilt);
+      ccBackDraw(p,x,y,z,a,size,bend,roll,held>=4?0:held,oldDraw);
+      if(held>0&&held<4&&(imported||!((own&&aim)||(peer&&p.ivAiming))))showEquipment(imported?model:null,p,x,y,z,a,own?gestureAmount:p.ivAiming?1:0,own?performance.now()-recoilAt:Infinity,oldDraw);
+     }return;}
+    if((own||peer)&&ccLoadoutOn()&&carriedEquipment.includes(mesh)){
+     const active=ccHeld(p,character?.[3]||0,tilt);
+     if(model&&!failed||!active||!((own&&aim)||(peer&&p.ivAiming)))return;
+    }
     return oldDraw.apply(this,arguments);
    };
    return oldHuman(p,phase,kind,tilt);
@@ -1071,12 +1103,14 @@ _ccCharJS=r"""
   finally{draw=oldDraw;}
  };
  window.ccCharPlayerDraw=function(mesh,x=0,y=0,z=0,a=0,t=white,size=unit,tilt=0,character=[0,0,0,0],joints=[0,0,0,0],roll=0,face=[0,0,0,0]){
-  const m=models[selection];if(!m||failed)return draw.apply(this,arguments);
-  try{return renderPose(m,x,y,z,a,size,tilt,character,joints,roll,face,false,player);}catch(e){bound=null;return draw.apply(this,arguments);}
+  const m=models[selection];
+  try{if(m&&!failed)renderPose(m,x,y,z,a,size,tilt,character,joints,roll,face,false,player);else draw.apply(this,arguments);
+   if(ccLoadoutOn()&&!car)ccBackDraw(player,x,y,z,a,size,tilt,roll,0,draw);
+  }catch(e){bound=null;return draw.apply(this,arguments);}
  };
  const mpBase=mpStateExtras;mpStateExtras=function(s){const out=mpBase(s);if(models[selection]&&!failed)out.avatar=3+selection;out.dance=cc49DancePhase();out.ivAiming=!!aim&&!car;out.ivMoveSpeed=Math.max(0,Math.min(15,player.walkSpeed||0));return out;};
- const cc49Clean=mpCleanExtra;mpCleanExtra=function(s,d){const o=cc49Clean(s,d);o.dance=Number.isFinite(d.dance)?clamp(d.dance,0,9.901):0;o.ivAiming=d.ivAiming===true;o.ivMoveSpeed=clamp(Number(d.ivMoveSpeed)||0,0,15);return o;};
- const cc49Apply=onlineApply;onlineApply=function(list){const result=cc49Apply(list);for(const d of list){const p=onlinePeers.get(d.slot);if(!p)continue;p.ivAiming=d.ivAiming===true;p.ivMoveSpeed=clamp(Number(d.ivMoveSpeed)||0,0,15);if(d.dance>0&&!d.car&&!d.dead){const now=performance.now(),phase=d.dance-.001,target=now-phase*1000,local=p.cc49DanceSince==null?-100:((now-p.cc49DanceSince)/1000%9.9+9.9)%9.9;if(p.cc49DanceSince==null||Math.min(Math.abs(local-phase),9.9-Math.abs(local-phase))>.45)p.cc49DanceSince=target;}else p.cc49DanceSince=null;}return result;};
+ const cc49Clean=mpCleanExtra;mpCleanExtra=function(s,d){const o=cc49Clean(s,d);o.dance=Number.isFinite(d.dance)?clamp(d.dance,0,9.901):0;o.ivAiming=d.ivAiming===true;o.ivMoveSpeed=clamp(Number(d.ivMoveSpeed)||0,0,15);if(ccLoadoutOn())o.weapon=clamp(Number(d.weapon)||0,0,5);return o;};
+ const cc49Apply=onlineApply;onlineApply=function(list){const result=cc49Apply(list);for(const d of list){const p=onlinePeers.get(d.slot);if(!p)continue;p.ivAiming=d.ivAiming===true;p.ivMoveSpeed=clamp(Number(d.ivMoveSpeed)||0,0,15);if(ccLoadoutOn())p.weapon=clamp(Number(d.weapon)||0,0,5);if(d.dance>0&&!d.car&&!d.dead){const now=performance.now(),phase=d.dance-.001,target=now-phase*1000,local=p.cc49DanceSince==null?-100:((now-p.cc49DanceSince)/1000%9.9+9.9)%9.9;if(p.cc49DanceSince==null||Math.min(Math.abs(local-phase),9.9-Math.abs(local-phase))>.45)p.cc49DanceSince=target;}else p.cc49DanceSince=null;}return result;};
  const menu=document.getElementById('menu'),btn=document.createElement('button');btn.textContent='3D-FIGUREN';btn.type='button';menu.append(btn);
  const panel=document.createElement('div');panel.style.cssText='display:none;position:fixed;inset:0;z-index:20000;background:#101b25f5;align-items:center;justify-content:center;padding:18px;pointer-events:auto;';
  const body=document.createElement('div');body.style.cssText='width:min(440px,100%);max-height:90vh;overflow:auto;display:flex;flex-direction:column;gap:12px;padding:20px;background:#1a2938;border:1px solid #788894;border-radius:16px;';panel.append(body);document.body.append(panel);
@@ -3894,7 +3928,7 @@ def clean_look(d):
     return out
 def state(d):
     d=d if isinstance(d,dict) else {}
-    return dict(name=txt(d.get('name'),20),x=num(d.get('x'),-5200,5200),z=num(d.get('z'),-5200,5200),a=num(d.get('a'),-1e6,1e6)%(2*math.pi),region=int(num(d.get('region'),0,3)),visible=d.get('visible') is True,car=d.get('car') is True,kind=int(num(d.get('kind'),0,1)),color=color(d.get('color')),phase=num(d.get('phase'),-1e7,1e7),room=txt(d.get('room'),120),seat=d.get('seat') if d.get('seat') in ('driver','passenger','foot') else 'foot',carId=txt(d.get('carId'),29),seatIndex=int(num(d.get('seatIndex'),-1,3,-1)),hp=num(d.get('hp'),0,500,500),dead=d.get('dead') is True,weapon=int(num(d.get('weapon'),0,4)),meal=d.get('meal') is True,look=clean_look(d.get('look')),avatar=int(num(d.get('avatar'),0,5)),dance=num(d.get('dance'),0,9.901),ivAiming=d.get('ivAiming') is True,ivMoveSpeed=num(d.get('ivMoveSpeed'),0,15),drive=car(d.get('drive')))
+    return dict(name=txt(d.get('name'),20),x=num(d.get('x'),-5200,5200),z=num(d.get('z'),-5200,5200),a=num(d.get('a'),-1e6,1e6)%(2*math.pi),region=int(num(d.get('region'),0,3)),visible=d.get('visible') is True,car=d.get('car') is True,kind=int(num(d.get('kind'),0,1)),color=color(d.get('color')),phase=num(d.get('phase'),-1e7,1e7),room=txt(d.get('room'),120),seat=d.get('seat') if d.get('seat') in ('driver','passenger','foot') else 'foot',carId=txt(d.get('carId'),29),seatIndex=int(num(d.get('seatIndex'),-1,3,-1)),hp=num(d.get('hp'),0,500,500),dead=d.get('dead') is True,weapon=int(num(d.get('weapon'),0,5)),meal=d.get('meal') is True,look=clean_look(d.get('look')),avatar=int(num(d.get('avatar'),0,5)),dance=num(d.get('dance'),0,9.901),ivAiming=d.get('ivAiming') is True,ivMoveSpeed=num(d.get('ivMoveSpeed'),0,15),drive=car(d.get('drive')))
 def tidy(now):
     global LEADER,WORLD,NAV
     for token,p in list(PLAYERS.items()):
