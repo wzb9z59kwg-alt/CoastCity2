@@ -30,3 +30,9 @@ Facade weathering commit 9a609e9c6f5d669203133e6747adb345f9a3a79a (reviewed); br
 - Commit `7ea255af4ca957868c3f54da2b8f7f066b6d01e7`: directional sky/ground reflection, Fresnel clearcoat and two sunlight highlight lobes with sunset tint on existing vehicle paint material. No new textures or draw calls. Both editions; incompatible assembled anchor safely skips the patch.
 - Checked recent commits including coastal water `2d75b5fceb3dbf77a4d4e56fd72784324434a3e7`; preserved existing code. Verified unique original shader anchor and insertion point, 10,201 numerical range checks for reflection weight and specular intensity, and committed source presence.
 - Full assembled server, GLSL compilation, visual Safari/WebGL and FPS tests remain outstanding; activation in assembled HTML not verified. No deployment triggered.
+
+
+## 2026-12-17 — Grass material
+- 8b29627af7a7faf3ca0db03aef191d1ca38f1fcd: natural straw-colored patches driven by existing meadow and tuft noise; directional close-range grass texture fades out by 36 m. No extra texture samples or draw calls; one sine per grass fragment.
+- 102010 numerical range and distance-fade checks passed; unique replacement anchor checked against latest blob. Existing coastal water and vehicle changes retained. Render auto-deploy off; no deploy triggered.
+- GLSL compilation, assembled server, actual appearance and iPad FPS not tested. No claim of photorealism.
