@@ -887,9 +887,98 @@ for _a48,_b48 in [
 _ccCharJS=r"""
 /* Classic 48.4: optional, locally imported, pre-baked character pack. No extra WebGL context. */
 (function(){
- const names=['Mann im T-Shirt','Dschungelforscherin','Gitarrist'];
+ const names=['Mann im T-Shirt','Dschungelforscherin','Gitarrist','Jannick, das Würstchen'];
+ function makeJannick(){
+ const pos=[],nor=[],colors=[],bones=[],indices=[],PI=Math.PI,TAU=PI*2;
+ const joints=[{p:-1,o:[0,0,0]},{p:0,o:[0,1.01,0]},{p:1,o:[.155,1.25,0]},{p:2,o:[.415,1.25,0]},{p:3,o:[.645,1.25,0]},{p:1,o:[-.155,1.25,0]},{p:5,o:[-.415,1.25,0]},{p:6,o:[-.645,1.25,0]},{p:0,o:[.083,.77,0]},{p:8,o:[.083,.44,0]},{p:9,o:[.083,.13,0]},{p:0,o:[-.083,.77,0]},{p:11,o:[-.083,.44,0]},{p:12,o:[-.083,.13,0]}];
+ const rot=(v,x=0,y=0,z=0)=>{let [a,b,c]=v,co=Math.cos(x),si=Math.sin(x);[b,c]=[b*co-c*si,b*si+c*co];co=Math.cos(y);si=Math.sin(y);[a,c]=[a*co+c*si,-a*si+c*co];co=Math.cos(z);si=Math.sin(z);return [a*co-b*si,a*si+b*co,c];};
+ function shape(c,s,col,j,axis='y',straight=0,tilt=0,detail=12,noise=0){
+  const n=detail,m=detail*2,base=pos.length;
+  for(let i=0;i<=n;i++)for(let k=0;k<=m;k++){
+   const p=i*PI/n,t=k*TAU/m,d=[Math.sin(p)*Math.cos(t),Math.cos(p),Math.sin(p)*Math.sin(t)];
+   let v=d.map((q,a)=>q*s[a]),no=d.map((q,a)=>q/s[a]);
+   v[1]+=Math.sign(d[1])*straight;
+   if(axis==='x'){v=rot(v,0,0,PI/2);no=rot(no,0,0,PI/2);}
+   if(tilt){v=rot(v,0,0,tilt);no=rot(no,0,0,tilt);}
+   pos.push(v.map((q,a)=>q+c[a]));const l=Math.hypot(...no)||1;nor.push(no.map(q=>q/l));bones.push(j);
+   const variation=noise*Math.sin(i*12.9898+k*78.233+c[0]*29+c[1]*53);
+   colors.push(...col.map(q=>Math.round(Math.max(0,Math.min(255,q+variation)))));
+  }
+  for(let i=0;i<n;i++)for(let k=0;k<m;k++){const a=base+i*(m+1)+k,b=a+m+1;indices.push(a,a+1,b,a+1,b+1,b);}
+ }
+ const ell=(c,s,col,j,tilt=0,detail=8,noise=0)=>shape(c,s,col,j,'y',0,tilt,detail,noise);
+ const cap=(c,r,len,col,j,axis='y',noise=7)=>shape(c,[r,r,r],col,j,axis,Math.max(0,len/2-r),0,12,noise);
+ cap([0,1.16,0],.175,.87,[187,82,47],1,'y',7);
+ ell([0,1.61,0],[.045,.04,.044],[157,62,35],1);
+ for(let i=-1;i<=1;i++)ell([i*.026,1.655,0],[.021,.052,.026],[203,94,50],1,-i*.44,6);
+ for(const x of [-.063,.063]){
+  ell([x,1.465,.155],[.052,.065,.028],[75,35,22],1);
+  ell([x,1.468,.171],[.044,.056,.026],[255,245,219],1);
+  ell([x+.006,1.466,.194],[.022,.031,.013],[82,45,24],1);
+  ell([x+.006,1.466,.203],[.013,.023,.009],[23,18,14],1,0,6);
+  ell([x-.001,1.480,.211],[.007,.009,.005],[255,255,255],1,0,5);
+  ell([x,1.548,.147],[.045,.012,.013],[77,32,19],1,Math.sign(x)*.21,6);
+  ell([x*1.65,1.382,.144],[.025,.014,.013],[219,93,66],1,0,6);
+ }
+ for(let i=0;i<19;i++){const x=-.09+.18*i/18;ell([x,1.365+.043*(x/.09)**2,.174-.022*(x/.09)**2],[.012,.01,.009],[70,28,20],1,0,4);}
+ const bread=[211,145,67],pale=[250,215,146],rim=[157,89,35];
+ for(const sg of [1,-1]){
+  const a=sg===1?2:5,b=a+1,h=a+2,u=sg===1?8:11,k=u+1,f=u+2;
+  cap([sg*.30,1.25,0],.064,.32,bread,a,'x',9);cap([sg*.55,1.25,0],.055,.29,[221,154,75],b,'x',9);
+  ell([sg*.665,1.25,0],[.055,.048,.048],bread,h,0,8,7);
+  for(const [x,j] of [[.235,a],[.32,a],[.47,b],[.55,b],[.62,b]])for(const [col,z,w] of [[rim,.057,.043],[pale,.062,.032]])ell([sg*x,1.25,z],[.012,w,.008],col,j,-.56*sg,4,3);
+  cap([sg*.083,.595,0],.066,.36,bread,u,'y',9);cap([sg*.083,.28,0],.057,.34,[221,154,75],k,'y',9);
+  for(const [y,j] of [[.70,u],[.58,u],[.47,u],[.36,k],[.23,k]])for(const [col,z,w] of [[rim,.058,.045],[pale,.064,.034]])ell([sg*.083,y,z],[w,.013,.008],col,j,-.49,4,3);
+  ell([sg*.083,.072,.054],[.087,.043,.147],[238,225,199],f,0,10);
+  ell([sg*.083,.115,.045],[.078,.077,.13],[29,68,76],f,0,10);
+  ell([sg*.083,.118,.128],[.074,.042,.058],[245,230,204],f,0,8);
+  for(const z of [.015,.048,.081])ell([sg*.083,.178-Math.abs(z-.025)*.25,z],[.043,.008,.009],[245,233,211],f,0,4);
+ }
+ const n=pos.length,clips={},rad=PI/180;
+ function bake(name,count){
+  const data=new Int16Array(count*n*6);
+  for(let frame=0;frame<count;frame++){
+   const t=frame/count*TAU,angles=joints.map(()=>[0,0,0]),set=(j,x=0,y=0,z=0)=>angles[j]=[x*rad,y*rad,z*rad];
+   let bob=0;
+   for(const sg of [1,-1]){
+    const a=sg===1?2:5,b=a+1,u=sg===1?8:11,k=u+1,f=u+2,sw=Math.sin(t)*sg;
+    set(a,0,0,-sg*78);set(b,0,0,-sg*8);
+    if(name==='walk'||name==='run'){
+     const amp=name==='walk'?25:48;set(a,-sw*amp*.85,0,-sg*78);set(b,0,0,-sg*25);set(u,sw*amp);set(k,Math.max(0,-sw)*amp*1.35);set(f,-Math.max(0,-sw)*amp*.25);bob=.025*Math.abs(Math.sin(t));
+    }else if(name==='aim'||name==='recoil'){
+     const kick=name==='recoil'?10*Math.sin(PI*frame/Math.max(1,count-1)):0;set(a,-kick,-sg*(sg===1?72:82),-sg*13);set(b,0,-sg*25,sg*8);
+    }else if(name==='dance'){
+     set(a,20*Math.cos(t)*sg,0,-sg*(35+35*Math.sin(2*t+sg)));set(b,0,0,sg*32*Math.sin(t));set(u,25*sw,0,sg*10);set(k,25*Math.max(0,-sw));bob=.035*Math.abs(Math.sin(t));
+    }
+   }
+   if(name==='dance')set(1,0,0,7*Math.sin(t));else if(name==='walk'||name==='run')set(1,0,0,1.8*Math.sin(t));
+   // Build joint affine transforms once per frame, then bake each original vertex.
+   const mats=[],origins=[];
+   for(let j=0;j<joints.length;j++){
+    const bone=joints[j],r=angles[j],p=bone.p,cols=[[1,0,0],[0,1,0],[0,0,1]].map(v=>rot(v,...r));
+    const mul=(m,v)=>[0,1,2].map(a=>m[0][a]*v[0]+m[1][a]*v[1]+m[2][a]*v[2]);
+    if(p<0){mats.push(cols);origins.push(bone.o.slice());}
+    else{mats.push(cols.map(v=>mul(mats[p],v)));const delta=mul(mats[p],bone.o.map((v,a)=>v-joints[p].o[a]));origins.push(delta.map((v,a)=>v+origins[p][a]));}
+   }
+   for(let i=0;i<n;i++){
+    const j=bones[i],m=mats[j],v=pos[i].map((q,a)=>q-joints[j].o[a]),normal=nor[i],o=origins[j],start=(frame*n+i)*6;
+    for(let a=0;a<3;a++){
+     const x=m[0][a]*v[0]+m[1][a]*v[1]+m[2][a]*v[2]+o[a]+(a===1?bob:0);
+     const y=m[0][a]*normal[0]+m[1][a]*normal[1]+m[2][a]*normal[2];
+     data[start+a]=Math.round(x*1000);data[start+a+3]=Math.round(Math.max(-1,Math.min(1,y))*32767);
+    }
+   }
+  }
+  clips[name]={count,data};
+ }
+ for(const [name,count] of [['idle',1],['walk',24],['run',24],['aim',1],['recoil',10],['dance',32]])bake(name,count);
+ return {n,ix:new Uint16Array(indices),colors:new Uint8Array(colors),clips,seams:[],gpu:null,name:'Jannick, das Würstchen',frame:''};
+}
+ let jannick=null;
+ function modelAt(i){if(i!==3)return models[i];return jannick||(jannick=makeJannick());}
+
  let models=[],selection=-1,failed=false,loading=false;
- try{const v=localStorage.getItem('ccchar-choice');if(v!==null)selection=Math.max(-1,Math.min(2,Number(v)||0));}catch(_){}
+ try{const v=localStorage.getItem('ccchar-choice');if(v!==null)selection=Math.max(-1,Math.min(3,Number(v)||0));}catch(_){}
  const dbName='CoastCityCharacterPackV1';
  function db(){return new Promise((ok,no)=>{const r=indexedDB.open(dbName,1);r.onupgradeneeded=()=>r.result.createObjectStore('packs');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);});}
  async function store(buffer){const d=await db();await new Promise((ok,no)=>{const t=d.transaction('packs','readwrite');t.objectStore('packs').put(buffer,'active');t.oncomplete=ok;t.onerror=()=>no(t.error);t.onabort=()=>no(t.error);});d.close();}
@@ -913,7 +1002,7 @@ _ccCharJS=r"""
  }
  function dispose(){for(const m of models)if(m.gpu){gl.deleteBuffer(m.gpu.b);gl.deleteBuffer(m.gpu.i);}bound=null;}
  function install(buffer){const next=parse(buffer);dispose();models=next;failed=false;if(selection<0&&localStorage.getItem('ccchar-choice')===null)selection=0;updateChoice();status.textContent=models.every(m=>m.clips.aim&&m.clips.recoil)?'3 Figuren mit Arm-Animationen bereit.':'3 Figuren bereit. Zusätzliche Armposen werden automatisch geladen.';refresh();}
- function updateChoice(){try{localStorage.setItem('ccchar-choice',String(selection));}catch(_){}if(selection>=0&&expansion)expansion.avatar=3+selection;}
+ function updateChoice(){try{localStorage.setItem('ccchar-choice',String(selection));}catch(_){}if(selection>=0&&expansion)expansion.avatar=selection===3?0:3+selection;}
  function gpu(m){if(m.gpu)return m.gpu;const b=gl.createBuffer(),i=gl.createBuffer(),verts=new Float32Array(m.n*10);if(!b||!i)throw Error('Grafikspeicher fehlt.');for(let j=0;j<m.n;j++){const k=j*10;verts[k+6]=m.colors[j*3]/255;verts[k+7]=m.colors[j*3+1]/255;verts[k+8]=m.colors[j*3+2]/255;verts[k+9]=0;}
  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,i);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,m.ix,gl.STATIC_DRAW);gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,verts.byteLength,gl.DYNAMIC_DRAW);bound=null;return m.gpu={b,i,verts};}
  // IV: per-character locomotion transition state; never share gait state between players.
@@ -1011,8 +1100,8 @@ _ccCharJS=r"""
  async function cc49DanceToggle(){
   if(cc49DanceStart>=0){cc49DanceStart=-1;return;}
   if(!cc49DanceVisible()||!active()||(!roomAt&&cc94Swim(player)))return;
-  if(!models[selection]?.clips.dance){notice('Tanzanimation wird geladen ...');await automatic();}
-  if(selection<0||!models[selection]?.clips.dance){notice('Tanzanimation noch nicht verfügbar.');return;}
+  if(!modelAt(selection)?.clips.dance){notice('Tanzanimation wird geladen ...');await automatic();}
+  if(selection<0||!modelAt(selection)?.clips.dance){notice('Tanzanimation noch nicht verfügbar.');return;}
   if(!cc49DanceVisible())return;
   resetInput();aim=false;cc49DanceStart=performance.now();
  }
@@ -1056,7 +1145,7 @@ _ccCharJS=r"""
   drawModel(m,gait.clip,gait.phase,x,yy,z,a,fall,amount,clamp(elapsed/240,0,1),poseMode,size,action,roll,gait.transition);
  }
  human=function(p,phase=0,kind=0,tilt=0){
-  const own=p===player,peer=!own&&p&&Number.isInteger(p.slot),id=own?selection:peer?(Number.isInteger(p.avatar)&&p.avatar>=3?p.avatar-3:p.slot%3):p&&Number.isFinite(p.x)?Math.abs(Math.floor(p.kind||kind||0))%3:-1,model=models[id];
+  const own=p===player,peer=!own&&p&&Number.isInteger(p.slot),id=own?selection:peer?(Number.isInteger(p.avatar)&&p.avatar>=3?p.avatar-3:p.slot%3):p&&Number.isFinite(p.x)?Math.abs(Math.floor(p.kind||kind||0))%3:-1,model=modelAt(id);
   if(own){const now=performance.now(),isAiming=!!aim&&!!weapon,dt=Math.min(.05,Math.max(0,(now-gestureAt)/1000));gestureAt=now;gestureAmount+=((isAiming?1:0)-gestureAmount)*(1-Math.exp(-dt*20));if(Number.isFinite(window.ivShotVisualAt)&&window.ivShotVisualAt>recoilAt)recoilAt=window.ivShotVisualAt;else if(isAiming&&shot>previousShot+.015)recoilAt=now;previousShot=shot;}
   if(!model||failed||(!own&&!peer&&D(p,actor())>(fps>42?52:32)))return oldHuman(p,phase,kind,tilt);
   const oldDraw=draw;let seen=false;
@@ -1071,12 +1160,12 @@ _ccCharJS=r"""
   finally{draw=oldDraw;}
  };
  window.ccCharPlayerDraw=function(mesh,x=0,y=0,z=0,a=0,t=white,size=unit,tilt=0,character=[0,0,0,0],joints=[0,0,0,0],roll=0,face=[0,0,0,0]){
-  const m=models[selection];if(!m||failed)return draw.apply(this,arguments);
+  const m=modelAt(selection);if(!m||failed)return draw.apply(this,arguments);
   try{return renderPose(m,x,y,z,a,size,tilt,character,joints,roll,face,false,player);}catch(e){bound=null;return draw.apply(this,arguments);}
  };
- const mpBase=mpStateExtras;mpStateExtras=function(s){const out=mpBase(s);if(models[selection]&&!failed)out.avatar=3+selection;out.dance=cc49DancePhase();out.ivAiming=!!aim&&!car;out.ivMoveSpeed=Math.max(0,Math.min(15,player.walkSpeed||0));return out;};
- const cc49Clean=mpCleanExtra;mpCleanExtra=function(s,d){const o=cc49Clean(s,d);o.dance=Number.isFinite(d.dance)?clamp(d.dance,0,9.901):0;o.ivAiming=d.ivAiming===true;o.ivMoveSpeed=clamp(Number(d.ivMoveSpeed)||0,0,15);return o;};
- const cc49Apply=onlineApply;onlineApply=function(list){const result=cc49Apply(list);for(const d of list){const p=onlinePeers.get(d.slot);if(!p)continue;p.ivAiming=d.ivAiming===true;p.ivMoveSpeed=clamp(Number(d.ivMoveSpeed)||0,0,15);if(d.dance>0&&!d.car&&!d.dead){const now=performance.now(),phase=d.dance-.001,target=now-phase*1000,local=p.cc49DanceSince==null?-100:((now-p.cc49DanceSince)/1000%9.9+9.9)%9.9;if(p.cc49DanceSince==null||Math.min(Math.abs(local-phase),9.9-Math.abs(local-phase))>.45)p.cc49DanceSince=target;}else p.cc49DanceSince=null;}return result;};
+ const mpBase=mpStateExtras;mpStateExtras=function(s){const out=mpBase(s);if(modelAt(selection)&&!failed)out.avatar=3+selection;out.dance=cc49DancePhase();out.ivAiming=!!aim&&!car;out.ivMoveSpeed=Math.max(0,Math.min(15,player.walkSpeed||0));return out;};
+ const cc49Clean=mpCleanExtra;mpCleanExtra=function(s,d){const o=cc49Clean(s,d);if(d.avatar===6)o.avatar=6;o.dance=Number.isFinite(d.dance)?clamp(d.dance,0,9.901):0;o.ivAiming=d.ivAiming===true;o.ivMoveSpeed=clamp(Number(d.ivMoveSpeed)||0,0,15);return o;};
+ const cc49Apply=onlineApply;onlineApply=function(list){const result=cc49Apply(list);for(const d of list){const p=onlinePeers.get(d.slot);if(!p)continue;if(d.avatar===6)p.avatar=6;p.ivAiming=d.ivAiming===true;p.ivMoveSpeed=clamp(Number(d.ivMoveSpeed)||0,0,15);if(d.dance>0&&!d.car&&!d.dead){const now=performance.now(),phase=d.dance-.001,target=now-phase*1000,local=p.cc49DanceSince==null?-100:((now-p.cc49DanceSince)/1000%9.9+9.9)%9.9;if(p.cc49DanceSince==null||Math.min(Math.abs(local-phase),9.9-Math.abs(local-phase))>.45)p.cc49DanceSince=target;}else p.cc49DanceSince=null;}return result;};
  const menu=document.getElementById('menu'),btn=document.createElement('button');btn.textContent='3D-FIGUREN';btn.type='button';menu.append(btn);
  const panel=document.createElement('div');panel.style.cssText='display:none;position:fixed;inset:0;z-index:20000;background:#101b25f5;align-items:center;justify-content:center;padding:18px;pointer-events:auto;';
  const body=document.createElement('div');body.style.cssText='width:min(440px,100%);max-height:90vh;overflow:auto;display:flex;flex-direction:column;gap:12px;padding:20px;background:#1a2938;border:1px solid #788894;border-radius:16px;';panel.append(body);document.body.append(panel);
@@ -1085,10 +1174,10 @@ _ccCharJS=r"""
  const file=document.createElement('input');file.type='file';file.accept='.ccpack,application/octet-stream';file.hidden=true;body.append(file);
  function button(label,fn){const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=fn;body.append(b);return b;}
  button('FIGUREN AUTOMATISCH LADEN',()=>automatic());
- const choices=names.map((name,i)=>button(name,()=>{if(!models[i])return;selection=i;updateChoice();refresh();}));
+ const choices=names.map((name,i)=>button(name,()=>{if(!modelAt(i))return;selection=i;updateChoice();refresh();}));
  button('ORIGINALE FIGUR',()=>{selection=-1;try{localStorage.setItem('ccchar-choice','-1');}catch(_){}if(expansion&&expansion.avatar>=3)expansion.avatar=0;refresh();});
  button('ZURÜCK',()=>{panel.style.display='none';});
- function refresh(){choices.forEach((b,i)=>{b.disabled=!models[i];b.textContent=(selection===i&&models[i]?'✓ ':'')+names[i];});}
+ function refresh(){choices.forEach((b,i)=>{b.disabled=i!==3&&!models[i];b.textContent=(selection===i&&modelAt(i)?'✓ ':'')+names[i];});}
  btn.onclick=()=>{refresh();panel.style.display='flex';};
  file.onchange=async()=>{const f=file.files&&file.files[0];if(!f||loading)return;loading=true;try{status.textContent='Figuren werden importiert …';const b=await f.arrayBuffer();install(b);try{await store(b);}catch(e){status.textContent='Figuren bereit. Safari konnte sie nicht dauerhaft speichern.';}}catch(e){status.textContent=e.message||String(e);}finally{loading=false;file.value='';}};
  let automaticBusy=false;
@@ -3894,7 +3983,7 @@ def clean_look(d):
     return out
 def state(d):
     d=d if isinstance(d,dict) else {}
-    return dict(name=txt(d.get('name'),20),x=num(d.get('x'),-5200,5200),z=num(d.get('z'),-5200,5200),a=num(d.get('a'),-1e6,1e6)%(2*math.pi),region=int(num(d.get('region'),0,3)),visible=d.get('visible') is True,car=d.get('car') is True,kind=int(num(d.get('kind'),0,1)),color=color(d.get('color')),phase=num(d.get('phase'),-1e7,1e7),room=txt(d.get('room'),120),seat=d.get('seat') if d.get('seat') in ('driver','passenger','foot') else 'foot',carId=txt(d.get('carId'),29),seatIndex=int(num(d.get('seatIndex'),-1,3,-1)),hp=num(d.get('hp'),0,500,500),dead=d.get('dead') is True,weapon=int(num(d.get('weapon'),0,4)),meal=d.get('meal') is True,look=clean_look(d.get('look')),avatar=int(num(d.get('avatar'),0,5)),dance=num(d.get('dance'),0,9.901),ivAiming=d.get('ivAiming') is True,ivMoveSpeed=num(d.get('ivMoveSpeed'),0,15),drive=car(d.get('drive')))
+    return dict(name=txt(d.get('name'),20),x=num(d.get('x'),-5200,5200),z=num(d.get('z'),-5200,5200),a=num(d.get('a'),-1e6,1e6)%(2*math.pi),region=int(num(d.get('region'),0,3)),visible=d.get('visible') is True,car=d.get('car') is True,kind=int(num(d.get('kind'),0,1)),color=color(d.get('color')),phase=num(d.get('phase'),-1e7,1e7),room=txt(d.get('room'),120),seat=d.get('seat') if d.get('seat') in ('driver','passenger','foot') else 'foot',carId=txt(d.get('carId'),29),seatIndex=int(num(d.get('seatIndex'),-1,3,-1)),hp=num(d.get('hp'),0,500,500),dead=d.get('dead') is True,weapon=int(num(d.get('weapon'),0,4)),meal=d.get('meal') is True,look=clean_look(d.get('look')),avatar=int(num(d.get('avatar'),0,6)),dance=num(d.get('dance'),0,9.901),ivAiming=d.get('ivAiming') is True,ivMoveSpeed=num(d.get('ivMoveSpeed'),0,15),drive=car(d.get('drive')))
 def tidy(now):
     global LEADER,WORLD,NAV
     for token,p in list(PLAYERS.items()):
