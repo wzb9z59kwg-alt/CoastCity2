@@ -908,19 +908,57 @@ _ccCharJS=r"""
  }
  const ell=(c,s,col,j,tilt=0,detail=8,noise=0)=>shape(c,s,col,j,'y',0,tilt,detail,noise);
  const cap=(c,r,len,col,j,axis='y',noise=7)=>shape(c,[r,r,r],col,j,axis,Math.max(0,len/2-r),0,12,noise);
- cap([0,1.16,0],.175,.87,[187,82,47],1,'y',7);
- ell([0,1.61,0],[.045,.04,.044],[157,62,35],1);
- for(let i=-1;i<=1;i++)ell([i*.026,1.655,0],[.021,.052,.026],[203,94,50],1,-i*.44,6);
- for(const x of [-.063,.063]){
-  ell([x,1.465,.155],[.052,.065,.028],[75,35,22],1);
-  ell([x,1.468,.171],[.044,.056,.026],[255,245,219],1);
-  ell([x+.006,1.466,.194],[.022,.031,.013],[82,45,24],1);
-  ell([x+.006,1.466,.203],[.013,.023,.009],[23,18,14],1,0,6);
-  ell([x-.001,1.480,.211],[.007,.009,.005],[255,255,255],1,0,5);
-  ell([x,1.548,.147],[.045,.012,.013],[77,32,19],1,Math.sign(x)*.21,6);
-  ell([x*1.65,1.382,.144],[.025,.014,.013],[219,93,66],1,0,6);
+ // A continuous curved sausage casing: irregular browning, pores and curved grill bands.
+ {
+ const base=pos.length,n=40,m=48;
+ for(let i=0;i<=n;i++)for(let k=0;k<=m;k++){
+  const p=i*PI/n,t=k*TAU/m,h=Math.cos(p),w=Math.pow(Math.max(0,Math.sin(p)),.47);
+  const y=1.18+.45*h,cx=.035*h+.025*h*h,wrinkle=.0025*Math.sin(38*p+2*Math.cos(t))*Math.exp(-((h-.58)**2)/.08);
+  const radius=.185*w+wrinkle*w,dx=Math.cos(t),dz=Math.sin(t);
+  const grain=Math.sin(i*139.17+k*83.21)*Math.sin(i*17.37-k*67.23);
+  const bump=.0019*grain*w;
+  pos.push([cx+(radius+bump)*dx,y,(radius*.95+bump)*dz]);
+  const ny=Math.sign(h)*Math.pow(Math.abs(h),3.7)*1.5,l=Math.hypot(dx,ny,dz/.95)||1;
+  nor.push([dx/l,ny/l,dz/.95/l]);bones.push(1);
+  const wave=Math.sin((y+.065*dx+.028*Math.sin(t))*TAU/ .135);
+  const grill=Math.max(0,(wave-.72)/.28)*Math.max(0,Math.min(1,(1.39-y)/.10))* (.42+.58*Math.abs(dz));
+  const roast=9*Math.sin(t*5+p*7)+7*Math.sin(t*13-p*16)+grain*13;
+  const speck=grain>.83?18:0;
+  colors.push(...[207+roast-grill*81-speck,102+roast*.72-grill*55-speck,50+roast*.38-grill*26-speck*.5].map(q=>Math.round(Math.max(0,Math.min(255,q)))));
  }
- for(let i=0;i<19;i++){const x=-.09+.18*i/18;ell([x,1.365+.043*(x/.09)**2,.174-.022*(x/.09)**2],[.012,.01,.009],[70,28,20],1,0,4);}
+ for(let i=0;i<n;i++)for(let k=0;k<m;k++){const a=base+i*(m+1)+k,b=a+m+1;indices.push(a,a+1,b,a+1,b+1,b);}
+ }
+ ell([.060,1.633,0],[.047,.018,.042],[116,62,38],1,0,9);
+ for(let i=-2;i<=2;i++)ell([.06+i*.018,1.666,0],[.019,.051,.030],[170,67,30],1,-i*.24,8,7);
+ // Sculpted cheeks, large inset eyes, iris rings, eyebrows and highlights.
+ for(const sg of [-1,1]){
+  const x=.044+sg*.068;
+  ell([x,1.477,.142],[.063,.078,.038],[139,58,27],1,-sg*.10,10);
+  ell([x,1.480,.166],[.050,.063,.029],[255,243,216],1,-sg*.10,11);
+  ell([x+.006,1.475,.190],[.030,.038,.014],[119,67,29],1,0,10,5);
+  ell([x+.006,1.475,.201],[.018,.027,.009],[27,19,15],1,0,9);
+  ell([x-.003,1.489,.209],[.009,.011,.006],[255,253,244],1,0,6);
+  ell([x+.017,1.464,.207],[.004,.005,.004],[255,225,182],1,0,5);
+  for(let k=0;k<5;k++){const u=(k-2)/2;ell([x+u*.026,1.565-.015*u*u-sg*u*.007,.124],[.022,.013,.024],[85,37,22],1,-sg*.19,6,3);}
+  ell([.044+sg*.112,1.396,.130],[.042,.029,.028],[218,102,58],1,-sg*.24,9,5);
+ }
+ ell([.045,1.433,.188],[.036,.030,.037],[216,109,58],1,0,10,4);
+ // Open expressive smile: lip rim, dark interior, rounded teeth and tongue.
+ ell([.041,1.365,.174],[.097,.057,.032],[143,51,26],1,.035,12);
+ ell([.041,1.366,.197],[.084,.044,.014],[58,16,13],1,.035,12);
+ ell([.042,1.341,.209],[.043,.016,.009],[224,94,80],1,0,9);
+ for(let k=0;k<7;k++){const u=(k-3)/3;ell([.041+u*.063,1.389-.010*u*u,.208-.011*u*u],[.011,.013,.008],[251,237,204],1,0,6);}
+ // Red Wurst City neckerchief with a small cream W and tied ends.
+ ell([.01,1.298,0],[.202,.037,.184],[154,35,28],1,.035,14,4);
+ {
+ const base=pos.length;const pts=[[-.169,1.293,.106],[.18,1.293,.106],[.012,1.125,.192],[-.10,1.245,.168],[.11,1.245,.168],[.012,1.245,.198]];
+ pts.forEach((v,i)=>{pos.push(v);nor.push([0,.05,1]);bones.push(1);colors.push(184+i*4,44+i*2,35+i*2);});
+ for(const tri of [[0,3,5],[0,5,1],[1,5,4],[3,2,5],[5,2,4]]){indices.push(...tri.map(i=>base+i),...tri.slice().reverse().map(i=>base+i));}
+ }
+ for(const [x,y,z,tilt] of [[-.036,1.233,.199,.30],[-.009,1.233,.202,-.30],[.018,1.233,.202,.30],[.045,1.233,.197,-.30]])ell([x,y,z],[.009,.028,.004],[250,218,168],1,tilt,5);
+ ell([.205,1.29,.013],[.048,.038,.05],[168,36,29],1,0,9,4);
+ ell([.255,1.32,.006],[.07,.024,.034],[188,45,33],1,.52,9,4);
+ ell([.25,1.25,.006],[.06,.023,.033],[182,42,30],1,-.60,9,4);
  const bread=[211,145,67],pale=[250,215,146],rim=[157,89,35];
  for(const sg of [1,-1]){
   const a=sg===1?2:5,b=a+1,h=a+2,u=sg===1?8:11,k=u+1,f=u+2;
@@ -930,9 +968,10 @@ _ccCharJS=r"""
   cap([sg*.083,.595,0],.066,.36,bread,u,'y',9);cap([sg*.083,.28,0],.057,.34,[221,154,75],k,'y',9);
   for(const [y,j] of [[.70,u],[.58,u],[.47,u],[.36,k],[.23,k]])for(const [col,z,w] of [[rim,.058,.045],[pale,.064,.034]])ell([sg*.083,y,z],[w,.013,.008],col,j,-.49,4,3);
   ell([sg*.083,.072,.054],[.087,.043,.147],[238,225,199],f,0,10);
-  ell([sg*.083,.115,.045],[.078,.077,.13],[29,68,76],f,0,10);
+  ell([sg*.083,.115,.045],[.078,.077,.13],[178,49,32],f,0,12,4);
   ell([sg*.083,.118,.128],[.074,.042,.058],[245,230,204],f,0,8);
-  for(const z of [.015,.048,.081])ell([sg*.083,.178-Math.abs(z-.025)*.25,z],[.043,.008,.009],[245,233,211],f,0,4);
+  for(const z of [.015,.048,.081])ell([sg*.083,.178-Math.abs(z-.025)*.25,z],[.043,.008,.009],[245,233,211],f,0,6);
+  ell([sg*.083,.166,-.044],[.060,.027,.039],[240,222,193],f,0,9);
  }
  const n=pos.length,clips={},rad=PI/180;
  function bake(name,count){
@@ -972,7 +1011,8 @@ _ccCharJS=r"""
   clips[name]={count,data};
  }
  for(const [name,count] of [['idle',1],['walk',24],['run',24],['aim',1],['recoil',10],['dance',32]])bake(name,count);
- return {n,ix:new Uint16Array(indices),colors:new Uint8Array(colors),clips,seams:[],gpu:null,name:'Jannick, das Würstchen',frame:''};
+ if(n>=65536||indices.some(i=>i<0||i>=n))throw Error('Jannick mesh index range');
+ return {n,ix:new Uint16Array(indices),colors:new Uint8Array(colors),clips,seams:[],bones:new Uint8Array(bones),wcLiving:true,gpu:null,name:'Jannick, das Würstchen',frame:''};
 }
  let jannick=null;
  function modelAt(i){if(i!==3)return null;return jannick||(jannick=makeJannick());}
@@ -1023,8 +1063,29 @@ _ccCharJS=r"""
   const transition=st.from?{...st.from,weight:Math.round((1-t*t*(3-2*t))*16)/16}:null;
   return {clip,phase,transition};
  }
- function drawModel(m,clip,phase,x,y,z,a,tilt,gesture=0,recoil=0,poseMode='stand',size=unit,action=0,roll=0,transition=null){
-  const g=gpu(m),c=m.clips[clip],frame=ivClipFrame(c,phase,clip==='dance'?32:16),step=frame.step,blend=frame.blend,prev=transition&&transition.weight>0?m.clips[transition.clip]:null,pf=prev?ivClipFrame(prev,transition.phase):null,tw=pf?transition.weight:0,pose=m.clips.aim?.data,fx=m.clips.recoil;gesture=pose?Math.round(clamp(gesture,0,1)*16)/16:0;const ri=fx?Math.min(fx.count-1,Math.floor(clamp(recoil,0,1)*(fx.count-1))):0,k=clip+':'+step+':'+blend+':'+gesture+':'+ri+':'+poseMode+':'+Math.round(action*((poseMode==='jump'||poseMode==='land')?32:12))+(pf?':'+transition.clip+':'+pf.step+':'+pf.blend+':'+tw:'');
+ // Separate damped spring per actor, driven by braking, turning and a quiet breathing motion.
+ const wcHeadStates=new WeakMap();
+ function wcHeadMotion(p,speed,yaw,now,mode,amount){
+  if(!p||typeof p!=='object')return [0,0];
+  let st=wcHeadStates.get(p);
+  if(!st||now-st.at>350){st={at:now,speed,yaw,x:0,z:0,vx:0,vz:0};wcHeadStates.set(p,st);}
+  const dt=clamp((now-st.at)/1000,0,.05);
+  if(dt>.0001){
+   const accel=clamp((speed-st.speed)/dt,-15,15),turn=Math.atan2(Math.sin(yaw-st.yaw),Math.cos(yaw-st.yaw))/dt;
+   const alive=mode==='lie'?0:amount>.15?.35:1,rest=clamp(1-speed/4,0,1);
+   const targetX=alive*(.026*Math.sin(now*.0022)*rest-.009*accel);
+   const targetZ=alive*(.038*Math.sin(now*.0017+1)*rest-.020*clamp(turn,-5,5));
+   const steps=Math.max(1,Math.ceil(dt/.008)),h=dt/steps;
+   for(let i=0;i<steps;i++){
+    st.vx+=(52*(targetX-st.x)-9*st.vx)*h;st.x=clamp(st.x+st.vx*h,-.16,.16);
+    st.vz+=(52*(targetZ-st.z)-9*st.vz)*h;st.z=clamp(st.z+st.vz*h,-.16,.16);
+   }
+   st.at=now;st.speed=speed;st.yaw=yaw;
+  }
+  return [Math.round(st.x*1000)/1000,Math.round(st.z*1000)/1000];
+ }
+ function drawModel(m,clip,phase,x,y,z,a,tilt,gesture=0,recoil=0,poseMode='stand',size=unit,action=0,roll=0,transition=null,wobble=[0,0]){
+  const g=gpu(m),c=m.clips[clip],frame=ivClipFrame(c,phase,clip==='dance'?32:16),step=frame.step,blend=frame.blend,prev=transition&&transition.weight>0?m.clips[transition.clip]:null,pf=prev?ivClipFrame(prev,transition.phase):null,tw=pf?transition.weight:0,pose=m.clips.aim?.data,fx=m.clips.recoil;gesture=pose?Math.round(clamp(gesture,0,1)*16)/16:0;const ri=fx?Math.min(fx.count-1,Math.floor(clamp(recoil,0,1)*(fx.count-1))):0,k=clip+':'+step+':'+blend+':'+gesture+':'+ri+':'+poseMode+':'+Math.round(action*((poseMode==='jump'||poseMode==='land')?32:12))+(pf?':'+transition.clip+':'+pf.step+':'+pf.blend+':'+tw:'')+(m.wcLiving?':'+wobble.join(','):'');
   gl.bindBuffer(gl.ARRAY_BUFFER,g.b);if(m.frame!==k){const v=g.verts,data=c.data,start=step*m.n*6,next=((step+1)%c.count)*m.n*6;for(let j=0;j<m.n;j++){const o=j*10,p=start+j*6,q=next+j*6;for(let a=0;a<6;a++){let n=data[p+a]*(1-blend)+data[q+a]*blend;if(pf){const off=j*6+a,from=prev.data[pf.step*m.n*6+off]*(1-pf.blend)+prev.data[pf.next*m.n*6+off]*pf.blend;n=n*(1-tw)+from*tw;}if(gesture){const i=j*6+a,base=m.clips.idle.data[i],delta=pose[i]-base;const kick=fx?fx.data[ri*m.n*6+i]-pose[i]:0;n+=gesture*(delta+kick);}v[o+a]=n/(a<3?1000:32767);}
    // Approximate whole-body action poses on the imported mesh, never switch character.
    let X=v[o],Y=v[o+1],Z=v[o+2],N=v[o+4],F=v[o+5];
@@ -1060,6 +1121,19 @@ _ccCharJS=r"""
    }else if(poseMode==='lie'){
     v[o+1]=Y*Math.cos(action)-Z*Math.sin(action);v[o+2]=Y*Math.sin(action)+Z*Math.cos(action);v[o+4]=N*Math.cos(action)-F*Math.sin(action);v[o+5]=N*Math.sin(action)+F*Math.cos(action);
    }
+   if(m.wcLiving&&m.bones[j]===1&&poseMode!=='lie'){
+    // Smoothly bend the upper casing, with rigid motion for eyes and mouth.
+    const restY=m.clips.idle.data[j*6+1]/1000;
+    let w=clamp((restY-1.29)/.13,0,1);w=w*w*(3-2*w);
+    if(w>0){
+     const pivot=poseMode==='seat'? .95:poseMode==='entry'?1.31-.36*clamp(action,0,1):1.31;
+     const ax=w*wobble[0],az=w*wobble[1],cx=Math.cos(ax),sx=Math.sin(ax),cz=Math.cos(az),sz=Math.sin(az);
+     const xx=v[o],yy=v[o+1]-pivot,zz=v[o+2],Y2=yy*cx-zz*sx;
+     v[o]=xx*cz-Y2*sz;v[o+1]=pivot+xx*sz+Y2*cz;v[o+2]=yy*sx+zz*cx;
+     const nx=v[o+3],ny=v[o+4],nz=v[o+5],n2=ny*cx-nz*sx;
+     v[o+3]=nx*cz-n2*sz;v[o+4]=nx*sz+n2*cz;v[o+5]=ny*sx+nz*cx;
+    }
+   }
    const nn=Math.hypot(v[o+3],v[o+4],v[o+5]);if(nn>1e-5){v[o+3]/=nn;v[o+4]/=nn;v[o+5]/=nn;}else{v[o+3]=0;v[o+4]=1;v[o+5]=0;}
    }for(const group of m.seams||[]){const normals=group.map(j=>[v[j*10+3],v[j*10+4],v[j*10+5]]);for(let i=0;i<group.length;i++){const a=group[i]*10,n=normals[i];let x=0,y=0,z=0;for(const q of normals){if(n[0]*q[0]+n[1]*q[1]+n[2]*q[2]>.32){x+=q[0];y+=q[1];z+=q[2];}}const l=Math.hypot(x,y,z);if(l>1e-5){v[a+3]=x/l;v[a+4]=y/l;v[a+5]=z/l;}}}gl.bufferSubData(gl.ARRAY_BUFFER,0,v);m.frame=k;}
   for(const [k,n,o] of [['p',3,0],['n',3,12],['c',3,24],['m',1,36]])gl.vertexAttribPointer(A[k],n,gl.FLOAT,false,40,o);
@@ -1074,6 +1148,7 @@ _ccCharJS=r"""
  function handPosition(m,gesture){
   // Track the forward hand using the currently rendered vertex positions.
   const v=m.gpu.verts;let max=-Infinity,sx=0,sy=0,sz=0,n=0;
+  if(m.wcLiving){for(let j=0;j<m.n;j++)if(m.bones[j]===4){const i=j*10;sx+=v[i];sy+=v[i+1];sz+=v[i+2];n++;}if(n)return [sx/n,sy/n,sz/n];}
   if(gesture>.5){for(let i=0;i<v.length;i+=10){if(v[i]>.015&&v[i+1]>.8&&v[i+1]<1.6)max=Math.max(max,v[i+2]);}for(let i=0;i<v.length;i+=10){if(v[i]>.015&&v[i+1]>.8&&v[i+1]<1.6&&v[i+2]>max-.08){sx+=v[i];sy+=v[i+1];sz+=v[i+2];n++;}}}
   if(!n){for(let i=0;i<v.length;i+=10){if(v[i]>.19&&v[i+1]>.65&&v[i+1]<1.12){sx+=v[i];sy+=v[i+1];sz+=v[i+2];n++;}}}
   return n?[sx/n,sy/n,sz/n]:[.25,.95,.15];
@@ -1170,7 +1245,7 @@ _ccCharJS=r"""
   if(amount>.1&&!m.clips.aim&&poseMode==='stand'){poseMode='action';action=amount;}
   let fall=character?.[2]||tilt||0,yy=poseMode==='land'?0:y;if(fall)yy-=Math.sin(Math.min(Math.abs(fall),Math.PI/2))*.55;
   const gait=poseMode==='stand'&&clip!=='dance'&&!fall?ivLocomotion(p,clip,phase,speed,now):{clip,phase,transition:null};
-  drawModel(m,gait.clip,gait.phase,x,yy,z,a,fall,amount,clamp(elapsed/240,0,1),poseMode,size,action,roll,gait.transition);
+  drawModel(m,gait.clip,gait.phase,x,yy,z,a,fall,amount,clamp(elapsed/240,0,1),poseMode,size,action,roll,gait.transition,m.wcLiving?wcHeadMotion(p,speed,a,now,poseMode,amount):[0,0]);
  }
  const wcNPCStyle=new WeakMap();let wcNPCSerial=0;
  function wcOriginalNPC(p,phase,kind,tilt){
