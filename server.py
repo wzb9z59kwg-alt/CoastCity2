@@ -887,7 +887,7 @@ for _a48,_b48 in [
 _ccCharJS=r"""
 /* Classic 48.4: optional, locally imported, pre-baked character pack. No extra WebGL context. */
 (function(){
- const names=['Mann im T-Shirt','Dschungelforscherin','Gitarrist','Jannick, das Würstchen'];
+ const names=['','','','Jannick, das Würstchen'];
  function makeJannick(){
  const pos=[],nor=[],colors=[],bones=[],indices=[],PI=Math.PI,TAU=PI*2;
  const joints=[{p:-1,o:[0,0,0]},{p:0,o:[0,1.01,0]},{p:1,o:[.155,1.25,0]},{p:2,o:[.415,1.25,0]},{p:3,o:[.645,1.25,0]},{p:1,o:[-.155,1.25,0]},{p:5,o:[-.415,1.25,0]},{p:6,o:[-.645,1.25,0]},{p:0,o:[.083,.77,0]},{p:8,o:[.083,.44,0]},{p:9,o:[.083,.13,0]},{p:0,o:[-.083,.77,0]},{p:11,o:[-.083,.44,0]},{p:12,o:[-.083,.13,0]}];
@@ -975,10 +975,10 @@ _ccCharJS=r"""
  return {n,ix:new Uint16Array(indices),colors:new Uint8Array(colors),clips,seams:[],gpu:null,name:'Jannick, das Würstchen',frame:''};
 }
  let jannick=null;
- function modelAt(i){if(i!==3)return models[i];return jannick||(jannick=makeJannick());}
+ function modelAt(i){if(i!==3)return null;return jannick||(jannick=makeJannick());}
 
- let models=[],selection=-1,failed=false,loading=false;
- try{const v=localStorage.getItem('ccchar-choice');if(v!==null)selection=Math.max(-1,Math.min(3,Number(v)||0));}catch(_){}
+ let models=[],selection=3,failed=false,loading=false;
+ try{selection=localStorage.getItem('ccchar-choice')==='-1'?-1:3;}catch(_){}
  const dbName='CoastCityCharacterPackV1';
  function db(){return new Promise((ok,no)=>{const r=indexedDB.open(dbName,1);r.onupgradeneeded=()=>r.result.createObjectStore('packs');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);});}
  async function store(buffer){const d=await db();await new Promise((ok,no)=>{const t=d.transaction('packs','readwrite');t.objectStore('packs').put(buffer,'active');t.oncomplete=ok;t.onerror=()=>no(t.error);t.onabort=()=>no(t.error);});d.close();}
@@ -1128,7 +1128,7 @@ _ccCharJS=r"""
  async function cc49DanceToggle(){
   if(cc49DanceStart>=0){cc49DanceStart=-1;return;}
   if(!cc49DanceVisible()||!active()||(!roomAt&&cc94Swim(player)))return;
-  if(!modelAt(selection)?.clips.dance){notice('Tanzanimation wird geladen ...');await automatic();}
+  if(selection!==3){notice('Tanzen ist mit Jannick verfügbar.');return;}
   if(selection<0||!modelAt(selection)?.clips.dance){notice('Tanzanimation noch nicht verfügbar.');return;}
   if(!cc49DanceVisible())return;
   resetInput();aim=false;cc49DanceStart=performance.now();
@@ -1172,10 +1172,16 @@ _ccCharJS=r"""
   const gait=poseMode==='stand'&&clip!=='dance'&&!fall?ivLocomotion(p,clip,phase,speed,now):{clip,phase,transition:null};
   drawModel(m,gait.clip,gait.phase,x,yy,z,a,fall,amount,clamp(elapsed/240,0,1),poseMode,size,action,roll,gait.transition);
  }
+ const wcNPCStyle=new WeakMap();let wcNPCSerial=0;
+ function wcOriginalNPC(p,phase,kind,tilt){
+  if(!p||typeof p!=='object')return oldHuman(p,phase,kind,tilt);
+  let st=wcNPCStyle.get(p);if(!st){const id=++wcNPCSerial;const u=(k)=>((Math.imul(id+k,2654435761)>>>0)%997)/997;st={tint:[.83+.17*u(11),.83+.17*u(31),.83+.17*u(53)],width:.92+.16*u(71),height:.94+.12*u(89)};wcNPCStyle.set(p,st);}
+  const prev=draw;let first=true;try{draw=function(mesh,x=0,y=0,z=0,a=0,t=white,size=unit,bend=0,character=[0,0,0,0],joints=[0,0,0,0],roll=0,face=[0,0,0,0]){if(first){first=false;return prev(mesh,x,y,z,a,t.map((v,i)=>v*st.tint[i]),[size[0]*st.width,size[1]*st.height,size[2]*st.width],bend,character,joints,roll,face);}return prev.apply(this,arguments);};return oldHuman(p,phase,kind,tilt);}finally{draw=prev;}
+ }
  human=function(p,phase=0,kind=0,tilt=0){
-  const own=p===player,peer=!own&&p&&Number.isInteger(p.slot),id=own?selection:peer?(Number.isInteger(p.avatar)&&p.avatar>=3?p.avatar-3:p.slot%3):p&&Number.isFinite(p.x)?Math.abs(Math.floor(p.kind||kind||0))%3:-1,model=modelAt(id);
+  const own=p===player,peer=!own&&p&&Number.isInteger(p.slot),id=own?selection:peer&&p.avatar===6?3:-1,model=modelAt(id);
   if(own){const now=performance.now(),isAiming=!!aim&&!!weapon,dt=Math.min(.05,Math.max(0,(now-gestureAt)/1000));gestureAt=now;gestureAmount+=((isAiming?1:0)-gestureAmount)*(1-Math.exp(-dt*20));if(Number.isFinite(window.ivShotVisualAt)&&window.ivShotVisualAt>recoilAt)recoilAt=window.ivShotVisualAt;else if(isAiming&&shot>previousShot+.015)recoilAt=now;previousShot=shot;}
-  if(!own&&!peer&&(!model||failed||D(p,actor())>(fps>42?52:32)))return oldHuman(p,phase,kind,tilt);
+  if(!own&&!peer){return wcOriginalNPC(p,phase,kind,tilt);}
   const oldDraw=draw;let seen=false;
   try{
    draw=function(mesh,x=0,y=0,z=0,a=0,t=white,size=unit,bend=0,character=[0,0,0,0],joints=[0,0,0,0],roll=0,face=[0,0,0,0]){
@@ -1213,11 +1219,10 @@ _ccCharJS=r"""
  const status=document.createElement('p');status.style.cssText='font-size:14px;line-height:1.4;margin:0;color:#d4e4ee;';status.textContent='Die Figuren werden automatisch geladen. Kein Dateiimport erforderlich.';body.append(status);
  const file=document.createElement('input');file.type='file';file.accept='.ccpack,application/octet-stream';file.hidden=true;body.append(file);
  function button(label,fn){const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=fn;body.append(b);return b;}
- button('FIGUREN AUTOMATISCH LADEN',()=>automatic());
- const choices=names.map((name,i)=>button(name,()=>{if(!modelAt(i))return;selection=i;updateChoice();refresh();}));
+ const choices=[null,null,null,button(names[3],()=>{selection=3;updateChoice();refresh();})];
  button('ORIGINALE FIGUR',()=>{selection=-1;try{localStorage.setItem('ccchar-choice','-1');}catch(_){}if(expansion&&expansion.avatar>=3)expansion.avatar=0;refresh();});
  button('ZURÜCK',()=>{panel.style.display='none';});
- function refresh(){choices.forEach((b,i)=>{b.disabled=i!==3&&!models[i];b.textContent=(selection===i&&modelAt(i)?'✓ ':'')+names[i];});}
+ function refresh(){choices.forEach((b,i)=>{if(!b)return;b.disabled=false;b.textContent=(selection===i?'✓ ':'')+names[i];});status.textContent='Jannick und die Originalfiguren sind bereit. NPCs behalten ihre eigenen Originalmodelle.';}
  btn.onclick=()=>{refresh();panel.style.display='flex';};
  file.onchange=async()=>{const f=file.files&&file.files[0];if(!f||loading)return;loading=true;try{status.textContent='Figuren werden importiert …';const b=await f.arrayBuffer();install(b);try{await store(b);}catch(e){status.textContent='Figuren bereit. Safari konnte sie nicht dauerhaft speichern.';}}catch(e){status.textContent=e.message||String(e);}finally{loading=false;file.value='';}};
  let automaticBusy=false;
@@ -1233,7 +1238,7 @@ _ccCharJS=r"""
   }catch(e){if(!models.length)status.textContent='Figuren derzeit noch nicht verfügbar. Standardfiguren bleiben aktiv.';console.warn('Character assets:',e);}
   finally{automaticBusy=false;}
  }
- refresh();setTimeout(automatic,1200);btn.addEventListener('click',automatic);
+ refresh();updateChoice();
 })();
 """
 if _geo_anchor not in HTML:
@@ -2098,7 +2103,7 @@ def _city_brand(source):
     source=_cc49re.sub(rb'\b(?:Caventra[ \t]+(?:Coast|City)(?:[ \t]+IV)?|Coast[ \t]+City(?:[ \t]+OneWorld)?(?:[ \t]+Classic)?)\b',b'Caventra City',source,flags=_cc49re.I)
     source=_cc49re.sub(rb'<title>[^<]*</title>',b'<title>Caventra City</title>',source,count=1)
     source=_cc49re.sub(rb'(<meta property="og:site_name" content=")[^"]*(")',rb'\g<1>Caventra City\g<2>',source,count=1)
-    return source
+    return source.replace(b'Caventra City',b'Wurst City').replace(b'caventra-coast-iv.onrender.com',b'wurst-city.onrender.com').replace(b'coast-city.onrender.com',b'wurst-city.onrender.com')
 HTML=_city_brand(HTML)
 PEACEFUL_HTML=_city_brand(PEACEFUL_HTML)
 _IDEA_DEVELOPER_HTML=_city_brand(_IDEA_DEVELOPER_HTML)
