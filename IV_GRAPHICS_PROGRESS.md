@@ -24,3 +24,9 @@ Facade weathering commit 9a609e9c6f5d669203133e6747adb345f9a3a79a (reviewed); br
 ## 2026-12-17 — facade glazing
 - Commit `1422fe6a4f8edf6c7a0c85dd9a8c674a2b4dc7fb`: directional sky/ground approximation in existing facade windows, Fresnel reflection, stable per-window warm dusk lighting and distance-faded blind shading. No additional textures or draw calls. Both game HTML variants patched; latest coastal water and police commits retained.
 - Tests: unique original index.html anchor, 10,201 numerical checks of Fresnel blend and night factor ranges, distance fade endpoint, committed source marker verified. No assembled-server, GLSL compiler, visual Safari or FPS test available in this run. Reflections approximate environment, not actual nearby buildings. No deployment triggered.
+
+
+## 2026-12-17 — Vehicle clearcoat
+- Commit `7ea255af4ca957868c3f54da2b8f7f066b6d01e7`: directional sky/ground reflection, Fresnel clearcoat and two sunlight highlight lobes with sunset tint on existing vehicle paint material. No new textures or draw calls. Both editions; incompatible assembled anchor safely skips the patch.
+- Checked recent commits including coastal water `2d75b5fceb3dbf77a4d4e56fd72784324434a3e7`; preserved existing code. Verified unique original shader anchor and insertion point, 10,201 numerical range checks for reflection weight and specular intensity, and committed source presence.
+- Full assembled server, GLSL compilation, visual Safari/WebGL and FPS tests remain outstanding; activation in assembled HTML not verified. No deployment triggered.
