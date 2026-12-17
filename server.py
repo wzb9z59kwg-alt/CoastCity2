@@ -2015,6 +2015,16 @@ def _iv_facade_glazing(source):
     return source.replace(anchor,"// IV facade glazing: dark lower city reflection, bright upper sky and occupied rooms at dusk.\nfloat ivPaneF=.04+.96*pow(1.-clamp(abs(dot(v,n)),0.,1.),5.);\nfloat ivPaneSky=smoothstep(-.18,.24,rr.y);\nvec3 ivPaneEnv=mix(horizon*.24,refl,ivPaneSky);\nfloat ivPaneNight=1.-smoothstep(.30,.72,light);\nfloat ivPaneOccupied=step(.74,room);\nfloat ivPaneNear=1.-smoothstep(22.,85.,length(eye-P));\nfloat ivPaneBlind=smoothstep(.43,.48,w.y)*step(.36,room)*step(room,.74);\nvec3 ivPaneInside=mix(interior*.58,vec3(.34,.24,.13),ivPaneOccupied*ivPaneNight);\nivPaneInside*=1.-ivPaneBlind*.34*ivPaneNear;\ncol=mix(ivPaneInside,ivPaneEnv,.18+.72*ivPaneF);\ncol+=vec3(.22,.13,.045)*ivPaneOccupied*ivPaneNight*(1.-ivPaneF)*(.65+.35*w.y);\ncol*=.78+.22*w.y;".encode('utf-8'),1)
 HTML=_iv_facade_glazing(HTML)
 PEACEFUL_HTML=_iv_facade_glazing(PEACEFUL_HTML)
+# IV vehicle clearcoat: directional environment and dual-lobe sunlight, no extra samples.
+def _iv_vehicle_clearcoat(source):
+    anchor="col*=tint;col=mix(col,atmosphere(rr),.10+.32*fr+wet*.13);vec3 halfV=normalize(v+sunDirection);col+=vec3(.85,.89,.95)*pow(max(0.,dot(n,halfV)),60.)*.63;".encode('utf-8')
+    if source.count(anchor)!=1:
+        print('IV vehicle clearcoat skipped: incompatible shader anchor',flush=True)
+        return source
+    return source.replace(anchor,"col*=tint;float ivCoatF=.04+.96*pow(1.-clamp(abs(dot(v,n)),0.,1.),5.);float ivCoatSky=smoothstep(-.22,.28,rr.y);vec3 ivCoatEnv=mix(horizon*.22,atmosphere(rr),ivCoatSky);float ivCoatWeight=.08+.64*ivCoatF+.10*clamp(wet,0.,1.);col=mix(col,ivCoatEnv,ivCoatWeight);vec3 halfV=normalize(v+sunDirection);float ivCoatNH=max(0.,dot(n,halfV));float ivCoatSpec=.44*pow(ivCoatNH,110.)+.18*pow(ivCoatNH,24.);col+=mix(vec3(1.,.58,.31),vec3(.92,.95,1.),smoothstep(.10,.65,sunDirection.y))*ivCoatSpec*light;".encode('utf-8'),1)
+HTML=_iv_vehicle_clearcoat(HTML)
+PEACEFUL_HTML=_iv_vehicle_clearcoat(PEACEFUL_HTML)
+
 # IV audio recovery: unlock on trusted Safari gestures and isolate soundtrack from FX.
 _iv_audio_recovery_js="(function(){\nlet lastGesture=-Infinity;\nfunction recover(e){\n if(!e.isTrusted||document.hidden)return;\n if(e.type==='keydown'&&e.repeat)return;\n const now=performance.now();if(now-lastGesture<80&&sound&&sound.c.state==='running')return;lastGesture=now;\n try{readSoundPrefs();soundEnabled=true;if(!soundSettings.muted){unlockSound();if(typeof ccIVMusicUpdate==='function')ccIVMusicUpdate(true);}}catch(err){console.warn('Audio recovery:',err.message);}\n}\nfor(const type of ['pointerup','touchend','click','keydown'])window.addEventListener(type,recover,true);\nconst oldTick=tickSound;tickSound=function(){try{oldTick();}catch(e){console.warn('Audio effect:',e.message);}try{if(typeof ccIVMusicUpdate==='function')ccIVMusicUpdate();}catch(e){console.warn('Soundtrack:',e.message);}};\nconst test=document.getElementById('sndtest');if(test)test.addEventListener('click',()=>{soundSettings.muted=false;if(soundSettings.music===0)soundSettings.music=.42;if(soundSettings.effects===0)soundSettings.effects=.70;saveSound();soundEnabled=true;unlockSound();if(typeof ccIVMusicUpdate==='function')ccIVMusicUpdate(true);updateSoundUI();},true);\n})();"
 def _iv_audio_recovery(source):
