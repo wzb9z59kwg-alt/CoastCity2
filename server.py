@@ -1268,13 +1268,19 @@ _ccCharJS=r"""
  }
  const wcDesktopKeys={KeyW:'w',KeyA:'a',KeyS:'s',KeyD:'d',ArrowUp:'arrowup',ArrowDown:'arrowdown',ArrowLeft:'arrowleft',ArrowRight:'arrowright'};
  window.addEventListener('keydown',e=>{
-  if(e.target?.closest?.('input,textarea,select,[contenteditable=true]')||!active()||e.ctrlKey||e.metaKey||e.altKey)return;
+  if(e.target?.closest?.('input,textarea,select,[contenteditable=true]')||e.ctrlKey||e.metaKey||e.altKey)return;
+  if(e.code==='KeyP'&&scene==='pause'){e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)$('start').click();return;}
+  if(e.code==='KeyM'&&mapOpen){e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)closeMap();return;}
+  if(!active())return;
+  const actions={Period:()=>{const b=[...document.querySelectorAll('button')].find(b=>['…','...'].includes(b.textContent.trim())&&b.getClientRects().length);if(b)b.click();else $('pause').click();},KeyP:()=>$('pause').click(),KeyM:()=>openMap(),KeyT:()=>cc49DanceToggle(),KeyC:()=>ccChatShow(!ccChatOpen)};
+  if(actions[e.code]){e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)actions[e.code]();return;}
   const k=wcDesktopKeys[e.code];
   if(k){keys.add(k);e.preventDefault();e.stopImmediatePropagation();return;}
   if(e.code==='Space'&&!car&&!jump&&!cc94Swim(player)){e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)jv=4.5;}
  },true);
  window.addEventListener('keyup',e=>{const k=wcDesktopKeys[e.code];if(k){keys.delete(k);if(!keys.size&&!touch.size)input.x=input.y=0;}},true);
- cv.addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse'||!active()||e.button!==0)return;mouseAuto=false;cv.focus({preventScroll:true});},true);
+ cv.addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse'||!active()||car||![0,2].includes(e.button))return;mouseAuto=false;cv.focus({preventScroll:true});e.preventDefault();e.stopImmediatePropagation();if(e.button===2){aim=true;return;}if(wheelOpen){closeWheel();return;}if(doorFireBlocked())return;input.fire=true;shoot();},true);
+ window.addEventListener('pointerup',e=>{if(e.pointerType==='mouse'){if(e.button===0)input.fire=false;if(e.button===2)aim=false;}},true);
  cv.tabIndex=0;
  const danceButton=document.createElement('button');danceButton.id='cc49DanceButton';danceButton.type='button';danceButton.className='ctl';danceButton.textContent='TANZ';danceButton.hidden=true;
  danceButton.style.cssText='position:absolute;right:var(--right,16px);bottom:calc(var(--bottom,16px) + 2 * (var(--u,60px) + 8px));width:var(--u,60px);height:var(--u,60px);z-index:75;padding:0;pointer-events:auto;border-radius:50%;';
