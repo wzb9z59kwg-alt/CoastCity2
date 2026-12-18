@@ -1,0 +1,36 @@
+name: Verify Windows installer
+on:
+  push:
+    branches: [caventra-download]
+    paths: ['.github/workflows/windows-verify.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - name: Download and verify published installer
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $file = Join-Path $env:RUNNER_TEMP 'Caventra-City-win-x64.exe'
+          Invoke-WebRequest -Uri 'https://github.com/wzb9z59kwg-alt/CoastCity2/releases/download/caventra-native-test-desktop-49588240378/Caventra-City-win-x64.exe' -OutFile $file
+          $hash = (Get-FileHash $file -Algorithm SHA256).Hash
+          if ($hash -ne '95ca1a1821c468d2e082616b5ae18c7cb286a6aac28107c5c4704bfbdf580969') { throw 'Installer checksum mismatch' }
+          $signature = Get-AuthenticodeSignature $file
+          Write-Host "Authenticode status: $($signature.Status)"
+          if ($signature.Status -ne 'Valid') { throw "Windows release is not trusted-signed: $($signature.Status)" }
+      - name: Install trusted package and smoke test
+        shell: pwsh
+        run: |
+          $file = Join-Path $env:RUNNER_TEMP 'Caventra-City-win-x64.exe'
+          $p = Start-Process -FilePath $file -ArgumentList '/S' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Installer exit code $($p.ExitCode)" }
+          $exe = Join-Path $env:LOCALAPPDATA 'Programs\Caventra City\Caventra City.exe'
+          if (!(Test-Path $exe)) { throw 'Installed executable not found' }
+          $app = Start-Process -FilePath $exe -PassThru
+          Start-Sleep -Seconds 15
+          if ($app.HasExited) { throw 'Application exited during startup' }
+          Stop-Process -Id $app.Id
