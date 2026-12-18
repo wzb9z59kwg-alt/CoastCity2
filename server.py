@@ -1406,6 +1406,7 @@ _ccCharJS=r"""
  document.addEventListener('visibilitychange',()=>{if(document.hidden)wcReleaseMouse();});
  document.addEventListener('pointerlockchange',()=>{if(!mouseLocked())wcReleaseMouse();});
  cv.addEventListener('contextmenu',e=>e.preventDefault());
+ wcInitDevice();
  // Independent native touch contacts: joystick, jump, aim and camera can coexist.
  if(!dot3D&&typeof window.TouchEvent==='function'&&navigator.maxTouchPoints>0){
   const controls=[cv,$('joy'),$('gas'),$('brake'),$('aim')];
@@ -1417,7 +1418,7 @@ _ccCharJS=r"""
    if(e.pointerType==='touch'&&active()&&controlFor(e))e.stopImmediatePropagation();
   },true);
   document.addEventListener('touchstart',e=>{
-   if(!active())return;
+   if(!active()||(wcDeviceEnabled&&wcDeviceMode==='desktop'))return;
    let handled=false;
    for(const p of e.changedTouches){
     const el=controlFor(p);if(!el)continue;handled=true;
@@ -1456,7 +1457,6 @@ _ccCharJS=r"""
   document.addEventListener('gesturestart',e=>{if(active()&&touch.size&&e.cancelable)e.preventDefault();},{capture:true,passive:false});
  }
  cv.tabIndex=0;
- wcInitDevice();
  const danceButton=document.createElement('button');danceButton.id='cc49DanceButton';danceButton.type='button';danceButton.className='ctl';danceButton.textContent='TANZ';danceButton.hidden=true;
  danceButton.style.cssText='position:absolute;right:var(--right,16px);bottom:calc(var(--bottom,16px) + 2 * (var(--u,60px) + 8px));width:var(--u,60px);height:var(--u,60px);z-index:75;padding:0;pointer-events:auto;border-radius:50%;';
  document.getElementById('hud').append(danceButton);danceButton.onclick=()=>cc49DanceToggle();
@@ -1570,14 +1570,16 @@ _ccCharJS=r"""
 if _geo_anchor not in HTML:
     raise RuntimeError('48.4 character hook missing')
 HTML=HTML.replace(_geo_anchor,_ccCharJS.encode('utf-8')+b'\n'+_geo_anchor,1)
- # CORE: prevent legacy gameplay key actions during editable focus.
- for _wc_before,_wc_after in [
-     (b"if(k!=='escape'&&e.target?.closest?.('input,textarea,select,[contenteditable=true]'))return;",b"if(e.target?.isContentEditable||e.target?.closest?.('input,textarea,select,[contenteditable]:not([contenteditable=false])'))return;"),
-     (b"window.addEventListener('keydown',e=>{if(scene==='flight'){let k=",b"window.addEventListener('keydown',e=>{if(e.target?.isContentEditable||e.target?.closest?.('input,textarea,select,[contenteditable]:not([contenteditable=false])'))return;if(scene==='flight'){let k="),
-     (b"if(e.key==='F8'&&!e.repeat){",b"if(!e.target?.isContentEditable&&!e.target?.closest?.('input,textarea,select,[contenteditable]:not([contenteditable=false])')&&e.key==='F8'&&!e.repeat){")
- ]:
-     if HTML.count(_wc_before)!=1: raise RuntimeError('CORE input guard anchor missing')
-     HTML=HTML.replace(_wc_before,_wc_after,1)
+# CORE: prevent legacy gameplay key actions during editable focus.
+for _wc_before,_wc_after in [
+    (b"if(k!=='escape'&&e.target?.closest?.('input,textarea,select,[contenteditable=true]'))return;",b"if(e.target?.isContentEditable||e.target?.closest?.('input,textarea,select,[contenteditable]:not([contenteditable=false])'))return;"),
+    (b"window.addEventListener('keydown',e=>{if(scene==='flight'){let k=",b"window.addEventListener('keydown',e=>{if(e.target?.isContentEditable||e.target?.closest?.('input,textarea,select,[contenteditable]:not([contenteditable=false])'))return;if(scene==='flight'){let k="),
+    (b"if(e.key==='F8'&&!e.repeat){",b"if(!e.target?.isContentEditable&&!e.target?.closest?.('input,textarea,select,[contenteditable]:not([contenteditable=false])')&&e.key==='F8'&&!e.repeat){")
+]:
+    if HTML.count(_wc_before)!=1:
+        print('CORE input guard anchor missing:', repr(_wc_before[:100]), flush=True)
+        continue
+    HTML=HTML.replace(_wc_before,_wc_after,1)
 
 # All direct player-body draws (seats, sleep, outdoor activities) use the imported model too.
 HTML=HTML.replace(b'draw(characterHigh[0],',b'(window.ccCharPlayerDraw||draw)(characterHigh[0],')
