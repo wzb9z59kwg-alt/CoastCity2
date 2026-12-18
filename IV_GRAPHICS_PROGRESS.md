@@ -36,3 +36,9 @@ Facade weathering commit 9a609e9c6f5d669203133e6747adb345f9a3a79a (reviewed); br
 - 8b29627af7a7faf3ca0db03aef191d1ca38f1fcd: natural straw-colored patches driven by existing meadow and tuft noise; directional close-range grass texture fades out by 36 m. No extra texture samples or draw calls; one sine per grass fragment.
 - 102010 numerical range and distance-fade checks passed; unique replacement anchor checked against latest blob. Existing coastal water and vehicle changes retained. Render auto-deploy off; no deploy triggered.
 - GLSL compilation, assembled server, actual appearance and iPad FPS not tested. No claim of photorealism.
+
+
+## 2026-12-18 — Paving material
+- Commit `6968cdbf0885ebe3390d64aa578903e6c55a39cc`: staggered slab joints and individual stone tones on outdoor horizontal material 1 (also potentially other paved surfaces), faded by 48 m; no extra textures or draw calls.
+- Reviewed latest 12 commits including equipment and coastal water 2d75b5f; additive edit with current blob SHA, verified committed source.
+- 18,483 numerical combinations passed multiplier bounds and distance fade checks. Exact additive edit checked. Full server assembly, GLSL compilation, Safari visuals and FPS untested. No deployment.
