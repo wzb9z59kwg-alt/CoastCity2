@@ -1291,13 +1291,81 @@ _ccCharJS=r"""
   if(!cc49DanceVisible())return;
   resetInput();aim=false;cc49DanceStart=performance.now();
  }
+ 
+ // CORE #6/#7: explicit device selection, independent of user agent.
+ const wcDeviceStorage='wurst-city-input-device-v1';
+ const wcDeviceEnabled=!dot3D&&!/^\/peaceful(?:\/|$)/.test(location.pathname);
+ let wcDeviceMode=null;
+ try{const saved=localStorage.getItem(wcDeviceStorage);if(saved==='mobile'||saved==='desktop')wcDeviceMode=saved;}catch(_){}
+ const wcTextEntry=target=>!!(target?.isContentEditable||target?.closest?.('input,textarea,select,[contenteditable]:not([contenteditable=false])'));
+ const wcDevicePanel=document.createElement('section');
+ wcDevicePanel.id='wcDevicePanel';wcDevicePanel.hidden=true;
+ wcDevicePanel.setAttribute('role','dialog');wcDevicePanel.setAttribute('aria-modal','true');
+ wcDevicePanel.setAttribute('aria-labelledby','wcDeviceTitle');
+ wcDevicePanel.innerHTML='<article><h2 id="wcDeviceTitle">Wie möchtest du spielen?</h2><p>Wähle deine Steuerung. Du kannst sie jederzeit in den Einstellungen ändern.</p><button type="button" data-mode="mobile">Mobilgerät (Smartphone / Tablet)</button><button type="button" data-mode="desktop">Computer / Laptop</button><small id="wcDeviceHint"></small></article>';
+ const wcDeviceStyle=document.createElement('style');
+ wcDeviceStyle.textContent=[
+ '#wcDevicePanel{position:fixed;inset:0;z-index:10000;display:grid;place-items:center;background:rgba(9,15,24,.94);color:white;padding:16px;box-sizing:border-box;pointer-events:auto;font:16px system-ui}',
+ '#wcDevicePanel[hidden]{display:none!important}',
+ '#wcDevicePanel article{width:min(420px,100%);box-sizing:border-box;border:1px solid #7295b9;border-radius:16px;background:#142437;padding:24px;display:grid;gap:12px}',
+ '#wcDevicePanel h2,#wcDevicePanel p{margin:0}',
+ '#wcDevicePanel button{position:static!important;display:block!important;transform:none!important;width:100%!important;min-height:48px;white-space:normal!important;text-align:left;padding:10px 14px!important}',
+ '#wcDevicePanel button[aria-pressed=true]{outline:2px solid #93d6ff}',
+ 'html body[data-wc-device="desktop"] #hud#hud .ctl,html body[data-wc-device="desktop"] #hud#hud #joy,html body[data-wc-device="desktop"] #boatSteering#boatSteering,html body[data-wc-device="desktop"] #boatThrottle#boatThrottle,html body[data-wc-device="desktop"] #flightleft#flightleft,html body[data-wc-device="desktop"] #flightright#flightright{display:none!important;pointer-events:none!important}'
+ ].join('\n');
+ let wcDevicePreviousFocus=null,wcDeviceInert=[];
+ function wcResetDeviceInput(){unlock();resetInput();wcReleaseMouse();aim=false;airHeld.clear();clearBoatInput();}
+ function wcDeviceLabel(){return wcDeviceMode==='desktop'?'Computer / Laptop':wcDeviceMode==='mobile'?'Mobilgerät':'Auswählen';}
+ function wcApplyDevice(mode){
+  if(mode!=='mobile'&&mode!=='desktop')return;
+  wcResetDeviceInput();wcDeviceMode=mode;document.body.dataset.wcDevice=mode;
+  try{localStorage.setItem(wcDeviceStorage,mode);}catch(_){}
+  wcDevicePanel.hidden=true;
+  for(const [node,wasInert] of wcDeviceInert)node.inert=wasInert;
+  wcDeviceInert=[];
+  for(const b of document.querySelectorAll('[data-wc-device-setting]'))b.textContent='Steuerung: '+wcDeviceLabel();
+  if(wcDevicePreviousFocus?.isConnected&&!wcDevicePreviousFocus.closest('[hidden]'))wcDevicePreviousFocus.focus({preventScroll:true});
+  wcDevicePreviousFocus=null;
+ }
+ function wcOpenDevice(){
+  if(!wcDevicePanel.hidden)return;
+  wcResetDeviceInput();wcDevicePreviousFocus=document.activeElement;
+  wcDeviceInert=[$('menu'),$('hud')].filter(Boolean).map(node=>[node,!!node.inert]);
+  for(const [node] of wcDeviceInert)node.inert=true;
+  const preferred=wcDeviceMode||((matchMedia('(pointer:coarse)').matches&&!matchMedia('(any-pointer:fine)').matches)?'mobile':'desktop');
+  for(const b of wcDevicePanel.querySelectorAll('[data-mode]'))b.setAttribute('aria-pressed',String(b.dataset.mode===preferred));
+  wcDevicePanel.querySelector('#wcDeviceHint').textContent='Empfehlung: '+(preferred==='desktop'?'Computer / Laptop':'Mobilgerät')+' · bitte bestätigen.';
+  wcDevicePanel.hidden=false;wcDevicePanel.querySelector('[data-mode="'+preferred+'"]').focus({preventScroll:true});
+ }
+ function wcDeviceSetting(){
+  const b=document.createElement('button');b.type='button';b.dataset.wcDeviceSetting='1';b.textContent='Steuerung: '+wcDeviceLabel();
+  b.onclick=()=>{const close=$('cc76close');if(close&&!$('cc76menu')?.hidden)close.click();wcOpenDevice();};return b;
+ }
+ function wcDesktopContact(e){
+  if(wcDeviceMode!=='desktop'||!e.target?.closest?.('#game,#joy,#hud .ctl,#boatSteering,#boatThrottle,#flightleft,#flightright'))return;
+  if(e.type==='pointerdown'&&e.pointerType==='mouse')return;
+  if(e.cancelable)e.preventDefault();e.stopImmediatePropagation();
+ }
+ function wcInitDevice(){
+  if(!wcDeviceEnabled)return;
+  document.head.append(wcDeviceStyle);document.body.append(wcDevicePanel);
+  for(const b of wcDevicePanel.querySelectorAll('[data-mode]'))b.onclick=()=>wcApplyDevice(b.dataset.mode);
+  const oldActive=active;active=function(){return wcDevicePanel.hidden&&oldActive.apply(this,arguments);};
+  $('menu').insertBefore(wcDeviceSetting(),$('quality'));
+  const list=$('cc76items');
+  if(list){const sync=()=>{if(!$('cc76menu').hidden&&!list.querySelector('[data-wc-device-setting]'))list.append(wcDeviceSetting());};new MutationObserver(sync).observe(list,{childList:true});}
+  document.addEventListener('pointerdown',wcDesktopContact,true);
+  document.addEventListener('touchstart',wcDesktopContact,{capture:true,passive:false});
+  document.addEventListener('focusin',e=>{if(wcTextEntry(e.target))wcResetDeviceInput();});
+  if(wcDeviceMode)wcApplyDevice(wcDeviceMode);else wcOpenDevice();
+ }
  const wcDesktopKeys={KeyW:'w',KeyA:'a',KeyS:'s',KeyD:'d',ArrowUp:'arrowup',ArrowDown:'arrowdown',ArrowLeft:'arrowleft',ArrowRight:'arrowright'};
  window.addEventListener('keydown',e=>{
-  if(e.target?.closest?.('input,textarea,select,[contenteditable=true]')||e.ctrlKey||e.metaKey||e.altKey)return;
+  if((wcDeviceEnabled&&!wcDevicePanel.hidden)||wcTextEntry(e.target)||e.ctrlKey||e.metaKey||e.altKey)return;
   if(e.code==='KeyP'&&scene==='pause'){e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)$('start').click();return;}
   if(e.code==='KeyM'&&mapOpen){e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)closeMap();return;}
   if(!active())return;
-  const actions={Period:()=>{const b=[...document.querySelectorAll('button')].find(b=>['…','...'].includes(b.textContent.trim())&&b.getClientRects().length);if(b)b.click();else $('pause').click();},KeyP:()=>$('pause').click(),KeyM:()=>openMap(),KeyT:()=>cc49DanceToggle(),KeyC:()=>ccChatShow(!ccChatOpen)};
+  const actions={Period:()=>{const b=$('cc76more');if(b)b.click();else $('pause').click();},KeyP:()=>$('pause').click(),KeyM:()=>openMap(),KeyT:()=>cc49DanceToggle(),KeyC:()=>{if(mpConnected()){ccChatShow(!ccChatOpen);if(ccChatOpen)$('ccChatText')?.focus();}}};
   if(actions[e.code]){e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)actions[e.code]();return;}
   const k=wcDesktopKeys[e.code];
   if(k){keys.add(k);e.preventDefault();e.stopImmediatePropagation();return;}
@@ -1388,6 +1456,7 @@ _ccCharJS=r"""
   document.addEventListener('gesturestart',e=>{if(active()&&touch.size&&e.cancelable)e.preventDefault();},{capture:true,passive:false});
  }
  cv.tabIndex=0;
+ wcInitDevice();
  const danceButton=document.createElement('button');danceButton.id='cc49DanceButton';danceButton.type='button';danceButton.className='ctl';danceButton.textContent='TANZ';danceButton.hidden=true;
  danceButton.style.cssText='position:absolute;right:var(--right,16px);bottom:calc(var(--bottom,16px) + 2 * (var(--u,60px) + 8px));width:var(--u,60px);height:var(--u,60px);z-index:75;padding:0;pointer-events:auto;border-radius:50%;';
  document.getElementById('hud').append(danceButton);danceButton.onclick=()=>cc49DanceToggle();
@@ -1501,6 +1570,15 @@ _ccCharJS=r"""
 if _geo_anchor not in HTML:
     raise RuntimeError('48.4 character hook missing')
 HTML=HTML.replace(_geo_anchor,_ccCharJS.encode('utf-8')+b'\n'+_geo_anchor,1)
+ # CORE: prevent legacy gameplay key actions during editable focus.
+ for _wc_before,_wc_after in [
+     (b"if(k!=='escape'&&e.target?.closest?.('input,textarea,select,[contenteditable=true]'))return;",b"if(e.target?.isContentEditable||e.target?.closest?.('input,textarea,select,[contenteditable]:not([contenteditable=false])'))return;"),
+     (b"window.addEventListener('keydown',e=>{if(scene==='flight'){let k=",b"window.addEventListener('keydown',e=>{if(e.target?.isContentEditable||e.target?.closest?.('input,textarea,select,[contenteditable]:not([contenteditable=false])'))return;if(scene==='flight'){let k="),
+     (b"if(e.key==='F8'&&!e.repeat){",b"if(!e.target?.isContentEditable&&!e.target?.closest?.('input,textarea,select,[contenteditable]:not([contenteditable=false])')&&e.key==='F8'&&!e.repeat){")
+ ]:
+     if HTML.count(_wc_before)!=1: raise RuntimeError('CORE input guard anchor missing')
+     HTML=HTML.replace(_wc_before,_wc_after,1)
+
 # All direct player-body draws (seats, sleep, outdoor activities) use the imported model too.
 HTML=HTML.replace(b'draw(characterHigh[0],',b'(window.ccCharPlayerDraw||draw)(characterHigh[0],')
 HTML=HTML.replace(b'draw(model,p.x,0,p.z,p.a,white,unit,0,[social.t,m.sip',b'(i===0&&window.ccCharPlayerDraw?window.ccCharPlayerDraw:draw)(model,p.x,0,p.z,p.a,white,unit,0,[social.t,m.sip')
