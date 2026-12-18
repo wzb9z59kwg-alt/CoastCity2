@@ -9,7 +9,7 @@ permissions:
 jobs:
   verify:
     runs-on: windows-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - name: Download and verify published installer
         shell: pwsh
@@ -31,7 +31,38 @@ jobs:
           $exe = Join-Path $env:LOCALAPPDATA 'Programs\Caventra City\Caventra City.exe'
           if (!(Test-Path $exe)) { $exe = Join-Path $env:LOCALAPPDATA 'Programs\caventra-city\Caventra City.exe' }
           if (!(Test-Path $exe)) { throw 'Installed executable not found' }
-          $app = Start-Process -FilePath $exe -PassThru
-          Start-Sleep -Seconds 15
+          $app = Start-Process -FilePath $exe -ArgumentList '--remote-debugging-port=9222' -PassThru
           if ($app.HasExited) { throw 'Application exited during startup' }
-          Stop-Process -Id $app.Id
+      - name: Test actual game inside installed Electron app
+        shell: pwsh
+        run: |
+          npm install --no-save playwright-core
+          @'
+          const {chromium}=require('playwright-core');
+          (async()=>{
+            let browser;
+            for(let i=0;i<30;i++){try{browser=await chromium.connectOverCDP('http://127.0.0.1:9222');break}catch(e){await new Promise(r=>setTimeout(r,1000))}}
+            if(!browser)throw Error('Installed app debugging connection unavailable');
+            const page=browser.contexts()[0].pages()[0];
+            page.on('pageerror',e=>console.log('PAGE ERROR',e.message));
+            await page.waitForURL(/caventra-coast-iv\.onrender\.com/, {timeout:90000});
+            await page.locator('#game').waitFor({state:'visible',timeout:120000});
+            await page.locator('#bootmsg').waitFor({state:'hidden',timeout:180000});
+            console.log('MENU',await page.locator('body').innerText().then(x=>x.slice(0,2000)));
+            await page.locator('#start').click({timeout:60000});
+            await page.locator('#hud').waitFor({state:'visible',timeout:120000});
+            await page.waitForTimeout(5000);
+            console.log('GAME',await page.evaluate(()=>({url:location.href,canvas:[...document.querySelectorAll('canvas')].map(c=>({id:c.id,w:c.width,h:c.height})),hud:document.querySelector('#hud')?.innerText,error:document.querySelector('#error')?.innerText})));
+            await page.screenshot({path:'game-before.png'});
+            await page.keyboard.down('w');await page.waitForTimeout(3000);await page.keyboard.up('w');
+            await page.screenshot({path:'game-after.png'});
+            await browser.close();
+          })().catch(e=>{console.error(e);process.exit(1)});
+          '@ | Set-Content -Encoding utf8 game-test.cjs
+          node game-test.cjs
+          if ($LASTEXITCODE -ne 0) { throw 'Game test failed' }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-game-test
+          path: game-*.png
