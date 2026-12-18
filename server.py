@@ -930,24 +930,82 @@ _ccCharJS=r"""
  }
  ell([.060,1.633,0],[.047,.018,.042],[116,62,38],1,0,9);
  for(let i=-2;i<=2;i++)ell([.06+i*.018,1.666,0],[.019,.051,.030],[170,67,30],1,-i*.24,8,7);
- // Sculpted cheeks, large inset eyes, iris rings, eyebrows and highlights.
- for(const sg of [-1,1]){
-  const x=.044+sg*.068;
-  ell([x,1.477,.142],[.063,.078,.038],[139,58,27],1,-sg*.10,10);
-  ell([x,1.480,.166],[.050,.063,.029],[255,243,216],1,-sg*.10,11);
-  ell([x+.006,1.475,.190],[.030,.038,.014],[119,67,29],1,0,10,5);
-  ell([x+.006,1.475,.201],[.018,.027,.009],[27,19,15],1,0,9);
-  ell([x-.003,1.489,.209],[.009,.011,.006],[255,253,244],1,0,6);
-  ell([x+.017,1.464,.207],[.004,.005,.004],[255,225,182],1,0,5);
-  for(let k=0;k<5;k++){const u=(k-2)/2;ell([x+u*.026,1.565-.015*u*u-sg*u*.007,.124],[.022,.013,.024],[85,37,22],1,-sg*.19,6,3);}
-  ell([.044+sg*.112,1.396,.130],[.042,.029,.028],[218,102,58],1,-sg*.24,9,5);
+ // Friendly sculpted face, with continuous features following the curved casing.
+ const faceStart=pos.length;
+ function faceSurface(x,y){
+  const h=Math.max(-.99,Math.min(.99,(y-1.18)/.45)),cx=.035*h+.025*h*h,r=.185*Math.pow(Math.sqrt(1-h*h),.47);
+  return .95*Math.sqrt(Math.max(.0001,r*r-(x-cx)*(x-cx)));
  }
- ell([.045,1.433,.188],[.036,.030,.037],[216,109,58],1,0,10,4);
- // Open expressive smile: lip rim, dark interior, rounded teeth and tongue.
- ell([.041,1.365,.174],[.097,.057,.032],[143,51,26],1,.035,12);
- ell([.041,1.366,.197],[.084,.044,.014],[58,16,13],1,.035,12);
- ell([.042,1.341,.209],[.043,.016,.009],[224,94,80],1,0,9);
- for(let k=0;k<7;k++){const u=(k-3)/3;ell([.041+u*.063,1.389-.010*u*u,.208-.011*u*u],[.011,.013,.008],[251,237,204],1,0,6);}
+ function faceVertex(x,y,z,col){
+  pos.push([x,y,z]);nor.push([0,0,1]);bones.push(1);colors.push(...col.map(q=>Math.round(q)));
+ }
+ // Smooth tapered brow ribbons instead of disconnected eyebrow beads.
+ function brow(sg){
+  const base=pos.length,N=20,M=8;
+  for(let i=0;i<=N;i++){
+   const t=i/N,u=t*2-1,x=.046+sg*(.065+.045*u),y=1.566+.025*(1-u*u)-.007*u;
+   const width=.013*Math.pow(Math.max(.001,Math.sin(PI*t)),.55);
+   for(let j=0;j<=M;j++){
+    const f=j/M*TAU,yy=y+width*Math.cos(f),zz=faceSurface(x,yy)+.010+width*.65*Math.sin(f);
+    pos.push([x,yy,zz]);nor.push([0,Math.cos(f),Math.sin(f)]);bones.push(1);colors.push(77+8*Math.sin(f)**2,34,19);
+   }
+  }
+  for(let i=0;i<N;i++)for(let j=0;j<M;j++){const v=base+i*(M+1)+j,w=v+M+1;indices.push(v,v+1,w,v+1,w+1,w);}
+ }
+ for(const sg of [-1,1]){
+  const x=.044+sg*.067,y=1.504,z=faceSurface(x,y);
+  // Warm skin-colored eyelid, then rounded white, iris and pupil.
+  ell([x,y,z-.004],[.061,.070,.035],[188,83,39],1,-sg*.10,14,3);
+  ell([x,y,z+.016],[.053,.060,.026],[255,245,226],1,-sg*.10,14,1);
+  const ix=x+.004,iy=y-.003,iz=z+.039;
+  ell([ix,iy,iz],[.031,.034,.010],[72,42,23],1,0,12,2);
+  ell([ix,iy,iz+.006],[.026,.029,.009],[146,85,32],1,0,12,6);
+  ell([ix,iy,iz+.014],[.014,.020,.006],[27,22,17],1,0,10);
+  ell([ix-.009,iy+.012,iz+.020],[.009,.010,.0035],[255,252,239],1,0,7);
+  ell([ix+.011,iy-.010,iz+.019],[.0035,.004,.002],[255,220,174],1,0,5);
+  brow(sg);
+  const cheekX=.044+sg*.105,cheekY=1.414;
+  ell([cheekX,cheekY,faceSurface(cheekX,cheekY)-.012],[.035,.030,.025],[211,95,48],1,-sg*.20,11,3);
+ }
+ // Small integrated nose, not a protruding ball.
+ ell([.045,1.451,faceSurface(.045,1.451)+.003],[.029,.025,.028],[216,105,51],1,0,13,3);
+ // Curved mouth patch follows the sausage surface. Broad smile, tapered corners.
+ function smilePatch(kind){
+  const base=pos.length,N=32,M=12;
+  for(let i=0;i<=N;i++){
+   const u=-1+2*i/N,x=.044+.089*u;
+   const top=1.419+.016*u*u,bottom=1.351+.084*u*u;
+   for(let j=0;j<=M;j++){
+    const v=j/M;let y,z,col;
+    if(kind==='rim'){
+     const pad=.008*Math.sqrt(Math.max(0,1-u*u));
+     y=(bottom-pad)*(1-v)+(top+pad)*v;z=faceSurface(x,y)+.010;
+     col=[177+16*v,65+13*v,30+8*v];
+    }else{
+     y=bottom+(top-bottom)*v;z=faceSurface(x,y)+.015;
+     col=[48+12*v,16+4*v,13+2*v];
+    }
+    faceVertex(x,y,z,col);
+   }
+  }
+  for(let i=0;i<N;i++)for(let j=0;j<M;j++){const v=base+i*(M+1)+j,w=v+M+1;indices.push(v,w,v+1,v+1,w,w+1);}
+ }
+ smilePatch('rim');smilePatch('mouth');
+ // Single curved ivory tooth row; softly shaped rather than a row of spheres.
+ {
+ const base=pos.length,N=24;
+ for(let i=0;i<=N;i++){
+  const u=-1+2*i/N,x=.044+.070*u,top=1.415+.010*u*u,depth=.014*Math.sqrt(Math.max(0,1-u*u));
+  for(let j=0;j<=3;j++){
+   const y=top-depth*j/3,z=faceSurface(x,y)+.019+.002*Math.sin(PI*j/3);
+   faceVertex(x,y,z,[250-8*j/3,237-9*j/3,210-8*j/3]);
+  }
+ }
+ for(let i=0;i<N;i++)for(let j=0;j<3;j++){const v=base+i*4+j,w=v+4;indices.push(v,v+1,w,v+1,w+1,w);}
+ }
+ // A subtle tongue in the bottom of the smile.
+ ell([.044,1.366,faceSurface(.044,1.366)+.015],[.039,.010,.006],[205,78,67],1,0,12,3);
+ const faceEnd=pos.length;
  // Red Wurst City neckerchief with a small cream W and tied ends.
  ell([.01,1.298,0],[.202,.037,.184],[154,35,28],1,.035,14,4);
  {
@@ -1012,7 +1070,7 @@ _ccCharJS=r"""
  }
  for(const [name,count] of [['idle',1],['walk',24],['run',24],['aim',1],['recoil',10],['dance',32]])bake(name,count);
  if(n>=65536||indices.some(i=>i<0||i>=n))throw Error('Jannick mesh index range');
- return {n,ix:new Uint16Array(indices),colors:new Uint8Array(colors),clips,seams:[],bones:new Uint8Array(bones),wcLiving:true,gpu:null,name:'Jannick, das Würstchen',frame:''};
+ return {n,ix:new Uint16Array(indices),colors:new Uint8Array(colors),clips,seams:[],bones:new Uint8Array(bones),wcLiving:true,faceStart,faceEnd,gpu:null,name:'Jannick, das Würstchen',frame:''};
 }
  let jannick=null;
  function modelAt(i){if(i!==3)return null;return jannick||(jannick=makeJannick());}
