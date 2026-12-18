@@ -51,11 +51,13 @@ if(dist<95. && light>.10 && interiorLight<.5){
   // IV: fine asphalt aggregate and wet patch variation, fading before distant aliasing.
   if(M>.5&&M<1.5&&n.y>.85&&dist<32.){
    float roadDetail=1.-smoothstep(7.,32.,dist);
+   float aggregateFade=1.-smoothstep(4.,16.,dist);
    vec2 roadUV=mod(P.xz,64.);
-   float aggregate=noise2(roadUV*18.);
+   float aggregate=.5;
+   if(aggregateFade>.01)aggregate=noise2(roadUV*18.);
    float patch=noise2(roadUV*.45);
-   col*=1.+roadDetail*((aggregate-.5)*.09-(.04+.06*wet)*patch);
-   rough+=roadDetail*(aggregate-.5)*.12;
+   col*=1.+aggregateFade*(aggregate-.5)*.09-roadDetail*(.04+.06*wet)*patch;
+   rough+=aggregateFade*(aggregate-.5)*.12;
   }
   // IV: painted metal panel variation and subtle horizontal concrete weathering.
   if(M>=33.6&&M<33.8&&abs(n.y)<.65&&dist<28.){
@@ -164,11 +166,13 @@ if(M>4.1&&M<4.4){
  float axis=abs(n.x)>.5?P.z:P.x;
  vec2 uv=vec2(mod(axis,64.),mod(P.y,64.));
  float closeDetail=1.-smoothstep(10.,45.,dist);
- float pleat=.5+.5*cos(uv.x*33.+seed*19.);
- float blinds=.5+.5*cos(uv.y*63.+seed*11.);
- // PIXEL #5: suppress fine curtain stripes before they shimmer at distance.
+ // PIXEL #5: sample only the visible curtain pattern, and skip distant stripes.
  float fabricFade=1.-smoothstep(4.,18.,dist);
- float fabric=mix(.5,mix(pleat,blinds,step(.58,seed)),fabricFade);
+ float fabric=.5;
+ if(fabricFade>.01){
+  float stripe=seed<.58?.5+.5*cos(uv.x*33.+seed*19.):.5+.5*cos(uv.y*63.+seed*11.);
+  fabric=mix(.5,stripe,fabricFade);
+ }
  float curtain=mix(1.,.72+.28*fabric,closeDetail*step(.22,seed)*step(seed,.80));
  vec3 warm=mix(vec3(.77,.49,.25),vec3(.62,.72,.82),step(.76,seed));
  vec3 inside=warm*(.18+.82*occupied)*curtain;
