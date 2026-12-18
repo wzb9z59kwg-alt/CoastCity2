@@ -76,8 +76,11 @@ if(dist<95. && light>.10 && interiorLight<.5){
    vec2 terrainUV=mod(P.xz,128.);
    float terrainFade=1.-smoothstep(20.,65.,dist);
    float soil=noise2(terrainUV*.42);
-   float blades=noise2(terrainUV*8.);
-   col*=1.+terrainFade*((soil-.5)*.24+(blades-.5)*.08);
+   // PIXEL #5: fade fine grass detail sooner than broad soil colour.
+   float bladeFade=1.-smoothstep(8.,30.,dist);
+   float blades=.5;
+   if(bladeFade>.01)blades=noise2(terrainUV*8.);
+   col*=1.+terrainFade*(soil-.5)*.24+bladeFade*(blades-.5)*.08;
    rough+=terrainFade*(soil-.5)*.12;
   }
   if(M>=33.4&&M<33.6&&abs(n.y)<.65){
@@ -91,7 +94,9 @@ if(dist<95. && light>.10 && interiorLight<.5){
   if(M>33.2&&M<33.8&&abs(n.y)<.65){
    vec2 worldWall=vec2(abs(n.x)>.5?P.z:P.x,P.y);
    float macroFade=1.-smoothstep(40.,65.,dist);
-   float variation=noise2(worldWall*.19);
+   // Include the perpendicular world coordinate to distinguish parallel facades.
+   float planeOffset=abs(n.x)>.5?P.x:P.z;
+   float variation=noise2(worldWall*.19+vec2(planeOffset*.071,planeOffset*.043));
    float streak=noise2(worldWall*vec2(1.7,.09));
    float floorBand=1.-smoothstep(.025,.11+dist*.002,abs(fract(P.y/3.)-.5));
    col*=1.+macroFade*((variation-.5)*.22-(streak-.5)*.10-floorBand*.035);
@@ -161,7 +166,9 @@ if(M>4.1&&M<4.4){
  float closeDetail=1.-smoothstep(10.,45.,dist);
  float pleat=.5+.5*cos(uv.x*33.+seed*19.);
  float blinds=.5+.5*cos(uv.y*63.+seed*11.);
- float fabric=mix(pleat,blinds,step(.58,seed));
+ // PIXEL #5: suppress fine curtain stripes before they shimmer at distance.
+ float fabricFade=1.-smoothstep(4.,18.,dist);
+ float fabric=mix(.5,mix(pleat,blinds,step(.58,seed)),fabricFade);
  float curtain=mix(1.,.72+.28*fabric,closeDetail*step(.22,seed)*step(seed,.80));
  vec3 warm=mix(vec3(.77,.49,.25),vec3(.62,.72,.82),step(.76,seed));
  vec3 inside=warm*(.18+.82*occupied)*curtain;
