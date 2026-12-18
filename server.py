@@ -1054,7 +1054,7 @@ _ccCharJS=r"""
     }else if(name==='drawGear'){
      const q=frame/Math.max(1,count-1),ease=v=>{v=Math.max(0,Math.min(1,v));return v*v*(3-2*v);};
      const reach=ease(q/.40),front=ease((q-.43)/.57);
-     if(sg===1){set(a,-12*reach,reach*(105-177*front),-78+reach*(50+15*front));set(b,-28*reach*(1-front),reach*(25-50*front),8*front);set(wr,-15*reach*(1-front),-20*front,0);}
+     if(sg===1){set(a,-5.5*reach*(1-front),reach*(65-137*front),-78+reach*(60.5+4.5*front));set(b,0,reach*(116-141*front),.5*reach+7.5*front);set(wr,0,-8*front,0);}
      else{set(a,0,82*front,78-65*front);set(b,0,25*front,-8*front);set(wr,8*front,0,0);}
     }else if(name==='jump'){
      const u0=frame/Math.max(1,count-1),ease=q=>{q=Math.max(0,Math.min(1,q));return q*q*(3-2*q);};
@@ -1463,7 +1463,7 @@ _ccCharJS=r"""
  window.ccCharPlayerDraw=function(mesh,x=0,y=0,z=0,a=0,t=white,size=unit,tilt=0,character=[0,0,0,0],joints=[0,0,0,0],roll=0,face=[0,0,0,0]){
   const m=modelAt(selection);
   try{if(m&&!failed)renderPose(m,x,y,z,a,size,tilt,character,joints,roll,face,false,player);else draw.apply(this,arguments);
-   if(ccLoadoutOn()&&!car)ccBackDraw(player,x,y,z,a,size,tilt,roll,0,draw);
+   if(ccLoadoutOn()&&!car)ccBackDraw(player,x,y,z,a,size,tilt,roll,0,draw,m&&!failed?m:null);
   }catch(e){bound=null;return draw.apply(this,arguments);}
  };
  const mpBase=mpStateExtras;mpStateExtras=function(s){const out=mpBase(s);if(modelAt(selection)&&!failed)out.avatar=3+selection;out.dance=cc49DancePhase();out.ivAiming=!!aim&&!car;out.ivMoveSpeed=Math.max(0,Math.min(15,player.walkSpeed||0));return out;};
