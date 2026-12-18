@@ -1279,8 +1279,40 @@ _ccCharJS=r"""
   if(e.code==='Space'&&!car&&!jump&&!cc94Swim(player)){e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)jv=4.5;}
  },true);
  window.addEventListener('keyup',e=>{const k=wcDesktopKeys[e.code];if(k){keys.delete(k);if(!keys.size&&!touch.size)input.x=input.y=0;}},true);
- cv.addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse'||!active()||car||![0,2].includes(e.button))return;mouseAuto=false;cv.focus({preventScroll:true});e.preventDefault();e.stopImmediatePropagation();if(e.button===2){aim=true;return;}if(wheelOpen){closeWheel();return;}if(doorFireBlocked())return;input.fire=true;shoot();},true);
- window.addEventListener('pointerup',e=>{if(e.pointerType==='mouse'){if(e.button===0)input.fire=false;if(e.button===2)aim=false;}},true);
+ // Wurst City desktop: mouse events fire for every button, even when another is held.
+ let wcMouseAim=false;
+ function wcReleaseMouse(){if(wcMouseAim)aim=false;wcMouseAim=false;input.fire=false;}
+ cv.addEventListener('pointerdown',e=>{
+  if(e.pointerType!=='mouse'||!active()||car||![0,2].includes(e.button))return;
+  // Suppress the older pointer handler, but do not cancel compatibility mouse events.
+  e.stopImmediatePropagation();
+ },true);
+ cv.addEventListener('mousedown',e=>{
+  if(!active()||car||![0,2].includes(e.button))return;
+  e.preventDefault();e.stopImmediatePropagation();
+  cv.focus({preventScroll:true});
+  if(wheelOpen){closeWheel();return;}
+  if(e.button===2){
+   wcMouseAim=true;aim=true;
+   if(!mouseLocked())lockMouse();
+   return;
+  }
+  if(e.buttons&2){wcMouseAim=true;aim=true;}
+  if(doorFireBlocked()||(weapon>0&&!aim)){input.fire=false;return;}
+  input.fire=true;shoot();
+ },true);
+ window.addEventListener('mouseup',e=>{
+  if(e.button===0)input.fire=false;
+  if(e.button===2){wcMouseAim=false;aim=false;input.fire=false;}
+ },true);
+ window.addEventListener('mousemove',e=>{
+  if(wcMouseAim&&(!(e.buttons&2)||!active()||car))wcReleaseMouse();
+  if(input.fire&&!(e.buttons&1)&&wcMouseAim)input.fire=false;
+ },true);
+ window.addEventListener('blur',wcReleaseMouse);
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)wcReleaseMouse();});
+ document.addEventListener('pointerlockchange',()=>{if(!mouseLocked())wcReleaseMouse();});
+ cv.addEventListener('contextmenu',e=>e.preventDefault());
  cv.tabIndex=0;
  const danceButton=document.createElement('button');danceButton.id='cc49DanceButton';danceButton.type='button';danceButton.className='ctl';danceButton.textContent='TANZ';danceButton.hidden=true;
  danceButton.style.cssText='position:absolute;right:var(--right,16px);bottom:calc(var(--bottom,16px) + 2 * (var(--u,60px) + 8px));width:var(--u,60px);height:var(--u,60px);z-index:75;padding:0;pointer-events:auto;border-radius:50%;';
