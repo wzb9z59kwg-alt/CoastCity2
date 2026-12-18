@@ -1,0 +1,23 @@
+const http=require('node:http'),crypto=require('node:crypto'),fs=require('node:fs'),path=require('node:path');
+const repo='wzb9z59kwg-alt/CoastCity2', token=process.env.GITHUB_TOKEN||'', password=process.env.WURSTCHAT_PASSWORD||'';
+const ready=Boolean(token&&password.length>=12);
+const sign=s=>crypto.createHmac('sha256',password).update(s).digest('hex');
+function equal(a,b){const x=Buffer.from(a||''),y=Buffer.from(b||'');return x.length===y.length&&crypto.timingSafeEqual(x,y)}
+function authorized(req){const c=(req.headers.cookie||'').match(/(?:^|; )wc=([^;]+)/)?.[1]||'';const [t,s]=c.split('.');return ready&&Number(t)>Date.now()&&equal(s,sign(t))}
+const agents={1:'PIXEL',2:'CORE',3:'NOVA'};
+const attempts=new Map();let cache=null,cacheTime=0,pending=null;
+async function gh(endpoint,method='GET',body){const r=await fetch('https://api.github.com/repos/'+repo+endpoint,{method,headers:{'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28','User-Agent':'WurstChat',...(token?{Authorization:'Bearer '+token}:{}),...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});if(!r.ok)throw Error('GitHub meldet HTTP '+r.status);return r.json()}
+function cleanIssue(i){return {number:i.number,title:i.title,body:i.body||'',created_at:i.created_at,html_url:i.html_url}}
+async function history(){if(cache&&Date.now()-cacheTime<(token?12000:150000))return cache;if(pending)return pending;pending=(async()=>{const [issues,comments]=await Promise.all([gh('/issues?state=all&sort=created&direction=desc&per_page=100'),gh('/issues/comments?sort=updated&direction=desc&per_page=100')]);const selected=issues.filter(i=>!i.pull_request&&/^\[WC-A[123]\]/.test(i.title));const nums=new Set(selected.map(i=>i.number));cache={issues:selected.map(cleanIssue),comments:comments.map(c=>({id:c.id,number:Number(c.issue_url.split('/').pop()),body:c.body||'',created_at:c.created_at,html_url:c.html_url})).filter(c=>nums.has(c.number))};cacheTime=Date.now();return cache})();try{return await pending}finally{pending=null}}
+async function body(req){let s='';for await(const chunk of req){s+=chunk;if(s.length>12000)throw Error('Nachricht zu lang')}return JSON.parse(s||'{}')}
+function json(res,code,data,extra={}){res.writeHead(code,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff',...extra});res.end(JSON.stringify(data))}
+http.createServer(async(req,res)=>{try{
+const u=new URL(req.url,'http://localhost');if(u.pathname==='/healthz')return json(res,200,{ok:true});
+if(u.pathname==='/'&&req.method==='GET'){res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'"});return res.end(fs.readFileSync(path.join(__dirname,'index.html')))}
+if(u.pathname==='/api/status')return json(res,200,{ready,authenticated:authorized(req)});
+if(u.pathname==='/api/history'&&req.method==='GET')return json(res,200,await history());
+if(req.method==='POST'&&req.headers.origin&&new URL(req.headers.origin).host!==req.headers.host)return json(res,403,{error:'Ungültige Herkunft'});
+if(u.pathname==='/api/login'&&req.method==='POST'){if(!ready)return json(res,503,{error:'Versand noch nicht konfiguriert.'});const key=req.socket.remoteAddress||'unknown';let a=attempts.get(key)||{n:0,until:Date.now()+60000};if(Date.now()>a.until)a={n:0,until:Date.now()+60000};if(a.n>=8)return json(res,429,{error:'Zu viele Anmeldeversuche.'});a.n++;attempts.set(key,a);const b=await body(req);if(typeof b.password!=='string'||!equal(b.password,password))return json(res,401,{error:'Anmeldung fehlgeschlagen.'});attempts.delete(key);const t=String(Date.now()+86400000);return json(res,200,{ok:true},{'Set-Cookie':'wc='+t+'.'+sign(t)+'; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=86400'})}
+if(u.pathname==='/api/send'&&req.method==='POST'){if(!authorized(req))return json(res,401,{error:'Versand erfordert eine konfigurierte Anmeldung.'});const b=await body(req),message=typeof b.message==='string'?b.message.trim():'',target=Number(b.target);if(!message||message.length>4000||!agents[target])return json(res,400,{error:'Wähle einen Agenten und schreibe eine Nachricht.'});const i=await gh('/issues','POST',{title:'[WC-A'+target+'] '+message.replace(/\s+/g,' ').slice(0,100),body:message});if(cache)cache.issues.unshift(cleanIssue(i));cacheTime=0;return json(res,201,{issue:cleanIssue(i)})}
+return json(res,404,{error:'Nicht gefunden'});
+}catch(e){return json(res,502,{error:e.message||'Verbindung fehlgeschlagen'})}}).listen(process.env.PORT||3000,'0.0.0.0');
