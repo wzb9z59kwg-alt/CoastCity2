@@ -1044,6 +1044,11 @@ _ccCharJS=r"""
      const amp=name==='walk'?25:48;set(a,-sw*amp*.85,0,-sg*78);set(b,0,0,-sg*25);set(u,sw*amp);set(k,Math.max(0,-sw)*amp*1.35);set(f,-Math.max(0,-sw)*amp*.25);bob=.025*Math.abs(Math.sin(t));
     }else if(name==='aim'||name==='recoil'){
      const kick=name==='recoil'?10*Math.sin(PI*frame/Math.max(1,count-1)):0;set(a,-kick,-sg*(sg===1?72:82),-sg*13);set(b,0,-sg*25,sg*8);
+    }else if(name==='jump'){
+     const u0=frame/Math.max(1,count-1),ease=q=>{q=Math.max(0,Math.min(1,q));return q*q*(3-2*q);};
+     const lift=ease(u0/.26)*(1-ease((u0-.66)/.34)),launch=Math.sin(PI*Math.min(1,u0/.42)),asym=sg===1?1:.70;
+     set(a,-55*lift-18*launch,sg*8*lift,-sg*(78-22*lift));
+     set(b,-36*lift,0,-sg*(8+13*lift));set(u,-40*lift*asym);set(k,72*lift*asym);set(f,-22*lift*asym);
     }else if(name==='dance'){
      const beat=4*t,hit=Math.sin(beat+sg*PI/2),lift=Math.max(0,hit),cross=Math.sin(2*t);set(a,-35*hit,sg*32*cross,-sg*(52+44*Math.sin(beat+sg)));set(b,-24*lift,sg*18,sg*(25+38*Math.cos(beat)));set(u,38*hit,sg*12*cross,sg*(12+15*lift));set(k,55*lift);set(f,-18*lift);bob=.075*Math.pow(Math.abs(Math.sin(beat)),2);
     }
@@ -1068,7 +1073,7 @@ _ccCharJS=r"""
   }
   clips[name]={count,data};
  }
- for(const [name,count] of [['idle',32],['walk',24],['run',24],['aim',1],['recoil',10],['dance',64]])bake(name,count);
+ for(const [name,count] of [['idle',32],['walk',24],['run',24],['aim',1],['recoil',10],['dance',64],['jump',32]])bake(name,count);
  if(n>=65536||indices.some(i=>i<0||i>=n))throw Error('Jannick mesh index range');
  return {n,ix:new Uint16Array(indices),colors:new Uint8Array(colors),clips,seams:[],bones:new Uint8Array(bones),wcLiving:true,faceStart,faceEnd,gpu:null,name:'Jannick, das Würstchen',frame:''};
 }
@@ -1126,19 +1131,20 @@ _ccCharJS=r"""
  function wcHeadMotion(p,speed,yaw,now,mode,amount){
   if(!p||typeof p!=='object')return [0,0];
   let st=wcHeadStates.get(p);
-  if(!st||now-st.at>350){st={at:now,speed,yaw,x:0,z:0,vx:0,vz:0};wcHeadStates.set(p,st);}
+  if(!st||now-st.at>350){st={at:now,speed,yaw,x:0,z:0,vx:0,vz:0,mode};wcHeadStates.set(p,st);}
   const dt=clamp((now-st.at)/1000,0,.05);
   if(dt>.0001){
    const accel=clamp((speed-st.speed)/dt,-15,15),turn=Math.atan2(Math.sin(yaw-st.yaw),Math.cos(yaw-st.yaw))/dt;
-   const alive=mode==='lie'?0:amount>.15?.35:1,rest=clamp(1-speed/4,0,1);
-   const targetX=alive*(.043*Math.sin(now*.0022)*rest-.009*accel);
-   const targetZ=alive*(.055*Math.sin(now*.0017+1)*rest-.020*clamp(turn,-5,5));
+   const alive=mode==='lie'?0:amount>.15?.48:1,rest=clamp(1-speed/5,0,1),moving=1-rest;
+   const targetX=alive*(.14*Math.sin(now*.0034)*rest+.16*Math.sin(now*.010)*moving-.023*accel+(mode==='jump'?-.16:0));
+   const targetZ=alive*(.17*Math.sin(now*.0028+1)*rest+.20*Math.sin(now*.0077)*moving-.044*clamp(turn,-6,6));
+   if(mode!==st.mode){if(mode==='land')st.vx+=2.9;else if(mode==='jump')st.vx-=2.2;}
    const steps=Math.max(1,Math.ceil(dt/.008)),h=dt/steps;
    for(let i=0;i<steps;i++){
-    st.vx+=(52*(targetX-st.x)-9*st.vx)*h;st.x=clamp(st.x+st.vx*h,-.16,.16);
-    st.vz+=(52*(targetZ-st.z)-9*st.vz)*h;st.z=clamp(st.z+st.vz*h,-.16,.16);
+    st.vx+=(78*(targetX-st.x)-6.5*st.vx)*h;st.x=clamp(st.x+st.vx*h,-.43,.43);
+    st.vz+=(78*(targetZ-st.z)-6.5*st.vz)*h;st.z=clamp(st.z+st.vz*h,-.43,.43);
    }
-   st.at=now;st.speed=speed;st.yaw=yaw;
+   st.at=now;st.speed=speed;st.yaw=yaw;st.mode=mode;
   }
   return [Math.round(st.x*1000)/1000,Math.round(st.z*1000)/1000];
  }
@@ -1150,7 +1156,7 @@ _ccCharJS=r"""
    if(poseMode==='seat'||poseMode==='entry'){
     const b=poseMode==='seat'?1:clamp(action,0,1),hip=.86,weight=clamp((hip+.08-Y)/.16,0,1)*b;
     if(weight>0){const u=Math.max(0,hip-Y),fy=hip-Math.max(0,u-.39),fz=Z+Math.min(u,.39);v[o+1]=mix(Y,fy,weight)-.36*b;v[o+2]=mix(Z,fz,weight);v[o+4]=mix(N,Math.abs(F),weight);v[o+5]=mix(F,-N,weight);}else v[o+1]-=.36*b;
-   }else if(poseMode==='jump'||poseMode==='land'){
+   }else if((poseMode==='jump'&&clip!=='jump')||poseMode==='land'){
     // Keep feet anchored during landing; articulated leg and arm arcs in the air.
     const u=clamp(action,0,1),air=poseMode==='jump',smooth=t=>{t=clamp(t,0,1);return t*t*(3-2*t);};
     const tuck=air?smooth(u/.30)*(1-smooth((u-.56)/.44)):u;
@@ -1166,9 +1172,9 @@ _ccCharJS=r"""
      v[o+1]+=reach*.15;v[o+2]+=reach*(.18+side*.045);
     }else{
      // Compress the body above the planted soles instead of moving the model through the ground.
-     v[o+1]=Y*(1-.085*tuck);
+     v[o+1]=Y*(1-(m.wcLiving?.16:.11)*tuck);
      v[o+2]+=tuck*(.16*Math.sin(Math.PI*clamp(Y/.90,0,1))+.045*clamp((Y-.9)/.6,0,1));
-     v[o+1]+=arm*tuck*.06;v[o+2]+=arm*tuck*.13;
+     v[o+1]+=arm*tuck*.09;v[o+2]+=arm*tuck*.20;
     }
    }else if(['ambientPhone','ambientChat','ambientWave','ambientLook'].includes(poseMode)){
     const hand=clamp((X-.14)/.23,0,1)*clamp((Y-.63)/.32,0,1)*clamp((1.65-Y)/.26,0,1),other=clamp((-X-.16)/.22,0,1)*clamp((Y-.65)/.30,0,1)*clamp((1.58-Y)/.20,0,1);
@@ -1179,12 +1185,12 @@ _ccCharJS=r"""
    }else if(poseMode==='lie'){
     v[o+1]=Y*Math.cos(action)-Z*Math.sin(action);v[o+2]=Y*Math.sin(action)+Z*Math.cos(action);v[o+4]=N*Math.cos(action)-F*Math.sin(action);v[o+5]=N*Math.sin(action)+F*Math.cos(action);
    }
-   if(m.wcLiving&&m.bones[j]===1&&poseMode!=='lie'){
+   if(m.wcLiving&&m.bones[j]>=1&&m.bones[j]<=7&&poseMode!=='lie'){
     // Smoothly bend the upper casing, with rigid motion for eyes and mouth.
     const restY=m.clips.idle.data[j*6+1]/1000;
-    let w=clamp((restY-1.29)/.13,0,1);w=w*w*(3-2*w);
+    let w=m.bones[j]>1?1:clamp((restY-.90)/.34,0,1);w=w*w*(3-2*w);
     if(w>0){
-     const pivot=poseMode==='seat'? .95:poseMode==='entry'?1.31-.36*clamp(action,0,1):1.31;
+     const pivot=poseMode==='seat'? .56:poseMode==='entry'?.92-.36*clamp(action,0,1):.92;
      const ax=w*wobble[0],az=w*wobble[1],cx=Math.cos(ax),sx=Math.sin(ax),cz=Math.cos(az),sz=Math.sin(az);
      const xx=v[o],yy=v[o+1]-pivot,zz=v[o+2],Y2=yy*cx-zz*sx;
      v[o]=xx*cz-Y2*sz;v[o+1]=pivot+xx*sz+Y2*cz;v[o+2]=yy*sx+zz*cx;
@@ -1313,6 +1319,55 @@ _ccCharJS=r"""
  document.addEventListener('visibilitychange',()=>{if(document.hidden)wcReleaseMouse();});
  document.addEventListener('pointerlockchange',()=>{if(!mouseLocked())wcReleaseMouse();});
  cv.addEventListener('contextmenu',e=>e.preventDefault());
+ // Independent native touch contacts: joystick, jump, aim and camera can coexist.
+ if(!dot3D&&typeof window.TouchEvent==='function'&&navigator.maxTouchPoints>0){
+  const controls=[cv,$('joy'),$('gas'),$('brake'),$('aim')];
+  const controlFor=t=>controls.find(el=>el&&(el===t.target||el.contains(t.target)));
+  const contactId=t=>'wcTouch:'+t.identifier;
+  const owned=el=>[...touch.values()].some(t=>t.el===el);
+  for(const el of controls)el.style.setProperty('touch-action','none','important');
+  document.addEventListener('pointerdown',e=>{
+   if(e.pointerType==='touch'&&active()&&controlFor(e))e.stopImmediatePropagation();
+  },true);
+  document.addEventListener('touchstart',e=>{
+   if(!active())return;
+   let handled=false;
+   for(const p of e.changedTouches){
+    const el=controlFor(p);if(!el)continue;handled=true;
+    if(owned(el))continue;
+    const id=contactId(p),x=p.clientX,y=p.clientY;
+    touch.set(id,{el,x,y,sx:x,sy:y,moved:false,fireAllowed:el===cv&&!doorFireBlocked()});
+    if(el===$('joy')&&!keys.size)joy(x,y);
+    else if(el===$('gas'))input.gas=true;
+    else if(el===$('brake')){if(car)input.brake=true;else if(!jump&&!jv&&!cc94Swim(player))jv=4.5;}
+    else if(el===$('aim')&&!car)el.click();
+   }
+   if(handled&&e.cancelable)e.preventDefault();
+  },{capture:true,passive:false});
+  document.addEventListener('touchmove',e=>{
+   let handled=false;
+   for(const p of e.changedTouches){
+    const t=touch.get(contactId(p));if(!t)continue;handled=true;
+    if(!active()){resetInput();break;}
+    const x=p.clientX,y=p.clientY;
+    if(t.el===$('joy')&&!keys.size)joy(x,y);
+    else if(t.el===cv){if(Math.hypot(x-t.sx,y-t.sy)>6)t.moved=true;if(t.moved)lookMove(x-t.x,y-t.y);}
+    t.x=x;t.y=y;
+   }
+   if(handled&&e.cancelable)e.preventDefault();
+  },{capture:true,passive:false});
+  function wcTouchEnd(e){
+   let handled=false;
+   for(const p of e.changedTouches){
+    const id=contactId(p);if(!touch.has(id))continue;handled=true;
+    endPointer({pointerId:id,pointerType:'touch',type:e.type==='touchend'?'pointerup':'pointercancel'});
+   }
+   if(handled&&e.cancelable)e.preventDefault();
+  }
+  document.addEventListener('touchend',wcTouchEnd,{capture:true,passive:false});
+  document.addEventListener('touchcancel',wcTouchEnd,{capture:true,passive:false});
+  document.addEventListener('gesturestart',e=>{if(active()&&touch.size&&e.cancelable)e.preventDefault();},{capture:true,passive:false});
+ }
  cv.tabIndex=0;
  const danceButton=document.createElement('button');danceButton.id='cc49DanceButton';danceButton.type='button';danceButton.className='ctl';danceButton.textContent='TANZ';danceButton.hidden=true;
  danceButton.style.cssText='position:absolute;right:var(--right,16px);bottom:calc(var(--bottom,16px) + 2 * (var(--u,60px) + 8px));width:var(--u,60px);height:var(--u,60px);z-index:75;padding:0;pointer-events:auto;border-radius:50%;';
@@ -1335,7 +1390,7 @@ _ccCharJS=r"""
   else if(own&&!car&&cc94Swim(player)){poseMode='swim';action=.5+.5*Math.sin(clock*5);}
   else if(own&&!car&&(jump>0||jv>0||player.landingUntil>clock)){
    clip='idle';phase=0;
-   if(jump>0||jv>0){poseMode='jump';action=clamp((4.5-jv)/9,0,1);}
+   if(jump>0||jv>0){poseMode='jump';action=clamp((4.5-jv)/9,0,1);if(m.clips.jump){clip='jump';phase=action*(m.clips.jump.count-1)/m.clips.jump.count;}}
    else{poseMode='land';const t=1-clamp((player.landingUntil-clock)/.32,0,1),ease=t=>t*t*(3-2*t);action=t<.24?ease(t/.24):1-ease((t-.24)/.76);}
   }
   else if(mode>1.5||mode<0){poseMode='action';action=clamp(Math.max(Math.abs(joints?.[2]||0),Math.abs(joints?.[3]||0),.35),0,1);}
