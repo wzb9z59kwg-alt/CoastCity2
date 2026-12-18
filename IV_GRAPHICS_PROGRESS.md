@@ -36,3 +36,8 @@ Facade weathering commit 9a609e9c6f5d669203133e6747adb345f9a3a79a (reviewed); br
 - 8b29627af7a7faf3ca0db03aef191d1ca38f1fcd: natural straw-colored patches driven by existing meadow and tuft noise; directional close-range grass texture fades out by 36 m. No extra texture samples or draw calls; one sine per grass fragment.
 - 102010 numerical range and distance-fade checks passed; unique replacement anchor checked against latest blob. Existing coastal water and vehicle changes retained. Render auto-deploy off; no deploy triggered.
 - GLSL compilation, assembled server, actual appearance and iPad FPS not tested. No claim of photorealism.
+
+
+## 2026-12-18 — Wurst City graphics integration
+- Ported exact IV paving shader patch from `6968cdbf0885ebe3390d64aa578903e6c55a39cc` in commit `a935c492ce2c8cb88c611ebf736d5415f2725928`. Earlier IV graphics and city-life history already shared up to `aeb699f1ef2cdb5a96863801ef9274dbb8b8c2a3`; Wurst City equipment and character-specific changes preserved. Additive edit only.
+- 10,086 numeric material multiplier and distance-fade combinations passed; no assembled server, GLSL compilation or iPad visual/FPS test. Render auto-deploy is on, so commits use `[skip render]`; no manual deploy requested.
