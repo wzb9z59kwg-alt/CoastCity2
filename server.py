@@ -890,7 +890,9 @@ _ccCharJS=r"""
  const names=['','','','Jannick, das Würstchen'];
  function makeJannick(){
  const pos=[],nor=[],colors=[],bones=[],indices=[],PI=Math.PI,TAU=PI*2;
- const joints=[{p:-1,o:[0,0,0]},{p:0,o:[0,1.01,0]},{p:1,o:[.155,1.25,0]},{p:2,o:[.415,1.25,0]},{p:3,o:[.645,1.25,0]},{p:1,o:[-.155,1.25,0]},{p:5,o:[-.415,1.25,0]},{p:6,o:[-.645,1.25,0]},{p:0,o:[.083,.77,0]},{p:8,o:[.083,.44,0]},{p:9,o:[.083,.13,0]},{p:0,o:[-.083,.77,0]},{p:11,o:[-.083,.44,0]},{p:12,o:[-.083,.13,0]}];
+ const joints=[{p:-1,o:[0,0,0]},{p:0,o:[0,1.01,0]},{p:1,o:[.155,1.25,0]},{p:2,o:[.415,1.25,0]},{p:3,o:[.645,1.25,0]},{p:1,o:[-.155,1.25,0]},{p:5,o:[-.415,1.25,0]},{p:6,o:[-.645,1.25,0]},{p:0,o:[.083,.77,0]},{p:8,o:[.083,.44,0]},{p:9,o:[.083,.13,0]},{p:0,o:[-.083,.77,0]},{p:11,o:[-.083,.44,0]},{p:12,o:[-.083,.13,0]},{p:3,o:[.54,1.25,0]},{p:6,o:[-.54,1.25,0]},{p:9,o:[.083,.28,0]},{p:12,o:[-.083,.28,0]}];
+ // Additional wrist/ankle articulation: ordered parent chain through existing hand/foot bones.
+ const extraJoints=[14,15,16,17];
  const rot=(v,x=0,y=0,z=0)=>{let [a,b,c]=v,co=Math.cos(x),si=Math.sin(x);[b,c]=[b*co-c*si,b*si+c*co];co=Math.cos(y);si=Math.sin(y);[a,c]=[a*co+c*si,-a*si+c*co];co=Math.cos(z);si=Math.sin(z);return [a*co-b*si,a*si+b*co,c];};
  function shape(c,s,col,j,axis='y',straight=0,tilt=0,detail=12,noise=0){
   const n=detail,m=detail*2,base=pos.length;
@@ -1006,6 +1008,8 @@ _ccCharJS=r"""
  // A subtle tongue in the bottom of the smile.
  ell([.044,1.366,faceSurface(.044,1.366)+.015],[.039,.010,.006],[205,78,67],1,0,12,3);
  const faceEnd=pos.length;
+ // Seat the relief directly into the curved casing; preserve only shallow sculpted detail.
+ for(let j=faceStart;j<faceEnd;j++){const v=pos[j],surface=faceSurface(v[0],v[1]);v[2]=surface+Math.max(-.035,Math.min(.027,(v[2]-surface)*.60-.005));}
  // Red Wurst City neckerchief with a small cream W and tied ends.
  ell([.01,1.298,0],[.202,.037,.184],[154,35,28],1,.035,14,4);
  {
@@ -1020,10 +1024,10 @@ _ccCharJS=r"""
  const bread=[211,145,67],pale=[250,215,146],rim=[157,89,35];
  for(const sg of [1,-1]){
   const a=sg===1?2:5,b=a+1,h=a+2,u=sg===1?8:11,k=u+1,f=u+2;
-  cap([sg*.30,1.25,0],.064,.32,bread,a,'x',9);cap([sg*.55,1.25,0],.055,.29,[221,154,75],b,'x',9);
+  cap([sg*.30,1.25,0],.064,.32,bread,a,'x',9);ell([sg*.415,1.25,0],[.069,.065,.065],bread,b,0,10,5);cap([sg*.49,1.25,0],.055,.18,[221,154,75],b,'x',9);cap([sg*.59,1.25,0],.052,.17,[221,154,75],sg===1?14:15,'x',9);
   ell([sg*.665,1.25,0],[.055,.048,.048],bread,h,0,8,7);
   for(const [x,j] of [[.235,a],[.32,a],[.47,b],[.55,b],[.62,b]])for(const [col,z,w] of [[rim,.057,.043],[pale,.062,.032]])ell([sg*x,1.25,z],[.012,w,.008],col,j,-.56*sg,4,3);
-  cap([sg*.083,.595,0],.066,.36,bread,u,'y',9);cap([sg*.083,.28,0],.057,.34,[221,154,75],k,'y',9);
+  cap([sg*.083,.595,0],.066,.36,bread,u,'y',9);ell([sg*.083,.44,0],[.068,.068,.064],bread,k,0,10,5);cap([sg*.083,.36,0],.057,.20,[221,154,75],k,'y',9);cap([sg*.083,.21,0],.054,.19,[221,154,75],sg===1?16:17,'y',9);
   for(const [y,j] of [[.70,u],[.58,u],[.47,u],[.36,k],[.23,k]])for(const [col,z,w] of [[rim,.058,.045],[pale,.064,.034]])ell([sg*.083,y,z],[w,.013,.008],col,j,-.49,4,3);
   ell([sg*.083,.072,.054],[.087,.043,.147],[238,225,199],f,0,10);
   ell([sg*.083,.115,.045],[.078,.077,.13],[178,49,32],f,0,12,4);
@@ -1031,6 +1035,8 @@ _ccCharJS=r"""
   for(const z of [.015,.048,.081])ell([sg*.083,.178-Math.abs(z-.025)*.25,z],[.043,.008,.009],[245,233,211],f,0,6);
   ell([sg*.083,.166,-.044],[.060,.027,.039],[240,222,193],f,0,9);
  }
+ const anchorStart=pos.length;
+ for(const v of [[0,1.27,0],[.10,1.27,0],[0,1.37,0],[0,1.27,.10]]){pos.push(v);nor.push([0,1,0]);bones.push(1);colors.push(0,0,0);}
  const n=pos.length,clips={},rad=PI/180;
  function bake(name,count){
   const data=new Int16Array(count*n*6);
@@ -1038,17 +1044,23 @@ _ccCharJS=r"""
    const t=frame/count*TAU,angles=joints.map(()=>[0,0,0]),set=(j,x=0,y=0,z=0)=>angles[j]=[x*rad,y*rad,z*rad];
    let bob=0;
    for(const sg of [1,-1]){
-    const a=sg===1?2:5,b=a+1,u=sg===1?8:11,k=u+1,f=u+2,sw=Math.sin(t)*sg;
+    const a=sg===1?2:5,b=a+1,u=sg===1?8:11,k=u+1,f=u+2,sw=Math.sin(t)*sg,wr=sg===1?14:15,an=sg===1?16:17;
+    set(wr,0,0,0);set(an,0,0,0);
     set(a,0,0,-sg*78);set(b,0,0,-sg*8);
     if(name==='idle'){set(a,2*Math.sin(t+sg),0,-sg*(78+3*Math.sin(t+sg)));set(b,0,0,-sg*(8+2*Math.cos(t)));}else if(name==='walk'||name==='run'){
-     const amp=name==='walk'?25:48;set(a,-sw*amp*.85,0,-sg*78);set(b,0,0,-sg*25);set(u,sw*amp);set(k,Math.max(0,-sw)*amp*1.35);set(f,-Math.max(0,-sw)*amp*.25);bob=.025*Math.abs(Math.sin(t));
+     const amp=name==='walk'?25:48;set(a,-sw*amp*.85,0,-sg*78);set(b,-Math.max(0,sw)*amp*.92,sg*8*sw,-sg*(17+8*Math.cos(t)));set(wr,sw*14,sg*10*sw,0);set(u,sw*amp);set(k,Math.max(0,-sw)*amp*1.35);set(an,-sw*13);set(f,-Math.max(0,-sw)*amp*.25+sw*11);bob=.025*Math.abs(Math.sin(t));
     }else if(name==='aim'||name==='recoil'){
      const kick=name==='recoil'?10*Math.sin(PI*frame/Math.max(1,count-1)):0;set(a,-kick,-sg*(sg===1?72:82),-sg*13);set(b,0,-sg*25,sg*8);
+    }else if(name==='drawGear'){
+     const q=frame/Math.max(1,count-1),ease=v=>{v=Math.max(0,Math.min(1,v));return v*v*(3-2*v);};
+     const reach=ease(q/.40),front=ease((q-.43)/.57);
+     if(sg===1){set(a,-12*reach,reach*(105-177*front),-78+reach*(50+15*front));set(b,-28*reach*(1-front),reach*(25-50*front),8*front);set(wr,-15*reach*(1-front),-20*front,0);}
+     else{set(a,0,82*front,78-65*front);set(b,0,25*front,-8*front);set(wr,8*front,0,0);}
     }else if(name==='jump'){
      const u0=frame/Math.max(1,count-1),ease=q=>{q=Math.max(0,Math.min(1,q));return q*q*(3-2*q);};
      const lift=ease(u0/.26)*(1-ease((u0-.66)/.34)),launch=Math.sin(PI*Math.min(1,u0/.42)),asym=sg===1?1:.70;
      set(a,-55*lift-18*launch,sg*8*lift,-sg*(78-22*lift));
-     set(b,-36*lift,0,-sg*(8+13*lift));set(u,-40*lift*asym);set(k,72*lift*asym);set(f,-22*lift*asym);
+     set(b,-36*lift,0,-sg*(8+13*lift));set(wr,18*lift,sg*12*lift,0);set(u,-40*lift*asym);set(k,72*lift*asym);set(an,-15*lift*asym);set(f,-22*lift*asym);
     }else if(name==='dance'){
      const beat=4*t,hit=Math.sin(beat+sg*PI/2),lift=Math.max(0,hit),cross=Math.sin(2*t);set(a,-35*hit,sg*32*cross,-sg*(52+44*Math.sin(beat+sg)));set(b,-24*lift,sg*18,sg*(25+38*Math.cos(beat)));set(u,38*hit,sg*12*cross,sg*(12+15*lift));set(k,55*lift);set(f,-18*lift);bob=.075*Math.pow(Math.abs(Math.sin(beat)),2);
     }
@@ -1056,11 +1068,11 @@ _ccCharJS=r"""
    if(name==='idle')set(1,2.2*Math.sin(t),8*Math.sin(t),3.2*Math.cos(t));else if(name==='dance')set(1,9*Math.sin(4*t),24*Math.sin(2*t),12*Math.sin(4*t));else if(name==='walk'||name==='run')set(1,0,0,1.8*Math.sin(t));
    // Build joint affine transforms once per frame, then bake each original vertex.
    const mats=[],origins=[];
-   for(let j=0;j<joints.length;j++){
-    const bone=joints[j],r=angles[j],p=bone.p,cols=[[1,0,0],[0,1,0],[0,0,1]].map(v=>rot(v,...r));
+   for(const j of [0,1,2,3,14,4,5,6,15,7,8,9,16,10,11,12,17,13]){
+    const bone=joints[j],r=angles[j],p=({4:14,7:15,10:16,13:17})[j]??bone.p,cols=[[1,0,0],[0,1,0],[0,0,1]].map(v=>rot(v,...r));
     const mul=(m,v)=>[0,1,2].map(a=>m[0][a]*v[0]+m[1][a]*v[1]+m[2][a]*v[2]);
-    if(p<0){mats.push(cols);origins.push(bone.o.slice());}
-    else{mats.push(cols.map(v=>mul(mats[p],v)));const delta=mul(mats[p],bone.o.map((v,a)=>v-joints[p].o[a]));origins.push(delta.map((v,a)=>v+origins[p][a]));}
+    if(p<0){mats[j]=cols;origins[j]=bone.o.slice();}
+    else{mats[j]=cols.map(v=>mul(mats[p],v));const delta=mul(mats[p],bone.o.map((v,a)=>v-joints[p].o[a]));origins[j]=delta.map((v,a)=>v+origins[p][a]);}
    }
    for(let i=0;i<n;i++){
     const j=bones[i],m=mats[j],v=pos[i].map((q,a)=>q-joints[j].o[a]),normal=nor[i],o=origins[j],start=(frame*n+i)*6;
@@ -1073,9 +1085,9 @@ _ccCharJS=r"""
   }
   clips[name]={count,data};
  }
- for(const [name,count] of [['idle',32],['walk',24],['run',24],['aim',1],['recoil',10],['dance',64],['jump',32]])bake(name,count);
+ for(const [name,count] of [['idle',32],['walk',24],['run',24],['aim',1],['recoil',10],['dance',64],['jump',32],['drawGear',28]])bake(name,count);
  if(n>=65536||indices.some(i=>i<0||i>=n))throw Error('Jannick mesh index range');
- return {n,ix:new Uint16Array(indices),colors:new Uint8Array(colors),clips,seams:[],bones:new Uint8Array(bones),wcLiving:true,faceStart,faceEnd,gpu:null,name:'Jannick, das Würstchen',frame:''};
+ return {n,ix:new Uint16Array(indices),colors:new Uint8Array(colors),clips,seams:[],bones:new Uint8Array(bones),wcLiving:true,faceStart,faceEnd,anchorStart,gpu:null,name:'Jannick, das Würstchen',frame:''};
 }
  let jannick=null;
  function modelAt(i){if(i!==3)return null;return jannick||(jannick=makeJannick());}
@@ -1185,10 +1197,10 @@ _ccCharJS=r"""
    }else if(poseMode==='lie'){
     v[o+1]=Y*Math.cos(action)-Z*Math.sin(action);v[o+2]=Y*Math.sin(action)+Z*Math.cos(action);v[o+4]=N*Math.cos(action)-F*Math.sin(action);v[o+5]=N*Math.sin(action)+F*Math.cos(action);
    }
-   if(m.wcLiving&&m.bones[j]>=1&&m.bones[j]<=7&&poseMode!=='lie'){
+   if(m.wcLiving&&(m.bones[j]>=1&&m.bones[j]<=7||m.bones[j]===14||m.bones[j]===15)&&poseMode!=='lie'){
     // Smoothly bend the upper casing, with rigid motion for eyes and mouth.
     const restY=m.clips.idle.data[j*6+1]/1000;
-    let w=m.bones[j]>1?1:clamp((restY-.90)/.34,0,1);w=w*w*(3-2*w);
+    let w=m.bones[j]>1||j>=m.faceStart&&j<m.faceEnd||j>=m.anchorStart?1:clamp((restY-.90)/.30,0,1);w=w*w*(3-2*w);
     if(w>0){
      const pivot=poseMode==='seat'? .56:poseMode==='entry'?.92-.36*clamp(action,0,1):.92;
      const ax=w*wobble[0],az=w*wobble[1],cx=Math.cos(ax),sx=Math.sin(ax),cz=Math.cos(az),sz=Math.sin(az);
@@ -1223,21 +1235,26 @@ _ccCharJS=r"""
  function ccBackMesh(i){
   if(ccBackGear[i])return ccBackGear[i];
   const b=new Mesh(),c=[.12,.14,.17],d=[.24,.26,.29];
-  const x=[0,-.22,-.085,.085,-.14,.14][i],y=[0,.98,1.22,1.28,.92,.92][i],z=-.29;
+  const x=[0,-.13,-.055,.07,-.10,.10][i],y=[0,1.04,1.22,1.28,1.01,1.01][i],z=-.205;
   if(i<4){const l=[0,.20,.35,.49][i];b.box(0,0,0,.085,.085,l,d);b.box(0,-.08,.01,.075,.16,.095,c);b.box(0,.081,0,.052,.025,l*.8,c);
    const a=[0,-.24,-.40,.43][i],co=Math.cos(a),si=Math.sin(a);
    for(let j=0;j<b.v.length;j+=10){const X=b.v[j],Y=b.v[j+1],Z=b.v[j+2],N=b.v[j+3],M=b.v[j+4],F=b.v[j+5];b.v[j]=x+X*co+Z*si;b.v[j+1]=y-X*si+Z*co;b.v[j+2]=z-Y;b.v[j+3]=N*co+F*si;b.v[j+4]=-N*si+F*co;b.v[j+5]=-M;}
   }else if(i===4)b.ell(x,y,z,.045,.06,.045,[.25,.31,.25],10,6);else b.box(x,y-.04,z,.12,.08,.08,[.27,.28,.22]);
-  bound=null;return ccBackGear[i]=b.upload();
+  bound=null;const gear=b.upload();gear.rest=new Float32Array(b.v);gear.work=new Float32Array(b.v.length);return ccBackGear[i]=gear;
  }
  function ccHandExtra(i,m,x,y,z,a,size,amount,drawFn){
   if(!ccHandGear[i]){const b=new Mesh();if(i===4)b.ell(0,0,0,.045,.06,.045,[.25,.31,.25],10,6);else b.box(0,-.04,0,.12,.08,.08,[.27,.28,.22]);ccHandGear[i]=b.upload();bound=null;}
   const h=m?.gpu?handPosition(m,amount):[.265,.82,.055],c=Math.cos(a),q=Math.sin(a);
   drawFn(ccHandGear[i],x+c*h[0]*size[0]+q*h[2]*size[2],y+h[1]*size[1],z-q*h[0]*size[0]+c*h[2]*size[2],a,white,size);
  }
- function ccBackDraw(p,x,y,z,a,size,bend,roll,held,drawFn){
+ function ccBackDraw(p,x,y,z,a,size,bend,roll,held,drawFn,m){
   if(!ccLoadoutOn()||p.dead||(p===player&&mpDead))return;
-  for(let i=1;i<=5;i++)if(i!==held)drawFn(ccBackMesh(i),x,y,z,a,white,size,bend,[0,0,0,0],[0,0,0,0],roll);
+  let frame=null;if(m?.wcLiving&&m.gpu){const v=m.gpu.verts,read=i=>Array.from(v.subarray((m.anchorStart+i)*10,(m.anchorStart+i)*10+3)),o=read(0),axis=i=>norm(sub(read(i),o));frame={o,axes:[axis(1),axis(2),axis(3)]};}
+  for(let i=1;i<=5;i++)if(i!==held){const g=ccBackMesh(i);
+   if(frame){const {o,axes}=frame,v=g.work;v.set(g.rest);for(let j=0;j<v.length;j+=10){const p=[g.rest[j],g.rest[j+1]-1.27,g.rest[j+2]],n=[g.rest[j+3],g.rest[j+4],g.rest[j+5]];for(let k=0;k<3;k++){v[j+k]=o[k]+p[0]*axes[0][k]+p[1]*axes[1][k]+p[2]*axes[2][k];v[j+3+k]=n[0]*axes[0][k]+n[1]*axes[1][k]+n[2]*axes[2][k];}}gl.bindBuffer(gl.ARRAY_BUFFER,g.b);gl.bufferSubData(gl.ARRAY_BUFFER,0,v);bound=null;}
+   else{gl.bindBuffer(gl.ARRAY_BUFFER,g.b);gl.bufferSubData(gl.ARRAY_BUFFER,0,g.rest);bound=null;}
+   drawFn(g,x,y,z,a,white,size,bend,[0,0,0,0],[0,0,0,0],roll);
+  }
  }
  function ccHeld(p,mode,tilt){
   if(!ccLoadoutOn()||tilt||mode<-.5||p.dead)return 0;
@@ -1257,6 +1274,8 @@ _ccCharJS=r"""
  }
 
  const cc49DanceDuration=3.2;
+ const wcEquipState=new WeakMap();
+ function wcGearState(p,now){const id=Number(p===player?weapon:p.weapon)||0;let st=wcEquipState.get(p);if(!st){st={id,start:-Infinity};wcEquipState.set(p,st);}if(st.id!==id){st.id=id;st.start=id?now:-Infinity;if(p===player&&id&&active()&&!car&&!vehicleEntry){aim=true;input.fire=false;}}return {id,q:clamp((now-st.start)/650,0,1)};}
  let cc49DanceStart=-1;
  function cc49DanceVisible(){return scene==='play'&&!car&&!vehicleEntry&&!mpDead;}
  function cc49DancePhase(){
@@ -1401,11 +1420,12 @@ _ccCharJS=r"""
   }
   const danceTime=own?cc49DancePhase():p?.cc49DanceSince!=null?((now-p.cc49DanceSince)/1000%cc49DanceDuration+cc49DanceDuration)%cc49DanceDuration+.001:0;
   if(danceTime&&poseMode==='stand'&&!move&&m.clips.dance){clip='dance';phase=(danceTime-.001)/cc49DanceDuration;}
-  const amount=clip==='dance'||poseMode==='jump'||poseMode==='land'?0:own?gestureAmount:p?.ivAiming?1:0,elapsed=own?now-recoilAt:Infinity;
+  const equip=wcGearState(p,now),drawing=m.clips.drawGear&&equip.id&&equip.q<1&&poseMode==='stand'&&!tilt;if(drawing){clip='drawGear';phase=equip.q*(m.clips.drawGear.count-1)/m.clips.drawGear.count;}
+  const amount=drawing||clip==='dance'||poseMode==='jump'||poseMode==='land'?0:own?gestureAmount:p?.ivAiming?1:0,elapsed=own?now-recoilAt:Infinity;
   // Older packs still render the imported model if an optional arm clip is missing.
   if(amount>.1&&!m.clips.aim&&poseMode==='stand'){poseMode='action';action=amount;}
   let fall=character?.[2]||tilt||0,yy=poseMode==='land'?0:y;if(fall)yy-=Math.sin(Math.min(Math.abs(fall),Math.PI/2))*.55;
-  const gait=poseMode==='stand'&&clip!=='dance'&&!fall?ivLocomotion(p,clip,phase,speed,now):{clip,phase,transition:null};
+  const gait=poseMode==='stand'&&clip!=='dance'&&clip!=='drawGear'&&!fall?ivLocomotion(p,clip,phase,speed,now):{clip,phase,transition:null};
   drawModel(m,gait.clip,gait.phase,x,yy,z,a,fall,amount,clamp(elapsed/240,0,1),poseMode,size,action,roll,gait.transition,m.wcLiving?wcHeadMotion(p,speed,a,now,poseMode,amount):[0,0]);
  }
  const wcNPCStyle=new WeakMap();let wcNPCSerial=0;
@@ -1424,8 +1444,9 @@ _ccCharJS=r"""
     if(!seen){seen=true;const imported=model&&!failed;
      if(imported)renderPose(model,x,y,z,a,size,bend,character,joints,roll,face,own,p);else oldDraw.apply(this,arguments);
      if((own||peer)&&ccLoadoutOn()){
-      const held=ccHeld(p,character?.[3]||0,tilt);
-      ccBackDraw(p,x,y,z,a,size,bend,roll,held,oldDraw);
+      const equip=imported?wcGearState(p,performance.now()):null;
+      const held=equip&&equip.q<.43?0:ccHeld(p,character?.[3]||0,tilt);
+      ccBackDraw(p,x,y,z,a,size,bend,roll,held,oldDraw,imported?model:null);
       if(held>=4&&held<=5)ccHandExtra(held,imported?model:null,x,y,z,a,size,own?gestureAmount:p.ivAiming?1:0,oldDraw);
       if(held>0&&held<4&&(imported||!((own&&aim)||(peer&&p.ivAiming))))showEquipment(imported?model:null,p,x,y,z,a,own?gestureAmount:p.ivAiming?1:0,own?performance.now()-recoilAt:Infinity,oldDraw);
      }return;}
@@ -4031,6 +4052,17 @@ if HTML.count(_iv_old_aim)==1:
     HTML=HTML.replace(_iv_old_aim,_iv_right_aim,1)
 else:
     print('IV shoulder camera: base anchor unavailable',flush=True)
+
+# Wurst City: smooth aim transition in the base camera; both camera endpoints retain collision checks.
+_wc_cam_start=b'function camera(){if(vehicleEntry'
+_wc_cam_end=b'f=gameCameraFraction(f,rad);return {e:t.map((v,i)=>v+d[i]*f),t,fov:car?57+clamp(Math.abs(car.v||0)/30,0,1)*7:57,off:.24}}'
+if HTML.count(_wc_cam_start)==1 and HTML.count(_wc_cam_end)==1 and HTML.count(_iv_right_aim)==1:
+    HTML=HTML.replace(_wc_cam_start,b'let wcAimBlend=0,wcAimAt=0;function camera(){const now=performance.now(),dt=Math.max(0,Math.min(.06,(now-wcAimAt)/1000));wcAimAt=now;const target=scene==="play"&&!car&&!vehicleEntry&&aim?1:0;wcAimBlend=scene!=="play"||car||vehicleEntry?0:clamp(wcAimBlend+(target?1:-1)*dt/.38,0,1);let wcShoulder=null;if(vehicleEntry',1)
+    _wc_blend_aim=_iv_right_aim.replace(b'if(aim&&!car){',b'if(wcAimBlend>0&&!car){',1).replace(b'return {e,t:e.map((v,i)=>v+f[i]*20),fov:46,off:0}',b'wcShoulder={e,t:e.map((v,i)=>v+f[i]*20),fov:46,off:0};if(wcAimBlend>=1)return wcShoulder',1)
+    HTML=HTML.replace(_iv_right_aim,_wc_blend_aim,1)
+    HTML=HTML.replace(_wc_cam_end,b'f=gameCameraFraction(f,rad);const normal={e:t.map((v,i)=>v+d[i]*f),t,fov:car?57+clamp(Math.abs(car.v||0)/30,0,1)*7:57,off:.24};if(!wcShoulder)return normal;const w=wcAimBlend*wcAimBlend*(3-2*wcAimBlend),e=normal.e.map((v,i)=>mix(v,wcShoulder.e[i],w)),a=norm(sub(normal.t,normal.e)),b=norm(sub(wcShoulder.t,wcShoulder.e)),dir=norm(a.map((v,i)=>mix(v,b[i],w)));return {e,t:e.map((v,i)=>v+dir[i]*20),fov:mix(normal.fov,wcShoulder.fov,w),off:mix(normal.off,0,w)}}',1)
+else:
+    print('Wurst smooth camera anchor unavailable',flush=True)
 
 # IV nearby ambient pedestrian behavior, preserving existing route and collision logic.
 _iv_old_step=b"function pedestrianStep(p,dt){let id=personProfile(p);if(id.restUntil>clock){p.phase=0;return true;}if(clock>id.stopAt){id.restUntil=clock+1.7+(id.id%5)*.5;id.stopAt=id.restUntil+13+id.id%23;p.phase=0;return true;}return false;}"
