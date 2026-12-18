@@ -913,7 +913,7 @@ _ccCharJS=r"""
  const base=pos.length,n=40,m=48;
  for(let i=0;i<=n;i++)for(let k=0;k<=m;k++){
   const p=i*PI/n,t=k*TAU/m,h=Math.cos(p),w=Math.pow(Math.max(0,Math.sin(p)),.47);
-  const y=1.18+.45*h,cx=.035*h+.025*h*h,wrinkle=.0025*Math.sin(38*p+2*Math.cos(t))*Math.exp(-((h-.58)**2)/.08);
+  const y=1.18+.45*h,cx=.035*h+.025*h*h,wrinkle=(.0035*Math.sin(38*p+2*Math.cos(t))*Math.exp(-((h-.58)**2)/.08)+.0018*Math.sin(19*p+4*t));
   const radius=.185*w+wrinkle*w,dx=Math.cos(t),dz=Math.sin(t);
   const grain=Math.sin(i*139.17+k*83.21)*Math.sin(i*17.37-k*67.23);
   const bump=.0019*grain*w;
@@ -922,7 +922,7 @@ _ccCharJS=r"""
   nor.push([dx/l,ny/l,dz/.95/l]);bones.push(1);
   const wave=Math.sin((y+.065*dx+.028*Math.sin(t))*TAU/ .135);
   const grill=Math.max(0,(wave-.72)/.28)*Math.max(0,Math.min(1,(1.39-y)/.10))* (.42+.58*Math.abs(dz));
-  const roast=9*Math.sin(t*5+p*7)+7*Math.sin(t*13-p*16)+grain*13;
+  const roast=15*Math.sin(t*5+p*7)+10*Math.sin(t*13-p*16)+grain*16;
   const speck=grain>.83?18:0;
   colors.push(...[207+roast-grill*81-speck,102+roast*.72-grill*55-speck,50+roast*.38-grill*26-speck*.5].map(q=>Math.round(Math.max(0,Math.min(255,q)))));
  }
@@ -1040,7 +1040,7 @@ _ccCharJS=r"""
    for(const sg of [1,-1]){
     const a=sg===1?2:5,b=a+1,u=sg===1?8:11,k=u+1,f=u+2,sw=Math.sin(t)*sg;
     set(a,0,0,-sg*78);set(b,0,0,-sg*8);
-    if(name==='walk'||name==='run'){
+    if(name==='idle'){set(a,2*Math.sin(t+sg),0,-sg*(78+3*Math.sin(t+sg)));set(b,0,0,-sg*(8+2*Math.cos(t)));}else if(name==='walk'||name==='run'){
      const amp=name==='walk'?25:48;set(a,-sw*amp*.85,0,-sg*78);set(b,0,0,-sg*25);set(u,sw*amp);set(k,Math.max(0,-sw)*amp*1.35);set(f,-Math.max(0,-sw)*amp*.25);bob=.025*Math.abs(Math.sin(t));
     }else if(name==='aim'||name==='recoil'){
      const kick=name==='recoil'?10*Math.sin(PI*frame/Math.max(1,count-1)):0;set(a,-kick,-sg*(sg===1?72:82),-sg*13);set(b,0,-sg*25,sg*8);
@@ -1048,7 +1048,7 @@ _ccCharJS=r"""
      set(a,20*Math.cos(t)*sg,0,-sg*(35+35*Math.sin(2*t+sg)));set(b,0,0,sg*32*Math.sin(t));set(u,25*sw,0,sg*10);set(k,25*Math.max(0,-sw));bob=.035*Math.abs(Math.sin(t));
     }
    }
-   if(name==='dance')set(1,0,0,7*Math.sin(t));else if(name==='walk'||name==='run')set(1,0,0,1.8*Math.sin(t));
+   if(name==='idle')set(1,1.1*Math.sin(t),2.5*Math.sin(t),1.2*Math.cos(t));else if(name==='dance')set(1,0,0,7*Math.sin(t));else if(name==='walk'||name==='run')set(1,0,0,1.8*Math.sin(t));
    // Build joint affine transforms once per frame, then bake each original vertex.
    const mats=[],origins=[];
    for(let j=0;j<joints.length;j++){
@@ -1068,7 +1068,7 @@ _ccCharJS=r"""
   }
   clips[name]={count,data};
  }
- for(const [name,count] of [['idle',1],['walk',24],['run',24],['aim',1],['recoil',10],['dance',32]])bake(name,count);
+ for(const [name,count] of [['idle',32],['walk',24],['run',24],['aim',1],['recoil',10],['dance',32]])bake(name,count);
  if(n>=65536||indices.some(i=>i<0||i>=n))throw Error('Jannick mesh index range');
  return {n,ix:new Uint16Array(indices),colors:new Uint8Array(colors),clips,seams:[],bones:new Uint8Array(bones),wcLiving:true,faceStart,faceEnd,gpu:null,name:'Jannick, das Würstchen',frame:''};
 }
@@ -1131,8 +1131,8 @@ _ccCharJS=r"""
   if(dt>.0001){
    const accel=clamp((speed-st.speed)/dt,-15,15),turn=Math.atan2(Math.sin(yaw-st.yaw),Math.cos(yaw-st.yaw))/dt;
    const alive=mode==='lie'?0:amount>.15?.35:1,rest=clamp(1-speed/4,0,1);
-   const targetX=alive*(.026*Math.sin(now*.0022)*rest-.009*accel);
-   const targetZ=alive*(.038*Math.sin(now*.0017+1)*rest-.020*clamp(turn,-5,5));
+   const targetX=alive*(.043*Math.sin(now*.0022)*rest-.009*accel);
+   const targetZ=alive*(.055*Math.sin(now*.0017+1)*rest-.020*clamp(turn,-5,5));
    const steps=Math.max(1,Math.ceil(dt/.008)),h=dt/steps;
    for(let i=0;i<steps;i++){
     st.vx+=(52*(targetX-st.x)-9*st.vx)*h;st.x=clamp(st.x+st.vx*h,-.16,.16);
@@ -1279,7 +1279,7 @@ _ccCharJS=r"""
   if(!own&&p&&mode>=0&&mode<1.5&&!tilt&&Number.isFinite(p.x)&&Number.isFinite(p.z)){
    let st=ivNPCStride.get(p);if(!st||now-st.at>350||st.region!==regionIndex||st.room!==roomAt){st={x:p.x,z:p.z,at:now,phase:0,speed:0,region:regionIndex,room:roomAt};ivNPCStride.set(p,st);}
    const dt=(now-st.at)/1000;if(dt>=.045){const d=Math.hypot(p.x-st.x,p.z-st.z);const v=d<3?Math.min(9,d/dt):0;st.speed=mix(st.speed,v,1-Math.exp(-dt*12));if(d<3)st.phase=(st.phase+d/mix(1.45,2.35,clamp((st.speed-2.2)/4,0,1)))%1;st.x=p.x;st.z=p.z;st.at=now;}
-   speed=st.speed;clip=speed>.20?(speed>5.3?'run':'walk'):'idle';phase=clip==='idle'?0:st.phase;
+   speed=st.speed;clip=speed>.20?(speed>5.3?'run':'walk'):'idle';phase=clip==='idle'?(now/4000+((p?.slot||0)*.173))%1:st.phase;
   }
   if(mode< -2.5){poseMode='lie';action=face?.[0]||0;}
   else if(mode<-.5){poseMode='seat';action=1;}
