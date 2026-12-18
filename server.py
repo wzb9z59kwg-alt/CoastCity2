@@ -2048,6 +2048,13 @@ def _iv_road_resurface(source):
     return source.replace(anchor,"// IV day 2: broad asphalt resurfacing and rain-darkened aggregate.\nif(interiorLight<.5 && M>31.5 && M<32.5 && n.y>.8 && dist<85.){\n vec2 ivRoadUV2=mod(P.xz,vec2(128.));\n float ivRoadFade2=1.-smoothstep(22.,85.,dist);\n float ivRoadBroad2=noise2(ivRoadUV2*vec2(.19,.31));\n float ivRoadSeal2=smoothstep(.57,.78,ivRoadBroad2);\n float ivRoadWet2=clamp(wet,0.,1.);\n col*=1.-ivRoadFade2*(.11*ivRoadSeal2+.08*ivRoadWet2*(1.-ivRoadBroad2));\n}\n".encode('utf-8')+anchor,1)
 HTML=_iv_road_resurface(HTML)
 PEACEFUL_HTML=_iv_road_resurface(PEACEFUL_HTML)
+# IV paving detail, using existing material and distance fade.
+def _iv_paving_detail(source):
+    anchor=b'float ivFogHeight=max(0.,(P.y+eye.y)*.5);'
+    if source.count(anchor)!=1: raise RuntimeError('IV paving anchor mismatch')
+    return source.replace(anchor,"// IV paving: staggered slabs, distance-filtered joints and individual stone tones.\nif(interiorLight<.5 && M>.5 && M<1.5 && n.y>.85 && dist<48.){\n vec2 ivSlabGrid=P.xz/vec2(.8,1.2);\n ivSlabGrid.x+=.5*mod(floor(ivSlabGrid.y),2.);\n vec2 ivSlabCell=fract(ivSlabGrid);\n vec2 ivSlabEdge=min(ivSlabCell,1.-ivSlabCell);\n float ivSlabJoint=1.-smoothstep(.012,.036,min(ivSlabEdge.x,ivSlabEdge.y));\n float ivSlabFade=1.-smoothstep(12.,48.,dist);\n float ivSlabTone=noise2(floor(ivSlabGrid)*.71);\n col*=1.+ivSlabFade*((ivSlabTone-.5)*.12-ivSlabJoint*.25);\n}\n".encode('utf-8')+anchor,1)
+HTML=_iv_paving_detail(HTML)
+PEACEFUL_HTML=_iv_paving_detail(PEACEFUL_HTML)
 # IV glazing: existing facade material, no extra textures or draw calls.
 def _iv_facade_glazing(source):
     anchor="col=mix(interior,refl,.25+.43*glassF);col*=.75+.25*w.y;".encode('utf-8')
