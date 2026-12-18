@@ -1045,10 +1045,10 @@ _ccCharJS=r"""
     }else if(name==='aim'||name==='recoil'){
      const kick=name==='recoil'?10*Math.sin(PI*frame/Math.max(1,count-1)):0;set(a,-kick,-sg*(sg===1?72:82),-sg*13);set(b,0,-sg*25,sg*8);
     }else if(name==='dance'){
-     set(a,20*Math.cos(t)*sg,0,-sg*(35+35*Math.sin(2*t+sg)));set(b,0,0,sg*32*Math.sin(t));set(u,25*sw,0,sg*10);set(k,25*Math.max(0,-sw));bob=.035*Math.abs(Math.sin(t));
+     const beat=4*t,hit=Math.sin(beat+sg*PI/2),lift=Math.max(0,hit),cross=Math.sin(2*t);set(a,-35*hit,sg*32*cross,-sg*(52+44*Math.sin(beat+sg)));set(b,-24*lift,sg*18,sg*(25+38*Math.cos(beat)));set(u,38*hit,sg*12*cross,sg*(12+15*lift));set(k,55*lift);set(f,-18*lift);bob=.075*Math.pow(Math.abs(Math.sin(beat)),2);
     }
    }
-   if(name==='idle')set(1,1.1*Math.sin(t),2.5*Math.sin(t),1.2*Math.cos(t));else if(name==='dance')set(1,0,0,7*Math.sin(t));else if(name==='walk'||name==='run')set(1,0,0,1.8*Math.sin(t));
+   if(name==='idle')set(1,2.2*Math.sin(t),8*Math.sin(t),3.2*Math.cos(t));else if(name==='dance')set(1,9*Math.sin(4*t),24*Math.sin(2*t),12*Math.sin(4*t));else if(name==='walk'||name==='run')set(1,0,0,1.8*Math.sin(t));
    // Build joint affine transforms once per frame, then bake each original vertex.
    const mats=[],origins=[];
    for(let j=0;j<joints.length;j++){
@@ -1068,7 +1068,7 @@ _ccCharJS=r"""
   }
   clips[name]={count,data};
  }
- for(const [name,count] of [['idle',32],['walk',24],['run',24],['aim',1],['recoil',10],['dance',32]])bake(name,count);
+ for(const [name,count] of [['idle',32],['walk',24],['run',24],['aim',1],['recoil',10],['dance',64]])bake(name,count);
  if(n>=65536||indices.some(i=>i<0||i>=n))throw Error('Jannick mesh index range');
  return {n,ix:new Uint16Array(indices),colors:new Uint8Array(colors),clips,seams:[],bones:new Uint8Array(bones),wcLiving:true,faceStart,faceEnd,gpu:null,name:'Jannick, das Würstchen',frame:''};
 }
@@ -1250,7 +1250,7 @@ _ccCharJS=r"""
   }
  }
 
- const cc49DanceDuration=9.9;
+ const cc49DanceDuration=3.2;
  let cc49DanceStart=-1;
  function cc49DanceVisible(){return scene==='play'&&!car&&!vehicleEntry&&!mpDead;}
  function cc49DancePhase(){
@@ -1266,6 +1266,16 @@ _ccCharJS=r"""
   if(!cc49DanceVisible())return;
   resetInput();aim=false;cc49DanceStart=performance.now();
  }
+ const wcDesktopKeys={KeyW:'w',KeyA:'a',KeyS:'s',KeyD:'d',ArrowUp:'arrowup',ArrowDown:'arrowdown',ArrowLeft:'arrowleft',ArrowRight:'arrowright'};
+ window.addEventListener('keydown',e=>{
+  if(e.target?.closest?.('input,textarea,select,[contenteditable=true]')||!active()||e.ctrlKey||e.metaKey||e.altKey)return;
+  const k=wcDesktopKeys[e.code];
+  if(k){keys.add(k);e.preventDefault();e.stopImmediatePropagation();return;}
+  if(e.code==='Space'&&!car&&!jump&&!cc94Swim(player)){e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)jv=4.5;}
+ },true);
+ window.addEventListener('keyup',e=>{const k=wcDesktopKeys[e.code];if(k){keys.delete(k);if(!keys.size&&!touch.size)input.x=input.y=0;}},true);
+ cv.addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse'||!active()||e.button!==0)return;mouseAuto=false;cv.focus({preventScroll:true});},true);
+ cv.tabIndex=0;
  const danceButton=document.createElement('button');danceButton.id='cc49DanceButton';danceButton.type='button';danceButton.className='ctl';danceButton.textContent='TANZ';danceButton.hidden=true;
  danceButton.style.cssText='position:absolute;right:var(--right,16px);bottom:calc(var(--bottom,16px) + 2 * (var(--u,60px) + 8px));width:var(--u,60px);height:var(--u,60px);z-index:75;padding:0;pointer-events:auto;border-radius:50%;';
  document.getElementById('hud').append(danceButton);danceButton.onclick=()=>cc49DanceToggle();
@@ -1296,8 +1306,8 @@ _ccCharJS=r"""
    if(gesture||chat){poseMode=chat?'ambientChat':gesture==='wave'?'ambientWave':'ambientPhone';clip='idle';phase=0;action=chat?.40+.30*Math.sin(clock*3+(p.identity?.seed||0)):gesture==='wave'?.62+.30*Math.sin(clock*6):.85;}
    else if(clip==='idle'&&p.identity){poseMode='ambientLook';action=.5+.5*Math.sin(clock*.8+p.identity.seed);}
   }
-  const danceTime=own?cc49DancePhase():p?.cc49DanceSince!=null?((now-p.cc49DanceSince)/1000%9.9+9.9)%9.9+.001:0;
-  if(danceTime&&poseMode==='stand'&&!move&&m.clips.dance){clip='dance';phase=(danceTime-.001)/9.9;}
+  const danceTime=own?cc49DancePhase():p?.cc49DanceSince!=null?((now-p.cc49DanceSince)/1000%cc49DanceDuration+cc49DanceDuration)%cc49DanceDuration+.001:0;
+  if(danceTime&&poseMode==='stand'&&!move&&m.clips.dance){clip='dance';phase=(danceTime-.001)/cc49DanceDuration;}
   const amount=clip==='dance'||poseMode==='jump'||poseMode==='land'?0:own?gestureAmount:p?.ivAiming?1:0,elapsed=own?now-recoilAt:Infinity;
   // Older packs still render the imported model if an optional arm clip is missing.
   if(amount>.1&&!m.clips.aim&&poseMode==='stand'){poseMode='action';action=amount;}
@@ -1344,7 +1354,7 @@ _ccCharJS=r"""
  };
  const mpBase=mpStateExtras;mpStateExtras=function(s){const out=mpBase(s);if(modelAt(selection)&&!failed)out.avatar=3+selection;out.dance=cc49DancePhase();out.ivAiming=!!aim&&!car;out.ivMoveSpeed=Math.max(0,Math.min(15,player.walkSpeed||0));return out;};
  const cc49Clean=mpCleanExtra;mpCleanExtra=function(s,d){const o=cc49Clean(s,d);if(d.avatar===6)o.avatar=6;o.dance=Number.isFinite(d.dance)?clamp(d.dance,0,9.901):0;o.ivAiming=d.ivAiming===true;o.ivMoveSpeed=clamp(Number(d.ivMoveSpeed)||0,0,15);if(ccLoadoutOn())o.weapon=clamp(Number(d.weapon)||0,0,5);return o;};
- const cc49Apply=onlineApply;onlineApply=function(list){const result=cc49Apply(list);for(const d of list){const p=onlinePeers.get(d.slot);if(!p)continue;if(d.avatar===6)p.avatar=6;p.ivAiming=d.ivAiming===true;p.ivMoveSpeed=clamp(Number(d.ivMoveSpeed)||0,0,15);if(ccLoadoutOn())p.weapon=clamp(Number(d.weapon)||0,0,5);if(d.dance>0&&!d.car&&!d.dead){const now=performance.now(),phase=d.dance-.001,target=now-phase*1000,local=p.cc49DanceSince==null?-100:((now-p.cc49DanceSince)/1000%9.9+9.9)%9.9;if(p.cc49DanceSince==null||Math.min(Math.abs(local-phase),9.9-Math.abs(local-phase))>.45)p.cc49DanceSince=target;}else p.cc49DanceSince=null;}return result;};
+ const cc49Apply=onlineApply;onlineApply=function(list){const result=cc49Apply(list);for(const d of list){const p=onlinePeers.get(d.slot);if(!p)continue;if(d.avatar===6)p.avatar=6;p.ivAiming=d.ivAiming===true;p.ivMoveSpeed=clamp(Number(d.ivMoveSpeed)||0,0,15);if(ccLoadoutOn())p.weapon=clamp(Number(d.weapon)||0,0,5);if(d.dance>0&&!d.car&&!d.dead){const now=performance.now(),phase=d.dance-.001,target=now-phase*1000,local=p.cc49DanceSince==null?-100:((now-p.cc49DanceSince)/1000%cc49DanceDuration+cc49DanceDuration)%cc49DanceDuration;if(p.cc49DanceSince==null||Math.min(Math.abs(local-phase),cc49DanceDuration-Math.abs(local-phase))>.45)p.cc49DanceSince=target;}else p.cc49DanceSince=null;}return result;};
  const menu=document.getElementById('menu'),btn=document.createElement('button');btn.textContent='3D-FIGUREN';btn.type='button';menu.append(btn);
  const panel=document.createElement('div');panel.style.cssText='display:none;position:fixed;inset:0;z-index:20000;background:#101b25f5;align-items:center;justify-content:center;padding:18px;pointer-events:auto;';
  const body=document.createElement('div');body.style.cssText='width:min(440px,100%);max-height:90vh;overflow:auto;display:flex;flex-direction:column;gap:12px;padding:20px;background:#1a2938;border:1px solid #788894;border-radius:16px;';panel.append(body);document.body.append(panel);
