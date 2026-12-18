@@ -1,0 +1,68 @@
+name: Verify Wurst City Windows game
+on:
+  push:
+    branches: [wurst-city]
+    paths: ['.github/workflows/wurst-windows-verify.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - name: Download and verify published installer
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $file = Join-Path $env:RUNNER_TEMP 'Wurst-City-win-x64.exe'
+          Invoke-WebRequest -Uri 'https://github.com/wzb9z59kwg-alt/CoastCity2/releases/download/wurst-desktop-test/Wurst-City-win-x64.exe' -OutFile $file
+          $hash = (Get-FileHash $file -Algorithm SHA256).Hash
+          if ($hash -ne '8e56531e6ab027515e5b79299516de08dcb051c3c96c9ff1c7e5f19a99213ad1') { throw 'Installer checksum mismatch' }
+          $signature = Get-AuthenticodeSignature $file
+          Write-Host "Authenticode status: $($signature.Status)"
+          if ($signature.Status -ne 'Valid') { Write-Warning "Unsigned test package; not approved for public trusted distribution: $($signature.Status)" }
+      - name: Install known-checksum package on disposable CI runner and smoke test
+        shell: pwsh
+        run: |
+          $file = Join-Path $env:RUNNER_TEMP 'Wurst-City-win-x64.exe'
+          $p = Start-Process -FilePath $file -ArgumentList '/S' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Installer exit code $($p.ExitCode)" }
+          $exe = Join-Path $env:LOCALAPPDATA 'Programs\Wurst City\Wurst City.exe'
+          if (!(Test-Path $exe)) { $exe = Join-Path $env:LOCALAPPDATA 'Programs\wurst-city\Wurst City.exe' }
+          if (!(Test-Path $exe)) { throw 'Installed executable not found' }
+          $app = Start-Process -FilePath $exe -ArgumentList '--remote-debugging-port=9222' -PassThru
+          if ($app.HasExited) { throw 'Application exited during startup' }
+      - name: Test actual game inside installed Electron app
+        shell: pwsh
+        run: |
+          npm install --no-save playwright-core
+          @'
+          const {chromium}=require('playwright-core');
+          (async()=>{
+            let browser;
+            for(let i=0;i<30;i++){try{browser=await chromium.connectOverCDP('http://127.0.0.1:9222');break}catch(e){await new Promise(r=>setTimeout(r,1000))}}
+            if(!browser)throw Error('Installed app debugging connection unavailable');
+            const page=browser.contexts()[0].pages()[0];
+            page.on('pageerror',e=>console.log('PAGE ERROR',e.message));
+            await page.waitForURL(/wurst-city\.onrender\.com/, {timeout:90000});
+            await page.locator('#game').waitFor({state:'visible',timeout:120000});
+            await page.locator('#bootmsg').waitFor({state:'hidden',timeout:180000});
+            console.log('MENU',await page.locator('body').innerText().then(x=>x.slice(0,2000)));
+            await page.locator('#start').click({timeout:60000});
+            await page.locator('#hud').waitFor({state:'visible',timeout:120000});
+            await page.waitForTimeout(5000);
+            console.log('GAME',await page.evaluate(()=>({url:location.href,canvas:[...document.querySelectorAll('canvas')].map(c=>({id:c.id,w:c.width,h:c.height})),hud:document.querySelector('#hud')?.innerText,error:document.querySelector('#error')?.innerText})));
+            await page.screenshot({path:'game-before.png'});
+            await page.keyboard.down('w');await page.waitForTimeout(3000);await page.keyboard.up('w');
+            await page.screenshot({path:'game-after.png'});
+            await browser.close();
+          })().catch(e=>{console.error(e);process.exit(1)});
+          '@ | Set-Content -Encoding utf8 game-test.cjs
+          node game-test.cjs
+          if ($LASTEXITCODE -ne 0) { throw 'Game test failed' }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: wurst-windows-game-test
+          path: game-*.png
