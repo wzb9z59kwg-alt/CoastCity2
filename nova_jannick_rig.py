@@ -5,6 +5,8 @@ CORE has coordinated the shared server.py hook and browser/device tests.
 """
 
 PATCHES = (
+    (b"const j=bones[i],m=mats[j],v=pos[i].map((q,a)=>q-joints[j].o[a]),normal=nor[i],o=origins[j],start=(frame*n+i)*6;",
+     b"const j=bones[i],m=mats[j],v=pos[i].map((q,a)=>q-joints[j].o[a]),normal=nor[i],o=origins[j],start=(frame*n+i)*6; if(i>=faceStart&&i<faceEnd&&(name==='idle'||name==='dance')){const px=pos[i][0]-.044,py=pos[i][1],w=Math.max(0,1-Math.abs(py-1.397)/.047)*Math.max(0,1-Math.abs(px)/.105),pulse=name==='idle'?.5+.5*Math.sin(t):.5+.5*Math.sin(4*t);v[1]+=.008*w*pulse*(.35+.65*Math.min(1,Math.abs(px)/.07));}"),
     (b"set(1,2.2*Math.sin(t),8*Math.sin(t),3.2*Math.cos(t))",
      b"set(1,3.8*Math.sin(t)+.9*Math.sin(2*t),8*Math.sin(t),5.4*Math.cos(t)+1.1*Math.sin(2*t))"),
     (b"[.47,b],[.55,b],[.62,b]",
