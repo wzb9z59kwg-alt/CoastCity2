@@ -5,6 +5,8 @@ CORE has coordinated the shared server.py hook and browser/device tests.
 """
 
 PATCHES = (
+    (b"set(1,2.2*Math.sin(t),8*Math.sin(t),3.2*Math.cos(t))",
+     b"set(1,3.8*Math.sin(t)+.9*Math.sin(2*t),8*Math.sin(t),5.4*Math.cos(t)+1.1*Math.sin(2*t))"),
     (b"[.47,b],[.55,b],[.62,b]",
      b"[.47,b],[.55,sg===1?14:15],[.62,sg===1?14:15]"),
     (b"[.36,k],[.23,k]",
