@@ -99,6 +99,12 @@ if(dist<95. && light>.10 && interiorLight<.5){
    // Include the perpendicular world coordinate to distinguish parallel facades.
    float planeOffset=abs(n.x)>.5?P.x:P.z;
    float variation=noise2(worldWall*.19+vec2(planeOffset*.071,planeOffset*.043));
+   // PIXEL #5: vary facade tint per storey, blending across floor boundaries.
+   float storey=P.y/3.;
+   float storeyIndex=floor(storey);
+   vec2 facadeSeed=floor(P.xz/12.);
+   float storeyTint=mix(noise2(facadeSeed+vec2(storeyIndex*.37,storeyIndex*.71)),noise2(facadeSeed+vec2((storeyIndex+1.)*.37,(storeyIndex+1.)*.71)),smoothstep(.85,1.,fract(storey)));
+   col*=1.+(storeyTint-.5)*.12*(1.-smoothstep(20.,50.,dist));
    float streak=noise2(worldWall*vec2(1.7,.09));
    float floorBand=1.-smoothstep(.025,.11+dist*.002,abs(fract(P.y/3.)-.5));
    col*=1.+macroFade*((variation-.5)*.22-(streak-.5)*.10-floorBand*.035);
