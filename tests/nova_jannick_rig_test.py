@@ -47,10 +47,16 @@ for(const [k,c] of Object.entries(m.clips)){
  for(let f=0;f<c.count;f++)for(let i=0;i<m.n;i++){
   const j=(f*m.n+i)*6,n=Math.hypot(c.data[j+3],c.data[j+4],c.data[j+5])/32767;
   check(n>.998&&n<1.002,'normal');
-  if(k!=='dance'&&m.bones[i]===old.bones[i])
+  if(k!=='dance'&&(k!=='idle'||[0,8,9,10,11,12,13,16,17].includes(m.bones[i]))&&m.bones[i]===old.bones[i])
    check(c.data.slice(j,j+6).every((v,a)=>v===old.clips[k].data[j+a]),'unaffected vertex');
  }
 }
+let idleChanged=0;
+for(let f=0;f<m.clips.idle.count;f++)for(let i=0;i<m.n;i++){
+ const j=(f*m.n+i)*6,c=m.clips.idle.data,p=old.clips.idle.data;
+ if(c[j]!==p[j]||c[j+1]!==p[j+1]||c[j+2]!==p[j+2])idleChanged++;
+}
+check(idleChanged>0,'idle sway changed');
 let max=0;
 for(let i=0;i<m.n;i++){
  const c=m.clips.dance,a=i*6,b=((c.count-1)*m.n+i)*6;
