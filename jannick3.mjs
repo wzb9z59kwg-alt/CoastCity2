@@ -1,0 +1,23 @@
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const wrap=v=>((v+180)%360+360)%360-180;
+const smooth=(a,b,dt)=>a+(b-a)*(1-Math.exp(-12*dt));
+export class JannickState {
+ constructor(random=Math.random){this.random=random;this.headYaw=0;this.headPitch=0;this.pupilX=0;this.pupilY=0;this.fatigue=0;this.blink=0;this.clock=0;this.nextBlink=2+random()*3;this.nextGlance=1;this.glanceX=0;this.glanceY=0;this.sauce=[];this.wiping=0;this.idle=0;}
+ update(dt,{cameraYaw=0,cameraPitch=0,bodyYaw=0,moving=false,sprinting=false,cameraMoving=false}={}){
+ dt=clamp(Number.isFinite(dt)?dt:0,0,.1);this.clock+=dt;
+ this.idle=moving||cameraMoving?0:this.idle+dt;
+ if(this.clock>=this.nextGlance){this.glanceX=(this.random()-.5)*12;this.glanceY=(this.random()-.5)*8;this.nextGlance=this.clock+1+this.random()*3;}
+ const yaw=wrap(cameraYaw-bodyYaw)+(this.idle>1?this.glanceX:0),pitch=clamp(cameraPitch+(this.idle>1?this.glanceY:0),-80,80);
+ const x=clamp(yaw,-20,20),y=clamp(pitch,-15,15);
+ this.headYaw=smooth(this.headYaw,clamp(yaw-x,-65,65),dt);
+ this.headPitch=smooth(this.headPitch,clamp(pitch-y,-45,45),dt);
+ this.pupilX=smooth(this.pupilX,x/20,dt);this.pupilY=smooth(this.pupilY,y/15,dt);
+ if(this.clock>=this.nextBlink){this.blinkStart=this.clock;this.nextBlink=this.clock+2+this.random()*4;}
+ const t=this.clock-(this.blinkStart??-10);this.blink=t<.18?Math.sin(Math.PI*t/.18):0;
+ if(sprinting&&moving){this.fatigue=clamp(this.fatigue+dt*.22,0,1);this.wiping=0;}else{if(!moving&&this.fatigue>.25&&this.wiping===0)this.wiping=1.2;this.fatigue=clamp(this.fatigue-dt*.3,0,1);this.wiping=Math.max(0,this.wiping-dt);}
+ return this.snapshot();
+ }
+ spray(kind,angle=0,strength=.5){if(!['ketchup','mayo'].includes(kind))return;strength=clamp(strength,0,1);for(let i=0;i<Math.ceil(strength*24);i++){this.sauce.push({kind,u:((angle/360+(this.random()-.5)*.24)%1+1)%1,v:.15+this.random()*.7,r:.012+this.random()*.045*strength});}this.sauce=this.sauce.slice(-128);}
+ wash(){this.sauce=[];}
+ snapshot(){return {headYaw:this.headYaw,headPitch:this.headPitch,pupilX:this.pupilX,pupilY:this.pupilY,blink:this.blink,sweat:this.fatigue,tongue:this.fatigue>.2,wipe:this.wiping,sauce:this.sauce.map(s=>({...s}))};}
+}
