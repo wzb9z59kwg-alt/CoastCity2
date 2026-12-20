@@ -4298,6 +4298,10 @@ def _wc_upper_floors(source):
     return source[:end]+b'<script>\n'+_WC_UPPER_FLOORS.encode('utf-8')+b'\n</script>\n'+source[end:]
 HTML=_wc_upper_floors(HTML)
 PEACEFUL_HTML=_wc_upper_floors(PEACEFUL_HTML)
+# Wurst City: separated eye surfaces and staged local vehicle entry.
+from wc_entry_patch import apply as _wc_entry_apply
+HTML=_wc_entry_apply(HTML,occupied=True)
+PEACEFUL_HTML=_wc_entry_apply(PEACEFUL_HTML,occupied=False)
 _IV_REV=hashlib.sha256(HTML+b'\0'+PEACEFUL_HTML+repr(_IV_SLOTS).encode()).hexdigest()[:20]
 HTML,_IV_MAIN_MODULE=_iv_pack_live(HTML,'main')
 PEACEFUL_HTML,_IV_PEACE_MODULE=_iv_pack_live(PEACEFUL_HTML,'peace')
