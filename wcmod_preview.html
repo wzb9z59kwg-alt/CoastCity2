@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wurst City Workshop</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#111815;color:#f6faf5;font:16px system-ui,sans-serif}
+main{width:min(800px,100%);margin:auto;padding:28px 18px}h1{font-size:clamp(26px,5vw,40px);margin:0}
+p{line-height:1.55}.muted{color:#bdc9bf}section,article{background:#1b2821;border:1px solid #394c40;border-radius:12px;padding:18px;margin:16px 0}
+h2,h3{margin:0 0 12px}button,a,input{font:inherit}button,a{display:inline-block;background:#d6ed83;color:#182018;border:0;border-radius:8px;padding:12px;text-align:center;text-decoration:none;cursor:pointer}
+button:disabled{opacity:.5;cursor:default}.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+input{max-width:100%;margin-bottom:10px}pre{white-space:pre-wrap;overflow-wrap:anywhere;color:#ddedcf}
+#status{min-height:1.5em;color:#ffe299}.tag{color:#c6eb81}small{display:block;color:#b5c3b9}
+</style>
+</head>
+<body><main>
+<h1>Wurst City Workshop</h1>
+<p class="muted">Lokale Testversion · Änderungen werden nicht im echten Spiel angewendet.</p>
+<section><h2>Mod importieren</h2><input id="file" type="file" accept=".wcmod" aria-label="WCMod-Datei">
+<button id="upload">Importieren &amp; prüfen</button><p id="status" role="status"></p></section>
+<section><h2>Meine Mods</h2><div id="mods"></div></section>
+<section><h2>Aktive Änderungen</h2><p class="muted">Vorschau der Daten, die später an die Spielengine übergeben werden können.</p>
+<pre id="overlay"></pre></section>
+</main><script>
+"use strict";
+const token="__TOKEN__";
+const byId=id=>document.getElementById(id);
+const say=msg=>{byId("status").textContent=msg;};
+function el(tag,content){const e=document.createElement(tag);e.textContent=content;return e;}
+function render(state){
+ const target=byId("mods");target.replaceChildren();
+ if(!state.mods.length)target.append(el("p","Noch keine Mods installiert."));
+ for(const item of state.mods){
+  const m=item.mod, box=el("article","");
+  box.append(el("h3",m.name),el("small",m.id+" · "+(item.active?"Aktiv":"Inaktiv")+" · "+(item.onlineApproved?"Online freigegeben":"Keine Online-Freigabe")));
+  box.append(el("pre",JSON.stringify(m.changes,null,2)));
+  const actions=el("div","");actions.className="actions";
+  for(const [path,label] of [[item.active?"/deactivate":"/activate",item.active?"Deaktivieren":"Aktivieren"],["/remove","Entfernen"]]){
+    const b=el("button",label);b.onclick=()=>post(path,m.id);actions.append(b);
+  }
+  const link=el("a","Exportieren");link.href="/export?id="+encodeURIComponent(m.id);actions.append(link);
+  box.append(actions);target.append(box);
+ }
+ byId("overlay").textContent=state.overlay.length?JSON.stringify(state.overlay,null,2):"Originalzustand (keine aktive Mod)";
+}
+let busy=false;
+async function post(path,body){
+ if(busy)return;busy=true;
+ try{
+  const response=await fetch(path,{method:"POST",headers:{"X-Workshop-Token":token},body});
+  const data=await response.json();
+  if(!response.ok)throw Error(data.error||"Anfrage fehlgeschlagen");
+  render(data);say("Änderung erfolgreich.");
+ }catch(e){say("Abgelehnt: "+e.message);}finally{busy=false;}
+}
+byId("upload").onclick=async()=>{
+ const file=byId("file").files[0];
+ if(!file||!file.name.toLowerCase().endsWith(".wcmod")||file.size<1||file.size>65536){say("Bitte eine .wcmod-Datei (max. 64 KiB) auswählen.");return;}
+ try{await post("/import",await file.arrayBuffer());}catch(e){say("Datei konnte nicht gelesen werden.");}
+};
+fetch("/state").then(r=>r.json()).then(render).catch(()=>say("Vorschau nicht erreichbar."));
+</script></body></html>
