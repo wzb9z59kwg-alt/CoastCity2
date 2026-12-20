@@ -1,7 +1,7 @@
 """Strict declarative WCMod v1 parser. No execution or activation."""
 import json
 import re
-import math
+import unicodedata
 
 MAX_BYTES = 65536
 MAX_CHANGES = 64
@@ -27,16 +27,12 @@ def fields(obj, keys):
         raise ModError("unexpected or missing fields")
 
 def string(value, limit):
-    if type(value) is not str or not 1 <= len(value) <= limit or any(ord(c) < 32 or ord(c) == 127 or 0xD800 <= ord(c) <= 0xDFFF for c in value):
+    if type(value) is not str or not 1 <= len(value) <= limit or not value.strip() or any(unicodedata.category(c) in ("Cc", "Cf", "Cs") for c in value):
         raise ModError("invalid text")
 
 def identifier(value):
     if type(value) is not str or not ID.fullmatch(value):
         raise ModError("invalid identifier")
-
-def number(value, low, high):
-    if type(value) not in (int, float) or not low <= value <= high or not math.isfinite(value):
-        raise ModError("number outside bounds")
 
 def color(value):
     if type(value) is not str or not COLOR.fullmatch(value):
@@ -57,6 +53,7 @@ def validate(raw):
     changes = mod["changes"]
     if type(changes) is not list or not 1 <= len(changes) <= MAX_CHANGES:
         raise ModError("invalid change count")
+    seen = set()
     for change in changes:
         if type(change) is not dict:
             raise ModError("invalid change")
@@ -79,4 +76,8 @@ def validate(raw):
             string(change["title"], 80)
         else:
             raise ModError("unsupported change")
+        key = (kind, change.get("target", ""))
+        if key in seen:
+            raise ModError("duplicate change target")
+        seen.add(key)
     return mod
