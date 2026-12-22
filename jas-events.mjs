@@ -1,7 +1,7 @@
 // JAS: seconds, authoritative game events supplied by caller.
 export class JAS {
  constructor(){this.pairs=new Map();this.players=new Map();}
- tick(now,players,events=[]){
+ tick(now,players,events=[],canSee=()=>true){
   const out=[], byId=new Map(players.map(p=>[p.id,p]));
   const emit=(id,clip,duration,partner)=>out.push({id,clip,duration,partner});
   for(const p of players){
@@ -17,12 +17,13 @@ export class JAS {
   for(let i=0;i<players.length;i++)for(let j=i+1;j<players.length;j++){
    const a=players[i],b=players[j],key=JSON.stringify([a.id,b.id].sort()),dx=b.x-a.x,dz=b.z-a.z,d=Math.hypot(dx,dz);
    let s=this.pairs.get(key);if(!s){s={seen:-Infinity,visible:false,face:null,talk:false,touch:false,danceA:false,danceB:false};this.pairs.set(key,s);}
-   const visible=d<12&&a.visible!==false&&b.visible!==false;
+   const visible=d<12&&a.visible!==false&&b.visible!==false&&canSee(a,b)&&canSee(b,a);
    const facing=d>0.001&&(Math.sin(a.yaw)*dx+Math.cos(a.yaw)*dz)/d>.7&&(-Math.sin(b.yaw)*dx-Math.cos(b.yaw)*dz)/d>.7;
    if(visible){if(!s.visible&&now-s.seen>=120){emit(a.id,'wave',8,b.id);emit(b.id,'wave',8,a.id);}s.seen=now;}
-   const touch=facing&&d<.8&&!a.sprint&&!b.sprint;
-   if(touch&&!s.touch){emit(a.id,'hug',2,b.id);emit(b.id,'hug',2,a.id);}
-   if(facing&&d<2&&!a.moving&&!b.moving){if(s.face===null)s.face=now;if(!s.talk&&now-s.face>=10){emit(a.id,'talk',4,b.id);emit(b.id,'talk',4,a.id);s.talk=true;}}else{s.face=null;s.talk=false;}
+   const touch=visible&&facing&&d<.8&&!a.sprint&&!b.sprint;
+   if(s.hugUntil>now&&(!touch||a.moving||b.moving||events.some(e=>e.type==='cancelHug'&&(e.id===a.id||e.id===b.id)))){emit(a.id,'cancelHug',0,b.id);emit(b.id,'cancelHug',0,a.id);s.hugUntil=0;}
+   if(touch&&!s.touch&&!a.moving&&!b.moving){s.hugUntil=now+2;emit(a.id,'hug',2,b.id);emit(b.id,'hug',2,a.id);}
+   if(visible&&facing&&d<2&&!a.moving&&!b.moving){if(s.face===null)s.face=now;if(!s.talk&&now-s.face>=10){emit(a.id,'talk',4,b.id);emit(b.id,'talk',4,a.id);s.talk=true;}}else{s.face=null;s.talk=false;}
    if(visible&&a.dance&&!s.danceA)emit(b.id,'cheer',2,a.id);
    if(visible&&b.dance&&!s.danceB)emit(a.id,'cheer',2,b.id);
    Object.assign(s,{visible,touch,danceA:visible&&!!a.dance,danceB:visible&&!!b.dance});
