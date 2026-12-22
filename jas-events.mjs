@@ -8,6 +8,7 @@ export class JAS {
    let s=this.players.get(p.id);
    if(!s){s={sprint:false,hot:false,dance:false,next:now+60+Math.random()*120};this.players.set(p.id,s);}
    if(p.sprint){if(!s.sprint)emit(p.id,'sweat',0);s.hot=true;}
+   if(!p.sprint&&s.sprint)emit(p.id,'stopSweat',0);
    if(!p.moving&&!p.sprint&&s.hot){emit(p.id,'breathe',2);out.push({id:p.id,clip:'wipe',duration:2,delay:2});s.hot=false;}
    if(p.dance&&!s.dance)emit(p.id,'laugh',3);
    if(now>=s.next){emit(p.id,p.moving?'stumble':'scratch',1.5);s.next=now+60+Math.random()*120;}
