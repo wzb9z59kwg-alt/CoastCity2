@@ -2,6 +2,7 @@
 export class JAS {
  constructor(){this.pairs=new Map();this.players=new Map();}
  tick(now,players,events=[],canSee=()=>true){
+  players=[...players].sort((a,b)=>String(a.id).localeCompare(String(b.id)));
   const out=[], byId=new Map(players.map(p=>[p.id,p]));
   const emit=(id,clip,duration,partner)=>out.push({id,clip,duration,partner});
   for(const p of players){
@@ -29,7 +30,7 @@ export class JAS {
    if(visible&&b.dance&&!s.danceB)emit(a.id,'cheer',2,b.id);
    Object.assign(s,{visible,touch,danceA:visible&&!!a.dance,danceB:visible&&!!b.dance});
   }
-  for(const [key,s] of this.pairs){const [a,b]=JSON.parse(key);if(!byId.has(a)||!byId.has(b)){s.visible=false;s.face=null;s.talk=false;s.touch=false;s.danceA=false;s.danceB=false;}if(now-s.seen>600&&!s.visible)this.pairs.delete(key);}
+  for(const [key,s] of this.pairs){const [a,b]=JSON.parse(key);if(!byId.has(a)||!byId.has(b)){s.visible=false;s.face=null;s.talk=false;s.touch=false;s.danceA=false;s.danceB=false;s.hugUntil=0;}if(now-s.seen>600&&!s.visible)this.pairs.delete(key);}
   for(const e of events){if(!byId.has(e.id))continue;switch(e.type){
    case 'invite':case 'voice':emit(e.id,'phone',4);break;
    case 'missionComplete':emit(e.id,'clap',3);break;
