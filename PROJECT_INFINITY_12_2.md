@@ -106,3 +106,13 @@ Soundtrack-creation conversation excluded. Available earlier conversations and c
 | INF-ANIM-005 | Facial animation | Preserve full eyelid closure during coarse animation updates | At 100 ms sample interval blink reaches 1, returns to 0 after 240 ms, remains finite and bounded; actual eye mesh inspection required | IMPLEMENTED (logic tests only) |
 
 2026-12-23: c48009a61228c6f75bd7ca73895bfa0b98251a5a implements eased eyelid closure, brief hold and reopening in jannick3.mjs. Five isolated JS tests pass, one reproduced old incomplete closure. Six open PR file lists inspected; no jannick3.mjs overlap, PR #19 eye_fix.py/server.py may interact semantically, integration review pending. No actual game launch or screenshot in this run; renderer integration and map work remain open.
+
+
+## Owner clarification — futuristic metropolis and animated advertising
+| ID | Category | Description / implementation goal | Expected result and test / acceptance criteria | Status |
+|---|---|---|---|---|
+| INF-CITY-007 | Skyline | Dense high-rise metropolis across the designated city region; original paired towers, twisted towers, curved glass and varied silhouettes, street frontage | Check density, unique geometry, interiors, collision, skyline and streaming in actual new map | IN PROGRESS |
+| INF-CITY-008 | Advertising | Static posters and animated LED advertisements, original fictional brands and video-like motion; synchronized time, distance-based update budgets | Screens animate and change campaigns; static posters remain static; verify visibility and performance | IN PROGRESS |
+| INF-LIGHT-002 | Night | Colored emissive advertising with localized light on nearby pedestrians, roads and buildings; wet reflections, preserve dark mountain areas and unlit windows | Compare same street day/night/rain, verify actual local illumination and reflection rather than global tint | IN PROGRESS |
+
+2026-12-23: 57c132d4e183dbc737bd8eacd17ce341b41c87fa adds infinity-skyline.mjs, renderer-independent tower rings/facade geometry, paired towers, looping billboard color/phase and localized light parameters. Nine isolated logic checks passed. Not connected to map, renderer, collision, actual video textures or lighting; no gameplay screenshot. Owner's annotated V5 zoning: Mount Theo northwest, industry north, military northeast, mountain belt separating metropolis in south/center, airport in city. Prototype summit 2400 m provisional; preserve owner's marked summit position. Prototype images are not evidence of main game integration.
