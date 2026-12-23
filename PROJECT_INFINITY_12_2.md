@@ -46,3 +46,49 @@ Date: 2026-12-23. Working roadmap supplement to the owner's full 32-part specifi
 | INF-PERF-002 | Multiplayer | Avoid allocating transient JAS pair histories for players without mutual visibility | 30 separated players: zero pair allocations per tick instead of 435; preserve first sight, 120-second reunion, expiry and exclusive hugs; measure real multiplayer frame times separately | IMPLEMENTED (logic tests only) |
 
 2026-12-23: JAS unseen-pair allocation fix e5888f466bef129e7e1b41743585b82a02bb1aef. Nine isolated JavaScript tests passed; one reproduced allocation regression before fix. Pair iteration remains quadratic; no measured FPS claim. Six open PR file lists checked, no JAS file overlap. No game launch, screenshot or browser test performed. Existing window fix unchanged.
+
+## Owner specification 12.2 — 32-part implementation checklist (23 December 2026)
+This is a condensed traceability checklist of the owner's full master prompt, not a replacement. Preserve all earlier requirements.
+- 00 Identity: original Wurst City/Jannick, editable engine/hardware/resolution/FPS/map parameters based on evidence; minimal UI; 30/5 aspiration only.
+- 01 Visual vision: original photorealistic city, characters, expressions, architecture, vegetation, weather, shadows, interiors and destruction; GTA VI reference only.
+- 02 Rendering: investigate PBR, GI, supported ray tracing/SSR, AO/contact shadows, volumetrics, AA/upscaling, HDR/exposure/tone mapping, grading, atmosphere, DOF and motion blur; actual support required.
+- 03 Materials: concrete, asphalt, brick, stone, wood, painted/stainless metal, plastic, rubber, leather, fabric, ceramic, glass, soil, grass, water; albedo/roughness/metal/normal/height/transparency, wear, dirt, cracks, UV, streaming and LOD.
+- 04 Night: deep darkness, moon/weather, gradual exposure, individual dark/warm/white windows, curtains and furniture, physical 0.07 m small light effect, downward full 50-degree streetlight cone, inverse-square falloff, plausible spacing, actual wet scene reflections, six night scenarios.
+- 05 Day: sunrise through night, golden/blue hours, clouds, rain, fog, storms, smooth transitions.
+- 06 Architecture: residential/commercial/industrial districts, squares, parks, parking, yards, sidewalks; unique proportions, windows, entrances, roofs, balconies, gutters, pipes, lights, mailboxes, numbers, signs and imperfections.
+- 07 Glass: Fresnel, transparency, supported refraction, tint/thickness, frames/seals/handles/sills, blinds and furnished shopfronts.
+- 08 Interiors: apartments, kitchens, bathrooms, bedrooms, halls, stairs, storage, offices, shops and restaurants; appropriate furniture and appliances; no intersections; match exterior and lighting.
+- 09 Streets: asphalt grain, markings, potholes, repairs, drains, manholes, tire marks, individual slabs, curbs/ramps, street furniture, bus stops and smooth transitions.
+- 10 Nature: individual near grass blades, varied foliage, trees/branches/leaves, flowers, hedges, wind, instancing/LOD and night lighting.
+- 11 Jannick: preserve identity; mass, inertia, gravity, friction, balance, acceleration, ground contact, weight transfer, jump anticipation/landing, breathing and responsive controls.
+- 12 Animation: IK, supported motion matching, procedural blending, foot locking, ground adaptation, face/lip sync; no sliding or floating.
+- 13 Objects/vehicles: material-specific physics, mass, impulses, detailed paint/glass/tires/interiors, suspension, steering/braking, realistic headlights.
+- 14 NPC: distinct identities, faces, clothing, voices, routines, goals, relationships, bounded persistent memories, work/shop/eat/rest/weather reactions; distinguish scripted and actual AI.
+- 15 Audio: natural voices, emotion, pauses, lip sync, spatial sound, material footsteps, interior acoustics and outdoor/night ambience; no unapproved costs.
+- 16 Simulation: weather/time/traffic/NPC/business schedules/events/persistent changes; wet handling and occupancy-driven lights.
+- 17 Water: reflection, supported refraction, waves/ripples, transparency/depth, puddles and wet interaction.
+- 18 Camera: smooth perspective/FOV, exposure, AA and optional cinematic effects without compromising control.
+- 19 Gameplay/UI: functional doors/furniture/drawers/vehicles/shops/NPCs/buildings; reuse interactions, no duplicate or decorative controls.
+- 20 Damage: material-specific cosmetic and structural states, bounded debris, atomic visible geometry/collision/state, intact walls remain solid, persistent compact save/restore, stable buildings, performance and actual playtests.
+- 21 Performance: CPU/GPU/memory, LOD/HLOD, instancing/culling/streaming, shadows, budgets; Low/Medium/High/Ultra/Cinematic, actual measurements only.
+- 22 QA: compare actual gameplay screenshots, lighting, materials, animation, density, damage and collision; no unsupported quality claims.
+- 23 Monitoring: owner now requests genuine screenshots every 10 minutes instead of hourly, same camera/location, timestamp/commit/settings/changes/problems/metrics; only if actual game capture and scheduling supported; otherwise report limitation.
+- 24 Milestones: Jan 1 25%, Feb 1 50%, Mar 1 75%, Apr 1 100% planning only; revise honestly.
+- 25 Catalogue: 10,000 distinct actionable requirements with ID/category/description/goal/result/test/acceptance/status; no filler.
+- 26 QA cycle: inspect, test, launch, inspect, fix, measure, checkpoint, document.
+- 27 Improve weaknesses proactively, no vanity features.
+- 28 Living specification, explicit conflicts/version history, safe checkpoints, statuses NOT STARTED/ANALYZING/IN PROGRESS/IMPLEMENTED/TESTING/VERIFIED/BLOCKED; VERIFIED requires actual game.
+- 29 Small iterative changes, preserve playability, no unsupported background claims.
+- 30 Audit existing engine/assets/map/controller/physics/NPC/audio/UI/performance/lighting/windows/streetlights/collision/damage/save before implementation.
+- 31 Unified final vision: original believable world, realistic light/physics/characters/damage and persistent state.
+
+## Earlier-chat recovery and new-map priorities
+Soundtrack-creation conversation excluded. Available earlier conversations and current source inspected, not an exhaustive audit of every chat. Existing airport code in index.html (makeAirfield, airTraffic, terminal, hangars, tower, gates, booking and flight); server.py retains cc49Layout multi-island map and airport patches. No evidence of completed new 50x50 km island. IV_GRAPHICS_PROGRESS.md documents upper floors for existing enterable buildings only, not all buildings. No actual game verification.
+| ID | Category | Description / implementation goal | Expected result and test / acceptance criteria | Status |
+|---|---|---|---|---|
+| INF-MAP-001 | World | Organic 50x50 km island, sea-connected lakes, city districts, bridges/tunnels and streaming | Verify scale, continuous land/water, roads and collision, travel across map, memory budgets | NOT STARTED |
+| INF-MAP-002 | Aviation | Restore existing airport functionality on new island, terminal, runway, tower, hangars, gates, aircraft and flight routes | Reserve land, road access, walkable terminal, runway collision, boarding/takeoff/landing and multiplayer tests | NOT STARTED |
+| INF-CITY-003 | Buildings | Unique architecture, accessible distinct floors, roofs, lifts and automatic doors | Sample every building class, ensure interior/exterior consistency and no blocked access | ANALYZING |
+| INF-TRANSIT-001 | Transport | Buses, harbor, stunt park, metro U1-U8 with 30 stations per island where applicable, route planning and physical escalators without teleport | Walk continuously into stations, board and ride, verify route selection and synchronized transit | ANALYZING |
+| INF-CHAR-003 | Jannick | Preserve original animations/model; add missing JAS actions, gaze, blink, sweat, sauces, cartoon reactions, vehicle entry and exit, visible carried weapons | Actual multiplayer and animation test-world checks; no duplicate clips or inverted touch look | ANALYZING |
+| INF-GAME-001 | Gameplay | Audit prior requests for PC/mobile controls, minimap, chat, jobs, economy, pets, vehicles, police, shared car seats, damage and saved state | Trace each request to code and actual game tests, fix missing features without regressions | ANALYZING |
