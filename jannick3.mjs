@@ -2,9 +2,16 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const wrap=v=>((v+180)%360+360)%360-180;
 const smooth=(a,b,dt)=>a+(b-a)*(1-Math.exp(-12*dt));
 export class JannickState {
- constructor(random=Math.random){this.random=random;this.headYaw=0;this.headPitch=0;this.pupilX=0;this.pupilY=0;this.fatigue=0;this.blink=0;this.clock=0;this.nextBlink=2+random()*3;this.nextGlance=1;this.glanceX=0;this.glanceY=0;this.sauce=[];this.wiping=0;this.idle=0;this.recoveryWiped=false;}
- update(dt,{cameraYaw=0,cameraPitch=0,bodyYaw=0,moving=false,sprinting=false,cameraMoving=false}={}){
+ constructor(random=Math.random){this.random=random;this.headYaw=0;this.headPitch=0;this.pupilX=0;this.pupilY=0;this.fatigue=0;this.blink=0;this.clock=0;this.nextBlink=2+random()*3;this.nextGlance=1;this.glanceX=0;this.glanceY=0;this.sauce=[];this.wiping=0;this.idle=0;this.recoveryWiped=false;this.motionSpeed=0;this.weightShift=0;}
+ update(dt,{cameraYaw=0,cameraPitch=0,bodyYaw=0,moving=false,sprinting=false,cameraMoving=false,grounded=true}={}){
  dt=clamp(Number.isFinite(dt)?dt:0,0,.1);this.clock+=dt;
+ // Animation-only inertia, in normalized gait units; actual world collision remains the controller's responsibility.
+ const target=moving?(sprinting?1:.48):0;
+ const previous=this.motionSpeed;
+ const rate=grounded?(target>previous?2.8:4.2):.7;
+ this.motionSpeed=previous+clamp(target-previous,-rate*dt,rate*dt);
+ const acceleration=dt>0?(this.motionSpeed-previous)/dt:0;
+ this.weightShift=smooth(this.weightShift,grounded?clamp(acceleration/4.2,-1,1):0,dt);
  this.idle=moving||cameraMoving?0:this.idle+dt;
  if(this.clock>=this.nextGlance){this.glanceX=(this.random()-.5)*12;this.glanceY=(this.random()-.5)*8;this.nextGlance=this.clock+1+this.random()*3;}
  cameraYaw=Number.isFinite(cameraYaw)?cameraYaw:0;bodyYaw=Number.isFinite(bodyYaw)?bodyYaw:0;cameraPitch=Number.isFinite(cameraPitch)?cameraPitch:0;
@@ -20,5 +27,5 @@ export class JannickState {
  }
  spray(kind,angle=0,strength=.5){if(!['ketchup','mayo'].includes(kind))return;if(!Number.isFinite(angle)||!Number.isFinite(strength))return;strength=clamp(strength,0,1);for(let i=0;i<Math.ceil(strength*24);i++){this.sauce.push({kind,u:((angle/360+(this.random()-.5)*.24)%1+1)%1,v:.15+this.random()*.7,r:.012+this.random()*.045*strength});}this.sauce=this.sauce.slice(-128);}
  wash(){this.sauce=[];}
- snapshot(){return {headYaw:this.headYaw,headPitch:this.headPitch,pupilX:this.pupilX,pupilY:this.pupilY,blink:this.blink,sweat:this.fatigue,tongue:this.fatigue>.2,wipe:this.wiping,sauce:this.sauce.map(s=>({...s}))};}
+ snapshot(){return {motionSpeed:this.motionSpeed,weightShift:this.weightShift,headYaw:this.headYaw,headPitch:this.headPitch,pupilX:this.pupilX,pupilY:this.pupilY,blink:this.blink,sweat:this.fatigue,tongue:this.fatigue>.2,wipe:this.wiping,sauce:this.sauce.map(s=>({...s}))};}
 }
