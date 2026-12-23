@@ -20,8 +20,11 @@ export class JAS {
   for(const [key,s] of this.pairs){if(s.hugUntil>now){const [a,b]=JSON.parse(key);if(byId.has(a)&&byId.has(b)){hugging.add(a);hugging.add(b);}}}
   for(let i=0;i<players.length;i++)for(let j=i+1;j<players.length;j++){
    const a=players[i],b=players[j],key=JSON.stringify([a.id,b.id].sort()),dx=b.x-a.x,dz=b.z-a.z,d=Math.hypot(dx,dz);
-   let s=this.pairs.get(key);if(!s){s={seen:-Infinity,visible:false,face:null,talk:false,touch:false,danceA:false,danceB:false};this.pairs.set(key,s);}
    const visible=d<12&&a.visible!==false&&b.visible!==false&&canSee(a,b)&&canSee(b,a);
+   let s=this.pairs.get(key);
+   // Only retain history for pairs that have actually seen each other.
+   if(!s&&!visible)continue;
+   if(!s){s={seen:-Infinity,visible:false,face:null,talk:false,touch:false,danceA:false,danceB:false};this.pairs.set(key,s);}
    const facing=d>0.001&&(Math.sin(a.yaw)*dx+Math.cos(a.yaw)*dz)/d>.7&&(-Math.sin(b.yaw)*dx-Math.cos(b.yaw)*dz)/d>.7;
    if(visible){if(!s.visible&&now-s.seen>=120){emit(a.id,'wave',8,b.id);emit(b.id,'wave',8,a.id);}s.seen=now;}
    const touch=visible&&facing&&d<.8&&!a.sprint&&!b.sprint;
