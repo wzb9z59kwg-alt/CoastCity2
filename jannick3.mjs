@@ -21,7 +21,10 @@ export class JannickState {
  this.headPitch=smooth(this.headPitch,clamp(pitch-y,-45,45),dt);
  this.pupilX=smooth(this.pupilX,x/20,dt);this.pupilY=smooth(this.pupilY,y/15,dt);
  if(this.clock>=this.nextBlink){this.blinkStart=this.clock;this.nextBlink=this.clock+2+this.random()*4;}
- const t=this.clock-(this.blinkStart??-10);this.blink=t<.18?Math.sin(Math.PI*t/.18):0;
+ const t=this.clock-(this.blinkStart??-10);
+ // Close quickly, hold briefly, reopen smoothly; bounded even at coarse frame intervals.
+ const ease=x=>x*x*(3-2*x);
+ this.blink=t<0||t>=.24?0:t<.08?ease(t/.08):t<.12?1:1-ease((t-.12)/.12);
  if(sprinting&&moving){this.fatigue=clamp(this.fatigue+dt*.22,0,1);this.wiping=0;this.recoveryWiped=false;}else{if(!moving&&this.fatigue>.25&&!this.recoveryWiped){this.wiping=1.2;this.recoveryWiped=true;}this.fatigue=clamp(this.fatigue-dt*.3,0,1);this.wiping=Math.max(0,this.wiping-dt);}
  return this.snapshot();
  }
