@@ -16,6 +16,8 @@ export class JAS {
    s.sprint=!!p.sprint;s.dance=!!p.dance;
   }
   for(const id of this.players.keys())if(!byId.has(id))this.players.delete(id);
+  const hugging=new Set();
+  for(const [key,s] of this.pairs){if(s.hugUntil>now){const [a,b]=JSON.parse(key);if(byId.has(a)&&byId.has(b)){hugging.add(a);hugging.add(b);}}}
   for(let i=0;i<players.length;i++)for(let j=i+1;j<players.length;j++){
    const a=players[i],b=players[j],key=JSON.stringify([a.id,b.id].sort()),dx=b.x-a.x,dz=b.z-a.z,d=Math.hypot(dx,dz);
    let s=this.pairs.get(key);if(!s){s={seen:-Infinity,visible:false,face:null,talk:false,touch:false,danceA:false,danceB:false};this.pairs.set(key,s);}
@@ -24,7 +26,7 @@ export class JAS {
    if(visible){if(!s.visible&&now-s.seen>=120){emit(a.id,'wave',8,b.id);emit(b.id,'wave',8,a.id);}s.seen=now;}
    const touch=visible&&facing&&d<.8&&!a.sprint&&!b.sprint;
    if(s.hugUntil>now&&(!touch||a.moving||b.moving||events.some(e=>e.type==='cancelHug'&&(e.id===a.id||e.id===b.id)))){emit(a.id,'cancelHug',0,b.id);emit(b.id,'cancelHug',0,a.id);s.hugUntil=0;}
-   if(touch&&!s.touch&&!a.moving&&!b.moving&&!events.some(e=>e.type==='cancelHug'&&(e.id===a.id||e.id===b.id))){s.hugUntil=now+2;emit(a.id,'hug',2,b.id);emit(b.id,'hug',2,a.id);}
+   if(touch&&!s.touch&&!a.moving&&!b.moving&&!hugging.has(a.id)&&!hugging.has(b.id)&&!events.some(e=>e.type==='cancelHug'&&(e.id===a.id||e.id===b.id))){s.hugUntil=now+2;hugging.add(a.id);hugging.add(b.id);emit(a.id,'hug',2,b.id);emit(b.id,'hug',2,a.id);}
    if(visible&&facing&&d<2&&!a.moving&&!b.moving){if(s.face===null)s.face=now;if(!s.talk&&now-s.face>=10){emit(a.id,'talk',4,b.id);emit(b.id,'talk',4,a.id);s.talk=true;}}else{s.face=null;s.talk=false;}
    if(visible&&a.dance&&!s.danceA)emit(b.id,'cheer',2,a.id);
    if(visible&&b.dance&&!s.danceB)emit(a.id,'cheer',2,b.id);
