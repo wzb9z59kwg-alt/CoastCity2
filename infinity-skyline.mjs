@@ -23,3 +23,38 @@ export function billboardFrame(seconds,seed=0,night=0,animated=true){
  const rgb=color.map((v,i)=>v+(next[i]-v)*blend);
  return {scene,phase,scroll:animated?phase:0,rgb,emissive:animated?.7+1.8*n:0,lightRadius:animated?12*n:0,lightRGB:rgb.map(v=>v*n)};
 }
+
+// Local architectural lighting. No global ambient contribution.
+export function skylineLights(tower,{night=0,seed=0,accent=[.15,.45,1],budget=96}={}){
+ const n=Math.max(0,Math.min(1,Number.isFinite(night)?night:0));
+ const cap=Math.max(0,Math.min(256,Math.floor(Number.isFinite(budget)?budget:96)));
+ if(!n||!cap)return [];
+ const out=[],rings=tower.rings;
+ const rgb=accent.map(v=>Math.max(0,Math.min(1,Number.isFinite(v)?v:0)));
+ const push=(position,color,power,radius,kind)=>{if(out.length<cap)out.push({position,color,power:power*n,radius,kind});};
+ const mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
+ const top=rings[rings.length-1];
+ for(let j=0;j<4;j++)push(mix(top[j],top[(j+1)%4],.5),rgb,3,18,'crown');
+ const step=Math.max(1,Math.ceil((rings.length-1)*4/Math.max(1,cap-4)));
+ for(let i=0;i<rings.length-1;i+=step)for(let j=0;j<4;j++){
+  const h=Math.sin((i+1)*127.1+(j+1)*311.7+(Number.isFinite(seed)?seed:0)*19.19)*43758.5453;
+  const r=h-Math.floor(h);
+  if(r>=.72)continue;
+  const a=mix(rings[i][j],rings[i][(j+1)%4],.5),b=mix(rings[i+1][j],rings[i+1][(j+1)%4],.5);
+  push(mix(a,b,.5),r<.4?[1,.77,.48]:[.7,.85,1],.6,4,'window');
+ }
+ return out;
+}
+export function stringLights(a,b,{night=0,spacing=1.5,sag=.8,budget=48}={}){
+ if(![...a,...b,spacing,sag].every(Number.isFinite)||a.length!==3||b.length!==3||spacing<=0||sag<0)return [];
+ const n=Math.max(0,Math.min(1,Number.isFinite(night)?night:0));
+ const count=Math.min(128,Math.max(0,Math.floor(Number.isFinite(budget)?budget:48)),Math.ceil(Math.hypot(...a.map((v,i)=>v-b[i]))/spacing)+1);
+ if(!n||count<2)return [];
+ return Array.from({length:count},(_,i)=>{const t=i/(count-1),position=a.map((v,j)=>v+(b[j]-v)*t);position[1]-=4*sag*t*(1-t);return {position,color:[1,.73,.38],power:.3*n,radius:2.5,kind:'string'};});
+}
+export function localLightAt(light,point){
+ const d=Math.hypot(...light.position.map((v,i)=>v-point[i]));
+ if(d>=light.radius||light.radius<=0)return [0,0,0];
+ const fade=(1-(d/light.radius)**2)**2;
+ return light.color.map(v=>v*light.power*fade/Math.max(1,d*d));
+}
