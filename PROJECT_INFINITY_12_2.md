@@ -36,3 +36,9 @@ Date: 2026-12-23. Working roadmap supplement to the owner's full 32-part specifi
 
 ## Changelog
 2026-12-23: window occupancy fix commit 178d85b84c0ab997e3954ba8ab1bd29de03de604. Previous thresholds reached full occupancy for all seeds at midnight. New stable eligibility leaves seed >=0.72 dark and varies warm-white/yellow occupied brightness. Numeric checks: 101,101 seed/night pairs, monotonic/bounded, 720 occupied and 281 dark seeds at full night in grid. Not a GLSL compile or visual test; final scene may still be brightened by existing global night fill. No claim of 7 cm light effect, 50 degree lamps, or game verification.
+
+2026-12-23: JAS exclusive partner reservation, commit f042d3c8be06cd36e606b9ae3256a6104574bc44. Seven isolated JavaScript logic tests passed (two reproduced failures before fix); no actual game or browser test. Six open PR file lists checked, no jas-events.mjs overlap. Existing window fix unchanged.
+
+| ID | Category | Description / implementation goal | Expected result and test / acceptance criteria | Status |
+|---|---|---|---|---|
+| INF-CHAR-002 | Multiplayer animation | Reserve both partners during a hug; prevent concurrent conflicting clips | Three nearby players: at most one hug per player; active pair blocks new partner; independent pairs still work; verify in actual multiplayer game | IMPLEMENTED (logic tests only) |
