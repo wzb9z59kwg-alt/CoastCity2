@@ -42,3 +42,7 @@ Date: 2026-12-23. Working roadmap supplement to the owner's full 32-part specifi
 | ID | Category | Description / implementation goal | Expected result and test / acceptance criteria | Status |
 |---|---|---|---|---|
 | INF-CHAR-002 | Multiplayer animation | Reserve both partners during a hug; prevent concurrent conflicting clips | Three nearby players: at most one hug per player; active pair blocks new partner; independent pairs still work; verify in actual multiplayer game | IMPLEMENTED (logic tests only) |
+
+| INF-PERF-002 | Multiplayer | Avoid allocating transient JAS pair histories for players without mutual visibility | 30 separated players: zero pair allocations per tick instead of 435; preserve first sight, 120-second reunion, expiry and exclusive hugs; measure real multiplayer frame times separately | IMPLEMENTED (logic tests only) |
+
+2026-12-23: JAS unseen-pair allocation fix e5888f466bef129e7e1b41743585b82a02bb1aef. Nine isolated JavaScript tests passed; one reproduced allocation regression before fix. Pair iteration remains quadratic; no measured FPS claim. Six open PR file lists checked, no JAS file overlap. No game launch, screenshot or browser test performed. Existing window fix unchanged.
