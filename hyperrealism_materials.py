@@ -153,7 +153,8 @@ if(M>4.1&&M<4.4){
  float seed=clamp((M-4.11)/.27,0.,1.);
  float night=1.-smoothstep(.24,.66,light);
  float threshold=.23+.59*seed;
- float occupied=smoothstep(threshold-.045,threshold+.045,night);
+ // INFINITY 12.2: stable dark apartments even at full night.
+ float occupied=smoothstep(threshold-.045,threshold+.045,night)*(1.-step(.72,seed));
  vec3 v=(eye-P)/max(.001,dist);
  float fresnel=.04+.86*pow(1.-clamp(abs(dot(v,n)),0.,1.),5.);
  float axis=abs(n.x)>.5?P.z:P.x;
@@ -163,8 +164,9 @@ if(M>4.1&&M<4.4){
  float blinds=.5+.5*cos(uv.y*63.+seed*11.);
  float fabric=mix(pleat,blinds,step(.58,seed));
  float curtain=mix(1.,.72+.28*fabric,closeDetail*step(.22,seed)*step(seed,.80));
- vec3 warm=mix(vec3(.77,.49,.25),vec3(.62,.72,.82),step(.76,seed));
- vec3 inside=warm*(.18+.82*occupied)*curtain;
+ vec3 warm=mix(vec3(.77,.49,.25),vec3(.82,.77,.66),step(.53,seed));
+ float brightness=mix(.48,1.,fract(seed*17.));
+ vec3 inside=mix(vec3(.018,.022,.028),warm*brightness*curtain,occupied);
  vec3 reflected=atmosphere(reflect(-v,n));
  vec3 glazing=mix(inside,reflected*(.68+.32*light),fresnel);
  float frameShade=1.-smoothstep(.015,.10+dist*.002,min(fract(uv.y/2.7),1.-fract(uv.y/2.7)));
