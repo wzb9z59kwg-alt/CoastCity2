@@ -19,7 +19,7 @@ const palettes=[[1,.12,.32],[.1,.65,1],[.6,.15,1],[.1,1,.65],[1,.65,.1]];
 export function billboardFrame(seconds,seed=0,night=0,animated=true){
  const t=Number.isFinite(seconds)?seconds:0, n=Math.max(0,Math.min(1,Number.isFinite(night)?night:0)),id=Math.abs(Math.trunc(Number.isFinite(seed)?seed:0))%5;
  const cycle=animated?((t%12)+12)%12:0, scene=Math.floor(cycle/4),phase=(cycle%4)/4;
- const color=palettes[(id+scene)%5].slice(),next=palettes[(id+scene+1)%5],blend=animated?Math.max(0,(phase-.85)/.15):0;
+ const color=palettes[(id+scene)%5].slice(),next=palettes[(id+(scene+1)%3)%5],blend=animated?Math.max(0,(phase-.85)/.15):0;
  const rgb=color.map((v,i)=>v+(next[i]-v)*blend);
  return {scene,phase,scroll:animated?phase:0,rgb,emissive:animated?.7+1.8*n:0,lightRadius:animated?12*n:0,lightRGB:rgb.map(v=>v*n)};
 }
