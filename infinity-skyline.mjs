@@ -55,8 +55,9 @@ export function stringLights(a,b,{night=0,spacing=1.5,sag=.8,budget=48}={}){
  return Array.from({length:count},(_,i)=>{const t=i/(count-1),position=a.map((v,j)=>v+(b[j]-v)*t);position[1]-=4*sag*t*(1-t);return {position,color:[1,.73,.38],power:.3*n,radius:2.5,kind:'string'};});
 }
 export function localLightAt(light,point){
+ if(!light||!Array.isArray(light.position)||light.position.length!==3||!Array.isArray(point)||point.length!==3||!Array.isArray(light.color)||light.color.length!==3||![...light.position,...point,...light.color,light.radius,light.power].every(Number.isFinite)||light.radius<=0||light.power<0)return [0,0,0];
  const d=Math.hypot(...light.position.map((v,i)=>v-point[i]));
- if(d>=light.radius||light.radius<=0)return [0,0,0];
+ if(d>=light.radius)return [0,0,0];
  const fade=(1-(d/light.radius)**2)**2;
  return light.color.map(v=>v*light.power*fade/Math.max(1,d*d));
 }
