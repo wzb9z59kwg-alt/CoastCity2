@@ -122,3 +122,7 @@ Owner supplied a night photograph of the Petronas Towers surrounded by a dense i
 
 ## Owner revision — V8
 Remove the metro U1–U8 from the new map and active development scope; supersedes earlier metro requirements. Preserve unrelated transit. Move the stunt park to a separate offshore island, with road bridge access; reuse the former mainland site for dense urban infill. Preserve main island zoning and Mount Theo. Implementation and game verification pending.
+
+
+## Owner revision — intro as loading screen
+2026-12-24: Play the owner-supplied intro video on every game startup, not only the first visit. Load the initial playable world, essential assets and selected multiplayer connection in parallel. Do not equate elapsed video time with actual readiness. If the video ends before readiness, display genuine loading status; allow skip once ready, then fade into the game. Handle missing media, autoplay restrictions, failed loading and offline mode without trapping the player. Preserve existing startup controls and avoid loading all 50x50 km at once. The supplied video is not yet a repository asset; confirm publication rights before distribution. No upload of the video, deployment or game verification in this change.
