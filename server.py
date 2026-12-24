@@ -4297,6 +4297,11 @@ def _wc_upper_floors(source):
     if end<0: raise RuntimeError('Wurst floors script anchor missing')
     return source[:end]+b'<script>\n'+_WC_UPPER_FLOORS.encode('utf-8')+b'\n</script>\n'+source[end:]
 HTML=_wc_upper_floors(HTML)
+# V12 native geometry adapter: shares the existing renderer, no Three.js dependency.
+_wc_v12_anchor=b'class Mesh{'
+if HTML.count(_wc_v12_anchor)==1:
+    HTML=HTML.replace(_wc_v12_anchor,"function wcV12NativeMesh(positions,normals,colors){if(positions.length%9||normals.length!==positions.length||colors.length!==positions.length)throw Error('Invalid V12 mesh');const b=new Mesh();for(let i=0;i<positions.length;i+=3){for(let j=0;j<3;j++)if(!Number.isFinite(positions[i+j])||!Number.isFinite(normals[i+j])||!Number.isFinite(colors[i+j]))throw Error('Invalid vertex');b.v.push(positions[i],positions[i+1],positions[i+2],normals[i],normals[i+1],normals[i+2],colors[i],colors[i+1],colors[i+2],0);}return b.upload();}".encode('utf-8')+b'\n'+_wc_v12_anchor,1)
+
 PEACEFUL_HTML=_wc_upper_floors(PEACEFUL_HTML)
 _IV_REV=hashlib.sha256(HTML+b'\0'+PEACEFUL_HTML+repr(_IV_SLOTS).encode()).hexdigest()[:20]
 HTML,_IV_MAIN_MODULE=_iv_pack_live(HTML,'main')
