@@ -1,0 +1,2 @@
+export async function replacePark(loader,parent,{url,heightAt,previous}){const x=704.6939806972899*50000/1500,z=694.4784800194406*50000/1500;const y=heightAt(x,z);if(!Number.isFinite(y))throw Error("Invalid terrain");const {scene}=await loader.loadAsync(url);scene.position.set(x,y,z);if(previous)previous.removeFromParent();parent.add(scene);return scene;}
+// Use V12_21_Park.glb with original tree variants 003,027,051,082,119,173. External asset required.
