@@ -12,7 +12,9 @@ export function towerFloors({x=0,z=0,width=36,depth=36,floors=40,kind='twist',ya
  return {rings,facade,roof:rings[floors],height:floors*3.8};
 }
 export function twinTowers({x=0,z=0,width=40,depth=40,floors=65,gap=24,yaw=0}={}){
- const offset=(width+gap)/2;
+ if(!Number.isFinite(gap)||gap<0)throw new RangeError('tower gap');
+ const offset=width/2+gap/2;
+ if(!Number.isFinite(offset))throw new RangeError('tower offset');
  return [-1,1].map(s=>towerFloors({x:x+s*offset*Math.cos(yaw),z:z+s*offset*Math.sin(yaw),width,depth,floors,kind:'straight',yaw}));
 }
 const palettes=[[1,.12,.32],[.1,.65,1],[.6,.15,1],[.1,1,.65],[1,.65,.1]];
