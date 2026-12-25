@@ -1,5 +1,5 @@
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-const wrap=v=>((v+180)%360+360)%360-180;
+const wrap=v=>{const r=v%360;return r>=180?r-360:r< -180?r+360:r;};
 const smooth=(a,b,dt)=>a+(b-a)*(1-Math.exp(-12*dt));
 export class JannickState {
  constructor(random=Math.random){this.random=random;this.headYaw=0;this.headPitch=0;this.pupilX=0;this.pupilY=0;this.fatigue=0;this.blink=0;this.clock=0;this.nextBlink=2+random()*3;this.nextGlance=1;this.glanceX=0;this.glanceY=0;this.sauce=[];this.wiping=0;this.idle=0;this.recoveryWiped=false;this.motionSpeed=0;this.weightShift=0;}
@@ -15,7 +15,7 @@ export class JannickState {
  this.idle=moving||cameraMoving?0:this.idle+dt;
  if(this.clock>=this.nextGlance){this.glanceX=(this.random()-.5)*12;this.glanceY=(this.random()-.5)*8;this.nextGlance=this.clock+1+this.random()*3;}
  cameraYaw=Number.isFinite(cameraYaw)?cameraYaw:0;bodyYaw=Number.isFinite(bodyYaw)?bodyYaw:0;cameraPitch=Number.isFinite(cameraPitch)?cameraPitch:0;
- const yaw=wrap(cameraYaw-bodyYaw)+(this.idle>1?this.glanceX:0),pitch=clamp(cameraPitch+(this.idle>1?this.glanceY:0),-80,80);
+ const yaw=wrap(wrap(cameraYaw)-wrap(bodyYaw))+(this.idle>1?this.glanceX:0),pitch=clamp(cameraPitch+(this.idle>1?this.glanceY:0),-80,80);
  const x=clamp(yaw,-20,20),y=clamp(pitch,-15,15);
  this.headYaw=smooth(this.headYaw,clamp(yaw-x,-65,65),dt);
  this.headPitch=smooth(this.headPitch,clamp(pitch-y,-45,45),dt);
