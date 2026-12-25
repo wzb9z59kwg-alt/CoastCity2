@@ -25,7 +25,7 @@ export class JannickState {
  // Close quickly, hold briefly, reopen smoothly; bounded even at coarse frame intervals.
  const ease=x=>x*x*(3-2*x);
  this.blink=t<0||t>=.24?0:t<.08?ease(t/.08):t<.12?1:1-ease((t-.12)/.12);
- if(sprinting&&moving){this.fatigue=clamp(this.fatigue+dt*.22,0,1);this.wiping=0;this.recoveryWiped=false;}else{if(!moving&&this.fatigue>.25&&!this.recoveryWiped){this.wiping=1.2;this.recoveryWiped=true;}this.fatigue=clamp(this.fatigue-dt*.3,0,1);this.wiping=Math.max(0,this.wiping-dt);}
+ if(sprinting&&moving){this.fatigue=clamp(this.fatigue+dt*.22,0,1);this.wiping=0;this.recoveryWiped=false;}else{if(grounded&&!moving&&this.fatigue>.25&&!this.recoveryWiped){this.wiping=1.2;this.recoveryWiped=true;}this.fatigue=clamp(this.fatigue-dt*.3,0,1);this.wiping=Math.max(0,this.wiping-dt);}
  return this.snapshot();
  }
  spray(kind,angle=0,strength=.5){if(!['ketchup','mayo'].includes(kind))return;if(!Number.isFinite(angle)||!Number.isFinite(strength))return;angle=wrap(angle);strength=clamp(strength,0,1);for(let i=0;i<Math.ceil(strength*24);i++){this.sauce.push({kind,u:((angle/360+(this.random()-.5)*.24)%1+1)%1,v:.15+this.random()*.7,r:.012+this.random()*.045*strength});}this.sauce=this.sauce.slice(-128);}
