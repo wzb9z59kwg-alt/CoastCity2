@@ -32,7 +32,7 @@ export function skylineLights(tower,{night=0,seed=0,accent=[.15,.45,1],budget=96
  const cap=Math.max(0,Math.min(256,Math.floor(Number.isFinite(budget)?budget:96)));
  if(!n||!cap)return [];
  const out=[],rings=tower.rings;
- const rgb=accent.map(v=>Math.max(0,Math.min(1,Number.isFinite(v)?v:0)));
+ const rgb=Array.from({length:3},(_,i)=>{const v=Array.isArray(accent)?accent[i]:undefined;return Math.max(0,Math.min(1,Number.isFinite(v)?v:0));});
  const push=(position,color,power,radius,kind)=>{if(out.length<cap)out.push({position,color,power:power*n,radius,kind});};
  const mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
  const top=rings[rings.length-1];
