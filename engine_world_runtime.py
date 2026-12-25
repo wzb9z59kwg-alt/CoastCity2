@@ -26,4 +26,11 @@ function wcV12ChunkStreamer(entries, options={}){
     physics = Path(__file__).with_name("engine_physics_runtime.js").read_bytes()
     if b"</script" in physics.lower():
         raise RuntimeError("V12 physics runtime: unsafe script boundary")
-    return source[:a] + runtime + b"\n" + physics + b"\n" + adapter + source[b:]
+    motion = Path(__file__).with_name("engine_motion_runtime.js").read_bytes()
+    if b"</script" in motion.lower():
+        raise RuntimeError("V12 motion runtime: unsafe script boundary")
+    result = source[:a] + runtime + b"\n" + physics + b"\n" + motion + b"\n" + adapter + source[b:]
+    walk = b"const ox=p.x,oz=p.z;movePerson(p,vx*dt,vz*dt);"
+    if result.count(walk) != 1:
+        raise RuntimeError("V12 motion runtime: incompatible walk anchor")
+    return result.replace(walk, b"const ox=p.x,oz=p.z;if(p===player&&!roomAt)globalThis.WCMotion.substepWalk(p,vx*dt,vz*dt,movePerson);else movePerson(p,vx*dt,vz*dt);", 1)
