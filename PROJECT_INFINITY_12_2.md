@@ -133,3 +133,6 @@ Remove the metro U1–U8 from the new map and active development scope; supersed
 
 
 2026-12-24: INF-CITY-008 billboard loop fix 35946ec3c5cf2fcd180a2c515e0a1d1a1d586fbf. Corrected final scene color interpolation to target the first scene rather than an unused fourth palette. 20 isolated JS checks across five seeds passed (three transition boundaries and static behavior per seed); old loop reproduced a maximum RGB channel jump of approximately 0.9 for seed 0. Six open PR file lists checked, no skyline module overlap. Renderer integration, original 22-sector geometry recovery, actual gameplay and screenshot remain outstanding. No VERIFIED status, merge or deploy.
+
+
+2026-12-25: fcb082cf6421d5c8d1510c8c576d2219d1425db1 guards decorative string-light endpoints and arithmetic overflow. Seven isolated JavaScript source logic checks passed; no actual game or browser test. Six open PR file lists checked. Renderer and map integration pending.
