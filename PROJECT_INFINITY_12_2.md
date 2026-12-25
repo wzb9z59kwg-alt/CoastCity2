@@ -136,3 +136,6 @@ Remove the metro U1–U8 from the new map and active development scope; supersed
 
 
 2026-12-25: fcb082cf6421d5c8d1510c8c576d2219d1425db1 guards decorative string-light endpoints and arithmetic overflow. Seven isolated JavaScript source logic checks passed; no actual game or browser test. Six open PR file lists checked. Renderer and map integration pending.
+
+
+2026-12-25: 376583bc16f3a745b9e548a3826dde758f62648e fixes recovery sweat wiping while airborne in jannick3.mjs. Isolated source logic test reproduced premature wipe and confirmed zero wipe in air, initiation on landing, and countdown on next frame. Six open PR file lists checked, no direct overlap; semantic integration pending. IMPLEMENTED, not VERIFIED. No game launch, screenshot or map changes in this run.
