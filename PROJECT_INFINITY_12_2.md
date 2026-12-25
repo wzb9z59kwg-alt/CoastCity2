@@ -139,3 +139,6 @@ Remove the metro U1–U8 from the new map and active development scope; supersed
 
 
 2026-12-25: 376583bc16f3a745b9e548a3826dde758f62648e fixes recovery sweat wiping while airborne in jannick3.mjs. Isolated source logic test reproduced premature wipe and confirmed zero wipe in air, initiation on landing, and countdown on next frame. Six open PR file lists checked, no direct overlap; semantic integration pending. IMPLEMENTED, not VERIFIED. No game launch, screenshot or map changes in this run.
+
+
+2026-12-25: 914c5f9c075ba7370ac084320b3376a23efb0b25 normalizes skyline crown accent RGB to three bounded channels, preventing null accent crashes. Six isolated JS checks passed; original null crash reproduced. 6 open PR file lists checked, no direct overlap. IMPLEMENTED in standalone module, renderer integration and game screenshot pending.
