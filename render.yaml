@@ -1,9 +1,0 @@
-services:
-  - type: web
-    name: coast-city
-    runtime: python
-    plan: free
-    region: frankfurt
-    buildCommand: python -m py_compile server.py
-    startCommand: python server.py
-    healthCheckPath: /health
