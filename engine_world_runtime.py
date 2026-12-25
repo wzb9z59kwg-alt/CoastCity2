@@ -23,4 +23,7 @@ function wcV12ChunkStreamer(entries, options={}){
  return globalThis.WCWorldRuntime.createWorldStreamer(entries,wcWorldAssetPool,wcV12DrawAsset,options);
 }
 """
-    return source[:a] + runtime + b"\n" + adapter + source[b:]
+    physics = Path(__file__).with_name("engine_physics_runtime.js").read_bytes()
+    if b"</script" in physics.lower():
+        raise RuntimeError("V12 physics runtime: unsafe script boundary")
+    return source[:a] + runtime + b"\n" + physics + b"\n" + adapter + source[b:]
