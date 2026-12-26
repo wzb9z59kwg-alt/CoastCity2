@@ -8,10 +8,16 @@ class JASExpansion{
  constructor(){this.last=new Map();}
  event(id,type,now,context={}){
   const clip=Object.keys(extraClips).find(k=>extraClips[k][2]===type);if(!clip||id==null||!Number.isFinite(now))return [];
-  if(socialClips.has(clip)&&(!context.accepted||context.partner==null||context.partner===id||!Number.isFinite(context.distance)||context.distance>1.8))return [];
+  const social=socialClips.has(clip);
+  if(social&&(!context.accepted||context.partner==null||context.partner===id||!Number.isFinite(context.distance)||context.distance<0||context.distance>1.8))return [];
   if(context.busy&&!['wetSlip','lampBump','brake','ownSlip'].includes(clip))return [];
-  const key=JSON.stringify([id,type]),last=this.last.get(key)??-Infinity;if(now-last<(extraCooldown[type]??2))return [];
-  this.last.set(key,now);if(this.last.size>2048)for(const [k,v] of this.last)if(now-v>180)this.last.delete(k);
+  // Reserve the cooldown for both participants atomically: a mirrored event or
+  // another invitation involving either participant must not restart this clip.
+  const keys=[JSON.stringify([id,type])];if(social)keys.push(JSON.stringify([context.partner,type]));
+  const cooldown=extraCooldown[type]??2;
+  if(keys.some(key=>now-(this.last.get(key)??-Infinity)<cooldown))return [];
+  for(const key of keys)this.last.set(key,now);
+  if(this.last.size>2048)for(const [k,v] of this.last)if(now-v>180)this.last.delete(k);
   const [label,duration,,sound,mood]=extraClips[clip];const e={id,clip,duration,seconds:duration,sound,mood,partner:context.partner};
   return socialClips.has(clip)?[e,{...e,id:context.partner,partner:id}]:[e];
  }
