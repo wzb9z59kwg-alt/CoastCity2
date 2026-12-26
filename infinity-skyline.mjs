@@ -7,6 +7,7 @@ export function towerFloors({x=0,z=0,width=36,depth=36,floors=40,kind='twist',ya
   const t=i/floors,a=yaw+(kind==='twist'?t*Math.PI/2:0),s=kind==='spire'?1-.65*t:kind==='stepped'?1-.12*Math.floor(t*4):1;
   rings.push([[-1,-1],[1,-1],[1,1],[-1,1]].map(([u,v])=>[x+s*(u*width/2*Math.cos(a)-v*depth/2*Math.sin(a)),i*3.8,z+s*(u*width/2*Math.sin(a)+v*depth/2*Math.cos(a))]));
  }
+ if(!rings.every(ring=>ring.every(vertex=>vertex.every(Number.isFinite))))throw new RangeError('tower coordinate overflow');
  const facade=[];
  for(let i=0;i<floors;i++)for(let j=0;j<4;j++)facade.push([rings[i][j],rings[i][(j+1)%4],rings[i+1][(j+1)%4],rings[i+1][j]]);
  return {rings,facade,roof:rings[floors],height:floors*3.8};
