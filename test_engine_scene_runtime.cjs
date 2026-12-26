@@ -1,0 +1,31 @@
+"use strict";
+const assert=require("node:assert/strict");
+const api=require("./engine_scene_runtime.js"),geometry=require("./engine_geometry_runtime.js");
+function sceneTests(api,geometry,assert){
+ let count=0;const check=(v,m)=>{assert(v,m);count++;},throws=(fn,m)=>{let hit=false;try{fn()}catch{hit=true}check(hit,m);};
+ const g={positions:[0,0,0,1,0,0,0,1,0],normals:[0,0,1,0,0,1,0,0,1],colors:[1,0,0,0,1,0,0,0,1]};
+ const doc=(nodes,roots=[0])=>({nodes,scenes:[{nodes:roots}]});
+ let p=api.sceneParts(doc([{mesh:0}]),[g])[0];check(p.positions.join()===g.positions.join(),"identity");check(p.bounds.min.join()==="0,0,0"&&p.bounds.max.join()==="1,1,0","bounds");
+ p=api.sceneParts(doc([{translation:[4,0,2],children:[1]},{mesh:0,translation:[0,3,0],scale:[2,3,1]}]),[g])[0];check(p.bounds.min.join()==="4,3,2"&&p.bounds.max.join()==="6,6,2","nested translation scale");
+ p=api.sceneParts(doc([{mesh:0,scale:[-1,1,1]}]),[g])[0];check(p.positions.join()==="0,0,0,0,1,0,-1,0,0"&&p.colors.join()==="1,0,0,0,0,1,0,1,0","mirror winding and colors");
+ p=api.sceneParts(doc([{mesh:0,rotation:[0,0,Math.sqrt(2),Math.sqrt(2)]}]),[g])[0];check(Math.abs(p.positions[4]-1)<1e-8,"quaternion normalization");
+ const tilt={...g,normals:Array.from({length:3},()=>[1,0,1]).flat()};p=api.sceneParts(doc([{mesh:0,scale:[2,1,1]}]),[tilt])[0];check(Math.abs(p.normals[2]/p.normals[0]-2)<1e-8,"inverse transpose normals");
+ throws(()=>api.sceneParts(doc([{mesh:0,scale:[0,1,1]}]),[g]),"singular");
+ throws(()=>api.sceneParts(doc([{mesh:0,translation:[1e9,0,0]}]),[g]),"coordinate budget");
+ throws(()=>api.sceneParts(doc([{children:[0]}]),[g]),"cycle");
+ throws(()=>api.sceneParts(doc([{mesh:0}], [0,0]),[g]),"duplicate node");
+ throws(()=>api.sceneParts(doc([{mesh:0}], [0]),[g],{maxVertices:2}),"vertex budget");
+ throws(()=>api.sceneParts(doc([{mesh:0,matrix:[1,0,0,1,0,1,0,0,0,0,1,0,0,0,0,1]}]),[g]),"nonaffine");
+ check(api.sceneParts(doc([{mesh:0}]),[{positions:[],normals:[],colors:[]}]).length===0,"empty mesh skipped");
+ const disposed=[];let calls=0;
+ let tx=geometry.createUploadTransaction(()=>{if(++calls===2)throw Error("GPU");return {id:calls};},m=>disposed.push(m.id));
+ throws(()=>api.uploadScene(null,()=>({doc:doc([{mesh:0},{mesh:0}],[0,1]),geometry:[g]}),tx),"GPU failure");
+ check(disposed.join()==="1","GPU rollback");
+ calls=0;tx=geometry.createUploadTransaction(()=>({id:++calls}),m=>disposed.push(m.id));
+ throws(()=>api.uploadScene(null,()=>({doc:doc([{mesh:0},{mesh:0,scale:[0,0,0]}],[0,1]),geometry:[g]}),tx),"invalid later transform");
+ check(calls===0,"validate before GPU allocation");
+ const out=api.uploadScene(null,()=>({doc:doc([{mesh:0}]),geometry:[g]}),tx);
+ check(out[0].mesh.id===1&&out[0].bounds.max[0]===1,"real adapter output");
+ return count;
+}
+console.log(sceneTests(api,geometry,(v,m)=>assert.ok(v,m))+" scene checks passed");

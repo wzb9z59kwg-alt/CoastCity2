@@ -79,17 +79,18 @@ cc36Nearby.invalidate=function(list){cc36Nearby.index?.invalidate(list);};
     if lo >= hi:
         raise RuntimeError("V12 geometry runtime: reversed GPU anchors")
     original = result[lo:hi]
-    anchor = b"mesh:wcV12NativeMesh(p,n,colors)"
-    if original.count(anchor) != 1:
-        raise RuntimeError("V12 geometry runtime: incompatible GPU upload")
-    # Roll back every earlier GPU allocation if a later mesh fails.
-    wrapped = original.replace(begin, begin + b"return globalThis.WCGeometry.createUploadTransaction(wcV12NativeMesh,m=>{if(m.b)gl.deleteBuffer(m.b);bound=null;})(upload=>{", 1)
-    wrapped = wrapped.replace(anchor, b"mesh:upload(p,n,colors)", 1)
-    tail = b"return out;}"
-    if not wrapped.endswith(tail):
-        raise RuntimeError("V12 geometry runtime: incompatible GPU tail")
-    wrapped = wrapped[:-len(tail)] + b"return out;});}"
-    result = result[:lo] + wrapped + result[hi:]
+    if original.count(b"mesh:wcV12NativeMesh(p,n,colors)") != 1:
+        raise RuntimeError("V12 scene runtime: incompatible GPU upload")
+    scene = Path(__file__).with_name("engine_scene_runtime.js").read_bytes()
+    if b"</script" in scene.lower():
+        raise RuntimeError("V12 scene runtime: unsafe script boundary")
+    adapter = b"""
+function wcV12UploadGLB(buffer){
+ const transaction=globalThis.WCGeometry.createUploadTransaction(wcV12NativeMesh,m=>{if(m.b)gl.deleteBuffer(m.b);bound=null;});
+ return globalThis.WCScene.uploadScene(buffer,globalThis.WCAssets.decodeGeometry,transaction);
+}
+"""
+    result = result[:lo] + scene + b"\n" + adapter + result[hi:]
     walk = b"const ox=p.x,oz=p.z;movePerson(p,vx*dt,vz*dt);"
     if result.count(walk) != 1:
         raise RuntimeError("V12 motion runtime: incompatible walk anchor")
