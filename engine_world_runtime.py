@@ -30,6 +30,23 @@ function wcV12ChunkStreamer(entries, options={}){
     if b"</script" in motion.lower():
         raise RuntimeError("V12 motion runtime: unsafe script boundary")
     result = source[:a] + runtime + b"\n" + physics + b"\n" + motion + b"\n" + adapter + source[b:]
+    assets = Path(__file__).with_name("engine_asset_runtime.js").read_bytes()
+    if b"</script" in assets.lower():
+        raise RuntimeError("V12 asset runtime: unsafe script boundary")
+    glb_start, glb_end = b"function wcV12DecodeGLB(", b"function wcV12UploadGLB("
+    if result.count(glb_start) != 1 or result.count(glb_end) != 1:
+        raise RuntimeError("V12 asset runtime: incompatible GLB anchors")
+    lo, hi = result.index(glb_start), result.index(glb_end)
+    if lo >= hi:
+        raise RuntimeError("V12 asset runtime: reversed GLB anchors")
+    result = result[:lo] + assets + b"\n" + b"""
+function wcV12DecodeGLB(buffer){return globalThis.WCAssets.parseGLB(buffer);}
+function wcV12Geometry(buffer){return globalThis.WCAssets.decodeGeometry(buffer).geometry;}
+""" + result[hi:]
+    upload = b"const {doc}=wcV12DecodeGLB(buffer),geo=wcV12Geometry(buffer),out=[]"
+    if result.count(upload) != 1:
+        raise RuntimeError("V12 asset runtime: incompatible upload anchor")
+    result = result.replace(upload, b"const {doc,geometry:geo}=globalThis.WCAssets.decodeGeometry(buffer),out=[]", 1)
     walk = b"const ox=p.x,oz=p.z;movePerson(p,vx*dt,vz*dt);"
     if result.count(walk) != 1:
         raise RuntimeError("V12 motion runtime: incompatible walk anchor")
