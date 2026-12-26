@@ -90,7 +90,16 @@ function wcV12UploadGLB(buffer){
  return globalThis.WCScene.uploadScene(buffer,globalThis.WCAssets.decodeGeometry,transaction);
 }
 """
-    result = result[:lo] + scene + b"\n" + adapter + result[hi:]
+    mesh_query = Path(__file__).with_name("engine_mesh_query.js").read_bytes()
+    if b"</script" in mesh_query.lower():
+        raise RuntimeError("V12 mesh query: unsafe script boundary")
+    picker = b"""
+function wcV12CreateAssetPicker(buffer){
+ const {doc,geometry}=globalThis.WCAssets.decodeGeometry(buffer);
+ return globalThis.WCMeshQuery.createScenePicker(globalThis.WCScene.sceneParts(doc,geometry));
+}
+"""
+    result = result[:lo] + scene + b"\n" + mesh_query + b"\n" + adapter + picker + result[hi:]
     walk = b"const ox=p.x,oz=p.z;movePerson(p,vx*dt,vz*dt);"
     if result.count(walk) != 1:
         raise RuntimeError("V12 motion runtime: incompatible walk anchor")
