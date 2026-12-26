@@ -7,7 +7,7 @@ export function selectRoadNetwork(document){
  for(const r of document.roads){
   if(!Number.isInteger(r.id)||ids.has(r.id)||!Number.isInteger(r.a)||!Number.isInteger(r.b)||r.a===r.b||![2,4].includes(r.lanes)||r.width!==r.lanes*3.25||!Number.isFinite(r.sidewalk)||r.sidewalk<1.5||!Array.isArray(r.points)||r.points.length<2)throw new Error("Invalid V12 road record");
   ids.add(r.id);
-  for(let i=0;i<r.points.length;i++){const p=r.points[i];if(!Array.isArray(p)||p.length!==3||!p.every(Number.isFinite))throw new Error("Invalid road coordinate");if(i){const q=r.points[i-1];const d=Math.hypot(p[0]-q[0],p[2]-q[2]);if(d<.001||Math.abs(p[1]-q[1])/d>.102)throw new Error("Road grade or segment invalid");}}
+  for(let i=0;i<r.points.length;i++){const p=r.points[i];if(!Array.isArray(p)||p.length!==3||!p.every(Number.isFinite))throw new Error("Invalid road coordinate");if(i){const q=r.points[i-1];const d=Math.hypot(p[0]-q[0],p[2]-q[2]);if(d<.001||Math.abs(p[1]-q[1])/d>.102+1e-8)throw new Error("Road grade or segment invalid");}}
  }
  if(document.report.roads!==document.roads.length)throw new Error("Road count mismatch");
  return document.roads;
