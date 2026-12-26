@@ -22,7 +22,7 @@ def intervals(path,size):
 def compare(a,b):
  i=j=n=0;worst=0.;bad=0.;covered=0.
  while i<len(a) and j<len(b):
-  p,q=a[i],b[j];lo=max(p[0],q[0]);hi=min(p[1],q[1])
+  p,q=a[i],b[j];lo=max(p[0],q[0]);hi=min(p[1],q[1]);
   if hi-lo>1e-6:
    delta=max(abs(p[2]+(x-p[0])/(p[1]-p[0])*(p[3]-p[2])-q[2]-(x-q[0])/(q[1]-q[0])*(q[3]-q[2])) for x in (lo,hi));worst=max(worst,delta);n+=1;covered+=hi-lo
    if delta>.01:bad+=hi-lo
