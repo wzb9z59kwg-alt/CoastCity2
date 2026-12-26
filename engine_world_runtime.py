@@ -17,7 +17,7 @@ def install_world_runtime(source: bytes) -> bytes:
 let wcWorldAssetPool;
 function wcV12ChunkStreamer(entries, options={}){
  if(!wcWorldAssetPool)wcWorldAssetPool=globalThis.WCWorldRuntime.createAssetPool(
-   url=>fetch(url).then(response=>{if(!response.ok)throw Error('GLB HTTP '+response.status);return response.arrayBuffer();}).then(wcV12UploadGLB),
+   url=>fetch(url).then(response=>globalThis.WCGeometry.boundedResponse(response)).then(wcV12UploadGLB),
    parts=>{for(const part of parts)if(part.mesh.b)gl.deleteBuffer(part.mesh.b);bound=null;}
  );
  return globalThis.WCWorldRuntime.createWorldStreamer(entries,wcWorldAssetPool,wcV12DrawAsset,options);
@@ -47,6 +47,49 @@ function wcV12Geometry(buffer){return globalThis.WCAssets.decodeGeometry(buffer)
     if result.count(upload) != 1:
         raise RuntimeError("V12 asset runtime: incompatible upload anchor")
     result = result.replace(upload, b"const {doc,geometry:geo}=globalThis.WCAssets.decodeGeometry(buffer),out=[]", 1)
+    geometry = Path(__file__).with_name("engine_geometry_runtime.js").read_bytes()
+    if b"</script" in geometry.lower():
+        raise RuntimeError("V12 geometry runtime: unsafe script boundary")
+    # Place the module before the first scene construction; all globals are
+    # available by the time the original init routine runs.
+    runtime_anchor = b"/* Collision queries and transactional asset IO. */"
+    if runtime_anchor in result:
+        raise RuntimeError("V12 geometry runtime: already installed")
+    insertion = b"function wcV12DecodeGLB(buffer){"
+    if result.count(insertion) != 1:
+        raise RuntimeError("V12 geometry runtime: incompatible module anchor")
+    result = result.replace(insertion, geometry + b"\n" + insertion, 1)
+    spatial_start = b"function cc36Nearby(list,x,z,r=1){"
+    spatial_end = b"\nfunction nearestNode(p){"
+    if result.count(spatial_start) != 1:
+        raise RuntimeError("V12 geometry runtime: incompatible spatial anchor")
+    lo = result.index(spatial_start)
+    hi = result.index(spatial_end, lo)
+    if hi - lo > 2000:
+        raise RuntimeError("V12 geometry runtime: unexpected spatial span")
+    result = result[:lo] + b"""
+function cc36Nearby(list,x,z,r=1){
+ if(!cc36Nearby.index)cc36Nearby.index=globalThis.WCGeometry.createNearbyIndex(globalThis.WCWorldRuntime.SpatialGrid);
+ return cc36Nearby.index(list,x,z,r);
+}
+cc36Nearby.invalidate=function(list){cc36Nearby.index?.invalidate(list);};
+""" + result[hi:]
+    begin, stop = b"function wcV12UploadGLB(buffer){", b"const wcV12AssetCache=new Map();"
+    lo, hi = result.index(begin), result.index(stop)
+    if lo >= hi:
+        raise RuntimeError("V12 geometry runtime: reversed GPU anchors")
+    original = result[lo:hi]
+    anchor = b"mesh:wcV12NativeMesh(p,n,colors)"
+    if original.count(anchor) != 1:
+        raise RuntimeError("V12 geometry runtime: incompatible GPU upload")
+    # Roll back every earlier GPU allocation if a later mesh fails.
+    wrapped = original.replace(begin, begin + b"return globalThis.WCGeometry.createUploadTransaction(wcV12NativeMesh,m=>{if(m.b)gl.deleteBuffer(m.b);bound=null;})(upload=>{", 1)
+    wrapped = wrapped.replace(anchor, b"mesh:upload(p,n,colors)", 1)
+    tail = b"return out;}"
+    if not wrapped.endswith(tail):
+        raise RuntimeError("V12 geometry runtime: incompatible GPU tail")
+    wrapped = wrapped[:-len(tail)] + b"return out;});}"
+    result = result[:lo] + wrapped + result[hi:]
     walk = b"const ox=p.x,oz=p.z;movePerson(p,vx*dt,vz*dt);"
     if result.count(walk) != 1:
         raise RuntimeError("V12 motion runtime: incompatible walk anchor")
