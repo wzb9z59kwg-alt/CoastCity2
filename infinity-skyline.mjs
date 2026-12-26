@@ -40,7 +40,8 @@ export function skylineLights(tower,{night=0,seed=0,accent=[.15,.45,1],budget=96
  for(let j=0;j<4;j++)push(mix(top[j],top[(j+1)%4],.5),rgb,3,18,'crown');
  const step=Math.max(1,Math.ceil((rings.length-1)*4/Math.max(1,cap-4)));
  for(let i=0;i<rings.length-1;i+=step)for(let j=0;j<4;j++){
-  const h=Math.sin((i+1)*127.1+(j+1)*311.7+(Number.isFinite(seed)?seed:0)*19.19)*43758.5453;
+  const safeSeed=Number.isFinite(seed)?(Math.abs(seed)>Number.MAX_SAFE_INTEGER?seed%1048576:seed):0;
+  const h=Math.sin((i+1)*127.1+(j+1)*311.7+safeSeed*19.19)*43758.5453;
   const r=h-Math.floor(h);
   if(r>=.72)continue;
   const a=mix(rings[i][j],rings[i][(j+1)%4],.5),b=mix(rings[i+1][j],rings[i+1][(j+1)%4],.5);
