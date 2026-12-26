@@ -60,5 +60,5 @@ export function localLightAt(light,point){
  const d=Math.hypot(...light.position.map((v,i)=>v-point[i]));
  if(d>=light.radius)return [0,0,0];
  const fade=(1-(d/light.radius)**2)**2;
- return light.color.map(v=>Math.max(0,Math.min(1,v))*(light.power/Math.max(1,d*d))*fade);
+ return light.color.map(v=>Math.max(0,Math.min(1,v))*(light.power/Math.max(1,d)/Math.max(1,d))*fade);
 }
