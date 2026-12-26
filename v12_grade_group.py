@@ -63,7 +63,7 @@ def solve(root,paint,output,names):
    for material in ('Asphalt','Gehweg'):
     a=t['seams'].get((axis,1,material),[]);b=q['seams'].get((axis,0,material),[]);ca=np.zeros(len(a));cb=np.zeros(len(b));i=j=0
     while i<len(a) and j<len(b):
-     p,r=a[i],b[j];lo=max(p[0],r[0]);hi=min(p[1],r[1])
+     p,r=a[i],b[j];lo=max(p[0],r[0]);hi=min(p[1],r[1]);
      if hi-lo>1e-6:
       ca[i]+=hi-lo;cb[j]+=hi-lo;ids=[id_at(t,1,p[0]),id_at(t,1,p[1]),id_at(q,0,r[0]),id_at(q,0,r[1])]
       for u in (lo,hi):
