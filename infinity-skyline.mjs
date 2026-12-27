@@ -45,7 +45,7 @@ export function skylineLights(tower,{night=0,seed=0,accent=[.15,.45,1],budget=96
   const r=h-Math.floor(h);
   if(r>=.72)continue;
   const a=mix(rings[i][j],rings[i][(j+1)%4],.5),b=mix(rings[i+1][j],rings[i+1][(j+1)%4],.5);
-  push(mix(a,b,.5),r<.4?[1,.77,.48]:[.7,.85,1],.6,4,'window');
+  push(mix(a,b,.5),r<.4?[1,.77,.48]:[.7,.85,1],.6,.07,'window');
  }
  return out;
 }
