@@ -63,6 +63,9 @@ export function localLightAt(light,point){
  if(!light||!Array.isArray(light.position)||light.position.length!==3||!Array.isArray(point)||point.length!==3||!Array.isArray(light.color)||light.color.length!==3||![...light.position,...point,...light.color,light.radius,light.power].every(Number.isFinite)||light.radius<=0||light.power<0)return [0,0,0];
  const d=Math.hypot(...light.position.map((v,i)=>v-point[i]));
  if(d>=light.radius)return [0,0,0];
+ // Keep the near-field clamp inside small emitters, preserving existing metre-scale lights.
+ const near=Math.min(1,light.radius*.25);
+ const distance=Math.max(near,d);
  const fade=(1-(d/light.radius)**2)**2;
- return light.color.map(v=>Math.max(0,Math.min(1,v))*(light.power/Math.max(1,d)/Math.max(1,d))*fade);
+ return light.color.map(v=>Math.max(0,Math.min(1,v))*(light.power/distance/distance)*fade);
 }
