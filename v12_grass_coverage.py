@@ -25,9 +25,25 @@ def verified_forest_tiles(root,roadsfile,requested):
   result.add((x,z))
  return result
 
+def terrain_tiles(mapfile):
+ """Enumerate every mainland land tile, independently of road/forest manifests."""
+ v,faces=load_mainland(mapfile)
+ tri=v[faces]
+ result=set()
+ for t in tri:
+  if t[:,1].max()<=.3:continue
+  p=s.Polygon(t[:,[0,2]])
+  if p.is_empty or p.area<=1e-8:continue
+  x0,z0,x1,z1=p.bounds
+  for i in range(int(np.floor(x0/SIZE)),int(np.floor(x1/SIZE))+1):
+   for j in range(int(np.floor(z0/SIZE)),int(np.floor(z1/SIZE))+1):
+    if p.intersection(s.box(i*SIZE,j*SIZE,(i+1)*SIZE,(j+1)*SIZE)).area>1e-8:
+     result.add((i*SIZE,j*SIZE))
+ return result
+
 def build(root,mapfile,out,only=None,extra=()):
  out.mkdir(exist_ok=True,parents=True)
- pm=json.loads((root/'paving/manifest.json').read_text());bm=json.loads((root/'frontage/manifest.json').read_text());cat=json.loads((root/'frontage/catalog.json').read_text());tiles={tuple(f['origin'][::2]) for f in pm['files']}|set(extra);near=s.union_all([s.box(x-30,z-30,x+SIZE+30,z+SIZE+30) for x,z in tiles]);blocks=[]
+ pm=json.loads((root/'paving/manifest.json').read_text());bm=json.loads((root/'frontage/manifest.json').read_text());cat=json.loads((root/'frontage/catalog.json').read_text());tiles=terrain_tiles(mapfile)|set(extra);near=s.union_all([s.box(x-30,z-30,x+SIZE+30,z+SIZE+30) for x,z in tiles]);blocks=[]
  for f in bm['files']:
   x,_,z=f['origin']
   if near.intersects(s.box(x,z,x+SIZE,z+SIZE)):blocks.extend(footprint(r,cat[r[0]]) for r in json.loads((root/'frontage'/f['file']).read_text()))
@@ -63,9 +79,9 @@ def build(root,mapfile,out,only=None,extra=()):
   count=int((mask==65535).sum());part=int(((mask>0)&(mask!=65535)).sum());bits=int(np.unpackbits(mask.view('u1')).sum());name=f'grass-coverage-{x//SIZE}-{z//SIZE}.bin';raw=arr.tobytes();(out/name).write_bytes(raw);files.append(dict(key=f'{x//SIZE},{z//SIZE}',origin=[x,0,z],file=name,full=count,partial=part,subcells=bits,sha256=hashlib.sha256(raw).hexdigest()));area+=bits/16;full+=count;partial+=part;print(name,count,part,bits/16,flush=True)
  if only is not None:return
  m=dict(version=2,tileSize=SIZE,cellSize=1,subdivisions=SUB,margin=MARGIN,stride=DT.itemsize,forestTiles=[f'{x//SIZE},{z//SIZE}' for x,z in sorted(extra)],full=full,partial=partial,areaM2=area,files=files,asset='grass/Wurst_City_Gras_10x10.glb');(out/'manifest.json').write_text(json.dumps(m,separators=(',',':')));print('coverage',full,partial,area,flush=True)
-def finalize(root,out,extra=()):
+def finalize(root,out,mapfile,extra=()):
  pm=json.loads((root/'paving/manifest.json').read_text());files=[];area=full=partial=0
- for tile in sorted(pm['files']+[dict(origin=[x,0,z]) for x,z in extra],key=lambda t:t['origin']):
+ for tile in sorted([dict(origin=[x,0,z]) for x,z in terrain_tiles(mapfile)|set(extra)],key=lambda t:t['origin']):
   x,_,z=tile['origin'];name=f'grass-coverage-{x//SIZE}-{z//SIZE}.bin';raw=(out/name).read_bytes()
   if len(raw)!=SIZE*SIZE*DT.itemsize:raise ValueError('Incomplete grass tile '+name)
   arr=np.frombuffer(raw,dtype=DT);mask=arr['mask'];valid=mask>0
@@ -75,5 +91,5 @@ def finalize(root,out,extra=()):
 if __name__=='__main__':
  p=argparse.ArgumentParser();p.add_argument('root',type=Path);p.add_argument('map',type=Path);p.add_argument('out',type=Path);p.add_argument('--tile',nargs=2,type=int,action='append');p.add_argument('--finalize',action='store_true');p.add_argument('--forest-tile',nargs=2,type=int,action='append');p.add_argument('--global-roads',type=Path);a=p.parse_args()
  extra=verified_forest_tiles(a.root,a.global_roads,a.forest_tile)
- if a.finalize:finalize(a.root,a.out,extra)
+ if a.finalize:finalize(a.root,a.out,a.map,extra)
  else:build(a.root,a.map,a.out,set(map(tuple,a.tile)) if a.tile else None,extra)
