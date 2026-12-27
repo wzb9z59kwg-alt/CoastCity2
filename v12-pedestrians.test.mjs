@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import {createPedestrians} from './v12-pedestrians.mjs';
+const paths=[{points:[[0,0,0],[20,0,0]]},{points:[[0,0,4],[20,0,4]],crossing:1}];
+let green=false;
+const p=createPedestrians(paths,{ground:()=>0,canCross:()=>green,maxAgents:3});
+assert(p.spawn(0,0));assert.equal(p.spawn(0,.1),null);assert(p.spawn(1,0));
+for(let i=0;i<100;i++)p.step(.05,i*.05);
+assert(p.snapshot()[0].position[0]>5);assert.equal(p.snapshot()[1].position[0],0);
+green=true;for(let i=0;i<100;i++)p.step(.05,5+i*.05);
+assert(p.snapshot()[1].position[0]>5);
+assert.throws(()=>p.step(.2,0));p.clear();assert.equal(p.snapshot().length,0);
+const blocked=createPedestrians(paths,{ground:()=>0,blocked:(x)=>x>2});
+assert(blocked.spawn(0));for(let i=0;i<100;i++)blocked.step(.05,i*.05);
+assert(blocked.snapshot()[0].position[0]<=2);
+assert.equal(createPedestrians(paths,{ground:()=>NaN}).spawn(0),null);
+console.log('Pedestrian movement, spacing, signals and ground checks passed');
