@@ -53,7 +53,9 @@ export function stringLights(a,b,{night=0,spacing=1.5,sag=.8,budget=48}={}){
  if(!Array.isArray(a)||!Array.isArray(b)||a.length!==3||b.length!==3||![...a,...b,spacing,sag].every(Number.isFinite)||spacing<=0||sag<0)return [];
  if(!Number.isFinite(Math.hypot(...a.map((v,i)=>v-b[i]))))return [];
  const n=Math.max(0,Math.min(1,Number.isFinite(night)?night:0));
- const count=Math.min(128,Math.max(0,Math.floor(Number.isFinite(budget)?budget:48)),Math.ceil(Math.hypot(...a.map((v,i)=>v-b[i]))/spacing)+1);
+ const length=Math.hypot(...a.map((v,i)=>v-b[i]));
+ if(length===0)return [];
+ const count=Math.min(128,Math.max(0,Math.floor(Number.isFinite(budget)?budget:48)),Math.ceil(length/spacing)+1);
  if(!n||count<2)return [];
  return Array.from({length:count},(_,i)=>{const t=i/(count-1),position=a.map((v,j)=>v+(b[j]-v)*t);position[1]-=sag*(4*t*(1-t));return {position,color:[1,.73,.38],power:.3*n,radius:2.5,kind:'string'};}).filter(light=>light.position.every(Number.isFinite));
 }
