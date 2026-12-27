@@ -5,6 +5,7 @@ import numpy as np
 import shapely as s
 from shapely import STRtree
 from v12_source_geometry import glb
+from v12_signal_policy import filter_signals
 SIZE=512
 RADIUS=.24
 
@@ -72,5 +73,6 @@ def build(roadsfile,paving,out):
     report=dict(tileSize=SIZE,controlledJunctions=sum(len(a)>=3 for a in nodes.values()),expectedApproaches=len(candidates),placed=len(records),missing=len(missing),footprintRadius=RADIUS,files=entries)
     (out/'manifest.json').write_text(json.dumps(report,separators=(',',':')));(out/'missing.json').write_text(json.dumps(missing,separators=(',',':')))
     print({k:v for k,v in report.items() if k!='files'},flush=True)
+    filter_signals(roadsfile,out,out)
 if __name__=='__main__':
     p=argparse.ArgumentParser();p.add_argument('roads',type=Path);p.add_argument('paving',type=Path);p.add_argument('out',type=Path);a=p.parse_args();build(a.roads,a.paving,a.out)

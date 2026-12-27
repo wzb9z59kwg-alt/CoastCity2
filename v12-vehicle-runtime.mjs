@@ -1,11 +1,7 @@
 import {parseNativeGLB,nativeVertices,uploadNativeMesh} from './v12-native-mesh.mjs';
 // Original cars use +Z up and -X forward. Rotate, never mirror or rescale.
-export function carNativeVertices(g,asset){
- if(asset.sourceUp!=='+Z'||asset.sourceForward!=='-X')throw Error('Unexpected original car axes');
- const result=nativeVertices(g,asset.sourceNodes,asset.anchor),v=result.vertices;
- for(let i=0;i<v.length;i+=10){const x=v[i],y=v[i+1],z=v[i+2],nx=v[i+3],ny=v[i+4],nz=v[i+5];v[i]=-y;v[i+1]=z;v[i+2]=-x;v[i+3]=-ny;v[i+4]=nz;v[i+5]=-nx;}
- return result;
-}
+export {refinedCarNativeVertices as carNativeVertices} from './v12-car-body-repair.mjs';
+import {refinedCarNativeVertices as carNativeVertices} from './v12-car-body-repair.mjs';
 export function validateCarCatalog(doc){
  if(doc?.cars!==100||doc.catalog?.length!==100||doc.packs?.length!==10)throw Error('Missing 100 original cars');
  const packs=new Set(doc.packs.map(p=>p.file));for(let i=0;i<100;i++){const a=doc.catalog[i];if(a.id!==i||!packs.has(a.pack)||a.sourceUp!=='+Z'||a.sourceForward!=='-X'||a.sourceNodes?.length!==1||!a.anchor?.every(Number.isFinite)||a.anchor.length!==3||a.contacts?.length!==4||!a.contacts.every(c=>c.length===2&&c.every(Number.isFinite))||![a.width,a.length,a.height].every(x=>Number.isFinite(x)&&x>0))throw Error('Invalid original car '+i);}return doc.catalog;

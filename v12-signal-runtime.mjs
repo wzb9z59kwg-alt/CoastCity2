@@ -1,4 +1,4 @@
-import {junctionPhase} from './v12-traffic.mjs';
+import {junctionPhase,applySignalManifest} from './v12-traffic.mjs';
 import {uploadNativeMesh} from './v12-native-mesh.mjs';
 const SIZE=512,STATES=['red','amber','green'];
 const COLORS=[[1,.035,.02],[1,.55,.015],[.035,.85,.075]],DARK=[[.16,.025,.02],[.13,.08,.015],[.02,.12,.04]];
@@ -14,11 +14,12 @@ export function signalGeometry(state){
  for(let k=0;k<3;k++){const y=3.40-k*.26,col=state===STATES[k]?COLORS[k]:DARK[k];for(let i=0;i<24;i++){const a=i*Math.PI/12,b=(i+1)*Math.PI/12,p=[Math.cos(a)*.098,y+Math.sin(a)*.098,.143],q=[Math.cos(b)*.098,y+Math.sin(b)*.098,.143];tri([0,y,.145],p,q,col);}}
  return new Float32Array(out);
 }
-export function validateSignalRows(rows,entry,graph){if(!Array.isArray(rows)||rows.length!==entry.count)throw Error('Signal count mismatch');const seen=new Set();for(const r of rows){if(!Array.isArray(r)||r.length!==6||!r.every(Number.isFinite)||Math.floor(r[2]/SIZE)+','+Math.floor(r[4]/SIZE)!==entry.key)throw Error('Invalid signal coordinates');const n=graph.nodes.get(r[0]),key=r[0]+','+r[1];if(!n||n.out.length<3||!n.out.some(a=>a.edge.id===r[1])||seen.has(key))throw Error('Invalid signal approach');seen.add(key);}return rows;}
+export function validateSignalRows(rows,entry,graph){if(!Array.isArray(rows)||rows.length!==entry.count)throw Error('Signal count mismatch');const seen=new Set();for(const r of rows){if(!Array.isArray(r)||r.length!==6||!r.every(Number.isFinite)||Math.floor(r[2]/SIZE)+','+Math.floor(r[4]/SIZE)!==entry.key)throw Error('Invalid signal coordinates');const n=graph.nodes.get(r[0]),key=r[0]+','+r[1];if(!n||n.signalControlled===false||n.out.length<3||!n.out.some(a=>a.edge.id===r[1])||seen.has(key))throw Error('Invalid signal approach');seen.add(key);}return rows;}
 export async function createSignalRenderer(gl,base,graph,{fetcher=globalThis.fetch,radius=180,maxTiles=16}={}){
  const get=async(path,signal)=>{const r=await fetcher(new URL(path,base).href,{signal});if(!r.ok)throw Error('Signal data HTTP '+r.status);return r.json();};
  const manifest=await get('manifest.json');if(manifest.tileSize!==SIZE||!Array.isArray(manifest.files)||manifest.files.reduce((n,f)=>n+f.count,0)!==manifest.placed||manifest.placed+manifest.missing!==manifest.expectedApproaches)throw Error('Invalid signal manifest');
  const entries=new Map();for(const f of manifest.files){if(!/^signals--?\d+--?\d+\.json$/.test(f.file)||entries.has(f.key)||f.origin.length!==3||!f.origin.every(Number.isFinite)||!Number.isInteger(f.count)||f.count<=0||f.key!==f.origin[0]/SIZE+','+f.origin[2]/SIZE)throw Error('Invalid signal tile');entries.set(f.key,f);}
+ applySignalManifest(graph,manifest);
  const meshes=new Map(STATES.map(s=>[s,uploadNativeMesh(gl,signalGeometry(s))])),loaded=new Map();let busy=false,closed=false,controller=null,visible=[];
  const distance=(f,x,z)=>Math.hypot(Math.max(f.origin[0]-x,0,x-f.origin[0]-SIZE),Math.max(f.origin[2]-z,0,z-f.origin[2]-SIZE));
  return {manifest,async update(x,z){if(busy||closed)return;if(!Number.isFinite(x)||!Number.isFinite(z))throw Error('Invalid signal camera');busy=true;controller=new AbortController();try{const next=[];for(let i=Math.floor((x-radius)/SIZE);i<=Math.floor((x+radius)/SIZE);i++)for(let j=Math.floor((z-radius)/SIZE);j<=Math.floor((z+radius)/SIZE);j++){const f=entries.get(i+','+j);if(f&&distance(f,x,z)<=radius)next.push(f);}next.sort((a,b)=>distance(a,x,z)-distance(b,x,z));const wanted=next.slice(0,maxTiles),keys=new Set(wanted.map(f=>f.key));for(const k of loaded.keys())if(!keys.has(k))loaded.delete(k);for(const f of wanted){if(loaded.has(f.key))continue;const rows=validateSignalRows(await get(f.file,controller.signal),f,graph);if(closed)return;loaded.set(f.key,rows);}visible=[...loaded.values()].flat().filter(r=>Math.hypot(r[2]-x,r[4]-z)<=radius);}finally{busy=false;controller=null;}},

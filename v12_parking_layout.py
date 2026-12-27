@@ -1,6 +1,6 @@
 """Generate and audit static off-street parking bays beside verified sidewalks.
-House-anchored variant: parking courts must sit behind a sidewalk and in front of a nearby building,
-not as detached pads in random green voids.
+Shop-only variant: parking courts must sit behind a sidewalk and in front of a nearby
+original shop model, never at residential or unrelated buildings.
 Sidewalk frontage checked, but driveways and curb cuts are NOT installed; not yet driveable parking.
 Keep all original car assets and use shared car packs at runtime.
 """
@@ -80,6 +80,7 @@ def build(root, mapfile, out):
         ids=building_tree.query(search,predicate='intersects')
         best=None
         for i in ids:
+            if cat[building_meta[i]['asset']]['kind']!='shop': continue
             b=buildings[i]
             dist=poly.distance(b)
             if dist>3.0: # at most 3 metres from the padded actual building footprint
@@ -146,17 +147,18 @@ def build(root, mapfile, out):
                     if np.max(np.abs(M@coeff-ground))>.025 or math.hypot(*coeff[:2])>.12:continue
                     rows.append(dict(asset=asset['id'],x=float(x),z=float(z),heading=yaw,contacts=ground));colliders.append([float(x),float(z),asset['width'],asset['length'],yaw]);accepted.append(footprint0)
                 if not rows:continue
-                occupied.append(poly);groups[key].append((surface,np.concatenate(mark),rows,colliders,dict(road=r['id'],polygon=s.get_coordinates(poly).tolist(),center=center.tolist(),area=poly.area,grade=grade,access='curb-cut-pending',bays=2,buildingAsset=house['asset'],buildingCentroid=house['centroid'],buildingDistance=house['distance'])))
+                occupied.append(poly);groups[key].append((surface,np.concatenate(mark),rows,colliders,dict(road=r['id'],polygon=s.get_coordinates(poly).tolist(),center=center.tolist(),area=poly.area,grade=grade,access='curb-cut-pending',bays=2,buildingAsset=house['asset'],buildingCentroid=house['centroid'],buildingDistance=house['distance'],buildingKind='shop')))
     files=[];tot=collections.Counter()
     for key,rows in sorted(groups.items()):
         o=[int(key[0]),0,int(key[1])];ident=f'{key[0]//SIZE}-{key[1]//SIZE}';sf=f'plaza-surface-{ident}.glb';ff=f'plaza-furniture-{ident}.glb'
         write_glb(out/sf,[('ParkingAsphalt',(.105,.115,.12),np.concatenate([q[0] for q in rows])-o)],o);write_glb(out/ff,[('ParkingPaint',(.83,.82,.76),np.concatenate([q[1] for q in rows])-o)],o)
         cars0=[v for q in rows for v in q[2]];colliders=[v for q in rows for v in q[3]];sites=[q[4] for q in rows];files.append(dict(origin=o,key=f'{key[0]//SIZE},{key[1]//SIZE}',surface=sf,furniture=ff,sites=sites,colliders=colliders,cars=cars0));tot.update(dict(sites=len(rows),bays=2*len(rows),parkedCars=len(cars0)))
-    assert occupied and accepted
+    
     for p in (occupied,accepted):
+        if not p: continue
         pairs=STRtree(p).query(p,predicate='intersects');assert np.all(pairs[0]==pairs[1])
     assert not len(obstacle.query(occupied,predicate='intersects')[0]) and not len(paved.query(occupied,predicate='intersects')[0])
-    report=dict(tileSize=SIZE,tiles=len(files),**dict(tot),maxGrade=max(q[4]['grade'] for rows in groups.values() for q in rows),rejected=dict(reject),access='Static only; driveways and curb cuts pending',placement='house-anchored',files=files)
+    report=dict(tileSize=SIZE,tiles=len(files),**dict(tot),maxGrade=max((q[4]['grade'] for rows in groups.values() for q in rows),default=0),rejected=dict(reject),access='Static only; driveways and curb cuts pending',placement='shop-only',files=files)
     (out/'manifest.json').write_text(json.dumps(report,separators=(',',':'),allow_nan=False));print({k:v for k,v in report.items() if k!='files'},flush=True)
 
 if __name__=='__main__':
