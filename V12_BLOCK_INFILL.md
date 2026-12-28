@@ -1,0 +1,10 @@
+# V12 block interior densification — alternative marked-district data path
+
+The previous frontage-only expansion left visibly empty interiors. This pass polygonizes the actual road network, orients building rows to each enclosed block, reserves 4 m access lanes, uses the original 300 house catalog entries, samples original terrain, and validates padded footprints against roads, retained parcels, other new parcels and lanes. Source original placements are immutable; 65,163 prior infill placements conflicting with access lanes are removed. 353,198 newly accepted interior building placements are generated, for a net increase of 288,035. The output contains 492,540 placement rows in total (not unique asset models).
+
+Reproduce after the marked district generator in commit 91b92688:
+`python v12_block_infill.py v12-terrain-only.glb MARKED_DIR OUTPUT_DIR`
+
+Measured local execution on original V12 terrain and the previous marked district data completed successfully; see the audit JSON. All 1,115 selected enclosed blocks received buildings. Seventeen larger/irregular blocks above 350,000 square metres were intentionally skipped rather than blindly placing buildings into protected terrain or water. Access lanes are terrain-sampled coordinate records, not yet integrated drivable road meshes. Road IDs on interior parcels denote the nearest existing street, not a new traffic link. The footprint audit is not triangle-level collision or a gameplay test. Original assets and complete generated documents remain external to GitHub; no merge or deploy. Rebuild native frontage chunks and dependent paving, vegetation, grass and traffic before using these results in the full game.
+
+The parallel city-expansion path introduced in commit 3bb53aab targets the same districts but starts from a different, later full-island data set. Never concatenate its placement data with this alternative; select one layout or reconcile geometrically against the later base. The other commit is preserved unchanged.

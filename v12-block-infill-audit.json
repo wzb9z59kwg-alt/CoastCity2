@@ -1,0 +1,17 @@
+{
+  "blocksSelected": 1115,
+  "blocksBuilt": 1115,
+  "oversizedBlocksSkipped": 17,
+  "blocksWithoutAccessLanes": 0,
+  "accessLanes": 17785,
+  "rejectedAccessLanes": 160,
+  "newInteriorBuildings": 353198,
+  "relocatedFrontageRemoved": 65163,
+  "netAdditionalBuildings": 288035,
+  "totalBuildings": 492540,
+  "originalBuildingsRetained": 87330,
+  "newFootprintAreaM2": 34773297.39,
+  "selectedBlockAreaM2": 106889152.86,
+  "overlaps": 0,
+  "catalogVariantsUsed": 300
+}
