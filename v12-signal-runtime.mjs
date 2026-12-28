@@ -1,3 +1,4 @@
+import {mountTheoContains} from './mount-theo-layout.mjs';
 import {junctionPhase,applySignalManifest} from './v12-traffic.mjs';
 import {uploadNativeMesh} from './v12-native-mesh.mjs';
 const SIZE=512,STATES=['red','amber','green'];
@@ -14,7 +15,7 @@ export function signalGeometry(state){
  for(let k=0;k<3;k++){const y=3.40-k*.26,col=state===STATES[k]?COLORS[k]:DARK[k];for(let i=0;i<24;i++){const a=i*Math.PI/12,b=(i+1)*Math.PI/12,p=[Math.cos(a)*.098,y+Math.sin(a)*.098,.143],q=[Math.cos(b)*.098,y+Math.sin(b)*.098,.143];tri([0,y,.145],p,q,col);}}
  return new Float32Array(out);
 }
-export function validateSignalRows(rows,entry,graph){if(!Array.isArray(rows)||rows.length!==entry.count)throw Error('Signal count mismatch');const seen=new Set();for(const r of rows){if(!Array.isArray(r)||r.length!==6||!r.every(Number.isFinite)||Math.floor(r[2]/SIZE)+','+Math.floor(r[4]/SIZE)!==entry.key)throw Error('Invalid signal coordinates');const n=graph.nodes.get(r[0]),key=r[0]+','+r[1];if(!n||n.signalControlled===false||n.out.length<3||!n.out.some(a=>a.edge.id===r[1])||seen.has(key))throw Error('Invalid signal approach');seen.add(key);}return rows;}
+export function validateSignalRows(rows,entry,graph){if(!Array.isArray(rows)||rows.length!==entry.count)throw Error('Signal count mismatch');const seen=new Set(),retained=[];for(const r of rows){if(!Array.isArray(r)||r.length!==6||!r.every(Number.isFinite)||Math.floor(r[2]/SIZE)+','+Math.floor(r[4]/SIZE)!==entry.key)throw Error('Invalid signal coordinates');const n=graph.nodes.get(r[0]),key=r[0]+','+r[1];if(seen.has(key))throw Error('Duplicate signal approach');seen.add(key);const old=graph.reservationOriginalNodes?.get(r[0]);const removed=old?.edges.has(r[1])&&(graph.reservationRemovedEdges?.has(r[1])||!n||n.out.length<3||!n.out.some(a=>a.edge.lanes===4));if(removed||mountTheoContains(r[2],r[4]))continue;if(!n||n.signalControlled===false||n.out.length<3||!n.out.some(a=>a.edge.id===r[1]))throw Error('Invalid signal approach');retained.push(r);}return retained;}
 export async function createSignalRenderer(gl,base,graph,{fetcher=globalThis.fetch,radius=180,maxTiles=16}={}){
  const get=async(path,signal)=>{const r=await fetcher(new URL(path,base).href,{signal});if(!r.ok)throw Error('Signal data HTTP '+r.status);return r.json();};
  const manifest=await get('manifest.json');if(manifest.tileSize!==SIZE||!Array.isArray(manifest.files)||manifest.files.reduce((n,f)=>n+f.count,0)!==manifest.placed||manifest.placed+manifest.missing!==manifest.expectedApproaches)throw Error('Invalid signal manifest');
@@ -26,3 +27,4 @@ export async function createSignalRenderer(gl,base,graph,{fetcher=globalThis.fet
  draw(drawMesh,time,origin=[0,0,0]){const cache=new Map();let n=0;for(const r of visible){let phase=cache.get(r[0]);if(!phase){phase=junctionPhase(graph.nodes.get(r[0]),time);cache.set(r[0],phase);}const state=phase.signals.find(s=>s.edge===r[1])?.state;if(!meshes.has(state))throw Error('Signal phase mismatch');drawMesh(meshes.get(state),r[2]-origin[0],r[3]-origin[1],r[4]-origin[2],r[5]);n++;}return n;},
  blocked(x,z,radius=.35){return visible.some(r=>Math.hypot(r[2]-x,r[4]-z)<radius+.16);},stats(){return {tiles:loaded.size,visible:visible.length,busy};},dispose(){if(closed)return;closed=true;controller?.abort();for(const m of meshes.values())gl.deleteBuffer(m.b);meshes.clear();loaded.clear();visible=[];}};
 }
+

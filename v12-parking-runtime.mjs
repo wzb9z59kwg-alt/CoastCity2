@@ -1,3 +1,4 @@
+import {mountTheoContains} from './mount-theo-layout.mjs';
 import {createPlazaRuntime} from './v12-plaza-runtime.mjs';
 import {createCarRenderer,vehicleGroundPose} from './v12-vehicle-runtime.mjs';
 // Static off-street parking. No vehicle entry or driving across uncut curbs.
@@ -11,7 +12,8 @@ export async function createParkingRuntime(gl,base,manifest,{fetcher=globalThis.
   if(all.length!==manifest.parkedCars)throw Error('Parking car count mismatch');
   surfaces=createPlazaRuntime(gl,manifest,new URL('parking/',base),{fetcher,radius,maxTiles});let visible=[],closed=false,busy=false,errors=[];
   const ground=(x,z)=>surfaces.height(x,z);
-  return {async update(x,z){if(closed||busy)return;busy=true;errors=[];try{await surfaces.update(x,z);if(closed)return;visible=all.filter(v=>Math.hypot(v.x-x,v.z-z)<=radius&&vehicleGroundPose(v,renderer.catalog[v.asset],ground));await renderer.update(visible,x,z,radius);}catch(e){if(!closed)errors.push(String(e));}finally{busy=false;}},
+  return {async update(x,z){if(closed||busy)return;busy=true;errors=[];try{await surfaces.update(x,z);if(closed)return;visible=all.filter(v=>!mountTheoContains(v.x,v.z,3)&&Math.hypot(v.x-x,v.z-z)<=radius&&vehicleGroundPose(v,renderer.catalog[v.asset],ground));await renderer.update(visible,x,z,radius);}catch(e){if(!closed)errors.push(String(e));}finally{busy=false;}},
    draw(drawMesh,offset=[0,0,0]){surfaces.draw(drawMesh,offset);return renderer.draw(visible,drawMesh,ground,offset);},height:(x,z,ceiling=Infinity)=>surfaces.height(x,z,ceiling),blocked:(x,z,r=.35)=>surfaces.blocked(x,z,r),stats(){return {visible:visible.length,surfaces:surfaces.stats(),models:renderer.stats(),errors:[...errors,...surfaces.stats().errors]};},dispose(){if(closed)return;closed=true;renderer.dispose();surfaces.dispose();visible=[];}};
  }catch(e){renderer.dispose();surfaces?.dispose();throw e;}
 }
+

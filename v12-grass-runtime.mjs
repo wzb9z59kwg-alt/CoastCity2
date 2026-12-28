@@ -1,3 +1,4 @@
+import {mountTheoContains} from './mount-theo-layout.mjs';
 import {parseNativeGLB} from './v12-native-mesh.mjs';
 // Original 250,000 blades. One shared indexed mesh; no reduced/compact source.
 const N=250000, SIZE=512, R=10, M=.075;
@@ -14,7 +15,7 @@ export function visibleGrassCells(x,z,getCell){
  if(!Number.isFinite(x)||!Number.isFinite(z))throw Error('Invalid grass camera');const cells=[];
  for(let i=Math.floor(x-R);i<=Math.floor(x+R);i++)for(let j=Math.floor(z-R);j<=Math.floor(z+R);j++){
   // Whole blade extent stays within the 10 m circle, not merely the cell centre.
-  const dx=Math.max(Math.abs(i-M-x),Math.abs(i+1+M-x)),dz=Math.max(Math.abs(j-M-z),Math.abs(j+1+M-z));if(dx*dx+dz*dz>R*R)continue;const q=getCell(i,j);if(!q||!q.every(Number.isFinite))continue;cells.push({x:i,z:j,y:q[0],dx:q[1],dz:q[2],sx:mod(i,10),sz:mod(j,10)});
+  const dx=Math.max(Math.abs(i-M-x),Math.abs(i+1+M-x)),dz=Math.max(Math.abs(j-M-z),Math.abs(j+1+M-z));if(dx*dx+dz*dz>R*R)continue;if(mountTheoContains(i+.5,j+.5,1))continue;const q=getCell(i,j);if(!q||!q.every(Number.isFinite))continue;cells.push({x:i,z:j,y:q[0],dx:q[1],dz:q[2],sx:mod(i,10),sz:mod(j,10)});
  }return cells;
 }
 export async function createGrassRuntime(gl,base,{fetcher=globalThis.fetch}={}){
@@ -31,3 +32,4 @@ export async function createGrassRuntime(gl,base,{fetcher=globalThis.fetch}={}){
  draw(U,x,z,offset=[0,0,0]){if(closed)return 0;const now=select(x,z),prior=gl.getParameter(gl.VERTEX_ARRAY_BINDING);let blades=0;gl.bindVertexArray(vao);try{gl.vertexAttrib3f(1,0,1,0);gl.vertexAttrib1f(3,0);gl.uniform1i(U.surfaceLayer,0);gl.uniform2f(U.wind,0,0);for(const p of now){const k=p.sx*10+p.sz;gl.uniform4f(U.pose,p.x-p.sx-offset[0],p.y-p.sx*p.dx-p.sz*p.dz-offset[1],p.z-p.sz-offset[2],0);gl.uniformMatrix3fv(U.basis,false,[1,p.dx,0,0,1,0,0,p.dz,1]);gl.drawElements(gl.TRIANGLES,g.counts[k],gl.UNSIGNED_INT,g.starts[k]*4);blades+=g.counts[k]/15;}}finally{gl.bindVertexArray(prior);}return blades;},
  stats(){return {tiles:tiles.size,cells:cells.length,sourceBlades:N,visibleBlades:cells.reduce((n,p)=>n+g.counts[p.sx*10+p.sz]/15,0),gpuBytes:g.positions.byteLength+g.colors.byteLength+g.indices.byteLength,busy};},dispose(){if(closed)return;closed=true;tiles.clear();cells=[];for(const b of buffers)gl.deleteBuffer(b);gl.deleteVertexArray(vao);}};
 }
+
