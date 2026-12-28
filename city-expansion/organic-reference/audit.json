@@ -1,0 +1,50 @@
+{
+  "layout": "organic-voronoi-v1",
+  "zones": [
+    [
+      8700,
+      -16900,
+      19400,
+      -4300
+    ],
+    [
+      28500,
+      -11200,
+      35200,
+      -4300
+    ]
+  ],
+  "transitionCollarM": 1650.0,
+  "newRoads": 81357,
+  "connections": 394,
+  "newBuildings": 298434,
+  "chunks": 769,
+  "roadKm": 3959.71,
+  "roadsOutsideOriginalBoxes": 4490,
+  "buildingsOutsideOriginalBoxes": 18178,
+  "airportUntouched": true,
+  "overlapAudit": 0,
+  "baseCatalogSha256": "a9cea7f679bfe373b7c5cd496cc763f15c6e02ead25208b573961e81470ff3e6",
+  "baseRoadsSha256": "7743d989bbe709be2e8c9bc10cce27909860182cbf27ae4d202e57ff51d0c19d",
+  "baseFrontageSha256": "970751bd7a348cf9c84779deecb1aa9c9d70c9c58b1524e52b1413e3bc91b688",
+  "roadsSha256": "cd620d1d7643c265329dcd55db2c02507adef3a7d101eb35b06a5d5b6d8e47b0",
+  "terrainSha256": "58e1b387fd5845dc64d319e9bf28973793ffd4dfbf464c2cb96976ff80d48034",
+  "graphAudit": {
+    "unconnectedCenterlineCrossings": 0,
+    "unconnectedNewNodes": 0,
+    "maxGrade": 0.10007062613660506
+  },
+  "referenceOnly": true,
+  "referenceBase": "Original Stage2 graded roads + Stage3 complete frontage, not Stage7",
+  "applyAudit": {
+    "buildings": 684202,
+    "roads": 99078,
+    "newBuildings": 298434,
+    "newRoads": 81357,
+    "treesRemoved": 0,
+    "airportPreserved": true,
+    "pavingRebuildRequired": true,
+    "grassRebuildRequired": true
+  },
+  "unitTestsPassed": 4
+}
