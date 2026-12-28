@@ -1,3 +1,4 @@
+import {loadMountTheoPacks} from './mount-theo-packs.mjs';
 import {mountTheo,mountTheoContains,outsideMountTheoBuildings} from './mount-theo-layout.mjs';
 import {parseNativeGLB,nativeVertices,uploadNativeMesh} from './v12-native-mesh.mjs';
 import {surfaceIndex,createPavingStreamer} from './v12-paving-runtime.mjs';
@@ -27,7 +28,7 @@ export function foundationNative(row,asset,origin=[0,0,0]){
 // GPU bytes and source pack bytes are retained. Missing tiles are treated as solid.
 export async function createNativeWorld(gl,base,{fetcher=globalThis.fetch,drawRadius=130,collisionRadius=220,maxModelBytes=80*1024*1024,maxPackBytes=24*1024*1024,loadPerUpdate=4,markingManifest=null}={}){
  const url=p=>new URL(p,base).href;
- const [catalog,manifest,paving,terrainData,forestData]=await Promise.all([get(fetcher,url('frontage/catalog.json')),get(fetcher,url('frontage/manifest.json')),get(fetcher,url('paving/manifest.json')),get(fetcher,url(mountTheo.terrainPath),true),get(fetcher,url(mountTheo.forestPath),true)]);
+ const [catalog,manifest,paving,[terrainData,forestData]]=await Promise.all([get(fetcher,url('frontage/catalog.json')),get(fetcher,url('frontage/manifest.json')),get(fetcher,url('paving/manifest.json')),loadMountTheoPacks(import.meta.url,{fetcher})]);
  if(manifest.tileSize!==512||catalog.length!==500||!finite(manifest.maxAssetRadius)||manifest.maxAssetRadius<=0||manifest.files.reduce((n,f)=>n+f.count,0)!==manifest.placements)throw Error('Invalid world manifest');
  const g=parseNativeGLB(terrainData),origin=[0,0,0],terrain=nativeVertices(g,undefined,origin),terrainSurface=surfaceIndex(terrain.vertices,128),terrainMesh=uploadNativeMesh(gl,terrain.vertices),forestMesh=uploadNativeMesh(gl,nativeVertices(parseNativeGLB(forestData)).vertices),roads=createPavingStreamer(gl,paving,url('paving/'),{radius:collisionRadius,maxTiles:16,concurrency:2,fetcher});
  const marking=markingManifest?createPavingStreamer(gl,markingManifest,url("markings/"),{radius:collisionRadius,maxTiles:16,concurrency:2,fetcher,layer:"marking"}):null;
@@ -50,4 +51,5 @@ export async function createNativeWorld(gl,base,{fetcher=globalThis.fetch,drawRa
  function stats(){return {chunks:chunks.size,requested:desired.size,visible:visible.length,renderable:visible.filter(p=>models.has(p[0])).length,models:models.size,modelBytes,packBytes,errors:[...errors],busy};}
  return {update,blocked,ground,draw,stats,walk:(p,dx,dz)=>stepWalk(p,dx,dz,{ground,blocked}),dispose(){closed=true;roads.dispose();marking?.dispose();for(const m of models.values())gl.deleteBuffer(m.mesh.b);models.clear();for(const c of chunks.values())if(c.foundation)gl.deleteBuffer(c.foundation.b);chunks.clear();packs.clear();gl.deleteBuffer(terrainMesh.b);gl.deleteBuffer(forestMesh.b);visible=[];}};
 }
+
 

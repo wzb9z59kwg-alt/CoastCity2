@@ -1,0 +1,16 @@
+{
+  "originalMainlandTriangles": 295016,
+  "correctedMainlandTriangles": 584415,
+  "sourceBuildingNodes": 28675,
+  "originalRoadNodes": 1,
+  "summit": [
+    12552.08332824707,
+    2399.9999583932154,
+    -9229.16667175293
+  ],
+  "affectedVertices": 144071,
+  "coastalBoundarySegments": 744,
+  "projectedLandAreaOriginalM2": 653802284.7450755,
+  "projectedLandAreaCorrectedM2": 653802284.7450753,
+  "maxBoundaryHeightChange": 1.3435654994789527e-27
+}
