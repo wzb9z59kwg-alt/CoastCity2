@@ -6,7 +6,7 @@ export class JannickState {
  update(dt,{cameraYaw=0,cameraPitch=0,bodyYaw=0,moving=false,sprinting=false,cameraMoving=false,grounded=true}={}){
  // Bound animation integration separately from elapsed fatigue and idle timers.
  const elapsed=clamp(Number.isFinite(dt)?dt:0,0,1);
- dt=Math.min(elapsed,.1);this.clock+=dt;
+ dt=Math.min(elapsed,.1);this.clock+=elapsed;
  // Animation-only inertia, in normalized gait units; actual world collision remains the controller's responsibility.
  const target=moving?(sprinting?1:.48):0;
  const previous=this.motionSpeed;
