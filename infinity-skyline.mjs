@@ -67,5 +67,10 @@ export function localLightAt(light,point){
  const near=Math.min(1,light.radius*.25);
  const distance=Math.max(near,d);
  const fade=(1-(d/light.radius)**2)**2;
- return light.color.map(v=>Math.max(0,Math.min(1,v))*(light.power/distance/distance)*fade);
+ return light.color.map(v=>{
+  const color=Math.max(0,Math.min(1,v));
+  if(!color||!light.power||!fade)return 0;
+  const value=(color*fade)*(light.power/distance/distance);
+  return Number.isFinite(value)?value:Number.MAX_VALUE;
+ });
 }
