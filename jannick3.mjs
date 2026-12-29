@@ -4,9 +4,9 @@ const smooth=(a,b,dt)=>a+(b-a)*(1-Math.exp(-12*dt));
 export class JannickState {
  constructor(random=Math.random){this.random=random;this.headYaw=0;this.headPitch=0;this.pupilX=0;this.pupilY=0;this.fatigue=0;this.blink=0;this.clock=0;this.nextBlink=2+random()*3;this.nextGlance=1;this.glanceX=0;this.glanceY=0;this.sauce=[];this.wiping=0;this.idle=0;this.recoveryWiped=false;this.motionSpeed=0;this.weightShift=0;}
  update(dt,{cameraYaw=0,cameraPitch=0,bodyYaw=0,moving=false,sprinting=false,cameraMoving=false,grounded=true}={}){
- // Bound animation integration separately from elapsed fatigue and idle timers.
+ // Bound elapsed time; exponential gaze smoothing and clamped gait steps remain stable for the full interval.
  const elapsed=clamp(Number.isFinite(dt)?dt:0,0,1);
- dt=Math.min(elapsed,.1);this.clock+=elapsed;
+ dt=elapsed;this.clock+=elapsed;
  // Animation-only inertia, in normalized gait units; actual world collision remains the controller's responsibility.
  const target=moving?(sprinting?1:.48):0;
  const previous=this.motionSpeed;
