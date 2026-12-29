@@ -14,7 +14,7 @@ export class JannickState {
  this.motionSpeed=previous+clamp(target-previous,-rate*dt,rate*dt);
  const acceleration=dt>0?(this.motionSpeed-previous)/dt:0;
  this.weightShift=smooth(this.weightShift,grounded?clamp(acceleration/4.2,-1,1):0,dt);
- this.idle=moving||cameraMoving?0:this.idle+elapsed;
+ this.idle=moving||cameraMoving||!grounded?0:this.idle+elapsed;
  if(this.clock>=this.nextGlance){this.glanceX=(this.random()-.5)*12;this.glanceY=(this.random()-.5)*8;this.nextGlance=this.clock+1+this.random()*3;}
  cameraYaw=Number.isFinite(cameraYaw)?cameraYaw:0;bodyYaw=Number.isFinite(bodyYaw)?bodyYaw:0;cameraPitch=Number.isFinite(cameraPitch)?cameraPitch:0;
  const yaw=wrap(wrap(cameraYaw)-wrap(bodyYaw)+(this.idle>1?this.glanceX:0)),pitch=clamp(cameraPitch+(this.idle>1?this.glanceY:0),-80,80);
