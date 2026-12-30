@@ -151,6 +151,25 @@ float wcWallWeather(vec2 p,float y,float fade){
  float splash=(1.-smoothstep(.06,.85,y))*noise2(p*2.7);
  return 1.-fade*(.17*streak+.14*splash);
 }
+// Ray-box interior mapping: virtual room, not actual room geometry.
+vec3 wcRoom(vec2 uv,vec3 n,vec3 v,float seed){
+ vec3 t=abs(n.x)>.5?vec3(0.,0.,1.):vec3(1.,0.,0.);
+ vec3 ray=vec3(-dot(v,t),-v.y,max(.025,dot(v,n)));
+ vec3 origin=vec3(clamp(uv,vec2(.001),vec2(.999)),0.);
+ ray.xy*=vec2(1.35,1.1);
+ vec2 safeRay=vec2(ray.x<0.?-1.:1.,ray.y<0.?-1.:1.)*max(abs(ray.xy),vec2(.0001));
+ vec2 hit=(step(vec2(0.),ray.xy)-origin.xy)/safeRay;
+ float back=1./ray.z, travel=min(back,min(hit.x,hit.y));
+ vec3 q=origin+ray*travel;
+ float lit=step(.66,seed)*(1.-smoothstep(.20,.75,light));
+ vec3 wall=mix(vec3(.12,.115,.10),vec3(.46,.31,.16),lit);
+ if(travel>=back-.0001){
+ float furniture=step(q.y,.28)*step(.18,q.x)*step(q.x,.78);
+ wall*=1.-.55*furniture;
+ wall*=.75+.25*smoothstep(0.,.35,q.y);
+ }else if(hit.y<hit.x){wall*=ray.y<0.?.48:1.15;}else wall*=.70;
+ return wall;
+}
 vec3 wcUrbanBRDF(vec3 albedo,vec3 n,vec3 v,vec3 l,float rough,float wetFilm,float micro){
  float nv=max(dot(n,v),.001),nl=max(dot(n,l),0.);vec3 h=normalize(v+l+vec3(.00001));float nh=max(dot(n,h),0.),vh=max(dot(v,h),0.);
  rough=clamp(rough,.12,.98);float a=rough*rough,a2=a*a,d=nh*nh*(a2-1.)+1.;float D=a2/(3.14159265*max(d*d,.000001));
@@ -168,7 +187,7 @@ if(M>30.5&&M<31.5){float a=pow(max(0.,1.-abs(localP.x)),2.)*pow(max(0.,1.-abs(lo
 if(M>=34.&&M<35.){float a=(M-34.)*.65*clamp(light,.16,1.);gl_FragColor=vec4(.085,.105,.14,a);return;}
 if(M>7.5&&M<8.5){float a=1.-smoothstep(.22,1.,length(localP.xz));gl_FragColor=vec4(.055,.065,.08,a*.46);return;}
 vec3 col=C,n=normalize(N);float nightFill=(1.-smoothstep(.20,.75,light))*(1.-step(.5,interiorLight));float g=fract(dot(floor(P.xz*15.),vec2(.754877,.569841)));if(M>.5&&M<1.5){if(abs(n.y)>.8){n.y=abs(n.y);vec2 uv=P.xz*1.65;col*=.92+.10*noise2(P.xz*7.);col*=1.-.13*seam(uv,.012);col+=.022*(detailGrain(P.xz*25.)-.5);}else{col*=.92+.13*noise2(P.xz*8.);}}if(M>31.5&&M<32.5){n.y=abs(n.y);float surfaceNear=1.-smoothstep(7.,42.,length(eye-P));float grain=mix(.5,noise2(P.xz*12.),surfaceNear);vec3 view=normalize(eye-P);float fres=pow(1.-max(0.,view.y),2.);vec3 reflected=atmosphere(vec3(-view.x,abs(view.y),-view.z));float puddle=smoothstep(.28,.65,noise2(P.xz*.22)+.12*noise2(P.xz*1.6));float aggregate=mix(.5,detailGrain(P.xz*18.),surfaceNear*.55);float wear=noise2(P.xz*.7);col=C*(.76+.22*grain+.12*aggregate+.17*wear);float crack=1.-smoothstep(.018,.04,abs(noise2(P.xz*.8)-.5));col*=1.-.17*crack*smoothstep(.55,.8,wear);/* Wet-road reflection and darkening are handled by wcUrbanBRDF below. */}
-if(M>1.5&&M<2.5){float axis=abs(n.x)>.5?P.z:P.x;vec2 uv=vec2(axis/2.5,P.y/3.);vec2 w=fract(uv);float facadeNoise=noise2(vec2(axis*.16,P.y*.22));col*=.84+.20*facadeNoise+.08*detailGrain(vec2(axis,P.y)*18.);float brick=seam(vec2(axis*2.7+.5*mod(floor(P.y*6.),2.),P.y*6.),.022);col*=1.-brick*.11;float edge=min(min(w.x-.12,.88-w.x),min(w.y-.17,.83-w.y));if(edge>0.&&abs(n.y)<.5){vec3 v=normalize(eye-P),rr=reflect(-v,n);vec3 refl=atmosphere(rr);float glassF=pow(1.-abs(dot(v,n)),3.);float room=hash2(floor(uv)+vec2(floor(P.x/17.),floor(P.z/19.)));vec3 interior=mix(vec3(.055,.09,.13),vec3(.28,.22,.15),step(.74,room));col=mix(interior,refl,.25+.43*glassF);col*=.75+.25*w.y;float frame=1.-smoothstep(.016,.036,min(abs(w.x-.5),abs(w.y-.50)));col=mix(col,vec3(.30,.32,.32),max(frame,1.-smoothstep(.015,.05,edge)));}else if(w.y<.045)col*=.79;}
+if(M>1.5&&M<2.5){float axis=abs(n.x)>.5?P.z:P.x;vec2 uv=vec2(axis/2.5,P.y/3.);vec2 w=fract(uv);float facadeNoise=noise2(vec2(axis*.16,P.y*.22));col*=.84+.20*facadeNoise+.08*detailGrain(vec2(axis,P.y)*18.);float brick=seam(vec2(axis*2.7+.5*mod(floor(P.y*6.),2.),P.y*6.),.022);col*=1.-brick*.11;float edge=min(min(w.x-.12,.88-w.x),min(w.y-.17,.83-w.y));if(edge>0.&&abs(n.y)<.5){vec3 v=normalize(eye-P),rr=reflect(-v,n);vec3 refl=atmosphere(rr);float glassF=.04+.96*pow(1.-clamp(dot(v,n),0.,1.),5.);float room=hash2(floor(uv)+vec2(floor(P.x/17.),floor(P.z/19.)));vec3 interior=wcRoom((w-vec2(.12,.17))/vec2(.76,.66),n,v,room);float dirt=.025+.055*noise2(vec2(axis*4.,P.y*.7));col=wcSRGB(mix(wcLinear(interior)*vec3(.83,.94,.96),wcLinear(refl),glassF));col=mix(col,vec3(.28,.29,.28),dirt);float frame=1.-smoothstep(.016,.036,min(abs(w.x-.5),abs(w.y-.50)));col=mix(col,vec3(.30,.32,.32),max(frame,1.-smoothstep(.015,.05,edge)));}else if(w.y<.045)col*=.79;}
 if(M>2.5&&M<3.5){vec3 v=normalize(eye-P);float fr=pow(1.-abs(dot(v,n)),3.);vec3 rr=reflect(-v,n);col*=tint;col=mix(col,atmosphere(rr),.10+.32*fr+wet*.13);vec3 halfV=normalize(v+sunDirection);col+=vec3(.85,.89,.95)*pow(max(0.,dot(n,halfV)),60.)*.63;}if(M>3.5&&M<4.5){vec3 v=normalize(eye-P);float fr=pow(1.-abs(dot(v,n)),3.);col=mix(C*.38+vec3(.015,.025,.04),atmosphere(reflect(-v,n)),.18+.65*fr);}if(M>32.9&&M<33.9){
  if(M<33.2){vec2 q=P.xz;float irregular=noise2(q*.045)*16.-8.;float sand=(1.-smoothstep(-245.,-220.,q.y+irregular))*(1.-smoothstep(-185.,-150.,q.x+irregular));float beach=max(smoothstep(169.,186.,q.x+irregular*.4),smoothstep(149.,166.,q.x+irregular)*(1.-smoothstep(-120.,-95.,q.y)));float forest=(1.-smoothstep(-278.,-249.,q.x+irregular))*smoothstep(91.,118.,q.y)*(1.-smoothstep(235.,259.,q.y));col=mix(C,vec3(.21,.32,.16),forest);col=mix(col,vec3(.65,.48,.28),sand);col=mix(col,vec3(.78,.68,.48),beach);float grain=noise2(q*2.7)*.55+detailGrain(q*25.)*.45;float ripple=sin(q.x*4.+q.y*.5+noise2(q*.38)*7.);float patches=noise2(q*.095);col*=.73+.33*grain+.25*patches+.07*ripple*max(sand,beach);}
  else {vec2 q=vec2(abs(n.x)>.5?P.z:P.x,P.y);float rnd=noise2(q*.8);if(M<33.4){vec2 brick=q/vec2(.24,.075);brick.x+=.5*mod(floor(brick.y),2.);float wallFade=1.-smoothstep(8.,30.,length(eye-P));col*=.91+.16*hash2(floor(brick));col=mix(col,vec3(.48,.44,.38),(1.-wcBrickHeight(q)/.004)*.48*wallFade);}else if(M<33.6){col*=.87+.18*rnd+.06*detailGrain(q*34.);}else if(M<33.8){vec2 f=fract(q/vec2(1.65,2.9));float metal=seam(q/vec2(1.65,2.9),.025);vec3 rr=reflect(-normalize(eye-P),n);col=mix(C*.55,atmosphere(rr),.52);col=mix(col,vec3(.34,.38,.40),metal);col*=.85+.15*f.y;}else{col*=.78+.22*sin(q.x*48.)*.45+.22*rnd;}}
