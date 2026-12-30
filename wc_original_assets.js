@@ -25,20 +25,60 @@ function wcRegisterTree(b,x,y,z,seed,height=0){
  const h=height||6.4+wcAssetHash(x,z,seed)*2.1;
  (b.wcOriginal||(b.wcOriginal=[])).push({kind:'tree',x,y,z,h,a:wcAssetHash(x,z,8)*Math.PI*2});
 }
-function wcRegisterHouse(b,x,y,z,w,h,d,a=0){
+// The inspected original GLBs have their entrance/window facade along local +Z.
+function wcRegisterHouse(b,x,y,z,w,h,d,a=0,local=false){
  if(Math.min(w,d,h)<4||Math.max(w,d)>35||h>29||w/d>2.1||d/w>2.1)return false;
- (b.wcOriginal||(b.wcOriginal=[])).push({kind:'house',x,y,z,w,h,d,a});
- return true;
+ const placement={kind:'house',x,y,z,w,h,d,a,local};
+ (b.wcOriginal||(b.wcOriginal=[])).push(placement);
+ return placement;
 }
-function wcHouseStreetAngle(x,z,roads){
- let best=Infinity,angle=0;
- for(const road of roads){if(road.water||road.bridge)continue;for(let i=1;i<road.points.length;i++){const a=road.points[i-1],b=road.points[i],dx=b[0]-a[0],dz=b[1]-a[1],l=dx*dx+dz*dz;if(l<.001)continue;const t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/l)),vx=a[0]+t*dx-x,vz=a[1]+t*dz-z,d=vx*vx+vz*vz;if(d<best){best=d;angle=Math.abs(vx)>Math.abs(vz)?(vx>0?Math.PI/2:-Math.PI/2):(vz>0?0:Math.PI);}}}
+function wcRoadPoint(p){return Array.isArray(p)?p:[p.x,p.z];}
+function wcRoadSegments(roads){
+ const out=[];
+ for(const road of roads||[]){if(road.water||road.bridge)continue;const pts=road.points||road.pts||[];
+  for(let i=1;i<pts.length;i++){const a=wcRoadPoint(pts[i-1]),b=wcRoadPoint(pts[i]);if(![...a,...b].every(Number.isFinite))continue;const dx=b[0]-a[0],dz=b[1]-a[1],l=dx*dx+dz*dz;if(l>.001)out.push({a,dx,dz,l,w:Math.max(0,Number(road.w)||0)});}
+ }
+ return out;
+}
+function wcFacadeRoadScore(x,z,nx,nz,segments){
+ let best=Infinity;
+ for(const r of segments){const t=Math.max(0,Math.min(1,((x-r.a[0])*r.dx+(z-r.a[1])*r.dz)/r.l)),vx=r.a[0]+t*r.dx-x,vz=r.a[1]+t*r.dz-z,dist=Math.hypot(vx,vz);
+  if(!dist)continue;const facing=(vx*nx+vz*nz)/dist;
+  // Roads behind the facade must not win merely because their centreline is close.
+  if(facing<=.12)continue;
+  const score=Math.max(0,dist-r.w/2)+12*(1-facing);
+  if(score<best)best=score;
+ }
+ return best;
+}
+function wcHouseStreetAngle(x,z,roads,w=0,d=0){
+ const segs=wcRoadSegments(roads);let best=Infinity,angle=0;
+ for(const a of [0,Math.PI/2,Math.PI,-Math.PI/2]){
+  const nx=Math.sin(a),nz=Math.cos(a),r=Math.abs(nx)>.5?w/2:d/2,score=wcFacadeRoadScore(x+nx*r,z+nz*r,nx,nz,segs);
+  if(score<best){best=score;angle=a;}
+ }
  return angle;
 }
-function wcOriginalRect(f){
+function wcHouseLot(f,segments,neighbors=[]){
+ if(f.rings.length!==1||f.rings[0].length!==4||f.base>.1)return null;
+ const r=f.rings[0],x=r.reduce((v,p)=>v+p[0],0)/4,z=r.reduce((v,p)=>v+p[1],0)/4;
+ const edges=r.map((p,i)=>{const q=r[(i+1)%4],dx=q[0]-p[0],dz=q[1]-p[1],w=Math.hypot(dx,dz);return {p,q,dx,dz,w};});
+ // Fit only genuine rectangles, including rotated lots. No bounding-box overhang.
+ if(edges.some((e,i)=>e.w<4||Math.abs(e.dx*edges[(i+1)%4].dx+e.dz*edges[(i+1)%4].dz)>e.w*edges[(i+1)%4].w*.015||Math.abs(e.w-edges[(i+2)%4].w)>.10))return null;
+ let best=null,scoreBest=Infinity;
+ const inside=(X,Z,ring)=>{let hit=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){const a=ring[i],q=ring[j];if((a[1]>Z)!==(q[1]>Z)&&X<(q[0]-a[0])*(Z-a[1])/(q[1]-a[1])+a[0])hit=!hit;}return hit;};
+ for(let i=0;i<4;i++){const e=edges[i],fx=(e.p[0]+e.q[0])/2,fz=(e.p[1]+e.q[1])/2,d=edges[(i+1)%4].w,nx=(fx-x)/(d/2),nz=(fz-z)/(d/2),a=Math.atan2(nx,nz);
+  const blocked=[1,2].some(k=>neighbors.some(o=>o!==f&&o.base<2&&fx+nx*k>=o.b[0]&&fx+nx*k<=o.b[2]&&fz+nz*k>=o.b[1]&&fz+nz*k<=o.b[3]&&inside(fx+nx*k,fz+nz*k,o.rings[0])));
+  if(blocked)continue;
+  const score=wcFacadeRoadScore(fx,fz,nx,nz,segments);
+  if(score<scoreBest){scoreBest=score;best={x,z,w:e.w,d,a,fx,fz};}
+ }
+ return best;
+}
+function wcOriginalRect(f){ // compatibility: use same perpendicularity test without requiring a road
  if(f.rings.length!==1||f.rings[0].length!==4||f.base>.1)return false;
- const [x0,z0,x1,z1]=f.b,eps=.12;
- return f.rings[0].every(p=>Math.min(Math.abs(p[0]-x0),Math.abs(p[0]-x1))<eps&&Math.min(Math.abs(p[1]-z0),Math.abs(p[1]-z1))<eps);
+ const r=f.rings[0],e=r.map((p,i)=>[r[(i+1)%4][0]-p[0],r[(i+1)%4][1]-p[1]]);
+ return e.every((v,i)=>{const t=e[(i+1)%4],o=e[(i+2)%4],n=Math.hypot(...v);return n>=4&&Math.abs(v[0]*t[0]+v[1]*t[1])<=n*Math.hypot(...t)*.015&&Math.abs(n-Math.hypot(...o))<=.10;});
 }
 function wcOriginalFallbackMesh(kind){
  if(!wcOriginalFallback)wcOriginalFallback={};
@@ -59,7 +99,7 @@ function wcDrawOriginal(list,ox,oy,oz){
    else draw(wcOriginalFallbackMesh('tree'),x,y,z,a.a,white,[a.h*.63,a.h,a.h*.63]);
   }else{
    
-   let selected=null;const swap=Math.abs(Math.sin(a.a))>.5,w=swap?a.d:a.w,d=swap?a.w:a.d;
+   let selected=null;const swap=!a.local&&Math.abs(Math.sin(a.a))>.5,w=swap?a.d:a.w,d=swap?a.w:a.d;
    if(wcOriginalPack&&dist<125){
     const choices=wcOriginalPack.meta.filter(m=>m.kind==='house'&&m.span[1]/a.h>.55&&m.span[1]/a.h<1.6&&m.span[0]/w>.40&&m.span[0]/w<2.8&&m.span[2]/d>.40&&m.span[2]/d<2.8);
     if(choices.length)selected=choices[Math.floor(wcAssetHash(a.x,a.z,7)*choices.length)];
