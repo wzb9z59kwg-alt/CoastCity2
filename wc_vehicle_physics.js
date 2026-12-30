@@ -37,6 +37,8 @@ function wcDrawCarOccupant(c){
 }
 const wcBodyRest=[[0,.94,0],[0,1.34,0],[0,1.69,0],[-.22,1.38,0],[.22,1.38,0],[-.34,1.12,0],[.34,1.12,0],[-.35,.90,0],[.35,.90,0],[-.13,.91,0],[.13,.91,0],[-.14,.49,0],[.14,.49,0],[-.15,.10,.07],[.15,.10,.07]];
 const wcBodyLinks=[[0,1],[1,2],[1,3],[1,4],[3,4],[3,5],[5,7],[4,6],[6,8],[0,9],[0,10],[9,10],[9,11],[11,13],[10,12],[12,14],[1,9],[1,10],[3,0],[4,0]];
+// Unilateral limits keep the body from folding through itself while still allowing free joint motion.
+const wcBodyLimits=[[0,2,.52],[1,11,.40],[1,12,.40],[2,11,.65],[2,12,.65],[2,13,.83],[2,14,.83],[9,13,.36],[10,14,.36],[3,7,.16],[4,8,.16],[0,13,.40],[0,14,.40],[7,2,.22],[8,2,.22],[11,12,.12],[13,14,.12]];
 function wcCreateRagdoll(p,c,next){
  const speed=Math.abs(c.v),sgn=c.v<0?-1:1,fx=Math.sin(next.a)*sgn,fz=Math.cos(next.a)*sgn,side=Math.sign((p.x-next.x)*Math.cos(next.a)-(p.z-next.z)*Math.sin(next.a))||1,rx=Math.cos(next.a),rz=-Math.sin(next.a);
  const pose=wcBodyRest.map(([x,y,z],i)=>{const a=p.a||0,X=p.x+Math.cos(a)*x+Math.sin(a)*z,Z=p.z-Math.sin(a)*x+Math.cos(a)*z,low=y<.7,boost=Math.min(12,speed*(low?.70:.46)),up=Math.min(5.2,Math.max(0,speed-4)*(.16+(low?.02:.10)));return {x:X,y,z:Z,vx:fx*boost+rx*side*Math.min(2,speed*.08),vy:up+(i===2?.18:0),vz:fz*boost+rz*side*Math.min(2,speed*.08)};});
@@ -49,11 +51,12 @@ function wcRagdollStep(r,dt,clear=null){
   for(const p of r.nodes){p.vy-=9.81*h;const drag=Math.exp(-.65*h);p.vx*=drag;p.vz*=drag;p.x+=p.vx*h;p.y+=p.vy*h;p.z+=p.vz*h;}
   for(let k=0;k<7;k++){
    for(const [a,b,L] of r.links){const p=r.nodes[a],q=r.nodes[b],dx=q.x-p.x,dy=q.y-p.y,dz=q.z-p.z,d=Math.hypot(dx,dy,dz)||.001,f=(d-L)/d*.5;p.x+=dx*f;p.y+=dy*f;p.z+=dz*f;q.x-=dx*f;q.y-=dy*f;q.z-=dz*f;}
+   for(const [a,b,L] of wcBodyLimits){const p=r.nodes[a],q=r.nodes[b],dx=q.x-p.x,dy=q.y-p.y,dz=q.z-p.z,d=Math.hypot(dx,dy,dz)||.001;if(d<L){const f=(d-L)/d*.5;p.x+=dx*f;p.y+=dy*f;p.z+=dz*f;q.x-=dx*f;q.y-=dy*f;q.z-=dz*f;}}
    for(let i=0;i<r.nodes.length;i++){const p=r.nodes[i],radius=i===2?.13:i===0||i===1?.15:.075;let ground=radius,c=r.car;if(c&&Math.abs(c.v)>.4&&r.age<2){const dx=p.x-c.x,dz=p.z-c.z,u=Math.cos(c.a)*dx-Math.sin(c.a)*dz,v=Math.sin(c.a)*dx+Math.cos(c.a)*dz,front=c.v>=0?v:-v;if(Math.abs(u)<.92&&front>.92&&front<2.10&&prev[i][1]>(c.kind?.79:.53))ground=Math.max(ground,(c.kind?.90:.64)+radius);}
     p.y=Math.max(ground,p.y);if(clear&&!clear(p.x,p.z)){p.x=prev[i][0];p.z=prev[i][2];}
    }
   }
-  for(let i=0;i<r.nodes.length;i++){const p=r.nodes[i],q=prev[i],ground=p.y<.20,drag=ground?Math.exp(-7*h):1;p.vx=(p.x-q[0])/h*drag;p.vy=(p.y-q[1])/h;p.vz=(p.z-q[2])/h*drag;if(ground&&p.vy<0)p.vy=0;}
+  for(let i=0;i<r.nodes.length;i++){const p=r.nodes[i],q=prev[i],ground=p.y<.20,drag=ground?Math.exp(-7*h):1;p.vx=(p.x-q[0])/h*drag;p.vy=Math.min(5.2,(p.y-q[1])/h);p.vz=(p.z-q[2])/h*drag;if(ground&&p.vy<0)p.vy=0;}
  }
  const speed=Math.max(...r.nodes.map(p=>Math.hypot(p.vx,p.vy,p.vz)));r.settle=speed<.42?r.settle+dt:0;
 }
@@ -72,7 +75,7 @@ function wcTickRagdoll(p,dt,clear=null){
 let wcRagdollMeshes;
 function wcDrawRagdoll(p){
  if(!wcRagdollMeshes){wcRagdollMeshes=[[.23,.34,.48],[.18,.20,.23],[.69,.49,.35],[.12,.12,.13]].map(c=>{let b=new Mesh();b.ell(0,0,0,1,1,1,c,10,6);return b.upload();});}
- const n=p.wcRagdoll.nodes;for(const [a,b,w,kind] of [[0,1,.18,0],[1,2,.10,2],[3,5,.075,0],[5,7,.060,2],[4,6,.075,0],[6,8,.060,2],[9,11,.10,1],[11,13,.075,1],[10,12,.10,1],[12,14,.075,1]]){const A=n[a],B=n[b],dx=B.x-A.x,dy=B.y-A.y,dz=B.z-A.z,L=Math.hypot(dx,dy,dz);draw(wcRagdollMeshes[kind],(A.x+B.x)/2,(A.y+B.y)/2,(A.z+B.z)/2,Math.atan2(dx,dz),white,[w,L*.55,w],Math.atan2(Math.hypot(dx,dz),dy));}
+ const n=p.wcRagdoll.nodes;for(const [a,b,w,kind] of [[0,1,.18,0],[3,4,.12,0],[9,10,.12,1],[1,2,.083,2],[3,5,.075,0],[5,7,.060,2],[4,6,.075,0],[6,8,.060,2],[9,11,.10,1],[11,13,.075,1],[10,12,.10,1],[12,14,.075,1]]){const A=n[a],B=n[b],dx=B.x-A.x,dy=B.y-A.y,dz=B.z-A.z,L=Math.hypot(dx,dy,dz);draw(wcRagdollMeshes[kind],(A.x+B.x)/2,(A.y+B.y)/2,(A.z+B.z)/2,Math.atan2(dx,dz),white,[w,L*.55,w],Math.atan2(Math.hypot(dx,dz),dy));}
  const head=n[2];draw(wcRagdollMeshes[2],head.x,head.y,head.z,0,white,[.125,.155,.125]);for(const i of [13,14]){const q=n[i];draw(wcRagdollMeshes[3],q.x,q.y,q.z,0,white,[.09,.075,.14]);}
 }
 function wcDriverRay(c,origin,dir,max){
