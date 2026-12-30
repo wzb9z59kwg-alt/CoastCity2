@@ -22,7 +22,7 @@ export class JannickState {
  this.headYaw=smooth(this.headYaw,clamp(yaw-x,-65,65),dt);
  this.headPitch=smooth(this.headPitch,clamp(pitch-y,-45,45),dt);
  this.pupilX=smooth(this.pupilX,x/20,dt);this.pupilY=smooth(this.pupilY,y/15,dt);
- if(this.clock>=this.nextBlink){this.blinkStart=this.clock;this.nextBlink=this.clock+2+this.random()*4;}
+ if(this.clock>=this.nextBlink){this.blinkStart=this.clock-Math.min(this.clock-this.nextBlink,.08);this.nextBlink=this.clock+2+this.random()*4;}
  const t=this.clock-(this.blinkStart??-10);
  // Close quickly, hold briefly, reopen smoothly; bounded even at coarse frame intervals.
  const ease=x=>x*x*(3-2*x);
