@@ -27,6 +27,17 @@ slab paving, and bounded modeled facade detail in both renderer paths.
 These are screen-space/analytic approximations. The scene buffer is LDR;
 this is not a full linear HDR pipeline or volumetric raymarcher.
 
+## Phase 4 implemented
+WebGL2 with EXT_color_buffer_float uses an RGBA16F scene target, extended
+range forward output and luminance-based tone mapping before temporal resolve.
+HDR exposure is measured from the untonemapped texture. Unsupported or incomplete
+float framebuffers fall back to the prior LDR path; `?hdr=off` forces LDR.
+The forward material renderer remains a hybrid legacy/linear model rather than
+fully physical lighting. Vehicle paint uses layered GGX clearcoat, microflakes
+and dirt; car window shading approximates cabin depth (not actual transparency).
+Procedural tire shading, branching seasonal trees, local fallen leaves, street
+drain geometry and plaster microtexture add real walking-distance detail.
+The two original photo references remain the acceptance target, not a result.
 ## Verification for subsequent work
 Run the regression suite and server release checks. Compile both shader
 variants. Then capture actual daytime, rainy-night and street-level scenes

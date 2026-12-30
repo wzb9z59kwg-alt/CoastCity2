@@ -1,7 +1,7 @@
 // Depth-aware photographic finish: GPU luminance adaptation, aerial scattering,
 // sun visibility shafts and bounded camera-motion blur. No CPU readback.
 const wcP3ExposureFS=`precision highp float;varying mediump vec2 uv;
-uniform sampler2D image,priorExposure;uniform float adaptation,valid;
+uniform sampler2D image,priorExposure;uniform float adaptation,valid,hdrMeter;
 void main(){
  float logLum=0.,total=0.;
  for(int y=0;y<4;y++)for(int x=0;x<4;x++){
@@ -11,10 +11,10 @@ void main(){
   float w=1.-.45*length(q-.5);
   logLum+=log(max(.025,l))*w;total+=w;
  }
- float target=clamp(.37/exp(logLum/total),.84,1.16);
- float old=mix(1.,.70+.65*texture2D(priorExposure,vec2(.5)).r,valid);
+ float target=hdrMeter>.5?clamp(.18/exp(logLum/total),.65,1.60):clamp(.37/exp(logLum/total),.84,1.16);
+ float old=mix(1.,.55+1.15*texture2D(priorExposure,vec2(.5)).r,valid);
  float e=mix(old,target,adaptation);
- gl_FragColor=vec4((e-.70)/.65,0.,0.,1.);
+ gl_FragColor=vec4((e-.55)/1.15,0.,0.,1.);
 }`;
 const wcP3FinishFS=`precision highp float;varying mediump vec2 uv;
 uniform sampler2D image,sceneDepth,exposureMap;
@@ -22,7 +22,7 @@ uniform vec2 pixel,projZ;
 uniform vec4 projXY;
 uniform vec3 cameraEye,cameraRight,cameraUp,cameraForward,sunView,hazeColor;
 uniform mat4 previousVP;
-uniform float motionWeight,wet,daylight,dofEnabled,focusDepth,atmosphereFX;
+uniform float motionWeight,wet,daylight,dofEnabled,focusDepth,atmosphereFX,alreadyExposed;
 float depthAt(vec2 q){
  float z=texture2D(sceneDepth,clamp(q,0.,1.)).r;
  return z>=.999999?10000.:projZ.y/(z*2.-1.+projZ.x);
@@ -78,7 +78,7 @@ void main(){
    }
   }
  }
- float exposure=.70+.65*texture2D(exposureMap,vec2(.5)).r;
+ float exposure=mix(.55+1.15*texture2D(exposureMap,vec2(.5)).r,1.,alreadyExposed);
  c*=exposure;
  c=c/(1.+max(c-vec3(.86),vec3(0.))*.65);
  gl_FragColor=vec4(clamp(c,0.,1.),1.);
@@ -87,8 +87,8 @@ function wcP3Init(st){
  st.p3Off=new URLSearchParams(location.search).get('phase3')==='off';
  if(st.p3Off)return;
  try{
-  st.p3Exposure=wcP2Program(st,wcP3ExposureFS,['image','priorExposure','adaptation','valid']);
-  st.p3Finish=wcP2Program(st,wcP3FinishFS,['image','sceneDepth','exposureMap','pixel','projZ','projXY','cameraEye','cameraRight','cameraUp','cameraForward','sunView','hazeColor','previousVP','motionWeight','wet','daylight','dofEnabled','focusDepth','atmosphereFX']);
+  st.p3Exposure=wcP2Program(st,wcP3ExposureFS,['image','priorExposure','adaptation','valid','hdrMeter']);
+  st.p3Finish=wcP2Program(st,wcP3FinishFS,['image','sceneDepth','exposureMap','pixel','projZ','projXY','cameraEye','cameraRight','cameraUp','cameraForward','sunView','hazeColor','previousVP','motionWeight','wet','daylight','dofEnabled','focusDepth','atmosphereFX','alreadyExposed']);
  }catch(e){st.p3Off=true;console.warn('Phase 3 shader fallback',e);}
 }
 function wcP3Allocate(st){
@@ -108,20 +108,29 @@ function wcP3Allocate(st){
   }
  }catch(e){st.p3Off=true;console.warn('Phase 3 exposure fallback',e);}
 }
-function wcP3Present(frame,texture){
- const {st,p,vp,c,now,wet,weight,forward,right,up}=frame;
- if(st.p3Off||!st.p3Finish||!st.exposureTex)return false;
- const bind=(unit,tex,uniform)=>{gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,tex);gl.uniform1i(uniform,unit);};
+function wcP3Measure(frame,texture,hdr=false){
+ const {st,now}=frame;
+ if(st.p3Off||!st.p3Exposure||!st.exposureTex)return false;
  try{
   const wr=1-st.exposureRead,e=st.p3Exposure;
   gl.bindFramebuffer(gl.FRAMEBUFFER,st.exposureFB[wr]);gl.viewport(0,0,1,1);wcP2Triangle(st,e);
-  bind(5,texture,e.u.image);bind(6,st.exposureTex[st.exposureRead],e.u.priorExposure);
-  gl.uniform1f(e.u.valid,st.exposureValid?1:0);
+  gl.activeTexture(gl.TEXTURE0+5);gl.bindTexture(gl.TEXTURE_2D,texture);gl.uniform1i(e.u.image,5);
+  gl.activeTexture(gl.TEXTURE0+6);gl.bindTexture(gl.TEXTURE_2D,st.exposureTex[st.exposureRead]);gl.uniform1i(e.u.priorExposure,6);
+  gl.uniform1f(e.u.valid,st.exposureValid?1:0);gl.uniform1f(e.u.hdrMeter,hdr?1:0);
   gl.uniform1f(e.u.adaptation,1-Math.exp(-Math.min(.10,Math.max(.001,(now-(st.exposureAt||now-16))/1000))*1.6));
   gl.drawArrays(gl.TRIANGLES,0,3);gl.disableVertexAttribArray(e.pos);
+  st.exposureValid=true;st.exposureRead=wr;st.exposureAt=now;return true;
+ }catch(e){st.p3Off=true;console.warn('Phase 3 exposure fallback',e);return false;}
+}
+function wcP3Present(frame,texture){
+ const {st,p,vp,c,now,wet,weight,forward,right,up}=frame;
+ if(st.p3Off||!st.p3Finish||!st.exposureTex)return false;
+ if(!st.hdr&&!wcP3Measure(frame,texture))return false;
+ const bind=(unit,tex,uniform)=>{gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,tex);gl.uniform1i(uniform,unit);};
+ try{
   const pass=st.p3Finish,u=pass.u,light=realDay(worldClock(),rainMode),sun=light.sun;
   gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,st.w,st.h);wcP2Triangle(st,pass);
-  bind(5,texture,u.image);bind(6,st.depth,u.sceneDepth);bind(7,st.exposureTex[wr],u.exposureMap);
+  bind(5,texture,u.image);bind(6,st.depth,u.sceneDepth);bind(7,st.exposureTex[st.exposureRead],u.exposureMap);
   gl.uniform2f(u.pixel,1/st.w,1/st.h);gl.uniform2f(u.projZ,p[10],p[14]);gl.uniform4f(u.projXY,p[0],p[5],p[8],p[9]);
   gl.uniform3fv(u.cameraEye,c.e);gl.uniform3fv(u.cameraRight,right);gl.uniform3fv(u.cameraUp,up);gl.uniform3fv(u.cameraForward,forward);
   gl.uniform3fv(u.sunView,[dot(sun,right),dot(sun,up),-dot(sun,forward)]);gl.uniform3fv(u.hazeColor,light.horizon);
@@ -130,8 +139,8 @@ function wcP3Present(frame,texture){
   gl.uniform1f(u.motionWeight,weight>0&&fps>=48?.35:0);gl.uniform1f(u.wet,wet);gl.uniform1f(u.daylight,light.level);
   gl.uniform1f(u.dofEnabled,fps>=48&&new URLSearchParams(location.search).get('dof')==='1'?1:0);
   gl.uniform1f(u.focusDepth,Math.max(3,Math.hypot(...sub(c.t,c.e))));
-  gl.uniform1f(u.atmosphereFX,fps>=43?1:0);
+  gl.uniform1f(u.atmosphereFX,fps>=43?1:0);gl.uniform1f(u.alreadyExposed,st.hdr?1:0);
   gl.drawArrays(gl.TRIANGLES,0,3);gl.disableVertexAttribArray(pass.pos);
-  st.exposureValid=true;st.exposureRead=wr;st.exposureAt=now;return true;
+  return true;
  }catch(e){st.p3Off=true;gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,st.w,st.h);console.warn('Phase 3 finish fallback',e);return false;}
 }

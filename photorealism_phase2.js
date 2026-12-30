@@ -3,13 +3,28 @@
 const wcP2VS=`precision highp float;attribute vec2 aPos;varying mediump vec2 uv;
 void main(){uv=aPos*.5+.5;gl_Position=vec4(aPos,0.,1.);}`;
 const wcP2FS=`precision highp float;varying mediump vec2 uv;
-uniform sampler2D sceneColor,sceneDepth,historyColor;
+uniform sampler2D sceneColor,sceneDepth,historyColor,hdrExposure;
+uniform float hdrMode,hdrExposureValid;
 uniform vec2 pixel;
 uniform vec4 projXY;
 uniform vec2 projZ;
 uniform vec3 cameraEye,cameraRight,cameraUp,cameraForward;
 uniform mat4 previousVP;
 uniform float historyWeight,wet,screenLighting;
+vec3 wcP4Tone(vec3 linear,float exposure){
+ vec3 x=max(linear,vec3(0.))*exposure;
+ float l=dot(x,vec3(.2126,.7152,.0722));
+ // Extended Reinhard luminance shoulder with white point at four times display white.
+ float mapped=l*(1.+l/16.)/(1.+l);
+ vec3 c=x*(mapped/max(l,.000001));
+ c=max(c,vec3(0.));
+ return clamp(mix(c*12.92,1.055*pow(c,vec3(1./2.4))-.055,step(vec3(.0031308),c)),0.,1.);
+}
+vec3 sceneRGB(vec2 q){
+ vec3 c=texture2D(sceneColor,q).rgb;
+ if(hdrMode>.5){float e=mix(1.,.55+1.15*texture2D(hdrExposure,vec2(.5)).r,hdrExposureValid);c=wcP4Tone(c,e);}
+ return c;
+}
 float depthAt(vec2 q){
  float z=texture2D(sceneDepth,q).r;
  return z>=.999999?10000.:projZ.y/(z*2.-1.+projZ.x);
@@ -48,14 +63,14 @@ vec3 sampleReflection(vec3 p,vec3 n,vec3 base,float d,float reflectivity){
    float border=min(min(h.x,h.y),min(1.-h.x,1.-h.y));
    float fresnel=pow(1.-max(0.,dot(n,-normalize(p))),3.);
    float strength=(.16+.36*fresnel)*reflectivity*smoothstep(.02,.13,border)*(1.-smoothstep(3.,10.,t));
-   return mix(base,texture2D(sceneColor,h).rgb,strength);
+   return mix(base,sceneRGB(h),strength);
   }
   last=t;
  }
  return base;
 }
 void main(){
- vec4 sceneSample=texture2D(sceneColor,uv);vec3 raw=sceneSample.rgb;
+ vec4 sceneSample=texture2D(sceneColor,uv);vec3 raw=sceneRGB(uv);
  float d=depthAt(uv);
  if(d>500.){gl_FragColor=vec4(raw,1.);return;}
  vec3 p=viewAt(uv,d),result=raw;
@@ -78,7 +93,7 @@ void main(){
      float facing=max(0.,dot(n,delta/max(.001,dist))-.10);
      float influence=facing*(1.-smoothstep(.15,1.3,dist));
      occ+=influence;
-     bounce+=texture2D(sceneColor,q).rgb*influence;
+     bounce+=sceneRGB(q)*influence;
     }
    }
    result=raw*(1.-min(.22,occ*.09))+bounce*.045*(1.-raw);
@@ -106,7 +121,7 @@ void main(){
      vec3 lo=raw,hi=raw;
      for(int i=0;i<4;i++){
       float a=float(i)*1.5707963;
-      vec3 v=texture2D(sceneColor,uv+vec2(cos(a),sin(a))*pixel).rgb;
+      vec3 v=sceneRGB(uv+vec2(cos(a),sin(a))*pixel);
       lo=min(lo,v);hi=max(hi,v);
      }
      vec3 bounded=clamp(old.rgb,min(lo,result)-.035,max(hi,result)+.035);
@@ -118,8 +133,17 @@ void main(){
  }
  gl_FragColor=vec4(clamp(result,0.,1.),encodedDepth(d));
 }`;
-const wcP2CopyFS=`precision mediump float;varying mediump vec2 uv;uniform sampler2D image;
-void main(){gl_FragColor=vec4(texture2D(image,uv).rgb,1.);}`;
+const wcP2CopyFS=`precision mediump float;varying mediump vec2 uv;uniform sampler2D image;uniform float rawHDR;
+vec3 wcP4Tone(vec3 linear,float exposure){
+ vec3 x=max(linear,vec3(0.))*exposure;
+ float l=dot(x,vec3(.2126,.7152,.0722));
+ // Extended Reinhard luminance shoulder with white point at four times display white.
+ float mapped=l*(1.+l/16.)/(1.+l);
+ vec3 c=x*(mapped/max(l,.000001));
+ c=max(c,vec3(0.));
+ return clamp(mix(c*12.92,1.055*pow(c,vec3(1./2.4))-.055,step(vec3(.0031308),c)),0.,1.);
+}
+void main(){vec3 c=texture2D(image,uv).rgb;gl_FragColor=vec4(rawHDR>.5?wcP4Tone(c,1.):c,1.);}`;
 function wcP2Jitter(index){
  const halton=(i,b)=>{let f=1,r=0;while(i>0){f/=b;r+=f*(i%b);i=Math.floor(i/b);}return r;};
  const i=index%8+1;return [halton(i,2)-.5,halton(i,3)-.5];
@@ -152,14 +176,15 @@ function wcP2Program(st,source,names){
   return {p,pos,u:Object.fromEntries(names.map(k=>[k,gl.getUniformLocation(p,k)]))};
  }finally{for(const sh of shaders)gl.deleteShader(sh);}
 }
-function wcP2Allocate(st,w,h){
+function wcP2Allocate(st,w,h,forceLDR=false){
  wcP2Dispose(st);
+ st.hdr=!forceLDR&&!st.hdrRejected&&cc44Backend.modern&&gl.getParameter(gl.MAX_TEXTURE_IMAGE_UNITS)>=9&&new URLSearchParams(location.search).get('hdr')!=='off'&&!!gl.getExtension('EXT_color_buffer_float');
  gl.activeTexture(gl.TEXTURE0+5);
- const texture=(depth=false)=>{
+ const texture=(depth=false,hdr=false)=>{
   const t=gl.createTexture();if(!t)throw Error('P2 texture');st.textures.push(t);gl.bindTexture(gl.TEXTURE_2D,t);
   const format=depth?gl.DEPTH_COMPONENT:gl.RGBA;
-  const internal=depth&&cc44Backend.modern?gl.DEPTH_COMPONENT24:format;
-  gl.texImage2D(gl.TEXTURE_2D,0,internal,w,h,0,format,depth?gl.UNSIGNED_INT:gl.UNSIGNED_BYTE,null);
+  const internal=depth&&cc44Backend.modern?gl.DEPTH_COMPONENT24:hdr?gl.RGBA16F:format;
+  gl.texImage2D(gl.TEXTURE_2D,0,internal,w,h,0,format,depth?gl.UNSIGNED_INT:hdr?gl.HALF_FLOAT:gl.UNSIGNED_BYTE,null);
   for(const k of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,k,gl.CLAMP_TO_EDGE);
   for(const k of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,k,depth?gl.NEAREST:gl.LINEAR);
   return t;
@@ -171,7 +196,8 @@ function wcP2Allocate(st,w,h){
   if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error('P2 incomplete framebuffer');
   return f;
  };
- st.color=texture();st.depth=texture(true);st.sceneFB=fbo(st.color,st.depth);
+ try{st.color=texture(false,st.hdr);st.depth=texture(true);st.sceneFB=fbo(st.color,st.depth);}
+ catch(e){if(!st.hdr)throw e;st.hdrRejected=true;gl.getError();console.warn('FP16 unavailable, keeping LDR',e);return wcP2Allocate(st,w,h,true);}
  st.hist=[texture(),texture()];st.histFB=st.hist.map(t=>fbo(t,null));st.read=0;st.w=w;st.h=h;st.checkDraw=true;wcP3Allocate(st);
  gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.bindTexture(gl.TEXTURE_2D,null);gl.activeTexture(gl.TEXTURE0);
 }
@@ -186,8 +212,8 @@ function wcP2Begin(c,w,h,inside){
  try{
   if(!st.resolve){
    if(!preciseFragments||!preciseFragments.precision||gl.getParameter(gl.MAX_TEXTURE_IMAGE_UNITS)<8||(!cc44Backend.modern&&!gl.getExtension('WEBGL_depth_texture')))throw Error('P2 unsupported depth textures');
-   st.resolve=wcP2Program(st,wcP2FS,['sceneColor','sceneDepth','historyColor','pixel','projXY','projZ','cameraEye','cameraRight','cameraUp','cameraForward','previousVP','historyWeight','wet','screenLighting']);
-   st.copy=wcP2Program(st,wcP2CopyFS,['image']);wcP3Init(st);
+   st.resolve=wcP2Program(st,wcP2FS,['sceneColor','sceneDepth','historyColor','pixel','projXY','projZ','cameraEye','cameraRight','cameraUp','cameraForward','previousVP','historyWeight','wet','screenLighting','hdrMode','hdrExposure','hdrExposureValid']);
+   st.copy=wcP2Program(st,wcP2CopyFS,['image','rawHDR']);wcP3Init(st);
    st.buffer=gl.createBuffer();if(!st.buffer)throw Error('P2 triangle');gl.bindBuffer(gl.ARRAY_BUFFER,st.buffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);bound=null;
   }
   if(st.w!==w||st.h!==h)wcP2Allocate(st,w,h);
@@ -197,16 +223,17 @@ function wcP2Begin(c,w,h,inside){
   const forward=norm(sub(c.t,c.e)),right=norm(cross(forward,[0,1,0])),up=cross(right,forward);
   const frame={st,p,vp:mul(p,look(c.e,c.t)),c,now,wet,weight,forward,right,up,region:regionIndex,room:roomAt};
   if(st.waterU===undefined)st.waterU=gl.getUniformLocation(prog,'wcP3Capture');
-  gl.uniform1f(st.waterU,1);gl.bindFramebuffer(gl.FRAMEBUFFER,st.sceneFB);
+  if(st.hdrU===undefined)st.hdrU=gl.getUniformLocation(prog,'wcP4HDR');
+  gl.uniform1f(st.hdrU,st.hdr?1:0);gl.uniform1f(st.waterU,1);gl.bindFramebuffer(gl.FRAMEBUFFER,st.sceneFB);
   wcP2Scope.frame=frame;return frame;
- }catch(e){st.failed=true;gl.uniform1f(st.waterU??null,0);wcP2Dispose(st,true);gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.activeTexture(gl.TEXTURE0);bound=null;console.warn('Phase 2 legacy fallback',e);return null;}
+ }catch(e){st.failed=true;gl.uniform1f(st.waterU??null,0);gl.uniform1f(st.hdrU??null,0);wcP2Dispose(st,true);gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.activeTexture(gl.TEXTURE0);bound=null;console.warn('Phase 2 legacy fallback',e);return null;}
 }
 function wcP2Triangle(st,pass){
  gl.useProgram(pass.p);gl.bindBuffer(gl.ARRAY_BUFFER,st.buffer);gl.enableVertexAttribArray(pass.pos);gl.vertexAttribPointer(pass.pos,2,gl.FLOAT,false,0,0);
 }
-function wcP2Present(st,texture){
- gl.bindFramebuffer(gl.FRAMEBUFFER,null);wcP2Triangle(st,st.copy);
- gl.activeTexture(gl.TEXTURE0+5);gl.bindTexture(gl.TEXTURE_2D,texture);gl.uniform1i(st.copy.u.image,5);
+function wcP2Present(st,texture,rawHDR=false){
+ gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,st.w,st.h);wcP2Triangle(st,st.copy);
+ gl.activeTexture(gl.TEXTURE0+5);gl.bindTexture(gl.TEXTURE_2D,texture);gl.uniform1i(st.copy.u.image,5);gl.uniform1f(st.copy.u.rawHDR,rawHDR?1:0);
  gl.drawArrays(gl.TRIANGLES,0,3);gl.disableVertexAttribArray(st.copy.pos);
 }
 function wcP2End(frame){
@@ -215,6 +242,8 @@ function wcP2End(frame){
  try{
   gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);gl.depthMask(false);
   for(const k of ['p','n','c','m'])if(A[k]>=0)gl.disableVertexAttribArray(A[k]);
+  // Measure the actual FP16 scene before tone mapping; LDR retains phase-3 adaptation.
+  if(st.hdr)wcP3Measure(frame,st.color,true);
   const write=1-st.read,pass=st.resolve,u=pass.u;
   gl.bindFramebuffer(gl.FRAMEBUFFER,st.histFB[write]);gl.viewport(0,0,st.w,st.h);wcP2Triangle(st,pass);
   for(const [i,t,k] of [[5,st.color,'sceneColor'],[6,st.depth,'sceneDepth'],[7,st.hist[st.read],'historyColor']]){
@@ -224,20 +253,24 @@ function wcP2End(frame){
   gl.uniform3fv(u.cameraEye,c.e);gl.uniform3fv(u.cameraRight,right);gl.uniform3fv(u.cameraUp,up);gl.uniform3fv(u.cameraForward,forward);
   gl.uniformMatrix4fv(u.previousVP,false,st.previous||vp);gl.uniform1f(u.historyWeight,weight);gl.uniform1f(u.wet,wet);
   gl.uniform1f(u.screenLighting,fps>=43?1:0);
+  const eValid=st.hdr&&!st.p3Off&&st.exposureValid;
+  gl.uniform1f(u.hdrMode,st.hdr?1:0);gl.uniform1f(u.hdrExposureValid,eValid?1:0);
+  if(eValid){gl.activeTexture(gl.TEXTURE0+8);gl.bindTexture(gl.TEXTURE_2D,st.exposureTex[st.exposureRead]);gl.uniform1i(u.hdrExposure,8);}
+  else gl.uniform1i(u.hdrExposure,5);
   gl.drawArrays(gl.TRIANGLES,0,3);gl.disableVertexAttribArray(pass.pos);
   if(!wcP3Present(frame,st.hist[write]))wcP2Present(st,st.hist[write]);
   if(st.checkDraw){st.checkDraw=false;if(gl.getError()!==gl.NO_ERROR)throw Error('P2 draw');}
   Object.assign(st,{read:write,valid:true,previous:vp,eye:Array.from(c.e),forward,fov:c.fov,at:now,wet,region,room});
  }catch(e){
   st.failed=true;st.valid=false;console.warn('Phase 2 resolve fallback',e);
-  try{wcP2Present(st,st.color);}catch(_){}
+  try{gl.viewport(0,0,st.w,st.h);wcP2Present(st,st.color,st.hdr);}catch(_){}
   wcP2Dispose(st,true);
  }finally{
   gl.bindFramebuffer(gl.FRAMEBUFFER,null);
   if(st.resolve)gl.disableVertexAttribArray(st.resolve.pos);
   if(st.copy)gl.disableVertexAttribArray(st.copy.pos);
-  gl.useProgram(prog);gl.uniform1f(st.waterU??null,0);for(const k of ['p','n','c','m'])if(A[k]>=0)gl.enableVertexAttribArray(A[k]);
-  for(let i=5;i<=7;i++){gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,null);}
+  gl.useProgram(prog);gl.uniform1f(st.waterU??null,0);gl.uniform1f(st.hdrU??null,0);for(const k of ['p','n','c','m'])if(A[k]>=0)gl.enableVertexAttribArray(A[k]);
+  for(let i=5;i<=(st.hdr?8:7);i++){gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,null);}
   gl.activeTexture(gl.TEXTURE0);gl.depthMask(true);gl.enable(gl.DEPTH_TEST);gl.disable(gl.BLEND);bound=null;
  }
 }

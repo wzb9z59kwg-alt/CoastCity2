@@ -4356,6 +4356,49 @@ def _wc_photo_architecture(source):
 
 HTML=_wc_photo_architecture(HTML)
 PEACEFUL_HTML=_wc_photo_architecture(PEACEFUL_HTML)
+# Phase 4: photo-reference close-up materials and geometry, plus an optional
+# extended-range forward output when the renderer has a complete FP16 target.
+def _wc_p4_patch(source):
+    shaders=Path(__file__).with_name('photorealism_phase4.glsl').read_bytes()
+    # Functions are inserted after wcSRGB, atmosphere and noise helpers are declared.
+    marker=b'// World-space mortar and brick relief, with distance-filtered microdetail.'
+    paint_start=b'if(M>2.5&&M<3.5){vec3 v=normalize(eye-P);float fr=pow(1.-abs(dot(v,n)),3.);'
+    paint_end=b'if(M>3.5&&M<4.5){float broken=0.;'
+    classic_start=b'if(Math.sin(X*.38+Z*.19)>-.15){b.ell(X,1.75,Z,'
+    classic_end=b'continue;}b.ell(X,2.48,Z,'
+    if any(source.count(a)!=1 for a in (marker,paint_start,paint_end,classic_start,classic_end)):
+        raise RuntimeError('Phase 4 material or classic tree anchor changed')
+    source=source.replace(marker,shaders+b'\n'+marker,1)
+    a=source.index(paint_start);b=source.index(paint_end,a)
+    source=source[:a]+b'if(M>2.5&&M<3.5){col=wcP4Paint(C*tint,n,normalize(eye-P),localP,wet);}'+source[b:]
+    a=source.index(classic_start);b=source.index(classic_end,a)+len(b'continue;}')
+    source=source[:a]+b'if(Math.sin(X*.38+Z*.19)>-.15){wcP4Tree(b,X,0,Z,X*.173+Z*.397);continue;}'+source[b:]
+    vegetation=Path(__file__).with_name('photorealism_vegetation.js').read_bytes()
+    pairs=[
+        (b'function wcP3Wall(b,a,q,base,top,col,budget,balconies,windows=true){',vegetation+b'\nfunction wcP3Wall(b,a,q,base,top,col,budget,balconies,windows=true){'),
+        (b'details.box(x,y,z,.28,4.6,.28,[.42,.30,.19]);',b'if(count<160&&Math.sin(x*.21-z*.12)>.15){const cx=a[0]+dx*d/L-dz/L*(road.w/2-.28),cz=a[1]+dz*d/L+dx/L*(road.w/2-.28);wcP4Drain(details,cx,.038,cz,dx/L,dz/L);}if(count<75&&Math.sin(x*.31+z*.17)>.12){wcP4Tree(details,x,y,z,x*.133+z*.367);count++;continue;}details.box(x,y,z,.28,4.6,.28,[.42,.30,.19]);'),
+        (b'b.ell(side*.92,.355,z,.205,.355,.355,rubber,16,8);ccIVRim',b'b.ell(side*.92,.355,z,.205,.355,.355,rubber,16,8);for(let tire=wheelStart+9;tire<b.v.length;tire+=10)b.v[tire]=35.48;ccIVRim'),
+        (b'col=mix(C*.38+vec3(.015,.025,.04),atmosphere(reflect(-v,n)),.25+.67*fr);',b'if(M>4.005&&M<4.045){float lower=smoothstep(.72,1.18,localP.y);float seat=1.-smoothstep(.10,.24,abs(abs(localP.x)-.44));float dash=1.-smoothstep(.8,1.28,abs(localP.z));vec3 cabin=mix(vec3(.055,.058,.060),vec3(.14,.139,.125),seat*.42+dash*.18);vec3 reflectEnv=atmosphere(reflect(-v,n));float f=.04+.96*pow(1.-clamp(abs(dot(v,n)),0.,1.),5.);col=mix(cabin*(.55+.45*lower),reflectEnv,.12+.78*f);col*=1.-.025*noise2(localP.xz*45.);}else col=mix(C*.38+vec3(.015,.025,.04),atmosphere(reflect(-v,n)),.25+.67*fr);'),
+        (b'// IV day 2: broad asphalt resurfacing and rain-darkened aggregate.',b"// Phase 4: photo-scale plaster microtexture and restrained runoff.\nif(M>=33.4&&M<33.6&&abs(n.y)<.65&&dist<36.){vec2 wall=vec2(dot(P.xz,normalize(vec2(-n.z,n.x))),P.y);float closeFade=1.-smoothstep(6.,36.,dist);float grain=noise2(mod(wall,64.)*18.);float broad=noise2(wall*vec2(.55,.28));float runoff=smoothstep(.72,.93,noise2(wall*vec2(4.5,.18)));float splash=(1.-smoothstep(.15,1.1,P.y))*noise2(wall*2.7);col*=1.+closeFade*((grain-.5)*.095+(broad-.5)*.075-runoff*.055-splash*.06); }\n// IV day 2: broad asphalt resurfacing and rain-darkened aggregate."),
+        (b'if(M>35.5&&M<39.5){',b'if(M>35.05&&M<35.25){float trans=max(0.,dot(-n,sunDirection));float detail=1.-smoothstep(8.,40.,dist);col*=.91+.13*noise2(P.xz*3.+P.y);col+=C*vec3(.24,.30,.08)*trans*light*.45;col*=1.+(noise2(P.xz*22.)-.5)*.09*detail;}if(M>35.25&&M<35.44){float bark=noise2(vec2(P.x+P.z,P.y)*vec2(18.,2.2));col*=.83+.28*bark;}if(M>35.44&&M<35.50){float wheelZ=localP.z<0.?-1.34:1.34;float angle=atan(localP.y-.355,localP.z-wheelZ);float tread=1.-smoothstep(.06,.17,abs(fract(angle*12.+abs(localP.x)*21.)-.5));float df=1.-smoothstep(4.,15.,dist);col*=1.-.34*tread*df*(1.-abs(n.x));col+=vec3(.012)*df*noise2(localP.yz*140.);}if(M>35.5&&M<39.5){'),
+        (b'gl_FragColor=vec4(ccIVGrade(color),1.);return;',b'gl_FragColor=vec4(wcP4HDR>.5?wcP4Linear(color):ccIVGrade(color),1.);return;'),
+        (b'gl_FragColor=vec4(1.,.79,.49,a*.48',b'gl_FragColor=vec4(wcP4Output(vec3(1.,.79,.49)),a*.48'),
+        (b'gl_FragColor=vec4(tint,alpha);return;',b'gl_FragColor=vec4(wcP4Output(tint),alpha);return;'),
+        (b'gl_FragColor=vec4(.085,.105,.14,a);return;',b'gl_FragColor=vec4(wcP4Output(vec3(.085,.105,.14)),a);return;'),
+        (b'gl_FragColor=vec4(.055,.065,.08,a*.46);return;',b'gl_FragColor=vec4(wcP4Output(vec3(.055,.065,.08)),a*.46);return;'),
+        (b'vec3 outc=mix(col,haze,clamp(fog,0.,.94));vec3 film=',b'vec3 outc=mix(col,haze,clamp(fog,0.,.94));if(wcP4HDR<.5){vec3 film='),
+        (b')-.5)/255.;if(eye.y<-.15&&interiorLight<.5)',b')-.5)/255.;}if(eye.y<-.15&&interiorLight<.5)'),
+        (b'gl_FragColor=vec4(ccIVGrade(outc),(wcP3Capture',b'gl_FragColor=vec4(wcP4HDR>.5?wcP4Linear(outc):ccIVGrade(outc),(wcP3Capture'),
+        # Avoid double application of the old CC50 paint specular.
+        (b'&& !(M>.5&&M<1.5) && !(M>31.5&&M<32.5)',b'&& !(M>.5&&M<1.5) && !(M>2.5&&M<3.5) && !(M>31.5&&M<32.5)'),
+    ]
+    for old,new in pairs:
+        if source.count(old)!=1: raise RuntimeError('Phase 4 anchor changed: '+repr(old[:100])+': '+str(source.count(old)))
+        source=source.replace(old,new,1)
+    return source
+
+HTML=_wc_p4_patch(HTML)
+PEACEFUL_HTML=_wc_p4_patch(PEACEFUL_HTML)
 # Phase 2: capture after auxiliary shadows/probes, resolve after all geometry
 # wrappers. Patch both the original and the streamed geo renderer.
 def _wc_phase2_patch(source):

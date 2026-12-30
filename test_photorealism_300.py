@@ -74,6 +74,20 @@ class PhotorealismRegression(unittest.TestCase):
             self.assertIn(b'priorExposure', page)
             self.assertIn(b'P.xz/vec2(.48,.62)', page)
 
+    def test_phase4_hdr_and_closeup_assets(self):
+        for page in (server.HTML, server.PEACEFUL_HTML):
+            self.assertIn(b'gl.RGBA16F', page)
+            self.assertIn(b'EXT_color_buffer_float', page)
+            self.assertIn(b'wcP4HDR>.5?wcP4Linear(outc)', page)
+            self.assertIn(b'wcP3Measure(frame,st.color,true)', page)
+            self.assertIn(b'wcP4Tone(c,e)', page)
+            self.assertIn(b'wcP4Paint(C*tint', page)
+            self.assertIn(b'wcP4Tree(b,X,0,Z', page)
+            self.assertIn(b'wcP4Tree(details,x,y,z', page)
+            self.assertIn(b'b.v[tire]=35.48', page)
+            self.assertIn(b'wcP4Drain(details,cx', page)
+            self.assertIn(b'photo-scale plaster microtexture', page)
+
     @unittest.skipUnless(shutil.which('node'), 'Node not installed')
     def test_phase2_frame_lifecycle(self):
         path = Path(__file__).with_name('test_photorealism_phase2.js')
