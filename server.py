@@ -4435,6 +4435,55 @@ def _wc_original_patch(source):
 HTML=_wc_original_patch(HTML)
 PEACEFUL_HTML=_wc_original_patch(PEACEFUL_HTML)
 
+
+# Vehicle interiors, transparent glazing and joint-constrained collision motion.
+def _wc_vehicle_patch(source):
+    def rep(old,new):
+        nonlocal source
+        if source.count(old)!=1: raise RuntimeError('Vehicle anchor '+repr(old[:100])+': '+str(source.count(old)))
+        source=source.replace(old,new,1)
+    def span(start,end,new):
+        nonlocal source
+        a=source.index(start);z=source.index(end,a)
+        source=source[:a]+new+b'\n'+source[z:]
+    js=Path(__file__).with_name('wc_vehicle_physics.js').read_bytes()
+    rep(b'class Mesh{',js+b'\nclass Mesh{')
+    rep(b'if(m.wcOriginal)wcDrawOriginal(m.wcOriginal,x,y,z)}',b'if(m.wcOriginal)wcDrawOriginal(m.wcOriginal,x,y,z);if(m.wcGlass)wcVehicleDrawGlass(m,x,y,z,a,t,s,tilt,character,joints,roll,face)}\nconst wcVehicleRawDraw=draw;')
+    rep(b'for(let j=0;j<8;j++){let k=(j+1)%8,A=sec[i][j]',b'for(let j=0;j<8;j++){if(j===4&&i>=3&&i<=5)continue;let k=(j+1)%8,A=sec[i][j]')
+    rep(b'b.tri(sec[7][0],sec[7][j],sec[7][j+1],paint,3);',b'b.tri(sec[9][0],sec[9][j],sec[9][j+1],paint,3);')
+    rep(b'b.quad(E,F,G,I,paint,3);',b'b.quad(E,F,G,I,paint,3);b.quad([-.83,h,-1.60],[.83,h,-1.60],[.83,h,rear],[-.83,h,rear],paint,3);b.quad([-.83,h,.97],[.83,h,.97],[.82,h-.015,1.25],[-.82,h-.015,1.25],paint,3);wcCabinDetail(b,suv,h,H,rear);')
+    rep(b'b.quad(Q,C,G,R,[.13,.19,.24],4);doorPart(()=>b.quad(B,Q,R,F,[.13,.19,.24],4));',b'b.quad(Q,C,G,R,[.13,.19,.24],4.04);doorPart(()=>b.quad(B,Q,R,F,[.13,.19,.24],4.04));')
+    rep(b'return {body:b.upload(),door:door.upload()};}const model=b.upload();model.cc99Vertices=new Float32Array(b.v);return model;',b'return {body:wcVehicleUpload(b),door:wcVehicleUpload(door)};}return wcVehicleUpload(b);')
+    rep(b'if(shadowPass>.5){float d=gl_FragCoord.z;',b'if(shadowPass>.5){if(M>4.006&&M<4.045)discard;float d=gl_FragCoord.z;')
+    rep(b'if(M>39.5){vec3 r=',b'if(M>4.006&&M<4.045){float broken=abs(M-4.01)<.004?cc100Glass.x:abs(M-4.02)<.004?cc100Glass.y:abs(M-4.03)<.004?cc100Glass.z:cc100Glass.w;if(broken>.5)discard;vec3 v=normalize(eye-P),nn=normalize(N);float fr=pow(1.-abs(dot(v,nn)),3.);vec3 c=mix(vec3(.16,.27,.32),atmosphere(reflect(-v,nn)),.25+.60*fr);gl_FragColor=vec4(wcP4Output(c),.13+.34*fr);return;}if(M>39.5){vec3 r=')
+    rep(b'function drawCarDamage(o){let d=',b'function drawCarDamage(o){wcDrawCarOccupant(o);let d=')
+    rep(b'if(bound===m)bound=null;gl.deleteBuffer(m.b);}e.models=null;',b'if(bound===m||bound===m.wcGlass)bound=null;gl.deleteBuffer(m.b);if(m.wcGlass)gl.deleteBuffer(m.wcGlass.b);}e.models=null;')
+    rep(b'TRAFFIC_MAX=124, TRAFFIC_NEAR=38, CC40_PARK_MAX=24, CC40_WORLD_MAX=150',b'TRAFFIC_MAX=144, TRAFFIC_NEAR=52, CC40_PARK_MAX=8, CC40_WORLD_MAX=156')
+    rep(b'function placeTraffic(c,e,s){release(c);',b'function placeTraffic(c,e,s){c.wcDriverOut=false;release(c);')
+    rep(b'function traffic(dt){\n  refreshTraffic(dt);',b'function traffic(dt){\n  refreshTraffic(dt);for(const c of cars)wcCoast(c,dt,(c,x,z,a)=>clearCar(c,x,z,a));')
+    span(b'function contactNPC(p,c,next){',b'function returnToPath',b'function contactNPC(p,c,next){return wcVehicleImpact(p,c,next);}')
+    rep(b'function tickNPC(p,dt){\n let m=',b'function tickNPC(p,dt){if(p.wcRagdoll)return wcTickRagdoll(p,dt,clearWalk);\n let m=')
+    rep(b'function human(p,phase=0,kind=0,tilt=0){',b'function human(p,phase=0,kind=0,tilt=0){if(p.wcRagdoll){wcDrawRagdoll(p);return;}')
+    rep(b'let hit=[...people,...guards].find(p=>'+(b'p.hp>0&&!p.dead&&' if b'let hit=[...people,...guards].find(p=>p.hp>0' in source else b'')+b'boxHit(p.x,p.z,.4,{...car,x,z,a}));if(hit){contactNPC(hit,car,{...car,x,z,a});break}',b'for(const p of [...people,...guards])if(wcCanImpact(p)&&boxHit(p.x,p.z,.4,{...car,x,z,a}))contactNPC(p,car,{...car,x,z,a});')
+    rep(b'glass=material>4.006&&material<4.045?Math.round((material-4)*100)-1:-1;best=t;',b'glass=material>4.006&&material<4.045?Math.round((material-4)*100)-1:-1;if(glass>=0&&((c.cc100Glass||0)&(1<<glass)))continue;best=t;')
+    rep(b'if(D(c,player)>60||c.cc93Wreck||!cc97Ray(cam.e,dir,c,[-1.3,-.1,-2.4],[1.3,2.1,2.4]))continue;',b'const localEye=[cam.e[0],cam.e[1]-(c.wcGround||0),cam.e[2]];if(D(c,player)>60||c.cc93Wreck||!cc97Ray(localEye,dir,c,[-1.3,-.1,-2.4],[1.3,2.1,2.4]))continue;')
+    rep(b'const hit=cc99MeshRay(c,cam.e,dir,dist);if(hit){best={c,hit};dist=hit.t;}',b'let hit=cc99MeshRay(c,localEye,dir,dist);const occupant=cc97Peace()?null:wcDriverRay(c,localEye,dir,hit?hit.t:dist);if(occupant)hit=occupant;if(hit){best={c,hit};dist=hit.t;}')
+    rep(b'cc97HitLocal(c,h);c.panelDamage=',b'if(h.driver){if(cc97Own(c))wcDriverHit(c);cc97PublishHit(c,null,h);return;}cc97HitLocal(c,h);c.panelDamage=')
+    rep(b'glass:hit.glass??-1});',b'glass:hit.glass??-1,driver:hit.driver===true});')
+    rep(b'cc100HitOld(c,hit);const m=',b'if(hit.driver){if(c.mode===\'traffic\'&&!cc97Peace())wcDriverHit(c);return;}cc100HitOld(c,hit);const m=')
+    rep(b'function geoFindCar(){return cars.filter(c=>!c.geoTraffic)',b'function geoFindCar(){return cars.filter(c=>!c.geoTraffic||(c.mode===\'park\'&&Math.abs(c.v)<.5))')
+    rep(b'else if(wcClimbStep(dt)){input.fire=false;}',b'else if(wcPlayerImpact(dt,onlinePeers.values())){input.fire=false;}else if(wcClimbStep(dt)){input.fire=false;}')
+    rep(b"if(c.mode!=='traffic')continue;\n    if(!c.crossing&&D(c,roomAt?roomAt.door:actor())>220)continue;",b"if(c.mode!=='traffic')continue;\n    if(!c.crossing&&D(c,roomAt?roomAt.door:actor())>220)continue;for(const p of [...people,...guards])if(wcCanImpact(p)&&D(p,c)<3&&boxHit(p.x,p.z,.35,c))wcVehicleImpact(p,c,c);")
+    rep(b'if(bound===old)bound=null;gl.deleteBuffer(old.b);',b'if(bound===old||bound===old.wcGlass)bound=null;gl.deleteBuffer(old.b);if(old.wcGlass)gl.deleteBuffer(old.wcGlass.b);')
+    geo=Path(__file__).with_name('wc_geo_traffic.js').read_bytes()
+    span(b'function lifeFor(t){',b'physics=function(dt){if(!activated',geo)
+    rep(b'physics=function(dt){if(!activated||roomAt)return oldPhysics(dt);clock+=dt;',b'physics=function(dt){if(!activated||roomAt)return oldPhysics(dt);clock+=dt;wcGeoTick(dt,car||player);')
+    rep(b'car.x=x;car.z=z;car.a=a;if(!wetAt(x,z)&&geoCarClear',b'if(flightHeight<.5){for(const q of wcGeoPedestrians)if(wcCanImpact(q)&&boxHit(q.x,q.z,.4,{...car,x,z,a}))wcVehicleImpact(q,car,{...car,x,z,a});if(cars.some(o=>o!==car&&D(o,{x,z})<3.2&&boxHit(x,z,.9,o))){car.v=0;break;}}car.x=x;car.z=z;car.a=a;if(!wetAt(x,z)&&geoCarClear')
+    rep(b'else {const L=Math.max(1,Math.hypot(input.x,input.y)),dx=',b'else if(wcPlayerImpact(dt,peers.values(),geoClear)){input.fire=false;}else {const L=Math.max(1,Math.hypot(input.x,input.y)),dx=')
+    return source
+HTML=_wc_vehicle_patch(HTML)
+PEACEFUL_HTML=_wc_vehicle_patch(PEACEFUL_HTML)
+
 # Phase 2: capture after auxiliary shadows/probes, resolve after all geometry
 # wrappers. Patch both the original and the streamed geo renderer.
 def _wc_phase2_patch(source):
@@ -4671,7 +4720,7 @@ def sync_damage(token,p,region,d,now):
             if old or len(objects)>=5000:continue
             cid=txt(item.get('carId'),29);prop=int(num(item.get('prop'),-1,100000,-1))
             if not cid and prop<0:continue
-            row.update(carId=cid,prop=prop,u=num(item.get('u'),-3,3),v=num(item.get('v'),-3,3),y=num(item.get('y'),-1,4),tire=int(num(item.get('tire'),-1,3,-1)),glass=int(num(item.get('glass'),-1,3,-1)))
+            row.update(carId=cid,prop=prop,u=num(item.get('u'),-3,3),v=num(item.get('v'),-3,3),y=num(item.get('y'),-1,4),tire=int(num(item.get('tire'),-1,3,-1)),glass=int(num(item.get('glass'),-1,3,-1)),driver=item.get('driver') is True)
             world['rev']+=1;row.update(rev=world['rev'],token=token);objects[key]=row
         elif kind=='g' and claim:
             hitkey=(token,gen)
