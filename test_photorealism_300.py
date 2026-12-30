@@ -64,6 +64,16 @@ class PhotorealismRegression(unittest.TestCase):
             self.assertIn(b'if(frame)wcP2End(frame)', page)
             self.assertGreater(page.rindex(b'wcP2Install();'), page.rindex(b'render=function()'))
 
+    def test_phase3_photo_reference_integrated(self):
+        for page in (server.HTML, server.PEACEFUL_HTML):
+            self.assertEqual(page.count(b'const wcP3FinishFS='), 1)
+            self.assertIn(b'wcP3Wall(buildingsMesh,a,q,y,top', page)
+            self.assertIn(b'wcP3ClassicBalconies(b,o,col);', page)
+            self.assertIn(b'wcP3Capture>.5&&M>6.5&&M<7.5', page)
+            self.assertIn(b'wcP3Present(frame,st.hist[write])', page)
+            self.assertIn(b'priorExposure', page)
+            self.assertIn(b'P.xz/vec2(.48,.62)', page)
+
     @unittest.skipUnless(shutil.which('node'), 'Node not installed')
     def test_phase2_frame_lifecycle(self):
         path = Path(__file__).with_name('test_photorealism_phase2.js')

@@ -21,7 +21,7 @@ vec2 projectView(vec3 p){return .5+.5*(projXY.xy*p.xy/max(.001,-p.z)-projXY.zw);
 bool inScreen(vec2 q){return all(greaterThan(q,pixel*2.))&&all(lessThan(q,1.-pixel*2.));}
 float luminance(vec3 c){return dot(c,vec3(.2126,.7152,.0722));}
 float encodedDepth(float d){return min(.999,log2(1.+d)/10.);}
-vec3 sampleReflection(vec3 p,vec3 n,vec3 base,float d){
+vec3 sampleReflection(vec3 p,vec3 n,vec3 base,float d,float reflectivity){
  vec3 ray=reflect(normalize(p),n);
  // Reject rays into the surface, and fade long/grazing traces.
  if(dot(ray,n)<.025)return base;
@@ -47,7 +47,7 @@ vec3 sampleReflection(vec3 p,vec3 n,vec3 base,float d){
    if(err>max(.12,-hit.z*.02)||!inScreen(h))return base;
    float border=min(min(h.x,h.y),min(1.-h.x,1.-h.y));
    float fresnel=pow(1.-max(0.,dot(n,-normalize(p))),3.);
-   float strength=(.16+.36*fresnel)*wet*smoothstep(.02,.13,border)*(1.-smoothstep(3.,10.,t));
+   float strength=(.16+.36*fresnel)*reflectivity*smoothstep(.02,.13,border)*(1.-smoothstep(3.,10.,t));
    return mix(base,texture2D(sceneColor,h).rgb,strength);
   }
   last=t;
@@ -55,7 +55,7 @@ vec3 sampleReflection(vec3 p,vec3 n,vec3 base,float d){
  return base;
 }
 void main(){
- vec3 raw=texture2D(sceneColor,uv).rgb;
+ vec4 sceneSample=texture2D(sceneColor,uv);vec3 raw=sceneSample.rgb;
  float d=depthAt(uv);
  if(d>500.){gl_FragColor=vec4(raw,1.);return;}
  vec3 p=viewAt(uv,d),result=raw;
@@ -85,7 +85,13 @@ void main(){
    vec3 worldN=vec3(dot(n,vec3(cameraRight.x,cameraUp.x,-cameraForward.x)),dot(n,vec3(cameraRight.y,cameraUp.y,-cameraForward.y)),dot(n,vec3(cameraRight.z,cameraUp.z,-cameraForward.z)));
    float spread=max(max(raw.r,raw.g),raw.b)-min(min(raw.r,raw.g),raw.b);
    // No material G-buffer yet: conservative wet, dark, nearly neutral upward-facing surfaces.
-   if(wet>.12&&worldN.y>.91&&spread<.14&&luminance(raw)<.48&&d<32.)result=sampleReflection(p,n,result,d);
+   // Exact water tag supplied by the forward material shader during scene capture.
+   bool water=sceneSample.a>.18&&sceneSample.a<.32&&worldN.y>.85;
+   if(water&&d<40.){
+    vec3 wp=cameraEye+cameraRight*p.x+cameraUp*p.y-cameraForward*p.z;
+    vec3 wn=normalize(n+vec3(sin(wp.x*1.1+wp.z*.43)*.035,cos(wp.z*.9)*.026,0.));
+    result=sampleReflection(p,wn,result,d,.85);
+   }else if(wet>.12&&worldN.y>.91&&spread<.14&&luminance(raw)<.48&&d<32.)result=sampleReflection(p,n,result,d,wet);
   }
  }
  if(historyWeight>0.){
@@ -166,7 +172,7 @@ function wcP2Allocate(st,w,h){
   return f;
  };
  st.color=texture();st.depth=texture(true);st.sceneFB=fbo(st.color,st.depth);
- st.hist=[texture(),texture()];st.histFB=st.hist.map(t=>fbo(t,null));st.read=0;st.w=w;st.h=h;st.checkDraw=true;
+ st.hist=[texture(),texture()];st.histFB=st.hist.map(t=>fbo(t,null));st.read=0;st.w=w;st.h=h;st.checkDraw=true;wcP3Allocate(st);
  gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.bindTexture(gl.TEXTURE_2D,null);gl.activeTexture(gl.TEXTURE0);
 }
 const wcP2Scope={active:false,frame:null};
@@ -181,7 +187,7 @@ function wcP2Begin(c,w,h,inside){
   if(!st.resolve){
    if(!preciseFragments||!preciseFragments.precision||gl.getParameter(gl.MAX_TEXTURE_IMAGE_UNITS)<8||(!cc44Backend.modern&&!gl.getExtension('WEBGL_depth_texture')))throw Error('P2 unsupported depth textures');
    st.resolve=wcP2Program(st,wcP2FS,['sceneColor','sceneDepth','historyColor','pixel','projXY','projZ','cameraEye','cameraRight','cameraUp','cameraForward','previousVP','historyWeight','wet','screenLighting']);
-   st.copy=wcP2Program(st,wcP2CopyFS,['image']);
+   st.copy=wcP2Program(st,wcP2CopyFS,['image']);wcP3Init(st);
    st.buffer=gl.createBuffer();if(!st.buffer)throw Error('P2 triangle');gl.bindBuffer(gl.ARRAY_BUFFER,st.buffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);bound=null;
   }
   if(st.w!==w||st.h!==h)wcP2Allocate(st,w,h);
@@ -190,9 +196,10 @@ function wcP2Begin(c,w,h,inside){
   p[8]+=j[0]*2/w;p[9]+=j[1]*2/h;
   const forward=norm(sub(c.t,c.e)),right=norm(cross(forward,[0,1,0])),up=cross(right,forward);
   const frame={st,p,vp:mul(p,look(c.e,c.t)),c,now,wet,weight,forward,right,up,region:regionIndex,room:roomAt};
-  gl.bindFramebuffer(gl.FRAMEBUFFER,st.sceneFB);
+  if(st.waterU===undefined)st.waterU=gl.getUniformLocation(prog,'wcP3Capture');
+  gl.uniform1f(st.waterU,1);gl.bindFramebuffer(gl.FRAMEBUFFER,st.sceneFB);
   wcP2Scope.frame=frame;return frame;
- }catch(e){st.failed=true;wcP2Dispose(st,true);gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.activeTexture(gl.TEXTURE0);bound=null;console.warn('Phase 2 legacy fallback',e);return null;}
+ }catch(e){st.failed=true;gl.uniform1f(st.waterU??null,0);wcP2Dispose(st,true);gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.activeTexture(gl.TEXTURE0);bound=null;console.warn('Phase 2 legacy fallback',e);return null;}
 }
 function wcP2Triangle(st,pass){
  gl.useProgram(pass.p);gl.bindBuffer(gl.ARRAY_BUFFER,st.buffer);gl.enableVertexAttribArray(pass.pos);gl.vertexAttribPointer(pass.pos,2,gl.FLOAT,false,0,0);
@@ -218,7 +225,7 @@ function wcP2End(frame){
   gl.uniformMatrix4fv(u.previousVP,false,st.previous||vp);gl.uniform1f(u.historyWeight,weight);gl.uniform1f(u.wet,wet);
   gl.uniform1f(u.screenLighting,fps>=43?1:0);
   gl.drawArrays(gl.TRIANGLES,0,3);gl.disableVertexAttribArray(pass.pos);
-  wcP2Present(st,st.hist[write]);
+  if(!wcP3Present(frame,st.hist[write]))wcP2Present(st,st.hist[write]);
   if(st.checkDraw){st.checkDraw=false;if(gl.getError()!==gl.NO_ERROR)throw Error('P2 draw');}
   Object.assign(st,{read:write,valid:true,previous:vp,eye:Array.from(c.e),forward,fov:c.fov,at:now,wet,region,room});
  }catch(e){
@@ -229,7 +236,7 @@ function wcP2End(frame){
   gl.bindFramebuffer(gl.FRAMEBUFFER,null);
   if(st.resolve)gl.disableVertexAttribArray(st.resolve.pos);
   if(st.copy)gl.disableVertexAttribArray(st.copy.pos);
-  gl.useProgram(prog);for(const k of ['p','n','c','m'])if(A[k]>=0)gl.enableVertexAttribArray(A[k]);
+  gl.useProgram(prog);gl.uniform1f(st.waterU??null,0);for(const k of ['p','n','c','m'])if(A[k]>=0)gl.enableVertexAttribArray(A[k]);
   for(let i=5;i<=7;i++){gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,null);}
   gl.activeTexture(gl.TEXTURE0);gl.depthMask(true);gl.enable(gl.DEPTH_TEST);gl.disable(gl.BLEND);bound=null;
  }
