@@ -51,11 +51,13 @@ if(dist<95. && light>.10 && interiorLight<.5){
   // IV: fine asphalt aggregate and wet patch variation, fading before distant aliasing.
   if(M>.5&&M<1.5&&n.y>.85&&dist<32.){
    float roadDetail=1.-smoothstep(7.,32.,dist);
+   float aggregateFade=1.-smoothstep(4.,16.,dist);
    vec2 roadUV=mod(P.xz,64.);
-   float aggregate=noise2(roadUV*18.);
-   float roadPatch=noise2(roadUV*.45);
-   col*=1.+roadDetail*((aggregate-.5)*.09-(.04+.06*wet)*roadPatch);
-   rough+=roadDetail*(aggregate-.5)*.12;
+   float aggregate=.5;
+   if(aggregateFade>.01)aggregate=noise2(roadUV*18.);
+   float patch=noise2(roadUV*.45);
+   col*=1.+aggregateFade*(aggregate-.5)*.09-roadDetail*(.04+.06*wet)*patch;
+   rough+=aggregateFade*(aggregate-.5)*.12;
   }
   // IV: painted metal panel variation and subtle horizontal concrete weathering.
   if(M>=33.6&&M<33.8&&abs(n.y)<.65&&dist<28.){
@@ -76,8 +78,11 @@ if(dist<95. && light>.10 && interiorLight<.5){
    vec2 terrainUV=mod(P.xz,128.);
    float terrainFade=1.-smoothstep(20.,65.,dist);
    float soil=noise2(terrainUV*.42);
-   float blades=noise2(terrainUV*8.);
-   col*=1.+terrainFade*((soil-.5)*.24+(blades-.5)*.08);
+   // PIXEL #5: fade fine grass detail sooner than broad soil colour.
+   float bladeFade=1.-smoothstep(8.,30.,dist);
+   float blades=.5;
+   if(bladeFade>.01)blades=noise2(terrainUV*8.);
+   col*=1.+terrainFade*(soil-.5)*.24+bladeFade*(blades-.5)*.08;
    rough+=terrainFade*(soil-.5)*.12;
   }
   if(M>=33.4&&M<33.6&&abs(n.y)<.65){
@@ -91,7 +96,15 @@ if(dist<95. && light>.10 && interiorLight<.5){
   if(M>33.2&&M<33.8&&abs(n.y)<.65){
    vec2 worldWall=vec2(abs(n.x)>.5?P.z:P.x,P.y);
    float macroFade=1.-smoothstep(40.,65.,dist);
-   float variation=noise2(worldWall*.19);
+   // Include the perpendicular world coordinate to distinguish parallel facades.
+   float planeOffset=abs(n.x)>.5?P.x:P.z;
+   float variation=noise2(worldWall*.19+vec2(planeOffset*.071,planeOffset*.043));
+   // PIXEL #5: vary facade tint per storey, blending across floor boundaries.
+   float storey=P.y/3.;
+   float storeyIndex=floor(storey);
+   vec2 facadeSeed=floor(P.xz/12.);
+   float storeyTint=mix(noise2(facadeSeed+vec2(storeyIndex*.37,storeyIndex*.71)),noise2(facadeSeed+vec2((storeyIndex+1.)*.37,(storeyIndex+1.)*.71)),smoothstep(.85,1.,fract(storey)));
+   col*=1.+(storeyTint-.5)*.12*(1.-smoothstep(20.,50.,dist));
    float streak=noise2(worldWall*vec2(1.7,.09));
    float floorBand=1.-smoothstep(.025,.11+dist*.002,abs(fract(P.y/3.)-.5));
    col*=1.+macroFade*((variation-.5)*.22-(streak-.5)*.10-floorBand*.035);
