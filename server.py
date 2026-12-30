@@ -4399,6 +4399,37 @@ def _wc_p4_patch(source):
 
 HTML=_wc_p4_patch(HTML)
 PEACEFUL_HTML=_wc_p4_patch(PEACEFUL_HTML)
+# Original uploaded model integration (shared GPU buffers + per-placement LOD).
+def _wc_original_patch(source):
+    js=Path(__file__).with_name('wc_original_assets.js').read_bytes()
+    pairs=[
+        (b'class Mesh{',js+b'\nclass Mesh{'),
+        (b'return {b,n:this.v.length/10}}}',b'return {b,n:this.v.length/10,wcOriginal:this.wcOriginal}}}'),
+        (b'gl.drawArrays(gl.TRIANGLES,0,m.n)}',b'gl.drawArrays(gl.TRIANGLES,0,m.n);if(m.wcOriginal)wcDrawOriginal(m.wcOriginal,x,y,z)}'),
+        (b'function prepareShadows(c,inside){',b'function prepareShadows(c,inside){wcOriginalEye=c.e;'),
+        (b'const c=camera(),p=car||player,light=realDay(worldClock(),rainMode),',b'const c=camera();wcOriginalEye=c.e;const p=car||player,light=realDay(worldClock(),rainMode),'),
+        (b'm.box(x,0,z,.34,h,.34,[.34,.25,.16],35.3);\n    ccIVForestCrown(m,x,z,h,q);',b'wcRegisterTree(m,x,0,z,q,h);'),
+        (b'b.box(o.x,0,o.z,o.w,o.h,o.d,col,realFacadeMaterial(o));',b"if(o.type==='explore'&&(o.style==='apartment'||o.style==='studio')&&wcRegisterHouse(b,o.x,0,o.z,o.w,o.h,o.d)){b.box(o.x,.1,o.z+o.d/2+.03,Math.min(1.7,o.w*.25),2.35,.055,[.12,.19,.23],4);return;}b.box(o.x,0,o.z,o.w,o.h,o.d,col,realFacadeMaterial(o));"),
+        (b'if(b.v.length)chunks.push({x:x+20,z:z+20,m:b.upload()})',b'if(b.v.length||b.wcOriginal?.length)chunks.push({x:x+20,z:z+20,m:b.upload()})'),
+        (b'if(mesh.v.length)tile.meshes.push(mesh.upload())',b'if(mesh.v.length||mesh.wcOriginal?.length)tile.meshes.push(mesh.upload())'),
+        (b'let col=f.h>20?[.52,.62,.65]:[.78,.74,.66];for(const ring of f.rings)',b'let col=f.h>20?[.52,.62,.65]:[[.78,.74,.66],[.69,.67,.61],[.83,.77,.71],[.63,.69,.70],[.77,.68,.55]][Math.floor(wcAssetHash(x,z)*5)];if(wcOriginalRect(f)&&wcRegisterHouse(buildingsMesh,x,y,z,f.b[2]-f.b[0],top-y,f.b[3]-f.b[1]))continue;for(const ring of f.rings)'),
+    ]
+    for old,new in pairs:
+        if source.count(old)!=1: raise RuntimeError('Original assets anchor changed: '+repr(old[:110])+': '+str(source.count(old)))
+        source=source.replace(old,new,1)
+    start=b"if(Math.sin(X*.38+Z*.19)>-.15){wcP4Tree(b,X,0,Z,X*.173+Z*.397);continue;}"
+    end=b'if(b.v.length||b.wcOriginal?.length)chunks.push'
+    a=source.index(start);z=source.index(end,a)
+    source=source[:a]+b'wcRegisterTree(b,X,0,Z,X*.173+Z*.397);}'+source[z:]
+    start=b'if(count<75&&Math.sin(x*.31+z*.17)>.12){wcP4Tree(details'
+    end=b'count++;}}}\nfor(const mesh of [ground'
+    a=source.index(start);z=source.index(end,a)
+    source=source[:a]+b'wcRegisterTree(details,x,y,z,x*.133+z*.367);'+source[z:]
+    # Existing gameplay buildings retain their entrances and collision boxes.
+    return source
+HTML=_wc_original_patch(HTML)
+PEACEFUL_HTML=_wc_original_patch(PEACEFUL_HTML)
+
 # Phase 2: capture after auxiliary shadows/probes, resolve after all geometry
 # wrappers. Patch both the original and the streamed geo renderer.
 def _wc_phase2_patch(source):
@@ -5098,6 +5129,10 @@ class Handler(BaseHTTPRequestHandler):
             p=Path(__file__).with_name(name)
             if not p.is_file():return self.respond(503,{'error':'LA-Entwicklungsdatei fehlt.'})
             return self.respond(200,p.read_bytes(),mime)
+        if path=='/assets/wc-original-v1.pack':
+            p=Path(__file__).with_name('wc_original_assets.pack.gz')
+            if not p.is_file():return self.respond(503,{'error':'Original asset pack missing'})
+            return self.respond(200,gzip.decompress(p.read_bytes()),'application/octet-stream')
         if path=='/assets/characters.ccpack':
             p=Path(__file__).with_name('characters.ccpack')
             if not p.is_file():return self.respond(503,{'error':'Character pack not published yet'})
