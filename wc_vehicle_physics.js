@@ -13,8 +13,8 @@ function wcCabinDetail(b,suv,h,H,rear){
  b.box(0,h+.025,.66,1.5,.18,.40,trim);b.box(0,h+.08,.40, .38,.12,.08,[.12,.22,.28]);
  for(let i=0;i<5;i++)b.box(-.66+i*.28,h+.10,.76,.17,.025,.11,gray);
  b.box(0,seat+.08,.04,.21,.23,.62,trim);b.box(0,seat+.23,.13,.06,.12,.07,metal);b.ell(0,seat+.31,.13,.055,.033,.055,trim,10,5);
- for(const x of [-.52,-.30])b.box(x,floor+.09,.60,.095,.025,.14,metal);
- const X=-.40,Y=h+.13,Z=.40,R=.17;
+ for(const x of [.52,.30])b.box(x,floor+.09,.60,.095,.025,.14,metal);
+ const X=.40,Y=h+.13,Z=.40,R=.17;
  for(let i=0;i<20;i++){let a=i*Math.PI/10,e=(i+1)*Math.PI/10,P=(t,r)=>[X+Math.cos(t)*r,Y+Math.sin(t)*r,Z-Math.sin(t)*.04];b.quad(P(a,R),P(e,R),P(e,R-.027),P(a,R-.027),trim);}
  b.box(X,Y,Z,.13,.055,.065,trim);b.box(X,Y,Z,.04,.25,.04,trim);
  for(const side of [-1,1]){b.box(side*.77,seat+.13,-.15,.07,.29,1.85,trim);b.box(side*.72,seat+.27,-.11,.12,.06,.55,gray);b.box(side*.70,seat+.30,.25,.025,.02,.17,metal);}
@@ -32,8 +32,8 @@ function wcVehicleDrawGlass(m,x,y,z,a,t,s,tilt,character,joints,roll,face){
 }
 function wcDrawCarOccupant(c){
  if(c.wcDriverOut||!(c.mode==='traffic'||c===car)||!civilianLow?.length)return;
- const p=carLightPoint(c,-.40,-.03),h=c.kind?.48:.25,m=civilianLow[Math.abs((c.wcDriverLook??(c.wcDriverLook=Math.floor(Math.random()*civilianLow.length))))%civilianLow.length];
- draw(m,p.x,h+(c.airY||0),p.z,c.a,white,[.63,.63,.63],0,[0,0,0,-1]);
+ const p=carLightPoint(c,.40,-.03),h=c.kind?.69:.38,scale=c.kind?.72:.63,m=civilianLow[Math.abs((c.wcDriverLook??(c.wcDriverLook=Math.floor(Math.random()*civilianLow.length))))%civilianLow.length];
+ draw(m,p.x,h+(c.airY||0),p.z,c.a,white,[scale,scale,scale],0,[0,0,0,-1]);
 }
 const wcBodyRest=[[0,.94,0],[0,1.34,0],[0,1.69,0],[-.22,1.38,0],[.22,1.38,0],[-.34,1.12,0],[.34,1.12,0],[-.35,.90,0],[.35,.90,0],[-.13,.91,0],[.13,.91,0],[-.14,.49,0],[.14,.49,0],[-.15,.10,.07],[.15,.10,.07]];
 const wcBodyLinks=[[0,1],[1,2],[1,3],[1,4],[3,4],[3,5],[5,7],[4,6],[6,8],[0,9],[0,10],[9,10],[9,11],[11,13],[10,12],[12,14],[1,9],[1,10],[3,0],[4,0]];
@@ -80,7 +80,7 @@ function wcDrawRagdoll(p){
 }
 function wcDriverRay(c,origin,dir,max){
  if(c.mode!=='traffic'||c.wcDriverOut)return null;
- const h=c.kind?1.02:.73,o=origin.slice();o[1]-=c.airY||0;const hit=cc97Ray(o,dir,c,[-.62,h-.13,-.32],[-.19,h+.48,.21]);return hit&&hit.t<max?{...hit,driver:true}:null;
+ const h=c.kind?1.02:.73,o=origin.slice();o[1]-=c.airY||0;const hit=cc97Ray(o,dir,c,[.19,h-.03,-.32],[.62,h+(c.kind?.72:.58),.21]);return hit&&hit.t<max?{...hit,driver:true}:null;
 }
 function wcDriverHit(c){c.wcDriverOut=true;release(c);c.mode='uncontrolled';c.crossing=null;c.next=null;c.wcDrift=(Math.random()-.5)*.24;}
 function wcCoast(c,dt,clear){if(c.mode!=='uncontrolled')return false;let a=c.a+(c.wcDrift||0)*dt,x=c.x+Math.sin(a)*c.v*dt,z=c.z+Math.cos(a)*c.v*dt;if(clear(c,x,z,a)){c.x=x;c.z=z;c.a=a;}else c.v*=.35;c.v*=Math.exp(-1.6*dt);if(Math.abs(c.v)<.45){c.v=0;c.mode='park';}return true;}

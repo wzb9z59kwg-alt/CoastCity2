@@ -4401,7 +4401,7 @@ HTML=_wc_p4_patch(HTML)
 PEACEFUL_HTML=_wc_p4_patch(PEACEFUL_HTML)
 # Original uploaded model integration (shared GPU buffers + per-placement LOD).
 def _wc_original_patch(source):
-    js=Path(__file__).with_name('wc_original_assets.js').read_bytes()
+    js=Path(__file__).with_name('wc_original_assets.js').read_bytes()+b'\n'+Path(__file__).with_name('wc_house_access.js').read_bytes()
     pairs=[
         (b'class Mesh{',js+b'\nclass Mesh{'),
         (b'return {b,n:this.v.length/10}}}',b'return {b,n:this.v.length/10,wcOriginal:this.wcOriginal}}}'),
@@ -4435,6 +4435,44 @@ def _wc_original_patch(source):
 HTML=_wc_original_patch(HTML)
 PEACEFUL_HTML=_wc_original_patch(PEACEFUL_HTML)
 
+
+
+# Correct every original house mesh and consistently bind exterior entries to interior rooms.
+def _wc_house_access_patch(source):
+    def rep(old,new):
+        nonlocal source
+        if source.count(old)!=1: raise RuntimeError('House access anchor '+repr(old[:100])+': '+str(source.count(old)))
+        source=source.replace(old,new,1)
+    def span(start,end,new):
+        nonlocal source
+        a=source.index(start);z=source.index(end,a)
+        source=source[:a]+new+b'\n'+source[z:]
+    rep(b'const entryMesh=new Mesh();',b'const entryMesh=new Mesh(),wcEntryRoadAt=wcRoadLocal(wcRoadSegments(roads));')
+    rep(b'for(let o of extraBuildings){let candidates=[];',b'for(let o of extraBuildings){let candidates=[],wcEntryRoads=wcEntryRoadAt(o.x,o.z);')
+    rep(b'score:o.wcOriginalPlacement?Math.max(0,roadDist(p.x,p.z))*.35+(Math.cos(a-o.wcOriginalPlacement.a)>.9?0:6)+Math.abs(offset)*.25:(a===0?0:3)+Math.abs(offset)*.2+Math.min(roadDist(p.x,p.z),30)*.025',b'score:Math.min(550,wcFacadeRoadScore(x,z,dx,dz,wcEntryRoads))+Math.abs(offset)*.27+(o.wcOriginalPlacement?1-Math.cos(a-o.wcOriginalPlacement.a):0)')
+    span(b'o.door=e.p;if(o.wcOriginalPlacement)o.wcOriginalPlacement.a=e.a;',b'\n}\nchunks.push({x:0,z:0,m:entryMesh.upload()',b'o.door=e.p;o.wcEntry=e;if(o.wcOriginalPlacement){const m=o.wcOriginalPlacement;m.a=e.a;m.wcEntry={offset:(e.x-o.x)*Math.cos(e.a)-(e.z-o.z)*Math.sin(e.a)};}else wcEmitEntrance(entryMesh,e);')
+    # Do not place flat legacy facade meshes over the actual uploaded house geometry.
+    rep(b"for(let o of [...buildings,...shops]){if(o.x>174||o.type==='park'||!o.h)continue;",b"for(let o of [...buildings,...shops]){if(o.wcOriginalPlacement||o.x>174||o.type==='park'||!o.h)continue;")
+    rep(b"for(let o of [...buildings,...shops]){if(o.x>173||!o.h||o.type==='airport'||o.type==='park')continue;",b"for(let o of [...buildings,...shops]){if(o.wcOriginalPlacement||o.x>173||!o.h||o.type==='airport'||o.type==='park')continue;")
+    rep(b'cc93County(region,chunks,blocks,roadDist);cc37Suburbs',b'const wcBeforeLate=new Set(blocks);cc93County(region,chunks,blocks,roadDist);cc37Suburbs')
+    rep(b'const cityShadows=shadeMesh.upload();return {realWorld,lifeContent,',b'const wcLateAccess=wcAttachLateHomes(blocks.filter(o=>!wcBeforeLate.has(o)),extraBuildings,blocks,chunks,roads,(x,z)=>region!==0||cc34Land(x,z),boxHit);const wcHouseAudit={region,early:extraBuildings.length-wcLateAccess.entrances,late:wcLateAccess,all:extraBuildings.length,missing:extraBuildings.filter(o=>!o.door).length};const cityShadows=shadeMesh.upload();return {wcHouseAudit,realWorld,lifeContent,')
+    rep(b"function ensureExploreRoom(o){if(o.type!=='explore')return;let variant=",b"function ensureExploreRoom(o){if(o.type!=='explore')return;if(!o.landmark&&!o.lifeType&&(o.style==='apartment'||o.style==='studio')){const v=wcHomeVariant(o),key='wcDetailedHome:'+v;if(!interiorCache.has(key))interiorCache.set(key,wcDetailedHome(v));o.room=interiorCache.get(key);o.wcDetailedHome=true;return;}let variant=")
+    rep(b"function worldEnter(s){if(s.ivBase||s.type==='bakery')",b"function worldEnter(s){if(s.wcDetailedHome||s.ivBase||s.type==='bakery')")
+    # Late residences used to have purely decorative south-side doors; remove them so only the linked entrance remains.
+    rep(b"b.box(x,0,z+d/2+.04,.85,2.1,.09,[.35,.27,.20]);blocks.push({x,z,w,d,h:h+roof,cc33House:true,cc37Suburb:true});",b"blocks.push({x,z,w,d,h:h+roof,cc33House:true,cc37Suburb:true});")
+    span(b'// Detailed closed entrance: facade-recessed frame, threshold, glazing and handle.',b'// Roof profile remains within the original building envelope.',b'// The road-facing working entry is installed after all neighbouring houses.')
+    span(b'const dh=Math.min(2.12,body-.12);',b'\n}\n// Spatial broad phase',b'// Working entrance attached by the complete-map pass.')
+    # Pre-compute a stable entry for every ground-level streamed building, using actual ring geometry.
+    rep(b'const wcTileStreetSegments=wcRoadSegments(tile.roads),facadeBudget={left:180000};for(const f of tile.buildings)',b'const wcTileStreetSegments=wcRoadSegments(tile.roads),wcTileRoadAt=wcRoadLocal(wcTileStreetSegments),wcTileNear=wcSpatialBuildings(tile.buildings,f=>f.b),facadeBudget={left:180000};tile.wcAccessAudit={houses:0,entrances:0,blocked:0};for(const f of tile.buildings)')
+    rep(b'const lot=wcHouseLot(f,wcTileStreetSegments,tile.buildings);if(lot&&wcRegisterHouse(buildingsMesh,lot.x,y,lot.z,lot.w,top-y,lot.d,lot.a,true)){f.wcFacade=lot;continue;}for(const ring of f.rings)',b'const localRoads=wcTileRoadAt(x,z),entry=wcGeoAccess(f,wcTileNear,localRoads,(X,Z)=>waterFeature(tile,X,Z));f.wcEntry=entry;if(f.base<=1&&f.h>=2.6){tile.wcAccessAudit.houses++;if(entry)tile.wcAccessAudit.entrances++;else tile.wcAccessAudit.blocked++;}const lot=entry?wcHouseLot(f,localRoads,wcTileNear(x,z,Math.max(f.b[2]-f.b[0],f.b[3]-f.b[1])),entry):null;const placement=lot&&wcRegisterHouse(buildingsMesh,lot.x,y,lot.z,lot.w,top-y,lot.d,lot.a,true);if(placement){placement.wcEntry={offset:entry.offset};f.wcFacade=lot;continue;}for(const rawRing of f.rings)')
+    rep(b'for(const rawRing of f.rings){for(let i=0;i<ring.length;i++)',b'for(const rawRing of f.rings){const ring=wcOrientedRing(rawRing,rawRing===f.rings[0]);for(let i=0;i<ring.length;i++)')
+    rep(b'if(ring===f.rings[0]&&facadeBudget.left>100)wcP3Wall(buildingsMesh,a,q,y,top,col,facadeBudget,',b'if(rawRing===f.rings[0]&&facadeBudget.left>900)wcP3Wall(buildingsMesh,a,q,y,top,col,facadeBudget,')
+    rep(b'&&wcP3GeoBalconyClear(tile.buildings,f,a,q));}}poly(buildingsMesh,f.rings,top,[.64,.65,.61],33.85);}',b'&&wcP3GeoBalconyClear(tile.buildings,f,a,q));else if(rawRing===f.rings[0])wcBasicFacade(buildingsMesh,a,q,y,top,wcAssetHash(x,z,i),entry);}}poly(buildingsMesh,f.rings,top,[.64,.65,.61],33.85);if(entry)wcEmitEntrance(buildingsMesh,entry,y,entry.width);}')
+    rep(b'const details=new Mesh();let count=0;for(const road of tile.roads)',b'wcGeoEntryGrid(tile);const details=new Mesh();let count=0;for(const road of tile.roads)')
+    span(b'function geoNearby(){',b'function geoInitRamps()',Path(__file__).with_name('wc_geo_entry.js').read_bytes())
+    return source
+HTML=_wc_house_access_patch(HTML)
+PEACEFUL_HTML=_wc_house_access_patch(PEACEFUL_HTML)
 
 # Vehicle interiors, transparent glazing and joint-constrained collision motion.
 def _wc_vehicle_patch(source):

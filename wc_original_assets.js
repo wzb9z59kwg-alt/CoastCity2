@@ -13,13 +13,14 @@ function wcOriginalLoad(){
 }
 function wcOriginalMesh(a){
  if(wcOriginalGPU.has(a.name))return wcOriginalGPU.get(a.name);
- const {dv,start}=wcOriginalPack,vertices=new Float32Array(a.count*10),tags=[0,35.15,35.35,4.12,33.7];
+ const {dv,start}=wcOriginalPack;let vertices=new Float32Array(a.count*10),tags=[0,35.15,35.35,4.12,33.7];
  for(let i=0;i<a.count;i++){let p=start+a.offset+i*13,q=i*10;
   for(let k=0;k<3;k++){vertices[q+k]=dv.getUint16(p+k*2,true)*a.span[k]/65535-(k===1?0:a.span[k]*.5);vertices[q+3+k]=dv.getInt8(p+6+k)/127;const lin=dv.getUint8(p+9+k)/255;vertices[q+6+k]=lin<=.0031308?12.92*lin:1.055*Math.pow(lin,1/2.4)-.055;}
   vertices[q+9]=tags[dv.getUint8(p+12)]||0;
  }
+ vertices=wcHouseVertices(a,vertices);
  const buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferData(gl.ARRAY_BUFFER,vertices,gl.STATIC_DRAW);bound=null;
- const model={b:buf,n:a.count};wcOriginalGPU.set(a.name,model);return model;
+ const model={b:buf,n:vertices.length/10};wcOriginalGPU.set(a.name,model);return model;
 }
 function wcRegisterTree(b,x,y,z,seed,height=0){
  const h=height||6.4+wcAssetHash(x,z,seed)*2.1;
@@ -59,7 +60,7 @@ function wcHouseStreetAngle(x,z,roads,w=0,d=0){
  }
  return angle;
 }
-function wcHouseLot(f,segments,neighbors=[]){
+function wcHouseLot(f,segments,neighbors=[],entry=null){
  if(f.rings.length!==1||f.rings[0].length!==4||f.base>.1)return null;
  const r=f.rings[0],x=r.reduce((v,p)=>v+p[0],0)/4,z=r.reduce((v,p)=>v+p[1],0)/4;
  const edges=r.map((p,i)=>{const q=r[(i+1)%4],dx=q[0]-p[0],dz=q[1]-p[1],w=Math.hypot(dx,dz);return {p,q,dx,dz,w};});
@@ -69,8 +70,8 @@ function wcHouseLot(f,segments,neighbors=[]){
  const inside=(X,Z,ring)=>{let hit=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){const a=ring[i],q=ring[j];if((a[1]>Z)!==(q[1]>Z)&&X<(q[0]-a[0])*(Z-a[1])/(q[1]-a[1])+a[0])hit=!hit;}return hit;};
  for(let i=0;i<4;i++){const e=edges[i],fx=(e.p[0]+e.q[0])/2,fz=(e.p[1]+e.q[1])/2,d=edges[(i+1)%4].w,nx=(fx-x)/(d/2),nz=(fz-z)/(d/2),a=Math.atan2(nx,nz);
   const blocked=[1,2].some(k=>neighbors.some(o=>o!==f&&o.base<2&&fx+nx*k>=o.b[0]&&fx+nx*k<=o.b[2]&&fz+nz*k>=o.b[1]&&fz+nz*k<=o.b[3]&&inside(fx+nx*k,fz+nz*k,o.rings[0])));
-  if(blocked)continue;
-  const score=wcFacadeRoadScore(fx,fz,nx,nz,segments);
+  if(blocked&&!entry)continue;if(entry&&i!==entry.edge)continue;
+  const score=entry?entry.score:wcFacadeRoadScore(fx,fz,nx,nz,segments);
   if(score<scoreBest){scoreBest=score;best={x,z,w:e.w,d,a,fx,fz};}
  }
  return best;
@@ -85,7 +86,7 @@ function wcOriginalFallbackMesh(kind){
  if(wcOriginalFallback[kind])return wcOriginalFallback[kind];
  const b=new Mesh();
  if(kind==='tree'){b.box(0,0,0,.24,.68,.24,[.35,.25,.16]);b.ell(0,.68,0,.42,.33,.40,[.24,.39,.17],7,4);}
- else{b.box(0,0,0,1,1,1,[.71,.69,.65],33.5);for(let y of [.24,.49,.74])for(let x of [-.30,0,.30]){b.box(x,y,.502,.16,.13,.008,[.20,.31,.36],4.12);b.box(x,y,-.502,.16,.13,.008,[.20,.31,.36],4.12);}}
+ else{b.box(0,0,0,1,1,1,[.71,.69,.65],33.5);for(let y of [.24,.49,.74])for(let x of [-.30,0,.30]){b.box(x,y,.502,.16,.13,.008,[.20,.31,.36],4.12);b.box(x,y,-.502,.16,.13,.008,[.20,.31,.36],4.12);b.box(.502,y,x,.008,.13,.16,[.20,.31,.36],4.12);b.box(-.502,y,x,.008,.13,.16,[.20,.31,.36],4.12);}}
  const m=b.upload();bound=null;return wcOriginalFallback[kind]=m;
 }
 function wcDrawOriginal(list,ox,oy,oz){
@@ -106,6 +107,7 @@ function wcDrawOriginal(list,ox,oy,oz){
    }
    if(selected)draw(wcOriginalMesh(selected),x,y,z,a.a,white,[w*.98/selected.span[0],a.h/selected.span[1],d*.98/selected.span[2]]);
    else draw(wcOriginalFallbackMesh('house'),x,y,z,a.a,white,[w,a.h,d]);
+   if(dist<145)wcDrawOriginalEntrance(a,selected,x,y,z,w,d);
   }
  }
 }
