@@ -54,6 +54,22 @@ class PhotorealismRegression(unittest.TestCase):
         self.assertIn(b'fps<33', page)
         self.assertIn(b'now-st.recoverAt<2000', page)
 
+    def test_phase2_captures_both_renderers(self):
+        for page in (server.HTML, server.PEACEFUL_HTML):
+            self.assertEqual(page.count(b'const wcP2Frame=wcP2Begin('), 2)
+            self.assertEqual(page.count(b'wcP2Frame?wcP2Frame.vp:'), 2)
+            self.assertEqual(page.count(b'wcP2Install();'), 1)
+            self.assertIn(b'gl.DEPTH_ATTACHMENT', page)
+            self.assertIn(b'previousVP*vec4(world,1.)', page)
+            self.assertIn(b'if(frame)wcP2End(frame)', page)
+            self.assertGreater(page.rindex(b'wcP2Install();'), page.rindex(b'render=function()'))
+
+    @unittest.skipUnless(shutil.which('node'), 'Node not installed')
+    def test_phase2_frame_lifecycle(self):
+        path = Path(__file__).with_name('test_photorealism_phase2.js')
+        result = subprocess.run(['node', str(path)], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
     @unittest.skipUnless(shutil.which('node'), 'Node not installed')
     def test_inline_scripts_parse(self):
         for name, page in [('main', server.HTML), ('peaceful', server.PEACEFUL_HTML)]:
