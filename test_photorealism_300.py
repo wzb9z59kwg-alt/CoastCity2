@@ -1,0 +1,65 @@
+"""Regression tests for the assembled graphics and boot pipeline."""
+from html.parser import HTMLParser
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+import unittest
+
+import server
+
+
+class Scripts(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.active = None
+        self.scripts = []
+
+    def handle_starttag(self, tag, attrs):
+        if tag == 'script':
+            self.active = [dict(attrs).get('type', ''), '']
+
+    def handle_endtag(self, tag):
+        if tag == 'script' and self.active is not None:
+            self.scripts.append(self.active)
+            self.active = None
+
+    def handle_data(self, data):
+        if self.active is not None:
+            self.active[1] += data
+
+
+class PhotorealismRegression(unittest.TestCase):
+    def test_shader_features_survive_assembly(self):
+        for page in (server.HTML, server.PEACEFUL_HTML):
+            with self.subTest(page_size=len(page)):
+                self.assertEqual(page.count(b'float wcDirectVisibility='), 1)
+                self.assertIn(b'float wetFilm,float micro,float shadow)', page)
+                self.assertIn(b'float vis=(urbanRoad||urbanPaving||urbanConcrete||urbanBrick)?1.', page)
+                self.assertIn(b'ccIVShadowTexel', page)
+                self.assertIn(b'float wcPaneSky=', page)
+                self.assertIn(b'&& !(M>=33.2&&M<33.6)', page)
+                self.assertIn(b'level=.035+.965', page)
+                self.assertNotIn(b'float patch=noise2(roadUV*.45)', page)
+                self.assertEqual(page.count(b'gamePolishFrame(now,dt);wcPadTick(dt);'), 1)
+                self.assertNotIn(b'ccPadTick(dt);gamePolishFrame(now,dt);wcPadTick(dt);', page)
+
+    @unittest.skipUnless(shutil.which('node'), 'Node not installed')
+    def test_inline_scripts_parse(self):
+        for name, page in [('main', server.HTML), ('peaceful', server.PEACEFUL_HTML)]:
+            parser = Scripts()
+            parser.feed(page.decode('utf-8'))
+            self.assertIsNone(parser.active)
+            with tempfile.TemporaryDirectory() as directory:
+                for i, (kind, script) in enumerate(parser.scripts):
+                    if kind not in ('', 'module', 'text/javascript', 'application/javascript') or not script.strip():
+                        continue
+                    with self.subTest(page=name, script=i):
+                        path = Path(directory) / ('script.mjs' if kind == 'module' else 'script.js')
+                        path.write_text(script, encoding='utf-8')
+                        result = subprocess.run(['node', '--check', str(path)], capture_output=True, text=True)
+                        self.assertEqual(result.returncode, 0, result.stderr)
+
+
+if __name__ == '__main__':
+    unittest.main()

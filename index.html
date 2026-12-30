@@ -170,14 +170,26 @@ vec3 wcRoom(vec2 uv,vec3 n,vec3 v,float seed){
  }else if(hit.y<hit.x){wall*=ray.y<0.?.48:1.15;}else wall*=.70;
  return wall;
 }
-vec3 wcUrbanBRDF(vec3 albedo,vec3 n,vec3 v,vec3 l,float rough,float wetFilm,float micro){
+vec3 wcUrbanBRDF(vec3 albedo,vec3 n,vec3 v,vec3 l,float rough,float wetFilm,float micro,float shadow){
  float nv=max(dot(n,v),.001),nl=max(dot(n,l),0.);vec3 h=normalize(v+l+vec3(.00001));float nh=max(dot(n,h),0.),vh=max(dot(v,h),0.);
  rough=clamp(rough,.12,.98);float a=rough*rough,a2=a*a,d=nh*nh*(a2-1.)+1.;float D=a2/(3.14159265*max(d*d,.000001));
  float G=.5/max(nl*sqrt(nv*nv*(1.-a2)+a2)+nv*sqrt(nl*nl*(1.-a2)+a2),.001);
  float F=.04+.96*pow(1.-vh,5.);vec3 base=wcLinear(albedo)*mix(1.,.72,wetFilm);float vis=clamp(micro,0.,1.);
- vec3 diffuse=base*(1.-F)/3.14159265;vec3 direct=(diffuse+D*G*F)*nl*vis*vec3(3.0,2.85,2.55)*light;
- vec3 hemi=mix(vec3(.14,.12,.10),vec3(.34,.40,.48),clamp(n.y*.5+.5,0.,1.));vec3 indirect=base*hemi*light;
- vec3 reflection=reflect(-v,n);vec3 env=wcLinear(atmosphere(normalize(mix(reflection,n,rough*rough))));float fres=.04+.96*pow(1.-nv,5.);
+ // Only direct sunlight is occluded; retain sky irradiance and local lighting.
+ float daySun=smoothstep(.08,.35,light);
+ vec3 sunTint=mix(vec3(3.0,1.75,1.12),vec3(3.0,2.85,2.55),smoothstep(.10,.65,sunDirection.y));
+ vec3 diffuse=base*(1.-F)/3.14159265;
+ vec3 direct=(diffuse+D*G*F)*nl*vis*sunTint*light*daySun*shadow*(1.-.45*wet);
+ float skyExposure=clamp(n.y*.5+.5,0.,1.);
+ vec3 skyIrradiance=mix(vec3(.23,.28,.37),wcLinear(zenith)*.65+wcLinear(horizon)*.35,daySun);
+ vec3 groundBounce=vec3(.14,.12,.10);
+ vec3 hemi=mix(groundBounce,skyIrradiance,skyExposure);
+ vec3 indirect=base*hemi*light*vis*(1.-F);
+ vec3 reflection=reflect(-v,n);
+ vec3 envDirection=normalize(mix(reflection,n,rough*rough));
+ vec3 env=wcLinear(atmosphere(envDirection));
+ env=mix(groundBounce*.35,env,smoothstep(-.40,.12,envDirection.y));
+ float fres=.04+.96*pow(1.-clamp(nv,0.,1.),5.);
  vec3 specEnv=env*fres*mix(.28,1.,wetFilm)*mix(1.,.55,rough);
  return wcSRGB(direct+indirect+specEnv);
 }
@@ -204,7 +216,8 @@ if(urbanRoad||urbanPaving||urbanConcrete||urbanBrick){
  }
  float film=clamp(wet,0.,1.)*(urbanRoad?(.35+.65*smoothstep(.25,.68,noise2(P.xz*.22)+.12*noise2(P.xz*1.6))):(.20+.35*max(n.y,0.)));
  roughness=mix(roughness,urbanRoad?.24:.42,film);
- col=wcUrbanBRDF(col,n,normalize(eye-P),normalize(sunDirection),roughness,film,.90+.10*noise2(uv*4.2));
+ float wcDirectVisibility=interiorLight>.5?1.:sunVisibility(P,normalize(N));
+ col=wcUrbanBRDF(col,n,normalize(eye-P),normalize(sunDirection),roughness,film,.90+.10*noise2(uv*4.2),wcDirectVisibility);
 }else col*=light*(vec3(.91,.98,1.06)*hemi+vec3(1.10,1.04,.94)*.72*direct);if(interiorLight<.5&&M<39.5){for(int li=0;li<8;li++){vec3 delta=wcLamp[li].xyz-P;float len=max(.01,length(delta));vec3 L=delta/len;float cone=smoothstep(.9063078,.96,L.y);col+=C*vec3(1.,.72,.38)*wcLamp[li].w*cone*max(0.,dot(n,L))*8./(1.+len*len);}}if(M>4.30&&M<4.40){float night=1.-smoothstep(.08,.42,light);float lit=step(.55,max(C.r,max(C.g,C.b)));col+=C*night*lit*.95;}if(M>4.5&&M<5.5)col=C*tint*(interiorLight>.5?clamp(light*1.15,.22,1.):1.);if(M>5.5&&M<6.5){float grassDetail=1.-smoothstep(5.,30.,length(eye-P));float meadow=noise2(P.xz*.12);col=mix(C*vec3(.84,.90,.86),C*vec3(1.02,1.06,.91),meadow)*(.91+.14*noise2(P.xz*.55)+.07*(detailGrain(P.xz*12.)-.5)*grassDetail)*light;}if(M>6.5&&M<7.5){float t=weatherTime;float a=P.x*.68+P.z*.29+t*1.9,b=P.z*1.25-P.x*.39-t*1.35;vec3 wn=normalize(vec3(.09*cos(a)-.045*cos(b)+.025*cos(P.x*2.7+t*2.1),1.,.04*cos(a)+.11*cos(b)+.025*cos(P.z*3.1-t*1.7)));vec3 v=normalize(eye-P);float fres=.03+.85*pow(1.-max(0.,dot(v,wn)),5.);float shore=exp(-max(0.,P.x-195.)*.13);vec3 deep=mix(vec3(.025,.16,.22),vec3(.13,.41,.38),shore);col=mix(deep,atmosphere(reflect(-v,wn)),fres);float shine=pow(max(0.,dot(wn,normalize(v+sunDirection))),95.);col+=vec3(.85,.76,.55)*shine*light*.8;float wave=sin((P.x-195.)*1.35+t*1.8+noise2(vec2(P.z*.1,0.))*2.);float foam=smoothstep(.83,.99,wave)*shore;col=mix(col,vec3(.73,.85,.82)*max(.22,light),foam*.72);col*=.48+.52*light;}if(M>9.5&&M<10.){vec2 tile=P.xz*vec2(4.,3.);tile.x+=.5*mod(floor(tile.y),2.);vec2 f=fract(tile);float edge=min(min(f.x,1.-f.x),min(f.y,1.-f.y));float grain=fract(dot(floor(tile),vec2(.618,.377)));col=C*(.84+.24*grain)*light;col*=mix(.48,1.,smoothstep(.025,.075,edge));}if(M>8.5&&M<9.5){float wood=sin(P.x*43.+noise2(P.xz*vec2(4.,.6))*5.);float plank=hash2(vec2(floor(P.x/.34),floor((P.z+floor(P.x/.34)*.57)/2.1)));col=C*(.78+.22*plank+.09*wood)*light;col*=1.-.30*seam(vec2(P.x/.34,(P.z+floor(P.x/.34)*.57)/2.1),.012);}if(M>=10.&&M<30.){float surface=fract(M);float diffuse=max(0.,dot(n,normalize(vec3(-.44,.82,-.36))));float bounce=max(0.,dot(n,vec3(.75,.35,.55)));col=C*light*(.48+.48*diffuse+.13*bounce);if(surface<.4){vec2 uv=vec2(localP.x+localP.z*.65,localP.y);float fold=sin(uv.y*44.+sin(uv.x*21.)*1.9);float fabricNear=1.-smoothstep(4.,22.,length(eye-P));col*=.97+.052*fold+.11*(detailGrain(uv*145.)-.5)*fabricNear;}if(surface>.65){col*=.95+.07*detailGrain(localP.xz*90.);col+=vec3(.07)*pow(max(0.,dot(n,normalize(normalize(eye-P)+sunDirection))),28.)*light;}if(surface>.4&&surface<.65){vec3 halfV=normalize(normalize(eye-P)+sunDirection);col+=vec3(.065,.049,.036)*pow(max(0.,dot(n,halfV)),18.);}}/* Road environment specular is evaluated in wcUrbanBRDF. */if(scuff.w>0.5&&M>=10.&&M<10.4&&localP.y>.94&&localP.y<1.46){float mark=length(vec2(localP.y-scuff.x,localP.x*scuff.z-localP.z*scuff.y));float facing=localP.x*scuff.y+localP.z*scuff.z;if(facing>0.)col=mix(col,vec3(.11,.09,.08),.86*(1.-smoothstep(.018,.040,mark)));}if(P.x>70.&&P.x<132.&&P.z>282.&&P.z<321.&&P.y<6.&&M<10.){float lamp=max(max(1.-length(P.xz-vec2(73.,287.))/9.,1.-length(P.xz-vec2(73.,310.))/9.),max(1.-length(P.xz-vec2(106.,288.))/9.,1.-length(P.xz-vec2(111.,313.))/9.));float canopy=max(0.,1.-length((P.xz-vec2(94.,313.))*vec2(.15,.24)));col+=vec3(.27,.20,.12)*max(max(0.,lamp),canopy)*(1.-light);}float dist=length(eye-P);
 if(dist<65. && M<10. && !(M>4.5&&M<5.5) && !(M>6.5&&M<8.5)){
  vec2 uv=abs(n.y)>.65?P.xz:vec2(abs(n.x)>.5?P.z:P.x,P.y);
@@ -219,7 +232,7 @@ if(M>35.5&&M<39.5){vec2 uv=abs(n.y)>.6?localP.xz:vec2(localP.x+localP.z*.7,local
  else if(M<37.5){col*=.90+.10*noise2(uv*18.);col+=vec3(.30)*highlight*light;}
  else if(M<38.5){col*=.86+.14*noise2(uv*vec2(4.,65.));col+=vec3(.11)*highlight*light;}
  else {col=mix(col,atmosphere(reflect(-v,n)),.10+.22*pow(1.-facing,3.));col+=vec3(.32)*highlight*light;}}
-if(!(M>4.5&&M<5.5)){float vis=sunVisibility(P,n);col*=mix(vec3(.60,.69,.79),vec3(1.),vis);if(interiorLight>.5){float pool=0.;for(int i=-1;i<=1;i++){vec3 L=vec3(0.,3.55,float(i)*4.);vec3 d=L-P;pool+=max(0.,dot(n,normalize(d)))*1.8/(1.+dot(d,d)*.38);}col*=.70+min(.58,pool);col+=C*vec3(.09,.065,.038)*pool;}if(M<.5&&dist<45.){float fine=detailGrain(vec2(P.x+P.z*.71,P.y)*32.);col*=1.+(fine-.5)*.09*(1.-dist/45.);}}
+if(!(M>4.5&&M<5.5)){float vis=(urbanRoad||urbanPaving||urbanConcrete||urbanBrick)?1.:sunVisibility(P,n);col*=mix(vec3(.60,.69,.79),vec3(1.),vis);if(interiorLight>.5){float pool=0.;for(int i=-1;i<=1;i++){vec3 L=vec3(0.,3.55,float(i)*4.);vec3 d=L-P;pool+=max(0.,dot(n,normalize(d)))*1.8/(1.+dot(d,d)*.38);}col*=.70+min(.58,pool);col+=C*vec3(.09,.065,.038)*pool;}if(M<.5&&dist<45.){float fine=detailGrain(vec2(P.x+P.z*.71,P.y)*32.);col*=1.+(fine-.5)*.09*(1.-dist/45.);}}
 if(M>4.1&&M<4.4){float lit=step(.49,hash2(floor(vec2(P.x+P.z*.21,P.y)/vec2(2.4,2.7))));float night=1.-smoothstep(.25,.68,light);col=mix(col,vec3(.69,.49,.25)*(.8+.2*sin(P.y*.8)),lit*night*.82);}
 col=max(col,vec3(0.));col=mix(col,max(col,C*vec3(.30,.37,.49))+C*vec3(.08,.10,.15),nightFill*.82);col=col*(1.+.12*col)/(1.+.20*col);if(M>31.5&&M<32.5&&dist<55.){float near_=1.-smoothstep(25.,55.,dist);float cr=abs(noise2(P.xz*1.15+noise2(P.xz*3.1)*.9)-.5);float zone=smoothstep(.55,.75,noise2(P.xz*.11));col*=1.-(1.-smoothstep(.006,.022,cr))*zone*.42*near_;float patchN=noise2(floor(P.xz*vec2(.55,.37))+.5);if(patchN>.78)col*=.88;float oil=smoothstep(.74,.9,noise2(P.xz*.8+17.));col*=1.-oil*.22*near_;col+=vec3(.018)*smoothstep(.72,.93,noise2(P.xz*14.))*near_*light;}
 if(M<10.&&interiorLight<.5){vec3 vv=normalize(eye-P);float rim=pow(1.-max(0.,dot(vv,n)),4.)*max(0.,1.-abs(n.y));col+=sky*rim*.10;}
@@ -2344,7 +2357,7 @@ function wcClimbStep(dt){let w=wcPad.wall;if(!w)return false;let o=w.o,a=o.a||0,
  let x=o.x+c*w.u+s*w.w,z=o.z-s*w.u+c*w.w;if(!clearWalk(x,z)){wcPad.wall=null;return false;}
  player.x=x;player.z=z;player.a=Math.atan2(o.x-x,o.z-z);yaw=player.a;jump=clamp(jump+input.y*dt*1.7,0,Math.max(0,o.h-1.6));jv=0;player.walkSpeed=0;player.walkVX=player.walkVZ=0;return true;}
 
-function frame(now){requestAnimationFrame(frame);if(document.hidden||cc50ContextLost)return;if(mouseLocked()&&!mouseAllowed()&&!(vehicleEntry&&scene==='play'))unlock();let raw=Math.max(.001,(now-last)/1000),dt=Math.min(.1,raw);last=now;try{wcPadTick(dt);dotUpdate(now);gamePolishFrame(now,dt);if(scene==='outdoor'&&outdoor){tickOutdoor(dt)}else if(scene==='flight'||scene==='airbrief'||scene==='boarding'){tickAviation(dt)}else if(scene==='sleep'){tickSleep(dt)}else if(scene==='activity'){tickActivity(dt)}else if(scene==='social'){tickSocial(dt)}else if(scene==='cut'){cut.t+=dt;showDialog();if(cut.t>=scripts[cut.id].length*3.2)finishCut()}else if(vehicleEntry&&scene==='play'){tickVehicleEntry(dt);acc=0;}else if(active()){acc=Math.min(.1,acc+dt);while(acc>=1/30){physics(1/30);releaseTick(1/30);acc-=1/30}ht+=dt;if(ht>.12){hud();ht=0}}else acc=0;if(phoneOpen)phTick(now);syncCrosshair();frames++;ft+=raw;if(ft>2){fps=frames/ft;if(!quality)scale=clamp(scale+(fps<28?-.08:fps>48?.03:0),.45,1);frames=ft=0}render();if(soundEnabled&&now-soundRetryFrame>85){soundRetryFrame=now;try{tickSound()}catch(e){soundFailed=true;soundEnabled=false;console.warn('Audio deaktiviert:',e.message)}}}catch(e){$('error').textContent=e.message;input.fire=false;if(!window.ccFrameFailed){window.ccFrameFailed=true;window.ccBootFail(e.message);}}}
+function frame(now){requestAnimationFrame(frame);if(document.hidden||cc50ContextLost)return;if(mouseLocked()&&!mouseAllowed()&&!(vehicleEntry&&scene==='play'))unlock();let raw=Math.max(.001,(now-last)/1000),dt=Math.min(.1,raw);last=now;try{dotUpdate(now);gamePolishFrame(now,dt);wcPadTick(dt);if(scene==='outdoor'&&outdoor){tickOutdoor(dt)}else if(scene==='flight'||scene==='airbrief'||scene==='boarding'){tickAviation(dt)}else if(scene==='sleep'){tickSleep(dt)}else if(scene==='activity'){tickActivity(dt)}else if(scene==='social'){tickSocial(dt)}else if(scene==='cut'){cut.t+=dt;showDialog();if(cut.t>=scripts[cut.id].length*3.2)finishCut()}else if(vehicleEntry&&scene==='play'){tickVehicleEntry(dt);acc=0;}else if(active()){acc=Math.min(.1,acc+dt);while(acc>=1/30){physics(1/30);releaseTick(1/30);acc-=1/30}ht+=dt;if(ht>.12){hud();ht=0}}else acc=0;if(phoneOpen)phTick(now);syncCrosshair();frames++;ft+=raw;if(ft>2){fps=frames/ft;if(!quality)scale=clamp(scale+(fps<28?-.08:fps>48?.03:0),.45,1);frames=ft=0}render();if(soundEnabled&&now-soundRetryFrame>85){soundRetryFrame=now;try{tickSound()}catch(e){soundFailed=true;soundEnabled=false;console.warn('Audio deaktiviert:',e.message)}}}catch(e){$('error').textContent=e.message;input.fire=false;if(!window.ccFrameFailed){window.ccFrameFailed=true;window.ccBootFail(e.message);}}}
 /* COAST CITY 5.0 — Next Generation
  * Integration: execute after the existing game engine, in a classic script
  * (not a module), after gamePolishUI() and before the first animation frame.

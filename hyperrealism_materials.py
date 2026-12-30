@@ -53,8 +53,8 @@ if(dist<95. && light>.10 && interiorLight<.5){
    float roadDetail=1.-smoothstep(7.,32.,dist);
    vec2 roadUV=mod(P.xz,64.);
    float aggregate=noise2(roadUV*18.);
-   float patch=noise2(roadUV*.45);
-   col*=1.+roadDetail*((aggregate-.5)*.09-(.04+.06*wet)*patch);
+   float roadPatch=noise2(roadUV*.45);
+   col*=1.+roadDetail*((aggregate-.5)*.09-(.04+.06*wet)*roadPatch);
    rough+=roadDetail*(aggregate-.5)*.12;
   }
   // IV: painted metal panel variation and subtle horizontal concrete weathering.
@@ -201,9 +201,15 @@ def apply(html: bytes) -> bytes:
         html=html.replace(PANE_GLASS.encode(), b'glazing(f,i,side),cc50Pane(f,i,side,0)', 1)
         html=html.replace(PANE_GLASS.encode(), b'glazing(f,i,side),cc50Pane(f,i,side,1)', 1)
     window_hook = ('fs=fs.replace('+json.dumps(WINDOW_ANCHOR)+','+json.dumps(WINDOW_PASS)+');\n') if living else ''
+    material_pass = MATERIAL_PASS
+    if b'wcUrbanBRDF(' in html:
+        # Dedicated urban shading already contains GGX, weather and normal detail.
+        material_pass = material_pass.replace(
+            'if(dist<95. && light>.10 && interiorLight<.5){',
+            'if(dist<95. && light>.10 && interiorLight<.5 && !(M>.5&&M<1.5) && !(M>31.5&&M<32.5) && !(M>=33.2&&M<33.6)){', 1)
     hook = ('const cc50BaseFS=fs;\n'
             'if(new URLSearchParams(location.search).get("materials")!=="legacy"){'
-            'fs=fs.replace('+json.dumps(anchor)+','+json.dumps(anchor+'\n'+MATERIAL_PASS)+');\n'
+            'fs=fs.replace('+json.dumps(anchor)+','+json.dumps(anchor+'\n'+material_pass)+');\n'
             +window_hook+'}\n'
             'window.cc50MaterialRenderer=fs===cc50BaseFS?"legacy":"microfacet";\n')
     fallback = ('if(!gl.getShaderParameter(a,gl.COMPILE_STATUS)&&t===gl.FRAGMENT_SHADER&&fs!==cc50BaseFS){'
