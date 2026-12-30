@@ -1434,7 +1434,7 @@ _ccCharJS=r"""
  const wcNPCStyle=new WeakMap();let wcNPCSerial=0;
  function wcOriginalNPC(p,phase,kind,tilt){
   if(!p||typeof p!=='object'||(roomAt&&kind===3&&!p.civilian&&!Number.isInteger(p.slot)))return oldHuman(p,phase,kind,tilt);
-  let st=wcNPCStyle.get(p);if(!st){const id=++wcNPCSerial;const u=(k)=>((Math.imul(id+k,2654435761)>>>0)%997)/997;st={tint:[.83+.17*u(11),.83+.17*u(31),.83+.17*u(53)],width:.92+.16*u(71),height:.94+.12*u(89)};wcNPCStyle.set(p,st);}
+  let st=wcNPCStyle.get(p);if(!st){const id=++wcNPCSerial;const u=(k)=>((Math.imul(id+k,2654435761)>>>0)%997)/997;st={tint:[.72+.28*u(11),.72+.28*u(31),.72+.28*u(53)],width:.88+.24*u(71),height:.92+.16*u(89)};wcNPCStyle.set(p,st);}
   const prev=draw;let first=true;try{draw=function(mesh,x=0,y=0,z=0,a=0,t=white,size=unit,bend=0,character=[0,0,0,0],joints=[0,0,0,0],roll=0,face=[0,0,0,0]){if(first){first=false;return prev(mesh,x,y,z,a,t.map((v,i)=>v*st.tint[i]),[size[0]*st.width,size[1]*st.height,size[2]*st.width],bend,character,joints,roll,face);}return prev.apply(this,arguments);};return oldHuman(p,phase,kind,tilt);}finally{draw=prev;}
  }
  human=function(p,phase=0,kind=0,tilt=0){
@@ -4090,10 +4090,20 @@ _iv_new_step=b"""function pedestrianStep(p,dt){
  if(clock>id.stopAt){
   id.restUntil=clock+(near?3.5:1.7)+(id.id%5)*.5;
   id.stopAt=id.restUntil+(near?8:18)+id.id%19;
-  if(near&&!p.stun&&!p.dead&&!p.motion&&!(p.gesture?.until>clock)&&!(p.chatUntil>clock)&&!(p.panicUntil>clock)){
-   const turn=Math.floor(clock/10+id.id)%4;
-   if(turn===0||turn===1)p.gesture={type:'phone',until:id.restUntil};
-   else if(turn===2){const q=people.find(q=>q!==p&&!q.dead&&!q.stun&&D(q,p)<3);if(q)p.gesture={type:'wave',until:clock+1.5,face:{x:q.x,z:q.z}};}
+  if(near&&!p.cc91Remote&&!p.stun&&!p.dead&&!p.motion&&!(p.gesture?.until>clock)&&!(p.chatUntil>clock)&&!(p.panicUntil>clock)){
+   // Four stable personalities: phone enthusiast, social, observer, mixed.
+   // Change activities only at existing scheduled rests, never while walking.
+   const profile=id.id%4,cycle=id.novaRestCycle??(Math.floor(id.id/4)%4);
+   const activity=['pplp','wlwp','lllp','plwl'][profile][cycle];
+   id.novaRestCycle=(cycle+1)%4;
+   if(activity==='p'){
+    const duration=(id.restUntil-clock)*(profile===0?.85:.60);
+    p.gesture={type:'phone',until:clock+duration};
+   }else if(activity==='w'){
+    const q=people.find(q=>q!==p&&!q.dead&&!q.stun&&!q.motion&&q.hp>0&&!(q.panicUntil>clock)&&!(q.chatUntil>clock)&&Number.isFinite(q.x)&&Number.isFinite(q.z)&&D(q,p)<3);
+    if(q)p.gesture={type:'wave',until:Math.min(id.restUntil,clock+1.5),face:{x:q.x,z:q.z}};
+   }
+   // No explicit gesture means the original idle/look animation is retained.
   }
   p.phase=0;return true;
  }
