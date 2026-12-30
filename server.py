@@ -4522,6 +4522,64 @@ def _wc_vehicle_patch(source):
 HTML=_wc_vehicle_patch(HTML)
 PEACEFUL_HTML=_wc_vehicle_patch(PEACEFUL_HTML)
 
+# Natural land, dense streamed grass, urban gap infill and world-space sun shadows.
+def _wc_landscape_patch(source):
+    def rep(old,new):
+        nonlocal source
+        if source.count(old)!=1: raise RuntimeError('Landscape anchor '+repr(old[:110])+': '+str(source.count(old)))
+        source=source.replace(old,new,1)
+    def span(start,end,new):
+        nonlocal source
+        a=source.index(start);z=source.index(end,a)
+        source=source[:a]+new+b'\n'+source[z:]
+    js=Path(__file__).with_name('wc_landscape.js').read_bytes()
+    rep(b'class Mesh{',js+b'\nclass Mesh{')
+    rep(b'return {b,n:this.v.length/10,wcOriginal:this.wcOriginal}',b'return {b,n:this.v.length/10,wcOriginal:this.wcOriginal,wcSurface:wcSurfaceTriangles(this.v)}')
+    # Mark grass on the actual terrain (sand and paved ground remain unchanged).
+    rep(b'm.tri(pt(a),pt(c),pt(b),col,33.1);else m.tri(pt(a),pt(b),pt(c),col,33.1)',b'm.tri(pt(a),pt(c),pt(b),col,6);else m.tri(pt(a),pt(b),pt(c),col,6)')
+    rep(b'[.31,.41,.35]][region],33.1)',b'[.31,.41,.35]][region],6)')
+    rep(b'const colors=[[.61,.64,.50],[.62,.65,.51],[.60,.63,.49]];',b'const colors=[[.35,.47,.25],[.38,.49,.27],[.34,.46,.25]];')
+    rep(b'colors[(i+j)%3],33.1);',b'colors[(i+j)%3],6);')
+    # Remove the old fixed city-centre-only grass patch grids, including misplaced blades.
+    span(b'for(let X=-360;X<176;X+=32)for(let Z=-360;Z<360;Z+=32){',b'const street=new Mesh(),placed=[];',b'// Grass is streamed around the camera everywhere using the completed world geometry.')
+    rep(b'const wcLateAccess=wcAttachLateHomes(',b'const wcDoorReserve=wcSpatialBuildings([...extraBuildings,...shops].filter(o=>o.door),o=>[o.door.x-2,o.door.z-2,o.door.x+2,o.door.z+2]);const wcTreeReserve=wcSpatialBuildings(usableProps.filter(o=>o.kind==="tree"),o=>[o.x-1,o.z-1,o.x+1,o.z+1]);const wcGapCount=wcClassicInfill(region,roads,blocks,chunks,roadDist,(x,z,r)=>wcTreeReserve(x,z,r).some(o=>Math.hypot(x-o.x,z-o.z)<r+.7)||airportReserved(x,z,r)||parkReserved(x,z,r)||beachReserved(x,z,r)||wcDoorReserve(x,z,r).some(o=>Math.abs(x-o.door.x)<r+2&&Math.abs(z-o.door.z)<r+2));const wcLateAccess=wcAttachLateHomes(')
+    rep(b'const cityShadows=shadeMesh.upload();return {wcHouseAudit,',b'const cityShadows=shadeMesh.upload(),wcGround=wcClassicGround(region,ground,chunks,detailChunks,streetMesh,blocks,roads,[...shops,...extraBuildings],(x,z)=>airportReserved(x,z,.1)||beachReserved(x,z,.1),boxHit,roadDist);return {wcGround,wcGapCount,wcHouseAudit,')
+    rep(b'}draw(ground);cc84DrawPark();',b'}draw(ground);wcGrassClassic.draw(regionWorld,c.e[0],c.e[2],regionWorld.wcGround,quality);cc84DrawPark();')
+    rep(b'let old=regionWorld,next=',b'wcGrassClassic.clear();let old=regionWorld,next=')
+    # Streamed tiles use the same gap rules, exact building/water masks, and a per-tile ground sampler.
+    rep(b'function build(tile){const b=tile.bounds,',b'function build(tile){tile.wcGapCount=wcGeoInfill(tile);const b=tile.bounds,')
+    rep(b'if(mesh.v.length||mesh.wcOriginal?.length)tile.meshes.push(mesh.upload());bound=null;',b'if(mesh.v.length||mesh.wcOriginal?.length)tile.meshes.push(mesh.upload());tile.wcGround=wcGeoGround(tile,tile.meshes);bound=null;')
+    # Grass colouring shares a world-space decay field for distant ground and actual individual blades.
+    span(b'if(M>5.5&&M<6.5){float grassDetail=',b'if(M>6.5&&M<7.5)',br'''if(M>5.5&&M<6.5){float decay=clamp((.5+.24*sin(P.x*.117+sin(P.z*.097)*2.)+.18*cos(P.z*.173-P.x*.061)+.08*sin((P.x+P.z)*.59)-.29)/.39,0.,1.);float nearGrass=1.-smoothstep(8.,75.,length(eye-P));float tuft=noise2(P.xz*4.2);float fine=noise2(P.xz*vec2(23.,31.));vec3 live=mix(vec3(.21,.36,.115),vec3(.39,.52,.21),tuft);vec3 dead=mix(vec3(.125,.105,.047),vec3(.30,.23,.095),tuft);if(M<6.25){col=mix(live,dead,decay)*(.82+.31*mix(.5,fine,nearGrass))*light;}else{col=C*tint*(.81+.22*tuft)*light;}col*=.93+.09*max(0.,dot(n,sunDirection));}''')
+    rep(b'if(m>35.05&&m<35.25){float a=',b'if(m>6.25&&m<6.5){float a=localP.y*.2+dot(mod(P.xz,vec2(128.)),vec2(.31,.27))+ivWindTime*2.7;float amp=clamp(localP.y,0.,.26)*.23*ivWindStrength;P.x+=sin(a)*amp;P.z+=cos(a*.83)*amp*.55;}if(m>35.05&&m<35.25){float a=')
+    rep(b'col*=mix(vec3(.50,.62,.75),vec3(1.),vis);if(interiorLight>.5)',b'col*=mix(vec3(.50,.62,.75),vec3(1.),vis);if(M>5.5&&M<6.5)col*=mix(vec3(.91,.87,.70),vec3(1.),vis);if(interiorLight>.5)')
+    # Keep sun shadows active on supported devices at low FPS; lower refresh frequency instead of disabling.
+    rep(b'if(blocked||!supported||quality===1||!Number.isFinite(fps)||!Number.isFinite(scale))return false;\n return previous?fps>=30&&scale>=.59:fps>=37&&scale>=.67;',b'if(blocked||!supported||!Number.isFinite(fps)||!Number.isFinite(scale))return false;\n return true;')
+    rep(b'elapsed>(fps<45?230:115)||movement>4.5',b'elapsed>(fps<24?360:fps<38?200:100)||movement>2.8')
+    rep(b'function prepareShadows(c,inside){',b'function prepareShadows(c,inside,world=null){')
+    rep(b'let p=sleepExterior()?home:actor(),now=performance.now(),g=shadowGPU;',b'let p=world?world.p:sleepExterior()?home:actor(),now=performance.now(),g=shadowGPU,worldKey=world?world.key:regionIndex;')
+    rep(b'shadowRegion!==regionIndex,ccIVWasShadowReady,fps)',b'shadowRegion!==worldKey,ccIVWasShadowReady,fps)')
+    rep(b'shadowRegion=regionIndex;shadowStamp=now;',b'shadowRegion=worldKey;shadowStamp=now;')
+    rep(b'let r=67,n=1,f=200,ortho=',b'let r=quality===3?64:53,n=1,f=235,ortho=')
+    rep(b'try{for(let o of chunks)if(!o.farScenery',b'try{if(world){world.casters(center);}else{for(let o of chunks)if(!o.farScenery')
+    rep(b'drawStreetProps(p,65);}finally{gl.bindFramebuffer',b'drawStreetProps(p,65);}}finally{gl.bindFramebuffer')
+    rep(b'for(let o of chunks)if(!o.farScenery&&!o.allEntries&&Math.hypot(o.x-center[0],o.z-center[2])<115)',b'for(let o of chunks)if(!o.farScenery&&!o.allEntries&&Math.hypot(o.x-center[0],o.z-center[2])<135)')
+    # Avoid detaching shadow from wall/ground contact; broaden the soft penumbra only with blocker distance.
+    rep(b'mix(.018,.055,1.-clamp(dot(n,sunDirection),0.,1.))',b'mix(.018,.045,1.-clamp(dot(n,sunDirection),0.,1.))')
+    rep(b'float bias=.00038+.00115*(1.-incidence);float texel=max(.0004,ccIVShadowTexel);',b'''float bias=.00025+.00065*(1.-incidence);float texel=max(.0004,ccIVShadowTexel);
+    vec3 rowX=vec3(shadowVP[0].x,shadowVP[1].x,shadowVP[2].x),rowY=vec3(shadowVP[0].y,shadowVP[1].y,shadowVP[2].y),rowZ=vec3(shadowVP[0].z,shadowVP[1].z,shadowVP[2].z);
+    vec3 plane=vec3(dot(rowX,n)/max(dot(rowX,rowX),1.e-8),dot(rowY,n)/max(dot(rowY,rowY),1.e-8),dot(rowZ,n)/max(dot(rowZ,rowZ),1.e-8));
+    vec2 grad=abs(plane.z)>.001?clamp(-plane.xy/plane.z,vec2(-2.),vec2(2.)):vec2(0.);''')
+    rep(b'float d=shadowDepth(texture2D(shadowTex,uv.xy+vec2(float(bx),float(by))*texel*2.));float blocked=1.-step(uv.z-bias,d);blocker+=d*blocked;',b' vec2 off=vec2(float(bx),float(by))*texel*2.;float d=shadowDepth(texture2D(shadowTex,uv.xy+off));float blocked=1.-step(uv.z+dot(grad,off)-bias,d);blocker+=(d-dot(grad,off))*blocked;')
+    rep(b'float radius=mix(.85,3.1,smoothstep(.001,.036,separation)*step(.5,blockerCount));',b'float radius=mix(.75,3.2,smoothstep(.001,.043,separation)*step(.5,blockerCount));')
+    rep(b'float d=shadowDepth(texture2D(shadowTex,uv.xy+vec2(float(i),float(j))*radius*texel));float weight=(2.-abs(float(i)))*(2.-abs(float(j)));sum+=weight*step(uv.z-bias,d);',b'vec2 off=vec2(float(i),float(j))*radius*texel;float d=shadowDepth(texture2D(shadowTex,uv.xy+off));float weight=(2.-abs(float(i)))*(2.-abs(float(j)));sum+=weight*step(uv.z+dot(grad,off)-bias,d);')
+    # Geo mode previously unconditionally disabled the shadow map. Reuse the same real shadow pass.
+    rep(b'SUN=light.sun;const wcP2Frame=wcP2Begin(c,w,h,false);',b'''SUN=light.sun;ivBindLandscapeWind();geoY=0;const wcGeoShadow=prepareShadows(c,false,{p,key:'geo:'+tiles.size,casters(center){for(const t of tiles.values()){const b=t.bounds;if(center[0]<b[0]-180||center[0]>b[2]+180||center[2]<b[1]-180||center[2]>b[3]+180)continue;for(const m of t.meshes)draw(m);}for(const a of cars)if(D(a,p)<75)drawCarDamage(a);if(!car)human(player,walkPhase);}});const wcP2Frame=wcP2Begin(c,w,h,false);''')
+    rep(b'gl.uniform1f(U.shadowPass,0);gl.uniform1f(U.shadowOn,0);cinematicSky(c,w,h,false);',b'gl.uniform1f(U.shadowPass,0);gl.uniform1f(U.shadowOn,wcGeoShadow?1:0);cinematicSky(c,w,h,false);')
+    rep(b'drawGeoLife(t,p,performance.now());}drawGeoRamps(p);',b'drawGeoLife(t,p,performance.now());}wcGrassGeo.draw(Array.from(tiles.keys()).sort().join("|"),c.e[0],c.e[2],(x,z)=>{const t=need(x,z);return t?.wcGround?t.wcGround(x,z):null;},quality);drawGeoRamps(p);')
+    return source
+
+
 # Phase 2: capture after auxiliary shadows/probes, resolve after all geometry
 # wrappers. Patch both the original and the streamed geo renderer.
 def _wc_phase2_patch(source):
@@ -4559,6 +4617,8 @@ def _wc_phase2_patch(source):
 
 HTML=_wc_phase2_patch(HTML)
 PEACEFUL_HTML=_wc_phase2_patch(PEACEFUL_HTML)
+HTML=_wc_landscape_patch(HTML)
+PEACEFUL_HTML=_wc_landscape_patch(PEACEFUL_HTML)
 _IV_REV=hashlib.sha256(HTML+b'\0'+PEACEFUL_HTML+repr(_IV_SLOTS).encode()).hexdigest()[:20]
 HTML,_IV_MAIN_MODULE=_iv_pack_live(HTML,'main')
 PEACEFUL_HTML,_IV_PEACE_MODULE=_iv_pack_live(PEACEFUL_HTML,'peace')
