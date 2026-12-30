@@ -10,3 +10,5 @@ const b={};ctx.wcRegisterTree(b,1,0,2,3);ctx.wcDrawOriginal(b.wcOriginal,0,0,0);
 ctx.wcRegisterHouse(b,20,0,22,10,9,10);ctx.wcDrawOriginal(b.wcOriginal,0,0,0);assert.equal(drawCalls.length,3);assert.equal(uploaded,2);
 assert(ctx.wcOriginalRect({rings:[[[0,0],[0,10],[10,10],[10,0]]],b:[0,0,10,10],base:0}));assert(!ctx.wcOriginalRect({rings:[[[0,0],[2,10],[10,10],[10,0]]],b:[0,0,10,10],base:0}));console.log('PASS: 30 models, quantization, shared GPU buffer, tree + house draw, rectangular footprint guard');
 })().catch(e=>{console.error(e);process.exit(1)});
+assert.equal(ctx.wcHouseStreetAngle(0,0,[{points:[[5,-5],[5,5]]}]),Math.PI/2);
+assert.equal(ctx.wcHouseStreetAngle(0,0,[{points:[[-5,-5],[5,-5]]}]),Math.PI);

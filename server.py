@@ -4412,7 +4412,7 @@ def _wc_original_patch(source):
         (b'b.box(o.x,0,o.z,o.w,o.h,o.d,col,realFacadeMaterial(o));',b"if(o.type==='explore'&&(o.style==='apartment'||o.style==='studio')&&wcRegisterHouse(b,o.x,0,o.z,o.w,o.h,o.d)){b.box(o.x,.1,o.z+o.d/2+.03,Math.min(1.7,o.w*.25),2.35,.055,[.12,.19,.23],4);return;}b.box(o.x,0,o.z,o.w,o.h,o.d,col,realFacadeMaterial(o));"),
         (b'if(b.v.length)chunks.push({x:x+20,z:z+20,m:b.upload()})',b'if(b.v.length||b.wcOriginal?.length)chunks.push({x:x+20,z:z+20,m:b.upload()})'),
         (b'if(mesh.v.length)tile.meshes.push(mesh.upload())',b'if(mesh.v.length||mesh.wcOriginal?.length)tile.meshes.push(mesh.upload())'),
-        (b'let col=f.h>20?[.52,.62,.65]:[.78,.74,.66];for(const ring of f.rings)',b'let col=f.h>20?[.52,.62,.65]:[[.78,.74,.66],[.69,.67,.61],[.83,.77,.71],[.63,.69,.70],[.77,.68,.55]][Math.floor(wcAssetHash(x,z)*5)];if(wcOriginalRect(f)&&wcRegisterHouse(buildingsMesh,x,y,z,f.b[2]-f.b[0],top-y,f.b[3]-f.b[1]))continue;for(const ring of f.rings)'),
+        (b'let col=f.h>20?[.52,.62,.65]:[.78,.74,.66];for(const ring of f.rings)',b'let col=f.h>20?[.52,.62,.65]:[[.78,.74,.66],[.69,.67,.61],[.83,.77,.71],[.63,.69,.70],[.77,.68,.55]][Math.floor(wcAssetHash(x,z)*5)];if(wcOriginalRect(f)&&wcRegisterHouse(buildingsMesh,x,y,z,f.b[2]-f.b[0],top-y,f.b[3]-f.b[1],wcHouseStreetAngle(x,z,tile.roads)))continue;for(const ring of f.rings)'),
     ]
     for old,new in pairs:
         if source.count(old)!=1: raise RuntimeError('Original assets anchor changed: '+repr(old[:110])+': '+str(source.count(old)))
