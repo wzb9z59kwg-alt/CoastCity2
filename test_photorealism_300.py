@@ -44,6 +44,16 @@ class PhotorealismRegression(unittest.TestCase):
                 self.assertEqual(page.count(b'gamePolishFrame(now,dt);wcPadTick(dt);'), 1)
                 self.assertNotIn(b'ccPadTick(dt);gamePolishFrame(now,dt);wcPadTick(dt);', page)
 
+    def test_post_pass_remains_bounded_and_connected(self):
+        page = server.HTML
+        self.assertEqual(page.count(b'const ivFinishFS='), 1)
+        self.assertIn(b'vec2 tangent=vec2(-gradient.y,gradient.x)', page)
+        self.assertIn(b'float knee=smoothstep(.70,.96,l)', page)
+        self.assertIn(b'c-local', page)
+        self.assertEqual(page.count(b'ivFinishFrame(now);try{ivLensStep(now);'), 1)
+        self.assertIn(b'fps<33', page)
+        self.assertIn(b'now-st.recoverAt<2000', page)
+
     @unittest.skipUnless(shutil.which('node'), 'Node not installed')
     def test_inline_scripts_parse(self):
         for name, page in [('main', server.HTML), ('peaceful', server.PEACEFUL_HTML)]:
