@@ -51,7 +51,8 @@ function wcHumanRenderPose(m,x,y,z,a,size,tilt,character,joints,roll,face,own,p)
  const eq=wcGearState(p,now);
  state.aim=local?!!(aim&&weapon):guards.includes(p)?!!(character?.[1]>.5):!!p.ivAiming;
  state.aimPhase=local?gestureAmount:1;
- if(eq.id&&eq.q<1&&!state.carPose&&!state.seated)state.drawing=eq.q;
+ state.carry=ccLoadoutOn()&&eq.id>=1&&eq.id<=3&&!state.seated&&!state.carPose&&!state.dead?eq.id:0;
+ // Gun selection appears directly in the relaxed carry pose. No back-draw animation.
  if(local&&state.aim&&now-recoilAt<580&&now>=recoilAt&&!state.carPose&&!state.seated)state.recoil=(now-recoilAt)/580;
  // Existing path coordinates already account for vehicle step translation.
  state.gait=(character?.[0]||0)/(Math.PI*2)*(speed>5.3?.92:1.46);

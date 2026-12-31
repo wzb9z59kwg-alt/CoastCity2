@@ -5102,6 +5102,52 @@ varying mediump vec2 wcHumanTexUV;uniform sampler2D wcHumanTex;uniform float wcH
 HTML=_wc_human_v3_patch(HTML)
 PEACEFUL_HTML=_wc_human_v3_patch(PEACEFUL_HTML)
 
+# Character presentation: every equipped game prop is carried in front, not on the back.
+def _wc_carry_presentation(source):
+    def one(a,b):
+        nonlocal source
+        a,b=a.encode(),b.encode()
+        if source.count(a)!=1: raise RuntimeError('carry presentation anchor '+repr(a[:100])+' count='+str(source.count(a)))
+        source=source.replace(a,b,1)
+    one("transition=null,wobble=[0,0]){","transition=null,wobble=[0,0],carry=false){")
+    one("gl.bindBuffer(gl.ARRAY_BUFFER,g.b);if(m.frame!==k){","m.carryMix=carry?1-gesture:0;if(carry&&m.wcLiving&&!m.wcCarryPalms){const sums=[[0,0,0],[0,0,0]],counts=[0,0];for(let j=0;j<m.n;j++){const b=m.bones[j],i=b===4?0:b===7?1:-1;if(i<0)continue;counts[i]++;for(let k=0;k<3;k++)sums[i][k]+=pose[j*6+k]/1000;}m.wcCarryPalms=sums.map((v,i)=>v.map(x=>x/Math.max(1,counts[i])));}const ck=k+':carry:'+Number(carry);gl.bindBuffer(gl.ARRAY_BUFFER,g.b);if(m.frame!==ck){")
+    # Keep both hands moving as a unit and leave the locomotion clip's legs and torso intact.
+    one("// Approximate whole-body action poses on the imported mesh, never switch character.", """if(carry&&m.wcLiving&&pose&&[2,3,4,5,6,7,14,15].includes(m.bones[j])){
+    const i=j*6,angles=WCHumanV3.carryAngles(false).map(q=>q*(1-gesture));
+    const bob=(clip==='walk'||clip==='run')?.025*Math.abs(Math.sin(phase*Math.PI*2)):0;
+    const val=k=>pose[i+k]+(fx?gesture*(fx.data[ri*m.n*6+i+k]-pose[i+k]):0);
+    const pos=WCHumanV3.carryRotate([val(0)/1000,val(1)/1000-1.25,val(2)/1000],angles);
+    const normal=WCHumanV3.carryRotate([val(3)/32767,val(4)/32767,val(5)/32767],angles);
+    const supportWeight={5:.10,6:.50,15:.82,7:1}[m.bones[j]]||0;
+    if(supportWeight&&m.wcCarryPalms){
+     const palms=m.wcCarryPalms.map(v=>WCHumanV3.carryRotate([v[0],v[1]-1.25,v[2]],angles));
+     const forward=WCHumanV3.carryRotate([0,0,1],angles),spacing=[0,.09,.16,.21][carry]||.09;
+     for(let k=0;k<3;k++)pos[k]+=(palms[0][k]+forward[k]*spacing+(k===1?.035:0)-palms[1][k])*supportWeight*(1-gesture);
+    }
+    v[o]=pos[0];v[o+1]=pos[1]+1.25+bob;v[o+2]=pos[2];v[o+3]=normal[0];v[o+4]=normal[1];v[o+5]=normal[2];
+   }
+   // Approximate whole-body action poses on the imported mesh, never switch character.""")
+    one("gl.bufferSubData(gl.ARRAY_BUFFER,0,v);m.frame=k;","gl.bufferSubData(gl.ARRAY_BUFFER,0,v);m.frame=ck;")
+    one("const equip=wcGearState(p,now),drawing=m.clips.drawGear&&equip.id&&equip.q<1&&poseMode==='stand'&&!tilt;if(drawing){clip='drawGear';phase=equip.q*(m.clips.drawGear.count-1)/m.clips.drawGear.count;}",
+        "const equip=wcGearState(p,now),drawing=false,carry=ccLoadoutOn()&&equip.id>=1&&equip.id<=3&&poseMode==='stand'&&clip!=='dance'&&!tilt&&!(own&&vehicleEntry)&&!p.car&&!p.dead?equip.id:0;")
+    one("wcHeadMotion(p,speed,a,now,poseMode,amount):[0,0]);","wcHeadMotion(p,speed,a,now,poseMode,amount):[0,0],carry);")
+    one("if(p===player&&id&&active()&&!car&&!vehicleEntry){aim=true;input.fire=false;}","if(p===player&&id&&active()&&!car&&!vehicleEntry){input.fire=false;}")
+    one("const held=equip&&equip.q<.43?0:ccHeld(p,character?.[3]||0,tilt);","const held=ccHeld(p,character?.[3]||0,tilt);")
+    one("ccBackDraw(p,x,y,z,a,size,bend,roll,held,oldDraw,imported?model:null);","/* Inventory is not displayed on the back. */")
+    one("if(ccLoadoutOn()&&!car)ccBackDraw(player,x,y,z,a,size,tilt,roll,0,draw,m&&!failed?m:null);","/* No back-mounted inventory in the alternate player draw. */")
+    one("const tx=x+c*(h[0]-.265)+q*(h[2]-.055),tz=z-q*(h[0]-.265)+c*(h[2]-.055);\n  drawFn(carriedEquipment[equipped],tx,y+h[1]-.82,tz,a,white,unit,0,[0,0,0,0],[0,0,0,0]);",
+        """const carryMix=clamp(m?.carryMix||0,0,1),angles=WCHumanV3.carryAngles(!!m?.wcHumanV3).map(v=>v*carryMix);
+  const pivot=WCHumanV3.carryRotate([.265,.82,.055],angles);
+  const tx=x+c*(h[0]-pivot[0])+q*(h[2]-pivot[2]),tz=z-q*(h[0]-pivot[0])+c*(h[2]-pivot[2]);
+  drawFn(carriedEquipment[equipped],tx,y+h[1]-pivot[1],tz,a+angles[1],white,unit,angles[0],[0,0,0,0],[0,0,0,0]);""")
+    # Keep the existing flash only in the actual aim state; this is a display check, not a shooting rule.
+    one("if(elapsed>=0&&elapsed<120){","if(amount>.5&&elapsed>=0&&elapsed<120){")
+    return source
+
+HTML=_wc_carry_presentation(HTML)
+PEACEFUL_HTML=_wc_carry_presentation(PEACEFUL_HTML)
+
+
 
 # Local metric world: the same streamed gameplay renderer, with the user's
 # V14 geometry instead of a remote real-world tile service.

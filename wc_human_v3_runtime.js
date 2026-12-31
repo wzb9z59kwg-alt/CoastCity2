@@ -4,6 +4,9 @@ const WCHumanV3=(()=>{
  const BASE='/assets/human-v3/',MAX_MODELS=14,MAX_REQUESTS=2;
  const clipNames=['idle','walk','run','dance','dance_alt','dance_macarena','aim','shoot','recoil','drawGear','carDoor','carPull','carStep','carSeat','carClose','carEntry','carExit','carDriver','seat','jump','land','lie','swim','climb','sneak','phone','wave','chat','look','sip','pet','punch','kick','push','wipe','action','entry'];
  const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
+ // Art-only prop and arm rotation, in the same coordinates as the existing renderer.
+ function carryAngles(human){return [human?.58:.54,human?.62:-.72];}
+ function carryRotate(v,a){const [x,y,z]=v,[p,r]=a,c=Math.cos(p),s=Math.sin(p),u=Math.cos(r),w=Math.sin(r),Y=c*y-s*z,Z=s*y+c*z;return [u*x+w*Z,Y,-w*x+u*Z];}
  function choose(s){
   if(s.dead||s.mode==='lie')return ['lie',clamp(s.fall||1,0,1),false];
   if(s.carPose&&clipNames.includes(s.carPose))return [s.carPose,clamp(s.action||0,0,1),false];
@@ -17,7 +20,8 @@ const WCHumanV3=(()=>{
   if(s.other)return [clipNames.includes(s.other)?s.other:'action',s.otherPhase||s.time,!!s.otherLoop];
   if(s.drawing!=null)return ['drawGear',s.drawing,false];
   if(s.recoil!=null)return ['shoot',s.recoil,false];
-  if(s.aim)return ['aim',clamp(s.aimPhase??1,0,1),false];
+  if(s.aim)return ['aim',s.carry?1:clamp(s.aimPhase??1,0,1),false];
+  if(s.carry)return [s.speed>.22?(s.speed>5.3?'carryRun':'carryWalk'):'carryIdle',s.speed>.22?(s.gait??s.time):s.time,true];
   if(s.speed>.22)return [s.sneak?'sneak':s.speed>5.3?'run':'walk',s.gait??s.time,true];
   return ['idle',s.time,true];
  }
@@ -89,11 +93,33 @@ const WCHumanV3=(()=>{
    identity.set(p,'npc-'+String(h%102).padStart(3,'0'));
   }return identity.get(p);
  }
- function sample(name,val,loop,mat,hand){
-  const c=motion.get(name)||motion.get('idle');
+ function sample(name,val,loop,mat,hand,carryId=1){
+  const carry=name.startsWith('carry'),baseName=carry?name.slice(5).toLowerCase():name;
+  const c=motion.get(baseName)||motion.get('idle');
   const u=loop?((val/c.duration)%1+1)%1:clamp(val,0,1),f=u*(c.frames-1),i=Math.floor(f),j=Math.min(c.frames-1,i+1),t=f-i;
   for(let k=0;k<288;k++)mat[k]=c.mat[i*288+k]*(1-t)+c.mat[j*288+k]*t;
   for(let k=0;k<3;k++)hand[k]=c.hands[i*3+k]*(1-t)+c.hands[j*3+k]*t;
+  if(carry){
+   const clip=motion.get('aim'),off=(clip.frames-1)*288,h=(clip.frames-1)*3;
+   const bob=mat[13]-clip.mat[off+13],a=carryAngles(true);
+   const shift=[0,1.34,.04],post=[0,1.34+bob,.04];
+   for(const joint of [6,7,8,12,13,14]){
+    const j0=joint*16;
+    for(let k=0;k<4;k++){
+     const v=[clip.mat[off+j0+k*4],clip.mat[off+j0+k*4+1],clip.mat[off+j0+k*4+2]];
+     const q=carryRotate(k===3?v.map((x,i)=>x-shift[i]):v,a);
+     for(let i=0;i<3;i++)mat[j0+k*4+i]=q[i]+(k===3?post[i]:0);
+    }
+   }
+   const q=carryRotate([clip.hands[h]-shift[0],clip.hands[h+1]-shift[1],clip.hands[h+2]-shift[2]],a);
+   for(let i=0;i<3;i++)hand[i]=q[i]+post[i];
+   // Align the second palm to the game prop in the carry pose; keep shoulders in place.
+   const rest=[.48824748,1.0815438,.20683002],i8=8*16;
+   const support=[0,1,2].map(k=>mat[i8+k]*rest[0]+mat[i8+4+k]*rest[1]+mat[i8+8+k]*rest[2]+mat[i8+12+k]);
+   const forward=carryRotate([0,0,1],a),spacing=[0,.09,.16,.21][carryId]||.09;
+   const delta=hand.map((v,k)=>v+forward[k]*spacing+(k===1?.035:0)-support[k]);
+   for(const [j,w] of [[6,.10],[7,.50],[8,1]])for(let k=0;k<3;k++)mat[j*16+12+k]+=delta[k]*w;
+  }
   // No double translation for stages where the existing vehicle path moves the actor.
   if(name.startsWith('car')&&name!=='carDriver'){
    const root=mat[12],z=mat[14];if(name==='carEntry'||name==='carExit'||name==='carStep'){
@@ -103,11 +129,16 @@ const WCHumanV3=(()=>{
  }
  function render(m,p,s,where){
   const g=gpu,{gl,A,U}=g,now=performance.now(),[name,value,loop]=choose(s);
-  let st=actorStates.get(p);if(!st){st={name,at:now,mat:new Float32Array(288),prev:new Float32Array(288),hand:new Float32Array(3),previousHand:new Float32Array(3)};sample(name,value,loop,st.mat,st.hand);actorStates.set(p,st);}
+  let st=actorStates.get(p);if(!st){st={name,at:now,mat:new Float32Array(288),prev:new Float32Array(288),hand:new Float32Array(3),previousHand:new Float32Array(3)};sample(name,value,loop,st.mat,st.hand,s.carry);actorStates.set(p,st);}
   if(st.name!==name){st.name=name;st.at=now;st.prev.set(st.mat);st.previousHand.set(st.hand);}
-  sample(name,value,loop,st.mat,st.hand);
+  sample(name,value,loop,st.mat,st.hand,s.carry);
   const w=clamp((now-st.at)/160,0,1);if(w<1&&st.prev[15]!==0){const t=w*w*(3-2*w);for(let i=0;i<288;i++)st.mat[i]=st.prev[i]*(1-t)+st.mat[i]*t;for(let i=0;i<3;i++)st.hand[i]=st.previousHand[i]*(1-t)+st.hand[i]*t;}
   m.hand=Array.from(st.hand).map(v=>v*m.scale);
+  // Blend the displayed prop on the same timeline as the pose.
+  const target=name.startsWith('carry')?1:0;
+  if(st.carryTarget!==target){st.carryFrom=st.carryMix??target;st.carryTarget=target;st.carryAt=now;}
+  const ct=clamp((now-st.carryAt)/160,0,1);st.carryMix=st.carryFrom+(target-st.carryFrom)*ct*ct*(3-2*ct);
+  m.carryMix=st.carryMix;
   const [x,y,z,a,size,tilt,roll]=where;
   gl.uniform4f(U.pose,x,y,z,a);gl.uniform3fv(U.scale,size.map(v=>v*m.scale));gl.uniform3f(U.tint,1,1,1);gl.uniform2f(U.bend,tilt||0,roll||0);gl.uniform4f(U.character,0,0,0,0);gl.uniform4f(U.joints,0,0,0,0);gl.uniform4f(U.face,0,0,0,0);
   gl.uniform1f(g.on,1);gl.uniformMatrix4fv(g.bones,false,st.mat);gl.uniform1i(g.tex,6);
@@ -122,6 +153,6 @@ const WCHumanV3=(()=>{
    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,v.i);gl.drawElements(gl.TRIANGLES,v.indices,gl.UNSIGNED_SHORT,0);
   }}finally{gl.uniform1f(g.on,0);gl.uniform1f(g.texOn,0);gl.uniform1f(g.alpha,0);for(const k of attr)gl.disableVertexAttribArray(k);gl.enableVertexAttribArray(A.c);gl.enableVertexAttribArray(A.m);}
  }
- return {choose,decode,model,npcId,render};
+ return {choose,decode,model,npcId,render,carryAngles,carryRotate};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=WCHumanV3;
