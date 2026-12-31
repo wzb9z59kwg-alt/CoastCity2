@@ -62,10 +62,11 @@ function wcLocalGrassGround(t,x,z){
 function wcLocalRoadSegments(roads){
  return roads.map(src=>{const [a,b]=src.points,dx=b[0]-a[0],dz=b[1]-a[1];return {a,dx,dz,l:dx*dx+dz*dz,w:src.w,src};}).filter(r=>r.l>.001);
 }
+function wcLocalNewCityActive(){return typeof location!=='undefined'&&new URLSearchParams(location.search).get('world')==='newcity';}
 function wcLocalBox(b,o,col){
  const c=Math.cos(o.a),s=Math.sin(o.a),p=(x,y,z)=>[o.x+c*x+s*z,y,o.z-s*x+c*z],w=o.w/2,d=o.d/2,h=o.h;
  const A=p(-w,0,-d),B=p(w,0,-d),C=p(w,0,d),D=p(-w,0,d),E=p(-w,h,-d),F=p(w,h,-d),G=p(w,h,d),H=p(-w,h,d);
- const [,mat,roof]=wcLocalPalette(o.id);b.quad(D,C,G,H,col,mat);b.quad(B,A,E,F,col,mat);b.quad(A,D,H,E,col,mat);b.quad(C,B,F,G,col,mat);b.quad(E,H,G,F,roof,33.5);
+ const [,baseMat,roof]=wcLocalPalette(o.id),mat=wcLocalNewCityActive()?2+(o.id%3)*.1:baseMat;b.quad(D,C,G,H,col,mat);b.quad(B,A,E,F,col,mat);b.quad(A,D,H,E,col,mat);b.quad(C,B,F,G,col,mat);b.quad(E,H,G,F,roof,33.5);
 }
 function wcLocalRoadMesh(b,r,t){
  if(r.airport)return;const [A,B]=r.points,dx=B[0]-A[0],dz=B[1]-A[1],L=Math.hypot(dx,dz);if(L<.01)return;
@@ -341,13 +342,22 @@ function wcLocalClosedShell(id){
  }
  const mesh=b.upload();wcLocalShells.set(id,mesh);return mesh;
 }
+const wcLocalNewCityShells=new Map();let wcLocalNewCityDoor=null;
+function wcLocalNewCityShell(id){
+ const family=id%3;if(wcLocalNewCityShells.has(family))return wcLocalNewCityShells.get(family);
+ const b=new Mesh();b.box(0,0,0,1,1,1,[1,1,1],2+family*.1);
+ b.box(0,.985,0,1.015,.025,1.015,[.34,.33,.31],33.5);
+ const m=b.upload();wcLocalNewCityShells.set(family,m);return m;
+}
 function wcLocalDrawTile(t,eye,shadow=false){
+ const newCity=wcLocalNewCityActive();
  for(const m of t.meshes){if(m.wcLocalTreeFar){cc45Range(-72,110);draw(m);cc45Range();}else if(m.wcLocalFar){cc45Range(-94,132);draw(m);cc45Range();}else draw(m);}
- if(shadow){if(t.wcTreeOriginal?.length){cc45Range(72,110);wcDrawOriginal(t.wcTreeOriginal.filter(q=>Math.hypot(q.x-eye[0],q.z-eye[2])<115),0,0,0);cc45Range();}cc45Range(94,132);for(const f of t.buildings){if(!f.owned||Math.hypot(f.x-eye[0],f.z-eye[2])>145)continue;const a=wcLocalMetadata.assets[f.id],near=Math.hypot(f.x-eye[0],f.z-eye[2])<(quality===1?42:80),m=near?wcLocalAssetCache.get('detail/'+f.id)?.mesh:wcLocalAssetCache.get('model/'+f.id)?.mesh;if(m)draw(m,f.x,0,f.z,f.a,white,[f.w/a[2],f.h/a[3],f.d/a[4]]);else draw(wcLocalClosedShell(f.id),f.x,0,f.z,f.a,white,[f.w,f.h,f.d]);}cc45Range();return;}
+ if(shadow){if(t.wcTreeOriginal?.length){cc45Range(72,110);wcDrawOriginal(t.wcTreeOriginal.filter(q=>Math.hypot(q.x-eye[0],q.z-eye[2])<115),0,0,0);cc45Range();}cc45Range(94,132);for(const f of t.buildings){if(!f.owned||Math.hypot(f.x-eye[0],f.z-eye[2])>145)continue;if(newCity){draw(wcLocalNewCityShell(f.id),f.x,0,f.z,f.a,wcLocalPalette(f.id)[0],[f.w-.22,f.h,f.d-.22]);continue;}const a=wcLocalMetadata.assets[f.id],near=Math.hypot(f.x-eye[0],f.z-eye[2])<(quality===1?42:80),m=near?wcLocalAssetCache.get('detail/'+f.id)?.mesh:wcLocalAssetCache.get('model/'+f.id)?.mesh;if(m)draw(m,f.x,0,f.z,f.a,white,[f.w/a[2],f.h/a[3],f.d/a[4]]);else draw(wcLocalClosedShell(f.id),f.x,0,f.z,f.a,white,[f.w,f.h,f.d]);}cc45Range();return;}
  wcOriginalLoad();
  if(t.wcTreeOriginal?.length){cc45Range(72,110);wcDrawOriginal(t.wcTreeOriginal.filter(q=>Math.hypot(q.x-eye[0],q.z-eye[2])<115),0,0,0);cc45Range();}
  cc45Range(94,132);
- for(const f of t.buildings){if(!f.owned||Math.hypot(f.x-eye[0],f.z-eye[2])>145)continue;const a=wcLocalMetadata.assets[f.id],dist=Math.hypot(f.x-eye[0],f.z-eye[2]),near=dist<(quality===1?42:80);
+ for(const f of (newCity?t.buildings.slice().sort((a,b)=>Math.hypot(a.x-eye[0],a.z-eye[2])-Math.hypot(b.x-eye[0],b.z-eye[2])):t.buildings)){if(!f.owned||Math.hypot(f.x-eye[0],f.z-eye[2])>145)continue;const a=wcLocalMetadata.assets[f.id],dist=Math.hypot(f.x-eye[0],f.z-eye[2]),near=dist<(quality===1?42:80);
+  if(newCity){draw(wcLocalNewCityShell(f.id),f.x,0,f.z,f.a,wcLocalPalette(f.id)[0],[f.w-.22,f.h,f.d-.22]);wcDrawFacade({w:f.w,d:f.d,h:f.h,source:f.id%3===2?'factory':'urban',a:f.a},f.x,0,f.z,dist);if(f.wcEntry&&dist<40){if(!wcLocalNewCityDoor){const b=new Mesh();b.v.push(...wcFacadeDoor(1.38).v);wcLocalNewCityDoor=b.upload();}const e=f.wcEntry;draw(wcLocalNewCityDoor,e.x,0,e.z,e.a,white,unit);}continue;}
   const full=near&&wcLocalMetadata.detailModels?.includes(f.id)?wcLocalAsset(f.id,true):null;
   // Never show the open, decimated triangle LOD to a nearby player. Pending/missing
   // models use a coherent closed shell until the complete original geometry is ready.

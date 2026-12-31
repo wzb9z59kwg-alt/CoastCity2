@@ -5472,6 +5472,31 @@ from wc_facade_patch import facade_patch as _wcFacadePatch
 HTML=_wcFacadePatch(HTML)
 PEACEFUL_HTML=_wcFacadePatch(PEACEFUL_HTML)
 
+# Optional replacement city: separate local tile endpoint and no multiplayer.
+def _wc_new_city_preview(source):
+    def one(a,b):
+        nonlocal source
+        if source.count(a)!=1:raise RuntimeError('new-city preview anchor '+repr(a)+': '+str(source.count(a)))
+        source=source.replace(a,b,1)
+    one(b"const wcLocalWorld=new URLSearchParams(location.search).get('world')==='wurst';",b"const wcNewCity=new URLSearchParams(location.search).get('world')==='newcity';const wcLocalWorld=wcNewCity||new URLSearchParams(location.search).get('world')==='wurst';const wcLocalBase=wcNewCity?'/api/wc-new-city':'/api/wc-world';")
+    one(b"range=wcLocalWorld?[-25000,25000,-20000,20000]",b"range=wcNewCity?[-512,512,-512,512]:wcLocalWorld?[-25000,25000,-20000,20000]")
+    one(b"fetchTimeout('/api/wc-world/meta')",b"fetchTimeout(wcLocalBase+'/meta')")
+    one(b"template='/api/wc-world/tile/{z}/{x}/{y}'",b"template=wcLocalBase+'/tile/{z}/{x}/{y}'")
+    one(b"fetchTimeout('/api/wc-world/'+v.key)",b"fetchTimeout(wcLocalBase+'/'+v.key)")
+    one(b"const b=t.bounds,a=wcLocalMetadata.airport;if(",b"const b=t.bounds,a=wcLocalMetadata.airport;if(!a)return;if(")
+    one(b"const local=geo&&typeof location!=='undefined'&&new URLSearchParams(location.search).get('world')==='wurst';",b"const local=geo&&typeof location!=='undefined'&&['wurst','newcity'].includes(new URLSearchParams(location.search).get('world'));")
+    one("wcLocalWorld?'Wurst City V14 geladen'".encode(),b"wcNewCity?'Neue Stadt - Vorschau geladen':wcLocalWorld?'Wurst City V14 geladen'")
+    one("wcLocalWorld?'WURST CITY · GESAMTKARTE 50 × 40 km'".encode(),"wcNewCity?'WURST CITY · NEUE STADT · PROTOTYP':wcLocalWorld?'WURST CITY · GESAMTKARTE 50 × 40 km'".encode())
+    one("attr.textContent='Originale Wurst City V14 Karte · Airport V4';".encode(),"attr.textContent=wcNewCity?'Layout-Prototyp · Detailfassaden · Keine Missionen oder Online': 'Originale Wurst City V14 Karte · Airport V4';".encode())
+    one("wcLocalWorld?'FREIES SPIEL · WURST CITY'".encode(),"wcNewCity?'FREIES SPIEL · NEUE STADT':wcLocalWorld?'FREIES SPIEL · WURST CITY'".encode())
+    one("wcLocalWorld?'WURST CITY · 50 × 40 km'".encode(),"wcNewCity?'NEUE STADT · PROTOTYP':wcLocalWorld?'WURST CITY · 50 × 40 km'".encode())
+    one("wcLocalWorld?'WURST CITY · Freie Erkundung'".encode(),"wcNewCity?'NEUE STADT · Freie Erkundung (Vorschau)':wcLocalWorld?'WURST CITY · Freie Erkundung'".encode())
+    one(b"if(!geoRequested){return;}\n",b"""if(!geoRequested){const btn=document.createElement('button');btn.textContent='NEUE STADT (TEST)';btn.style.gridColumn='span 2';btn.onclick=()=>location.href='/?world=newcity'+(new URLSearchParams(location.search).get('offline')==='1'?'&offline=1':'');(document.querySelector('#menu .cc13actions')||document.getElementById('menu'))?.prepend(btn);return;}\n""")
+    one(b"const wcP2Frame=wcP2Begin(c,w,h,false);",b"if(wcNewCity){wcFacadeBegin();}const wcP2Frame=wcP2Begin(c,w,h,false);")
+    return source
+HTML=_wc_new_city_preview(HTML)
+PEACEFUL_HTML=_wc_new_city_preview(PEACEFUL_HTML)
+
 _IV_REV=hashlib.sha256(HTML+b'\0'+PEACEFUL_HTML+repr(_IV_SLOTS).encode()).hexdigest()[:20]
 HTML,_IV_MAIN_MODULE=_iv_pack_live(HTML,'main')
 PEACEFUL_HTML,_IV_PEACE_MODULE=_iv_pack_live(PEACEFUL_HTML,'peace')
@@ -6168,6 +6193,10 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_header('Content-Length','0')
                 self.end_headers()
                 return
+        if path.startswith('/api/wc-new-city/'):
+            from wc_new_city_tiles import route
+            status,body,mime=route(path)
+            return self.respond(status,body,mime)
         if path.startswith('/api/wc-world/'):
             from wc_world_data import route
             status,body,mime=route(path)

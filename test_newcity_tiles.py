@@ -1,0 +1,42 @@
+import json,math,http.client,threading,unittest,re
+import server,wc_new_city_tiles as data
+class NewCityTests(unittest.TestCase):
+ @classmethod
+ def setUpClass(cls):
+  cls.world=data.world();cls.http=server.LobbyServer(('127.0.0.1',0),server.Handler)
+  cls.thread=threading.Thread(target=cls.http.serve_forever,daemon=True);cls.thread.start()
+ @classmethod
+ def tearDownClass(cls):
+  cls.http.shutdown();cls.http.server_close();cls.thread.join(timeout=3)
+ def get(self,path):
+  c=http.client.HTTPConnection('127.0.0.1',self.http.server_port,timeout=10)
+  try:
+   c.request('GET',path);r=c.getresponse();return r.status,r.read()
+  finally:c.close()
+ def test_tile_geometry(self):
+  w=self.world
+  self.assertAlmostEqual(sum(abs(data.area(p)) for p in w.triangles),abs(data.area(w.layout['land'])))
+  tiles=[w.tile(14,x,z) for x in (-1,0) for z in (-1,0)]
+  self.assertAlmostEqual(sum(abs(data.area(p)) for t in tiles for p in t['land']),abs(data.area(w.layout['land'])),places=1)
+  self.assertEqual(sum(sum(h[7] for h in t['houses']) for t in tiles),len(w.layout['lots']))
+  self.assertTrue(all(h[0] in w.details for t in tiles for h in t['houses']))
+  self.assertTrue(all(t['renderLand']==t['land'] for t in tiles))
+  self.assertTrue(all(t['bounds'][0]-.001<=a[0]<=t['bounds'][2]+.001 and t['bounds'][1]-.001<=a[1]<=t['bounds'][3]+.001 for t in tiles for r in t['roads'] for a in r[:2]))
+  self.assertGreater(sum(math.dist(r[0][:2],r[1][:2])>=8 for r in w.segments),300)
+ def test_http_and_isolation(self):
+  code,doc=self.get('/?world=newcity');self.assertEqual(code,200)
+  paths=re.findall(rb'<script defer src="(/engine/[^"]+)"',doc)
+  self.assertTrue(paths)
+  js=b''.join(self.get(x.decode())[1] for x in paths)
+  self.assertIn(b"NEUE STADT (TEST)",js);self.assertIn(b"wcLocalNewCityShell",js);self.assertIn(b"wcFacadeBegin();",js);self.assertIn(b"const wcNewCity=",js);self.assertIn(b"onlineButton.disabled=wcLocalWorld",js)
+  self.assertIn(b"wcLocalBase+'/tile/{z}/{x}/{y}'",js)
+  self.assertEqual(self.get('/?world=wurst')[0],302)
+  self.assertEqual(self.get('/?offline=1')[0],200)
+  code,payload=self.get('/api/wc-new-city/meta');self.assertEqual(code,200)
+  meta=json.loads(payload);self.assertIsNone(meta['airport']);self.assertEqual(meta['landmarks'],{});self.assertTrue(meta['report']['prototype'])
+  code,payload=self.get('/api/wc-new-city/tile/14/-1/0');self.assertEqual(code,200)
+  tile=json.loads(payload);self.assertGreater(len(tile['houses']),50)
+  i=tile['houses'][0][0];code,blob=self.get('/api/wc-new-city/detail/'+str(i));self.assertEqual(code,200);self.assertGreater(len(blob),0);self.assertEqual(len(blob)%22,0)
+  self.assertEqual(self.get('/api/wc-new-city/airport/0/0')[0],404)
+  self.assertEqual(self.get('/api/wc-new-city/tile/13/0/0')[0],404)
+if __name__=='__main__':unittest.main()
