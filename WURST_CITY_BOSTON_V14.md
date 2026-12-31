@@ -4,7 +4,7 @@ Wiederhergestellter Spielstand vom 31.12.2026: der **eigene** 50 × 40 km große
 
 Die Kartendatei enthält 123.454 Straßenrandgebäude, 389 verwendete Gebäudemodellvarianten, 84.226 Straßensegmente und 250 Landdreiecke. 22 falsch orientierte Gebäude wurden gedreht; 24 Fassadenorientierungen bleiben ungeklärt. Das Flughafenmodell V4 ist in 32 Streaming-Kacheln enthalten; Straßenanbindung ist im Kartendatensatz vorhanden. Der lokale Tile-Server verwendet die vorhandenen user-eigenen Modelle in vereinfachten Streaming-LOD-Paketen, nicht das vollständige Original-GLB mit unveränderten hochauflösenden Texturen.
 
-Die bestehende Classic-Welt bleibt erhalten; die Gesamtkarte startet als separates freies Spiel. Die neue Karte ist **noch nicht für Multiplayer freigegeben**. Separate Oval-Hafen- und Stuntpark-Modelle sind in diesem wiedergefundenen Stand noch nicht eingebettet. Eine vollständige WebGL-Spielsession auf Safari/iPad und Ghostwall-Prüfung aller Gebäude sind noch offen.
+Die bestehende Classic-Welt bleibt erhalten; die Gesamtkarte startet als separates freies Spiel. Die neue Karte ist **noch nicht für Multiplayer freigegeben**. Original-Ovalhafen und Original-Stuntpark sind als farbige, gekachelte GLB-Geometrie ergänzt: Hafen an der östlichen Küste (18600, −2133,33 m), Stuntpark auf der Nordostinsel (15000, −8200 m). Zufahrten verlängern vorhandene Straßen bis zu den Originalmodell-Eingängen. Das Hafenbecken wird von der Landfläche ausgespart. Kollisionsphysik für die neuen Spezialobjekte und Stuntrampen erfordert noch einen WebGL-Spieltest. Eine vollständige WebGL-Spielsession auf Safari/iPad und Ghostwall-Prüfung aller Gebäude sind noch offen.
 
 ## Regressionstests
 
@@ -14,3 +14,4 @@ Die bestehende Classic-Welt bleibt erhalten; die Gesamtkarte startet als separat
 - `node --expose-internals test_wc_large_world.cjs HTML.js` mit dem aus `server.HTML` extrahierten Hauptscript (drei repräsentative Kacheln).
 
 Keine externen Karten-API-Anfragen notwendig; die Welt lädt ihre metrischen Kacheln vom Wurst-City-Server.
+

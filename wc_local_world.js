@@ -9,7 +9,8 @@ function wcLocalTileDecode(raw){
   t.buildings.push({id,x,z,a,w,d,h:H,base:0,b:bbox(ring),rings:[ring],owned});
  }return t;
 }
-function wcLocalOnLand(t,x,z){return !!t&&t.land.some(r=>inRing(x,z,r));}
+function wcLocalHarborZone(x,z){const h=wcLocalMetadata?.landmarks?.harbor?.center;if(!h)return null;const X=x-h[0],Z=z-h[1];if((X/310)**2+(Z/200)**2>1)return null;return (X/215)**2+(Z/119)**2<1||(X>190&&Math.abs(Z)<49)?'water':'land';}
+function wcLocalOnLand(t,x,z){const h=wcLocalHarborZone(x,z);return !!t&&(h==='water'?false:h==='land'?true:t.land.some(r=>inRing(x,z,r)));}
 function wcLocalAtAirport(x,z,r=0){const a=wcLocalMetadata?.airport;return !!a&&Math.abs(x-a[0])<780+r&&Math.abs(z-a[1])<1900+r;}
 function wcLocalHeight(t,x,z){
  if(!t?.wcRoadAt)return 0;let d=Infinity,y=0;
@@ -46,6 +47,14 @@ function wcLocalAssetPump(){
  while(wcLocalAssetBusy<3&&wcLocalAssetQueue.length){const v=wcLocalAssetQueue.shift();wcLocalAssetBusy++;fetchTimeout('/api/wc-world/model/'+v.id).then(r=>r.arrayBuffer()).then(b=>{v.mesh=wcLocalMeshFromBytes(b);}).catch(()=>{wcLocalAssetCache.delete(v.id);}).finally(()=>{wcLocalAssetBusy--;wcLocalAssetPump();if(wcLocalAssetCache.size>130){const candidates=[...wcLocalAssetCache.values()].filter(q=>q.mesh).sort((a,b)=>a.at-b.at);for(const q of candidates.slice(0,Math.max(0,wcLocalAssetCache.size-100))){if(bound===q.mesh)bound=null;gl.deleteBuffer(q.mesh.b);wcLocalAssetCache.delete(q.id);}}});}
 }
 function wcLocalLoadAirport(t){
+ // The landmarks use the same validated relative triangle pack as the airport.
+ for(const [kind,m] of Object.entries(wcLocalMetadata?.landmarks||{})){
+  if(!m.tiles.some(([x,z])=>x===t.tx&&z===t.ty))continue;
+  fetch('/api/wc-world/landmark/'+kind+'/'+t.tx+'/'+t.ty).then(r=>r.ok?r.arrayBuffer():null).then(buf=>{
+   if(!buf||tiles.get(key(t.tx,t.ty,14))!==t)return;
+   t.meshes.push(wcLocalMeshFromBytes(buf,m.center[0],m.center[1],100));
+  }).catch(e=>console.warn('Landmark tile',kind,e.message));
+ }
  const b=t.bounds,a=wcLocalMetadata.airport;if(b[2]<a[0]-900||b[0]>a[0]+900||b[3]<a[1]-2050||b[1]>a[1]+2050)return;
  fetch('/api/wc-world/airport/'+t.tx+'/'+t.ty).then(r=>r.ok?r.arrayBuffer():null).then(buf=>{if(!buf||tiles.get(key(t.tx,t.ty,14))!==t)return;t.meshes.push(wcLocalMeshFromBytes(buf,a[0],a[1],100));}).catch(e=>console.warn('Airport tile',e.message));
 }
@@ -84,7 +93,7 @@ function wcLocalStreetDetails(roads,opts={}){
 function wcLocalBuild(t){
  const ground=new Mesh(),sea=new Mesh(),roads=new Mesh(),props=new Mesh(),far=new Mesh(),b=t.bounds;
  sea.floor(b[0],b[1],b[2],b[3],-1,[.08,.32,.43],7);
- for(const p of t.land)poly(ground,[p],0,[.34,.46,.25],6);
+ for(const p of (t.renderLand||t.land))poly(ground,[p],0,[.34,.46,.25],6);
  for(const r of t.roads)wcLocalRoadMesh(roads,r);
  t.wcRoadAt=wcRoadLocal(wcLocalRoadSegments(t.roads));
  const near=wcSpatialBuildings(t.buildings,f=>f.b),tangent=wcRoadLocal(wcRoadSegments(t.roads));
@@ -112,3 +121,4 @@ function wcLocalDrawTile(t,eye,shadow=false){
  }
  cc45Range();
 }
+

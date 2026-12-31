@@ -35,17 +35,58 @@ def clip_line(a,b,rect):
 def tiles_for(bounds,s):
     for x in range(math.floor(bounds[0]/s),math.floor(bounds[2]/s)+1):
         for z in range(math.floor(bounds[1]/s),math.floor(bounds[3]/s)+1):yield x,z
+def landmark_approach_roads():
+    # Existing terminal road vertices exactly match the original V14 map.
+    # Inlet faces east at the shoreline; stunt park entrance faces south.
+    out=[]
+    for (x,z),(X,Z),width,end in [((15000,-6285.71),(15000,-8050),8,.255),((16653.85,-2133.33),(18290,-2133.33),8,.39)]:
+        n=math.ceil(math.hypot(X-x,Z-z)/18)
+        for i in range(n):
+            at=lambda t:(round((x+(X-x)*t)*100),round((z+(Z-z)*t)*100),round((.20+(end-.20)*t)*100))
+            a=at(i/n);b=at((i+1)/n);out.append([*a,*b,width*100,0])
+    return out
+
+def halfplane(poly,a,b,keep_inside):
+    if not poly:return []
+    def side(p):return (b[0]-a[0])*(p[1]-a[1])-(b[1]-a[1])*(p[0]-a[0])
+    out=[];p=poly[-1];v=side(p);pin=(v>=-1e-8 if keep_inside else v<=1e-8)
+    for q in poly:
+        w=side(q);qin=(w>=-1e-8 if keep_inside else w<=1e-8)
+        if qin!=pin and abs(v-w)>1e-12:
+            t=v/(v-w);out.append([p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t])
+        if qin:out.append(q)
+        p,v,pin=q,w,qin
+    return out
+
+def harbor_surface_cut(land,bounds,center):
+    x,z=center
+    if bounds[2]<x-310 or bounds[0]>x+310 or bounds[3]<z-200 or bounds[1]>z+200:return land
+    # Difference against the matching 96-sided model footprint. Keep the
+    # surrounding island, but remove grass covering the original harbor water.
+    oval=[[x+310*math.cos(i*math.tau/96),z+200*math.sin(i*math.tau/96)] for i in range(96)]
+    output=[]
+    for poly in land:
+        inner=poly
+        for i,a in enumerate(oval):
+            b=oval[(i+1)%len(oval)]
+            exterior=halfplane(inner,a,b,False)
+            if len(exterior)>=3:output.append([[round(q[0],3),round(q[1],3)] for q in exterior])
+            inner=halfplane(inner,a,b,True)
+            if len(inner)<3:break
+    return output
+
 class World:
     def __init__(self):
         d=json.loads(gzip.decompress((HERE/'wc_world_v14.json.gz').read_bytes()))
         self.assets=d['meta'];self.airport=d['airport'];self.report=d['report'];self.spawn=d['spawn']
+        self.landmarks=json.loads((HERE/'wc_landmarks.json').read_text())
         self.land={14:{},11:{}};self.roads={14:{},11:{}};self.houses={}
         for poly in d['land']:
             p=[[x/100,z/100] for x,z in poly];bounds=(min(q[0] for q in p),min(q[1] for q in p),max(q[0] for q in p),max(q[1] for q in p))
             for z in (14,11):
                 s=size_for(z)
                 for k in tiles_for(bounds,s):self.land[z].setdefault(k,[]).append(p)
-        for row in d['roads']:
+        for row in d['roads']+landmark_approach_roads():
             x,Z,y,X,W,Y,w,kind=row;a=[x/100,Z/100,y/100];b=[X/100,W/100,Y/100];bounds=(min(a[0],b[0]),min(a[1],b[1]),max(a[0],b[0]),max(a[1],b[1]));r=(a,b,w/100,kind)
             for z in (14,11):
                 s=size_for(z)
@@ -67,7 +108,7 @@ class World:
             line=clip_line(a,q,b)
             if line:roads.append([line[0],line[1],w,kind])
         houses=self.houses.get((x,y),[]) if z==14 else []
-        return {'tx':x,'ty':y,'z':z,'bounds':b,'land':land,'roads':roads,'houses':houses}
+        return {'tx':x,'ty':y,'z':z,'bounds':b,'land':land,'renderLand':harbor_surface_cut(land,b,self.landmarks['harbor']['center']), 'roads':roads,'houses':houses}
 _lock=threading.Lock();_world=None
 def world():
     global _world
@@ -80,7 +121,7 @@ def pack_index(path):
     with open(path,'rb') as f:n=struct.unpack('<I',f.read(4))[0];head=json.loads(f.read(n))
     return n+4,head
 def asset_blob(pack,key):
-    paths=[HERE/'wc_world_models.pack'] if pack=='model' else sorted(HERE.glob('wc_airport_v4_*.pack'))
+    paths={'model':[HERE/'wc_world_models.pack'],'airport':sorted(HERE.glob('wc_airport_v4_*.pack')),'landmark':[HERE/'wc_landmarks.pack']}[pack]
     for p in paths:
         base,index=pack_index(p)
         if key not in index:continue
@@ -93,12 +134,15 @@ def route(path):
     # Strict paths, no arbitrary filesystem reads.
     try:
         if path=='/api/wc-world/meta':
-            w=world();return 200,{'assets':w.assets,'airport':w.airport,'spawn':w.spawn,'report':w.report},'application/json; charset=utf-8'
+            w=world();return 200,{'assets':w.assets,'airport':w.airport,'spawn':w.spawn,'report':w.report,'landmarks':w.landmarks},'application/json; charset=utf-8'
         q=re.fullmatch(r'/api/wc-world/tile/(11|14)/(-?\d{1,3})/(-?\d{1,3})',path)
         if q:return 200,world().tile(*map(int,q.groups())),'application/json; charset=utf-8'
         q=re.fullmatch(r'/api/wc-world/model/(\d{1,3})',path)
         if q:raw=asset_blob('model',q[1]);return (200,raw,'application/octet-stream') if raw is not None else (404,{'error':'model'},'application/json')
         q=re.fullmatch(r'/api/wc-world/airport/(-?\d{1,3})/(-?\d{1,3})',path)
         if q:raw=asset_blob('airport',q[1]+'/'+q[2]);return (200,raw,'application/octet-stream') if raw is not None else (404,{'error':'tile'},'application/json')
+        q=re.fullmatch(r'/api/wc-world/landmark/(harbor|stunt)/(-?\d{1,3})/(-?\d{1,3})',path)
+        if q:raw=asset_blob('landmark','/'.join(q.groups()));return (200,raw,'application/octet-stream') if raw is not None else (404,{'error':'tile'},'application/json')
     except (OSError,ValueError,KeyError):return 503,{'error':'world data unavailable'},'application/json'
     return 404,{'error':'not found'},'application/json'
+
