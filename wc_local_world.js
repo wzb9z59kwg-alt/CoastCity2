@@ -50,7 +50,10 @@ function wcLocalRoadMesh(b,r,t){
  if(r.airport)return;const [A,B]=r.points,dx=B[0]-A[0],dz=B[1]-A[1],L=Math.hypot(dx,dz);if(L<.01)return;
  const nx=-dz/L,nz=dx/L,[ay,by]=r.heights,layer=.0005+wcAssetHash(A[0],A[1],141)*.0025,p=(q,y,o)=>[q[0]+nx*o,y+layer,q[1]+nz*o],at=k=>[A[0]+dx*k,A[1]+dz*k],height=k=>ay+(by-ay)*k;
  const strip=(lo,hi,add,col,mat,from=0,to=1)=>b.quad(p(at(from),height(from)+add,lo),p(at(from),height(from)+add,hi),p(at(to),height(to)+add,hi),p(at(to),height(to)+add,lo),col,mat);
- strip(-r.w/2,r.w/2,0,[.215,.23,.245],32);
+ // Trim each approach at the matching source-network node. The join polygon
+ // below owns the intersection surface; crossing strips never stack coplanarly.
+ const getTrim=(p,ux,uz)=>{const a=t?.wcJunctionNodes?.get(p.map(v=>v.toFixed(2)).join(','));if(!a||a.length<2)return 0;const q=a.find(o=>o.ux*ux+o.uz*uz>.995&&Math.abs(o.w-r.w)<.01);return q?.trim||0;},first=getTrim(A,dx/L,dz/L),last=getTrim(B,-dx/L,-dz/L);
+ if(first+last<L-.001)strip(-r.w/2,r.w/2,0,[.215,.23,.245],32,first/L,1-last/L);
  if(!r.bridge){
   // Paving slabs and real curbs run on both sides, but stop before intersecting asphalt.
   const count=Math.max(1,Math.ceil(L/2.2));for(const side of [-1,1])for(let i=0;i<count;i++){
@@ -68,17 +71,25 @@ function wcLocalRoadMesh(b,r,t){
 }
 function wcLocalJunctionIndex(t){
  const nodes=new Map();
- for(const r of t.roadMask){if(r.bridge||r.airport)continue;for(let i=0;i<2;i++){const p=r.points[i],k=p.map(v=>v.toFixed(2)).join(',');if(!nodes.has(k))nodes.set(k,[]);nodes.get(k).push({p,y:r.heights[i],w:r.w});}}
- const junctions=[...nodes.values()].filter(q=>q.length>=3).map(v=>({p:v[0].p,w:Math.max(...v.map(q=>q.w))}));
+ for(const r of t.roadMask){if(r.bridge||r.airport)continue;for(let i=0;i<2;i++){const p=r.points[i],other=r.points[1-i],dx=other[0]-p[0],dz=other[1]-p[1],L=Math.hypot(dx,dz),k=p.map(v=>v.toFixed(2)).join(',');if(L<.01)continue;if(!nodes.has(k))nodes.set(k,[]);const a=nodes.get(k);if(a.some(o=>Math.abs(o.ux-dx/L)<.001&&Math.abs(o.uz-dz/L)<.001&&Math.abs(o.L-L)<.02))continue;a.push({p,y:r.heights[i],otherY:r.heights[1-i],w:r.w,ux:dx/L,uz:dz/L,L,layer:.0005+wcAssetHash(r.points[0][0],r.points[0][1],141)*.0025});}}
+ const junctions=[];
+ for(const a of nodes.values()){if(a.length<2)continue;const width=Math.max(...a.map(o=>o.w));for(const q of a)q.trim=Math.min(q.L*.43,a.length>=3?width*.5+.35:.55);if(a.length>=3)junctions.push({p:a[0].p,w:width});}
  t.wcJunctionAt=(x,z,r)=>junctions.some(o=>Math.abs(o.p[0]-x)<r&&Math.abs(o.p[1]-z)<r&&Math.hypot(o.p[0]-x,o.p[1]-z)<r);
  return nodes;
 }
 function wcLocalRoadJoints(b,t){
  const nodes=t.wcJunctionNodes||wcLocalJunctionIndex(t),B=t.bounds;
- for(const v of nodes.values()){if(v.length<2)continue;const {p,y}=v[0];if(p[0]<B[0]||p[0]>=B[2]||p[1]<B[1]||p[1]>=B[3])continue;
-  // A single raised join covers the overlapping strips; the sub-centimetre
-  // layer is below markings and cannot change the car/player collision height.
-  b.disk(p[0],p[1],y+.005+wcAssetHash(p[0],p[1],142)*.001,Math.max(...v.map(q=>q.w))/2,[.215,.23,.245],32);
+ const orient=(a,c,d)=>(c[0]-a[0])*(d[2]-a[2])-(c[2]-a[2])*(d[0]-a[0]);
+ for(const v of nodes.values()){
+  if(v.length<2)continue;const {p,y}=v[0];if(p[0]<B[0]||p[0]>=B[2]||p[1]<B[1]||p[1]>=B[3])continue;
+  // Convex junction boundary through the actual road cut edges. Adjacent
+  // approaches and the junction have a shared edge instead of stacked asphalt.
+  const corners=[];for(const q of v)for(const side of [-1,1])corners.push([p[0]+q.ux*q.trim-q.uz*q.w*.5*side,y+(q.otherY-y)*q.trim/q.L+q.layer,p[1]+q.uz*q.trim+q.ux*q.w*.5*side]);
+  corners.sort((a,c)=>a[0]-c[0]||a[2]-c[2]);const low=[],high=[];
+  for(const p of corners){while(low.length>=2&&orient(low[low.length-2],low[low.length-1],p)<=1e-7)low.pop();low.push(p);}
+  for(const p of corners.slice().reverse()){while(high.length>=2&&orient(high[high.length-2],high[high.length-1],p)<=1e-7)high.pop();high.push(p);}
+  const hull=low.slice(0,-1).concat(high.slice(0,-1));if(hull.length<3)continue;
+  const center=[p[0],y+.0015,p[1]],col=[.215,.23,.245];for(let i=0;i<hull.length;i++)b.tri(center,hull[(i+1)%hull.length],hull[i],col,32);
  }
 }
 // The compact V14 triangle pack flattened many original materials to one

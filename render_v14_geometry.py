@@ -1,5 +1,5 @@
 """Offline Cycles rendering of exported, actual V14 runtime geometry."""
-import bpy, json, numpy as np, gzip, struct, pathlib, math, sys
+import bpy, json, numpy as np, gzip, struct, pathlib, math, sys, os
 from mathutils import Vector
 ROOT=pathlib.Path(__file__).parent;R=ROOT/'v14_render_meshes';q=json.loads((R/'index.json').read_text());p=np.array(q['camera']);f=np.array(q['direction'])
 bpy.ops.object.select_all(action='SELECT');bpy.ops.object.delete(use_global=False)
@@ -87,5 +87,6 @@ target=Vector((f[0]*35,-f[1]*35,2.4));cam.rotation_euler=(target-cam.location).t
 bpy.ops.object.light_add(type='SUN',location=(0,0,30));sun=bpy.context.object;sun.rotation_euler=(math.radians(33),math.radians(-38),math.radians(-25));sun.data.energy=2.8;sun.data.angle=math.radians(4)
 scene.world.use_nodes=True;nt=scene.world.node_tree;bg=nt.nodes.get('Background');sky=nt.nodes.new('ShaderNodeTexSky');sky.sky_type='NISHITA';sky.sun_elevation=math.radians(42);sky.sun_rotation=math.radians(135);sky.sun_disc=False;nt.links.new(sky.outputs['Color'],bg.inputs['Color']);bg.inputs['Strength'].default_value=.40
 scene.render.engine='CYCLES';scene.cycles.samples=48;scene.cycles.use_denoising=False;scene.render.resolution_x=1440;scene.render.resolution_y=900;scene.render.resolution_percentage=100;scene.render.image_settings.file_format='PNG';scene.view_settings.view_transform='AgX';scene.view_settings.exposure=.20
-scene.render.filepath=str(ROOT/'Wurst_City_V14_Originalmodelle_Strassenansicht.png');bpy.ops.render.render(write_still=True)
-cam.location=(-f[0]*67+f[1]*65, f[1]*67+f[0]*65,82);target=Vector((f[0]*25,-f[1]*25,0));cam.rotation_euler=(target-cam.location).to_track_quat('-Z','Y').to_euler();cam.data.lens=30;scene.render.filepath=str(ROOT/'Wurst_City_V14_Originalmodelle_Luftbild.png');scene.cycles.samples=32;bpy.ops.render.render(write_still=True)
+scene.render.filepath=str(ROOT/'Wurst_City_V14_Originalmodelle_Strassenansicht.png')
+if not os.environ.get('WC_RENDER_AIR_ONLY'):bpy.ops.render.render(write_still=True)
+cam.location=(-f[0]*104+f[1]*82, f[1]*104+f[0]*82,240);target=Vector((f[0]*25,-f[1]*25,0));cam.rotation_euler=(target-cam.location).to_track_quat('-Z','Y').to_euler();cam.data.lens=38;scene.render.filepath=str(ROOT/'Wurst_City_V14_Originalmodelle_Oben.png');scene.cycles.samples=32;bpy.ops.render.render(write_still=True)
