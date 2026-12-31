@@ -4638,6 +4638,57 @@ PEACEFUL_HTML=_wc_phase2_patch(PEACEFUL_HTML)
 HTML=_wc_landscape_patch(HTML)
 PEACEFUL_HTML=_wc_landscape_patch(PEACEFUL_HTML)
 
+# Complete city horizon, continuous streaming, fine urban props and dual-resolution sun shadows.
+def _wc_city_continuity_patch(source):
+    def rep(old,new):
+        nonlocal source
+        if source.count(old)!=1: raise RuntimeError('Continuity anchor '+repr(old[:110])+': '+str(source.count(old)))
+        source=source.replace(old,new,1)
+    def span(start,end,new):
+        nonlocal source
+        a=source.index(start);z=source.index(end,a)
+        source=source[:a]+new+b'\n'+source[z:]
+    js=Path(__file__).with_name('wc_city_continuity.js').read_bytes()
+    rep(b'class Mesh{',js+b'\nclass Mesh{')
+    # Complementary dither: matching near geometry and low-detail buildings cover one another.
+    rep(b'float vis=1.-smoothstep(cc45Fade.x,cc45Fade.y,length(P.xz-eye.xz));float pattern=fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))));if(vis<=pattern)discard;',b'float vis=1.-smoothstep(abs(cc45Fade.x),cc45Fade.y,length(P.xz-eye.xz));float pattern=fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))));if(cc45Fade.x<0.){if(pattern<vis)discard;}else if(vis<=pattern)discard;')
+    rep(b'const cityShadows=shadeMesh.upload(),wcGround=wcClassicGround(',b'''const wcStreetNear=wcSpatialBuildings(blocks.filter(o=>o.w>1&&o.d>1),wcRectBounds),wcMicro=wcStreetDetails(roads,{available:(x,z,onRoad)=>(region!==0||cc34Land(x,z))&&!wcStreetNear(x,z,.1).some(o=>boxHit(x,z,.13,o))&&(onRoad?roadDist(x,z)<.06:roadDist(x,z)>.25&&roadDist(x,z)<1.70)&&!airportReserved(x,z,.1)&&!parkReserved(x,z,.1)&&!beachReserved(x,z,.1)});detailChunks.push(...wcMicro.chunks);const wcHorizon=wcHorizonBuild(blocks),cityShadows=shadeMesh.upload(),wcGround=wcClassicGround(''')
+    rep(b'return {wcGround,wcGapCount,wcHouseAudit,',b'return {wcHorizon,wcStreetDetailCount:wcMicro.count,wcGround,wcGapCount,wcHouseAudit,')
+    rep(b'...old.detailChunks.map(c=>c.m),...old.shops',b'...old.detailChunks.map(c=>c.m),...(old.wcHorizon||[]).map(c=>c.m),...old.shops')
+    rep(b'{const r=cc37DrawDistance();for(let o of chunks){if(o.farScenery||o.allEntries){cc45Range();draw(o.m);continue;}const far=r+(o.skyline?125:o.cc37Suburb?40:0);if(!cc45Chunk(o,c,far,100))continue;cc45Range(Math.max(80,far-85),far);draw(o.m);}cc45Range();}',b'{const r=cc37DrawDistance(),start=Math.max(92,r-48),end=r+28;wcDrawHorizon(regionWorld,c,r);for(let o of chunks){if(o.farScenery||o.allEntries){cc45Range();draw(o.m);continue;}if(!cc45Chunk(o,c,end,110))continue;cc45Range(start,end);draw(o.m);}cc45Range();}')
+    # Match distance clipping to true world visibility, then haze unobtrusively into the sky.
+    rep(b'f=scene===\'flight\'?2300:650;',b'f=scene===\'flight\'?2300:1050;')
+    rep(b'uniform float light;uniform float fogFar;',b'uniform float light;uniform float fogFar,wcStreamHorizon;')
+    rep(b'float sunAmt=pow(max(0.,dot(normalize(P-eye),sunDirection)),6.);',b'if(interiorLight<.5){float horizonLimit=wcStreamHorizon>0.?wcStreamHorizon:950.;fog=max(fog,smoothstep(max(8.,horizonLimit*.56),horizonLimit,length(P.xz-eye.xz)));}float sunAmt=pow(max(0.,dot(normalize(P-eye),sunDirection)),6.);')
+    rep(b'vec3 outc=mix(col,haze,clamp(fog,0.,.94));',b'vec3 outc=mix(col,haze,clamp(fog,0.,1.));')
+    rep(b"'shadowVP','shadowOn','shadowPass','interiorLight','sunDirection','wcLamp[0]']",b"'shadowVP','shadowOn','shadowPass','interiorLight','sunDirection','wcLamp[0]','wcNearShadowTex','wcNearShadowVP','wcNearShadowTexel','wcNearShadowOn','wcFarShadowSpan','wcStreamHorizon']")
+    # Earlier priority and retention of visible tiles. Slow data sources fade into sky, never a fabricated city.
+    span(b'function stream(x,z){',b'async function pump(){',br'''function stream(x,z){if(!template)return;let [tx,ty]=tileXY(x,z,14),v=car?.v||0,a=car?.a||yaw||0;
+ const plan=wcStreamPlan(tx,ty,x,z,Math.sin(a)*v*7,Math.cos(a)*v*7,tileBounds),desired=new Set(plan.map(q=>q.k)),priority=new Map(plan.map(q=>[q.k,q.priority]));
+ for(const q of plan)enqueue(q.tx,q.ty,14);
+ for(let i=requests.length-1;i>=0;i--)if(requests[i].z===14&&!desired.has(requests[i].k))requests.splice(i,1);
+ requests.sort((a,b)=>(a.z===14?priority.get(a.k)??10000:20000)-(b.z===14?priority.get(b.k)??10000:20000));
+ if(mapOpen||overviewTiles.size===0){const u=tileXY(range[0],range[2],11),v=tileXY(range[1],range[3],11);for(let i=u[0];i<=v[0];i++)for(let j=u[1];j<=v[1];j++)enqueue(i,j,11);}
+ pump();
+ const ready=plan.every(q=>tiles.has(q.k));
+ for(const [k,t] of tiles){if(desired.has(k))continue;const d=Math.max(Math.abs(t.tx-tx),Math.abs(t.ty-ty));if((ready&&d>1)||(tiles.size>16&&d>2)){for(const m of t.meshes){if(bound===m)bound=null;gl.deleteBuffer(m.b);}tiles.delete(k);}}
+}''')
+    rep(b'gl.uniform1f(U.fogFar,600);',b'gl.uniform1f(U.fogFar,650);const [wcTx,wcTy]=tileXY(c.e[0],c.e[2],14);gl.uniform1f(U.wcStreamHorizon,wcLoadedViewDistance(c.e[0],c.e[2],wcTx,wcTy,(X,Z)=>tiles.has(key(X,Z,14)),tileBounds));')
+    rep(b'let realShadows=prepareShadows(c,inside||scene===\'airbrief\'||scene===\'boarding\');',b'gl.uniform1f(U.wcStreamHorizon,0);let realShadows=prepareShadows(c,inside||scene===\'airbrief\'||scene===\'boarding\');')
+    rep(b'if(p.x<b[0]-700||p.x>b[2]+700||p.z<b[1]-700||p.z>b[3]+700)continue;',b'if(p.x<b[0]-1050||p.x>b[2]+1050||p.z<b[1]-1050||p.z>b[3]+1050)continue;')
+    # Apply the same street details to every downloaded tile; avoid neighbouring-tile duplicates.
+    rep(b'tile.wcGround=wcGeoGround(tile,tile.meshes);bound=null;',b'''tile.wcGround=wcGeoGround(tile,tile.meshes);const wcDetailRoad=wcRoadLocal(wcRoadSegments(tile.roads)),wcDetailNear=wcSpatialBuildings(tile.buildings,f=>f.b),wcTileMicro=wcStreetDetails(tile.roads,{surface:(x,z,onRoad)=>onRoad?.026:.009,available:(x,z,onRoad)=>x>tile.bounds[0]+1&&x<tile.bounds[2]-1&&z>tile.bounds[1]+1&&z<tile.bounds[3]-1&&!waterFeature(tile,x,z)&&!wcDetailNear(x,z,.2).some(f=>inside(x,z,f.rings))&&(onRoad?wcDetailRoad(x,z).some(r=>wcRoadDistance(x,z,r)<r.w/2):wcDetailRoad(x,z).reduce((d,r)=>Math.min(d,wcRoadDistance(x,z,r)-r.w/2),Infinity)>.15&&wcDetailRoad(x,z).some(r=>wcRoadDistance(x,z,r)<r.w/2+1.05))});tile.wcDetailCount=wcTileMicro.count;tile.meshes.push(...wcTileMicro.chunks.map(o=>o.m));bound=null;''')
+    # Replace square PCF with a circular filter and real two-resolution cascades.
+    span(b'float sunVisibility(vec3 p,vec3 n){',b'float hash2(vec2 v)',Path(__file__).with_name('wc_soft_shadows.glsl').read_bytes())
+    rep(b'function initShadow(){try{const size=cc44Backend.modern?2048:1536,tex=',b'function initShadow(requested=0){try{const size=requested||(cc44Backend.modern?2048:1536),tex=')
+    span(b'function prepareShadows(c,inside,world=null){',b'shadowGPU=preciseFragments',Path(__file__).with_name('wc_soft_shadows.js').read_bytes())
+    # P2 can allocate post-processing textures on unit 5 after shadow preparation.
+    rep(b'const wcP2Frame=wcP2Begin(c,w,h,inside);',b'const wcP2Frame=wcP2Begin(c,w,h,inside);wcBindNearShadowTexture();')
+    rep(b'const wcP2Frame=wcP2Begin(c,w,h,false);',b'const wcP2Frame=wcP2Begin(c,w,h,false);wcBindNearShadowTexture();')
+    return source
+HTML=_wc_city_continuity_patch(HTML)
+PEACEFUL_HTML=_wc_city_continuity_patch(PEACEFUL_HTML)
+
 # Selected engine runtime integration, after all legacy patch anchors have been applied.
 def _wc_selected_engine(source):
     names=('engine_world_runtime.js','engine_asset_runtime.js','engine_geometry_runtime.js',

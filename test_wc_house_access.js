@@ -4,19 +4,19 @@ const mesh=html.slice(html.indexOf('class Mesh{'),html.indexOf('let bound=null;c
 let boundBuffer,uploads=0,last;
 const gl={ARRAY_BUFFER:1,STATIC_DRAW:2,createBuffer:()=>({}),bindBuffer:(_,b)=>{boundBuffer=b},bufferData:(_,v)=>{boundBuffer.data=v;last=v;uploads++}};
 const ctx=vm.createContext({console,Math,Float32Array,Uint8Array,DataView,TextDecoder,Map,Set,gl,quality:2,white:[1,1,1],unit:[1,1,1],bound:null,draw(){},fetch:async()=>({ok:true,arrayBuffer:async()=>{const v=zlib.gunzipSync(fs.readFileSync('wc_original_assets.pack.gz'));return v.buffer.slice(v.byteOffset,v.byteOffset+v.byteLength);}})});
-vm.runInContext('const PI=Math.PI,TAU=2*PI,sub=(a,b)=>a.map((v,i)=>v-b[i]),cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],norm=a=>{let l=Math.hypot(...a)||1;return a.map(v=>v/l)},clamp=(v,l,h)=>Math.max(l,Math.min(h,v)),mix=(a,b,t)=>a+(b-a)*t;\n'+fs.readFileSync('wc_original_assets.js','utf8')+'\n'+fs.readFileSync('wc_house_access.js','utf8')+'\n'+mesh,ctx);
+vm.runInContext('const PI=Math.PI,TAU=2*PI,sub=(a,b)=>a.map((v,i)=>v-b[i]),cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],norm=a=>{let l=Math.hypot(...a)||1;return a.map(v=>v/l)},clamp=(v,l,h)=>Math.max(l,Math.min(h,v)),mix=(a,b,t)=>a+(b-a)*t;\n'+fs.readFileSync('wc_original_assets.js','utf8')+'\n'+fs.readFileSync('wc_house_access.js','utf8')+'\n'+fs.readFileSync('wc_landscape.js','utf8')+'\n'+mesh,ctx);
 function rect(x,z,w,d,a=0,reverse=false){let r=[[-w/2,-d/2],[w/2,-d/2],[w/2,d/2],[-w/2,d/2]].map(([X,Z])=>[x+Math.cos(a)*X+Math.sin(a)*Z,z-Math.sin(a)*X+Math.cos(a)*Z]);if(reverse)r.reverse();return {rings:[r],base:0,h:11,b:[Math.min(...r.map(p=>p[0])),Math.min(...r.map(p=>p[1])),Math.max(...r.map(p=>p[0])),Math.max(...r.map(p=>p[1]))]}}
 const road=(x,z,a)=>({points:[[x-30*Math.cos(a),z+30*Math.sin(a)],[x+30*Math.cos(a),z-30*Math.sin(a)]],w:6});
 (async()=>{
  assert(await ctx.wcOriginalLoad());
- let fixed=0,side=0;
+ let fixed=0,side=0,services=0;
  for(const m of ctx.wcOriginalPack.meta.filter(q=>q.kind==='house')){
   const result=ctx.wcOriginalMesh(m);const buffer=result.b.data;
   assert.equal(buffer.length/10,result.n);assert(buffer.every(Number.isFinite));
   for(let i=0;i<m.count*10;i+=10)assert(Math.hypot(buffer[i+3],buffer[i+4],buffer[i+5])>.90);
-  fixed++;if(result.n>m.count)side++;
+  fixed++;const windows=ctx.wcHouseSideMesh(m).v.length,service=ctx.wcHouseServiceMesh(m).v.length;if(windows)side++;if(service)services++;assert.equal(result.n,m.count+(windows+service)/10);
  }
- assert.equal(fixed,27);assert.equal(side,24);console.log('PASS',fixed,'original house meshes with normals,',side,'with new windows on both formerly blank sides');
+ assert.equal(fixed,27);assert.equal(side,24);assert.equal(services,27);console.log('PASS',fixed,'original house meshes with normals,',side,'with new windows on both formerly blank sides');
  for(const a of [0,.45,Math.PI/2,Math.PI,-Math.PI/2,-1.05])for(const winding of [false,true]){
   const f=rect(0,0,12,8,a,winding),roads=ctx.wcRoadSegments([road(Math.sin(a)*10,Math.cos(a)*10,a)]),near=ctx.wcSpatialBuildings([f],o=>o.b),e=ctx.wcGeoAccess(f,near,roads,()=>false);
   assert(e);assert(Math.cos(e.a-a)>.99);assert(!ctx.wcPointRing(e.p.x,e.p.z,f.rings[0]));assert(ctx.wcHouseLot(f,roads,[f],e));assert(ctx.wcHouseLot(f,roads,[f],e).a===e.a);
