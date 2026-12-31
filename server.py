@@ -4922,6 +4922,95 @@ if(other){const impact=Math.hypot(Math.sin(a)*car.v-Math.sin(other.a)*(other.v||
 HTML=_wc_next_gameplay(HTML)
 PEACEFUL_HTML=_wc_next_gameplay(PEACEFUL_HTML)
 
+def _wc_geo_seats(source):
+    def one(old,new):
+        nonlocal source
+        if source.count(old)!=1:
+            raise RuntimeError('geo seat anchor mismatch: '+repr(old[:100]))
+        source=source.replace(old,new,1)
+    one(b'function geoPeerInterpolation(o,dt){',b'''let geoRide=null,geoOwnVehicle='',geoSeatBusy=false,geoSeatRevision=0;
+function geoRideDriver(){return geoRide?[...peers.values()].find(o=>o.car&&o.vehicleId===geoRide.vehicleId)||null:null;}
+function geoSeatPoint(c,i){return carLightPoint(c,i===0||i===2?-.40:.40,i<=1?.36:-.69);}
+function geoSafeExit(c,i){
+ const side=i===1||i===3?1:-1;
+ for(const k of [side,-side]){const x=c.x+Math.cos(c.a)*2.1*k,z=c.z-Math.sin(c.a)*2.1*k;if(geoDry(x,z))return {x,z,a:c.a};}
+ return null;
+}
+function geoDropRide(safe=null){
+ if(!geoRide)return;
+ const d=geoRideDriver()||player;
+ const at=safe||geoSafeExit(d,geoRide.seatIndex)||geoShore(player);
+ if(at)Object.assign(player,at);
+ geoRide=null;player.walkSpeed=0;resetInput();closeWheel();aim=false;
+}
+function geoAcceptSeat(row){
+ geoOwnVehicle=row?.seat==='driver'?row.vehicleId:'';
+ if(row?.seat==='passenger'&&Number.isInteger(row.seatIndex)&&row.seatIndex>=1&&row.seatIndex<=3&&row.vehicleId){
+  geoRide={vehicleId:row.vehicleId,seatIndex:row.seatIndex};
+  const [x,z]=coord(row.lon,row.lat);Object.assign(player,{x,z,a:row.heading*Math.PI/180,walkSpeed:0});
+  car=null;resetInput();closeWheel();aim=false;
+ }else if(geoRide){geoDropRide();notice('Fahrt beendet');}
+}
+function geoNearbyDriver(){if(!net||geoRide||car)return null;return [...peers.values()].filter(o=>o.car&&o.vehicleId&&Math.abs(o.v)<3&&(o.alt||0)<.5&&D(o,player)<7).sort((a,b)=>D(a,player)-D(b,player))[0]||null;}
+async function geoBoard(d){
+ if(!net||geoSeatBusy||geoRide||car)return;
+ const e=netEpoch,t=net;geoSeatBusy=true;geoSeatRevision++;
+ try{const row=await api('seat',{token:t,op:'board',vehicleId:d.vehicleId});
+  if(e!==netEpoch)return;
+  geoAcceptSeat(row.self);notice('Mitfahren: Platz '+(row.self.seatIndex+1)+'/4');
+ }catch(err){if(e===netEpoch)notice(err.message);}
+ finally{if(e===netEpoch)geoSeatBusy=false;}
+}
+async function geoLeaveSeat(){
+ if(!net||!geoRide||geoSeatBusy)return;const d=geoRideDriver();
+ if(d&&(Math.abs(d.v)>2||(d.alt||0)>.5)){notice('Warte, bis das Fahrzeug steht');return;}
+ const safe=geoSafeExit(d||player,geoRide.seatIndex);if(!safe){notice('Kein freier Platz zum Aussteigen');return;}
+ const e=netEpoch,t=net;geoSeatBusy=true;geoSeatRevision++;
+ try{await api('seat',{token:t,op:'leave',vehicleId:geoRide.vehicleId});if(e===netEpoch)geoDropRide(safe);}
+ catch(err){if(e===netEpoch)notice(err.message);}
+ finally{if(e===netEpoch)geoSeatBusy=false;}
+}
+function geoDrawOccupant(c,row,i,local=false){
+ const p=geoSeatPoint(c,i),model=local?(window.ccMyModel||characterHigh[expansion?.avatar||0]):(window.ccPeerModel?.(row,true)||characterHigh[1+(row.slot||0)%5]),scale=.70;
+ draw(model,p.x,.36,p.z,c.a,white,[scale,scale,scale],0,[0,0,0,-1],[.12,.25,.12,.25]);
+}
+function geoDrawRiders(c,id){
+ if(!id)return;
+ for(const row of peers.values())if(row.seat==='passenger'&&row.vehicleId===id)geoDrawOccupant(c,row,row.seatIndex);
+ if(geoRide?.vehicleId===id)geoDrawOccupant(c,player,geoRide.seatIndex,true);
+}
+function geoPeerInterpolation(o,dt){''')
+    one(b'!p.car)&&geoWet(p.x,p.z);',b"!p.car&&p.seat!=='passenger')&&geoWet(p.x,p.z);")
+    one(b'p===player?!car&&!mpDead:',b'p===player?!car&&!geoRide&&!mpDead:')
+    one(b'net=null;geoJoinNonce=',b"geoDropRide();geoOwnVehicle='';geoSeatBusy=false;geoSeatRevision++;net=null;geoJoinNonce=")
+    one(b'if(!net||netBusy||now-netAt<110)return;',b'if(!net||netBusy||geoSeatBusy||now-netAt<110)return;')
+    one(b'const e=netEpoch,p=roomAt?roomAt.door:car||player,[lon,lat]=ll(p.x,p.z);',b'const e=netEpoch,seatRevision=geoSeatRevision,p=roomAt?roomAt.door:car||player,[lon,lat]=ll(p.x,p.z);')
+    one(b'if(e!==netEpoch)return;netCount=d.count;const seen=new Set();',b'if(e!==netEpoch||geoSeatBusy||seatRevision!==geoSeatRevision)return;netCount=d.count;const seen=new Set();')
+    one(b'Object.assign(o,{tx:x,tz:z,ta:a,car:q.drive,name:q.name,v:q.v,alt:q.alt||0});',b"Object.assign(o,{tx:x,tz:z,ta:a,car:q.drive,name:q.name,v:q.v,alt:q.alt||0,seat:q.seat||'foot',vehicleId:q.vehicleId||'',seatIndex:q.seatIndex??-1});")
+    one(b'if(!seen.has(k))peers.delete(k);}).catch(err=>',b'if(!seen.has(k))peers.delete(k);geoAcceptSeat(d.self);}).catch(err=>')
+    one(b'if(!activated||roomAt)return oldActionGeo();if(!active())return;if(car){',b'if(!activated||roomAt)return oldActionGeo();if(!active()||geoSeatBusy)return;if(geoRide){geoLeaveSeat();return;}if(car){')
+    one(b"let near=geoFindCar();if(!near){notice('Gehe zu einem Auto oder Geb",b"const driver=geoNearbyDriver();if(driver){geoBoard(driver);return;}let near=geoFindCar();if(!near){notice('Gehe zu einem Auto oder Geb")
+    one(b'wcGeoTick(dt,car||player);tickFX(dt);',b'''wcGeoTick(dt,car||player);tickFX(dt);
+if(geoRide){const d=geoRideDriver();if(d){Object.assign(player,geoSeatPoint(d,geoRide.seatIndex),{a:d.a,walkSpeed:0});yaw=d.a;}input.fire=false;aim=false;closeWheel();jump=jv=0;return;}
+''')
+    one(b"const near=!car&&geoNearby();$g('act').textContent=car?'AUS':near?'BETRETEN':'EIN';",b"const near=!car&&!geoRide&&geoNearby(),driver=geoNearbyDriver();$g('act').textContent=car||geoRide?'AUS':near?'BETRETEN':'EIN';")
+    one(b"$g('prompt').textContent=near?near.label+",b"$g('prompt').textContent=geoRide?'MITFAHREN \xc2\xb7 PLATZ '+(geoRide.seatIndex+1)+'/4':driver?'Mitfahren \xc2\xb7 EIN':near?near.label+")
+    one(b'const p=car||player,rad=car?7.4:4.15,h=heightAt(p.x,p.z)+(car?1.23+flightHeight+geoStuntHeight:geoSwim(player)?.62:1.32+jump),a=car?car.a+gameLookYaw:yaw,k=car?gameLookPitch:pitch;',
+        b'const ride=geoRideDriver(),p=car||ride||player,rad=car||ride?7.4:4.15,h=heightAt(p.x,p.z)+(car?1.23+flightHeight+geoStuntHeight:ride?1.23+(ride.alt||0):geoSwim(player)?.62:1.32+jump),a=car||ride?p.a+gameLookYaw:yaw,k=car||ride?gameLookPitch:pitch;')
+    one(b'if(!car)human(player,walkPhase);}});',b'if(!car&&!geoRide)human(player,walkPhase);}});')
+    one(b'drawCarDamage(c);geoY=0;}if(!car){geoY=heightAt(player.x,player.z);human(player,walkPhase);geoY=0;}',b'drawCarDamage(c);if(c===car)geoDrawRiders(c,geoOwnVehicle);geoY=0;}if(!car&&!geoRide){geoY=heightAt(player.x,player.z);human(player,walkPhase);geoY=0;}')
+    one(b'for(const o of peers.values()){if(D(o,p)>170)continue;geoY=heightAt(o.x,o.z)+(o.alt||0);if(o.car)draw(carModels[0],o.x,0,o.z,o.a,[.2,.65,.75]);else{human(o,o.phase,o.slot%5);}geoY=0;}',b"for(const o of peers.values()){if(o.seat==='passenger'||D(o,p)>170)continue;geoY=heightAt(o.x,o.z)+(o.alt||0);if(o.car){draw(carModels[0],o.x,0,o.z,o.a,[.2,.65,.75]);geoDrawOccupant(o,o,0);geoDrawRiders(o,o.vehicleId);}else{human(o,o.phase,o.slot%5);}geoY=0;}")
+    one(b'if(!o.car&&Math.abs(o.v)>.2)o.phase=',b"if(!o.car&&o.seat!=='passenger'&&Math.abs(o.v)>.2)o.phase=")
+    one(b"flyBtn.style.display=car?.geoOwned",b"if(car&&geoOwnVehicle){const n=1+[...peers.values()].filter(o=>o.seat==='passenger'&&o.vehicleId===geoOwnVehicle).length;$g('prompt').textContent='FAHRER \xc2\xb7 '+Math.min(4,n)+'/4';}flyBtn.style.display=car?.geoOwned")
+    one(b'function geoRecover(){\n const p=car||player',b"function geoRecover(){if(geoRide){notice('Erst aus dem Fahrzeug aussteigen');return false;}\n const p=car||player")
+    one(b'if(!geoRequested){const btn=document.createElement',b"if(!geoRequested){if(wcOfflineMode){const online=document.getElementById('onlineMenu');if(online){online.disabled=true;online.textContent='ONLINE \xc2\xb7 INTERNET ERFORDERLICH';}const radio=document.getElementById('radio');if(radio){radio.disabled=true;radio.title='Radio-Streaming ist offline nicht verf\xc3\xbcgbar';}return;}const btn=document.createElement")
+    one(b'function ccIVMusicUpdate(gesture=false){',b"const wcOfflineMode=new URLSearchParams(location.search).get('offline')==='1';function ccIVMusicUpdate(gesture=false){if(wcOfflineMode){return;}")
+    one(b'function radioStep(d){if(!car)return;',b'function radioStep(d){if(wcOfflineMode||!car)return;')
+    return source
+
+HTML=_wc_geo_seats(HTML)
+PEACEFUL_HTML=_wc_geo_seats(PEACEFUL_HTML)
+
 _IV_REV=hashlib.sha256(HTML+b'\0'+PEACEFUL_HTML+repr(_IV_SLOTS).encode()).hexdigest()[:20]
 HTML,_IV_MAIN_MODULE=_iv_pack_live(HTML,'main')
 PEACEFUL_HTML,_IV_PEACE_MODULE=_iv_pack_live(PEACEFUL_HTML,'peace')
@@ -5402,11 +5491,59 @@ def miami_number(v,lo,hi,default=0):
         return max(lo,min(hi,n)) if math.isfinite(n) else default
     except (TypeError,ValueError,OverflowError):
         return default
+def _miami_driver(vehicle_id):
+    return next((r for r in MIAMI_PLAYERS.values() if r['seat']=='driver' and r['vehicleId']==vehicle_id),None) if vehicle_id else None
+
+def _miami_detach(r):
+    r.update(seat='foot',seatIndex=-1,vehicleId='',drive=False,alt=0,v=0)
+
+def _miami_sync_riders():
+    for r in MIAMI_PLAYERS.values():
+        if r['seat']!='passenger':continue
+        driver=_miami_driver(r['vehicleId'])
+        if driver is None:
+            _miami_detach(r)
+        else:
+            r.update({k:driver[k] for k in ('lon','lat','heading','v','alt')})
+
+def _miami_public(r):
+    return {k:r[k] for k in ('slot','name','lon','lat','heading','v','drive','alt','seat','seatIndex','vehicleId')}
+
+def _miami_request_seat(r,d,now):
+    if d.get('op')=='leave':
+        if r['seat']=='passenger':
+            if d.get('vehicleId')!=r['vehicleId']:return 409,{'error':'Sitzplatz nicht mehr aktuell.'}
+            driver=_miami_driver(r['vehicleId'])
+            if driver and (abs(driver['v'])>2 or driver['alt']>.5):return 409,{'error':'Warte, bis das Fahrzeug steht.'}
+            _miami_detach(r)
+        r['seen']=now
+        return 200,{'self':_miami_public(r)}
+    if d.get('op')!='board':return 400,{'error':'Ungültige Sitzplatzanfrage.'}
+    vehicle_id=d.get('vehicleId')
+    if not isinstance(vehicle_id,str) or len(vehicle_id)!=24:return 400,{'error':'Ungültiges Fahrzeug.'}
+    if r['seat']=='passenger' and r['vehicleId']==vehicle_id:
+        r['seen']=now
+        return 200,{'self':_miami_public(r)}
+    if r['seat']!='foot':return 409,{'error':'Du musst neben dem Auto stehen.'}
+    driver=_miami_driver(vehicle_id)
+    if driver is None:return 409,{'error':'Fahrer nicht verfügbar.'}
+    dx=(r['lon']-driver['lon'])*111320*math.cos(math.radians(25.780))
+    dz=(r['lat']-driver['lat'])*111320
+    if math.hypot(dx,dz)>9 or abs(driver['v'])>3 or driver['alt']>.5:
+        return 409,{'error':'Das Auto muss in deiner Nähe stehen.'}
+    taken={p['seatIndex'] for p in MIAMI_PLAYERS.values() if p['vehicleId']==vehicle_id}
+    idx=next((i for i in (1,2,3) if i not in taken),None)
+    if idx is None:return 409,{'error':'Auto voll (4/4).'}
+    r.update(seat='passenger',seatIndex=idx,vehicleId=vehicle_id,drive=False,seen=now)
+    _miami_sync_riders()
+    return 200,{'self':_miami_public(r)}
+
 def miami_process(action,d):
     now=time.monotonic()
     with MIAMI_LOCK:
         for k,r in list(MIAMI_PLAYERS.items()):
             if now-r['seen']>MIAMI_TTL:del MIAMI_PLAYERS[k]
+        _miami_sync_riders()
         if action=='join':
             account=coast_accounts.identity(d.get('account_token'))
             if not account:return 403,{'error':'Bitte zuerst ein Coast-Konto anmelden.'}
@@ -5423,23 +5560,33 @@ def miami_process(action,d):
             name=d.get('name','')
             name=''.join(ch for ch in name if ch.isprintable()).strip()[:20] if isinstance(name,str) else ''
             token=secrets.token_urlsafe(32)
-            MIAMI_PLAYERS[token]={'account':account,'account_token':d.get('account_token'),'joinNonce':nonce,'slot':slot,'name':account,'alt':0,'seen':now,'last':0,'lon':-80.1301,'lat':25.7806,'heading':10,'v':0,'drive':False}
+            MIAMI_PLAYERS[token]={'account':account,'account_token':d.get('account_token'),'joinNonce':nonce,'slot':slot,'name':account,'alt':0,'seen':now,'last':0,'lon':-80.1301,'lat':25.7806,'heading':10,'v':0,'drive':False,'seat':'foot','vehicleId':'','seatIndex':-1}
             return 200,{'token':token,'slot':slot,'count':len(MIAMI_PLAYERS),'max':MIAMI_MAX}
         token=d.get('token')
         r=MIAMI_PLAYERS.get(token) if isinstance(token,str) else None
         if not r:return 403,{'error':'Verbindung beendet. Bitte erneut online starten.'}
         if action!='leave' and not coast_accounts.identity(r.get('account_token')):
             MIAMI_PLAYERS.pop(token,None)
+            _miami_sync_riders()
             return 403,{'error':'Konto gesperrt oder Sitzung beendet.'}
         if action=='leave':
             del MIAMI_PLAYERS[token]
+            _miami_sync_riders()
             return 200,{'ok':True}
+        if action=='seat':return _miami_request_seat(r,d,now)
         if action!='state':return 404,{'error':'Unbekannte Aktion'}
         if now-r['last']<.06:return 429,{'error':'Zu viele Anfragen'}
         r['seen']=r['last']=now
-        r.update(lon=miami_number(d.get('lon'),-80.42,-79.96,r['lon']),lat=miami_number(d.get('lat'),25.58,26.06,r['lat']),heading=miami_number(d.get('heading'),0,360,r['heading']),v=miami_number(d.get('v'),-10,40,0),drive=d.get('drive') is True,alt=miami_number(d.get('alt'),0,250,0))
-        peers=[{k:q[k] for k in ('slot','name','lon','lat','heading','v','drive','alt')} for t,q in MIAMI_PLAYERS.items() if t!=token]
-        return 200,{'peers':peers,'count':len(MIAMI_PLAYERS),'max':MIAMI_MAX}
+        if r['seat']!='passenger':
+            driving=d.get('drive') is True
+            if driving and r['seat']!='driver':
+                r.update(seat='driver',seatIndex=0,vehicleId=secrets.token_hex(12))
+            elif not driving and r['seat']=='driver':
+                _miami_detach(r)
+            r.update(lon=miami_number(d.get('lon'),-80.42,-79.96,r['lon']),lat=miami_number(d.get('lat'),25.58,26.06,r['lat']),heading=miami_number(d.get('heading'),0,360,r['heading']),v=miami_number(d.get('v'),-10,40,0),drive=driving,alt=miami_number(d.get('alt'),0,250,0) if driving else 0)
+        _miami_sync_riders()
+        peers=[_miami_public(q) for t,q in MIAMI_PLAYERS.items() if t!=token]
+        return 200,{'self':_miami_public(r),'peers':peers,'count':len(MIAMI_PLAYERS),'max':MIAMI_MAX}
 
 
 # County GIS building data. Fixed provider, bounded tiles, short-lived server cache.
@@ -5546,6 +5693,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if not self.allowed():return
         path=self.path.split('?')[0]
+        if os.environ.get('WC_OFFLINE')=='1' and (path.startswith('/api/miami/') or path in ('/miami','/miami/','/miami.html') or 'world=miami' in self.path.partition('?')[2]):return self.respond(503,{'error':'Geodaten brauchen Internet. Starte die lokale Classic-Welt.'})
         if path in ('/developer','/developer/'):
             return self.respond(200,_IDEA_DEVELOPER_HTML,'text/html; charset=utf-8')
         if os.environ.get('CAVENTRA_DEVELOPER_ONLY')=='1' and path not in ('/health','/api/iv/ideas/review'):
@@ -5613,12 +5761,13 @@ class Handler(BaseHTTPRequestHandler):
         if path in ('/peaceful','/peaceful/'):self.game_html(peaceful=True)
         elif path in ('/','/index.html','/dot','/dot/'):
             query=self.path.partition('?')[2]
-            self.game_html(fast=path in ('/','/index.html') and 'legacy=1' not in query and 'dot=1' not in query)
+            self.game_html(fast=os.environ.get('WC_OFFLINE')!='1' and path in ('/','/index.html') and 'legacy=1' not in query and 'dot=1' not in query)
         elif self.path.split('?')[0] in ('/dot-map','/dot-map/'):self.respond(200,DOT_HTML,'text/html; charset=utf-8')
         elif path=='/health':self.respond(200,{'ok':True,'version':'caventra-coast-iv-dev','maxPlayers':MAX_PLAYERS,'htmlBytes':len(HTML),'gzipBytes':len(HTML_GZIP)})
         else:self.respond(404,{'error':'Nicht gefunden.'})
     def do_POST(self):
         if not self.allowed():return
+        if os.environ.get('WC_OFFLINE')=='1' and self.path.startswith('/api/miami/'):return self.respond(503,{'error':'Geografischer Online-Modus ist offline nicht verfuegbar.'})
         if os.environ.get('CAVENTRA_DEVELOPER_ONLY')=='1' and self.path not in ('/api/iv/ideas','/api/iv/ideas/decision'):
             self.close_connection=True
             return self.respond(404,{'error':'Nur Ideen-API in dieser Vorschau.'})
@@ -5661,7 +5810,7 @@ class Handler(BaseHTTPRequestHandler):
             except (ValueError,OSError):return self.respond(400,{'error':'Ungültige Anfrage.'})
             status,body=coast_accounts.process(self.path.rsplit('/',1)[1],d,self.client_address[0])
             return self.respond(status,body)
-        if self.path in ('/api/miami/join','/api/miami/state','/api/miami/leave'):
+        if self.path in ('/api/miami/join','/api/miami/state','/api/miami/seat','/api/miami/leave'):
             try:
                 n=int(self.headers.get('Content-Length','0'));self.connection.settimeout(8)
                 if not 0<n<=4096:raise ValueError()
