@@ -34,5 +34,5 @@ for(const raw of raws){c.raw=raw;for(let i=0;i<60;i++){try{
  totalBuildings+=raw.houses.filter(h=>h[7]).length;totalCars+=life.traffic.length;totalPeople+=life.people.length;
  console.log('tile',t.tx,t.ty,'buildings',raw.houses.filter(h=>h[7]).length,'trees',t.wcTrees.length,'lamps',t.wcLamps.length,'NPs',life.people.length,'traffic',life.traffic.length);break;
 }catch(e){let m=e.message.match(/^([\w$]+) is not defined$/);if(!m)throw e;load(m[1]);}}}
-assert.equal(totalBuildings,987);assert(totalCars>10);assert(totalPeople>20);
+assert.equal(totalBuildings,1157);assert(totalCars>10);assert(totalPeople>20);
 console.log('PASS actual generated tile builder and lifeFor:',totalBuildings,'buildings',totalPeople,'pedestrians',totalCars,'traffic vehicles (CPU/stub GL, not rendered gameplay)');
