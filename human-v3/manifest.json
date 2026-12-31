@@ -2,10 +2,12 @@
   "version": 3,
   "actors": [
     {
-      "id": "milo",
-      "triangles": 346612,
-      "scale": 1,
-      "gender": "male"
+      "id": "lina",
+      "triangles": 34662,
+      "scale": 0.9435034315048996,
+      "gender": "female",
+      "mainCharacter": true,
+      "name": "Lina"
     },
     {
       "id": "npc-000",
@@ -659,6 +661,18 @@
     "wave",
     "wipe"
   ],
-  "textures": 52,
-  "source": "MakeHuman CC0; human motion data from mocap.cs.cmu.edu (NSF EIA-0196217); authored game animation clips."
+  "textures": 53,
+  "source": "MakeHuman CC0; human motion data from mocap.cs.cmu.edu (NSF EIA-0196217); authored game animation clips.",
+  "mainCharacters": [
+    {
+      "id": "jannick",
+      "name": "Jannick",
+      "type": "original-sausage"
+    },
+    {
+      "id": "lina",
+      "name": "Lina",
+      "type": "human"
+    }
+  ]
 }

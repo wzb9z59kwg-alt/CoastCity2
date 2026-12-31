@@ -9,7 +9,7 @@ def readpack(p):
 class HumanV3Tests(unittest.TestCase):
  def test_assets(self):
   manifest=json.loads((ROOT/'human-v3/manifest.json').read_text());self.assertEqual(len(manifest['actors']),103);self.assertEqual(len(manifest['animations']),37)
-  self.assertEqual(sum(r['gender']=='female' for r in manifest['actors']),51);self.assertEqual(sum(r['gender']=='male' for r in manifest['actors'][1:]),51)
+  self.assertEqual(sum(r['gender']=='female' for r in manifest['actors'][1:]),51);self.assertEqual(sum(r['gender']=='male' for r in manifest['actors'][1:]),51)
   for row in manifest['actors']:
    m,b=readpack(ROOT/'human-v3'/(row['id']+'.whv.gz'));total=0
    for p in m['parts']:
@@ -24,7 +24,7 @@ class HumanV3Tests(unittest.TestCase):
  def test_http_and_modes(self):
   h=ThreadingHTTPServer(('127.0.0.1',0),server.Handler);threading.Thread(target=h.serve_forever,daemon=True).start();base='http://127.0.0.1:'+str(h.server_port)
   try:
-   for p in ['manifest.json','motion.whv','milo.whv','npc-000.whv','npc-101.whv']:
+   for p in ['manifest.json','motion.whv','lina.whv','milo.whv','npc-000.whv','npc-101.whv']:
     req=urllib.request.Request(base+'/assets/human-v3/'+p,headers={'Accept-Encoding':'gzip'})
     with urllib.request.urlopen(req) as r:
      self.assertEqual(r.status,200);data=r.read()
