@@ -809,24 +809,44 @@ function wcLocalLandscapeTrees(t,props,near){
   const rad=.20,ring=Array.from({length:12},(_,i)=>[x+Math.cos(i*Math.PI/6)*rad,z+Math.sin(i*Math.PI/6)*rad]);wcLocalGridInsert(t,{base:0,b:[x-rad,z-rad,x+rad,z+rad],rings:[ring],wcTree:true});
  }return out;
 }
+// Lamps belong on the road-facing edge of the sidewalk. Test the full
+// pole footprint and the unobstructed connection to the supporting road.
+function wcLocalLampClear(t,near,x,z,X,Z){
+ const edge=wcLocalRoadClearance(t,x,z);
+ if(edge<.36||edge>1.16||!wcLocalOnLand(t,x,z)||wcLocalReserved(x,z,.6))return false;
+ const dist=(f,u,v)=>{const ring=f.rings[0];if(wcPointRing(u,v,ring))return 0;let d=Infinity;for(let i=0;i<ring.length;i++)d=Math.min(d,wcParkPointDist(u,v,ring[i],ring[(i+1)%ring.length]));return d;};
+ const length=Math.hypot(X-x,Z-z),buildings=near(x,z,length+1.6);
+ if(buildings.some(f=>dist(f,x,z)<.44||f.wcEntry&&(Math.hypot(x-f.wcEntry.x,z-f.wcEntry.z)<1.55||Math.hypot(x-f.wcEntry.p.x,z-f.wcEntry.p.z)<1.15)))return false;
+ // No lamp behind a house relative to the road that owns it.
+ for(let k=0;k<=1;k+=.10){const u=x+(X-x)*k,v=z+(Z-z)*k;if(buildings.some(f=>dist(f,u,v)<.17))return false;}
+ return true;
+}
 function wcLocalStreetLamps(t,props,near){
- const lamps=[],grid=new Map(),b=t.bounds,cell=12,add=(x,z)=>{const k=Math.floor(x/cell)+','+Math.floor(z/cell);if(!grid.has(k))grid.set(k,[]);grid.get(k).push({x,z});};
- const crowded=(x,z)=>{let X=Math.floor(x/cell),Z=Math.floor(z/cell);for(let i=X-1;i<=X+1;i++)for(let j=Z-1;j<=Z+1;j++)if((grid.get(i+','+j)||[]).some(p=>Math.hypot(x-p.x,z-p.z)<2.1))return true;return false;};
+ const lamps=[],grid=new Map(),b=t.bounds,cell=12,add=(x,z,lamp=false)=>{const k=Math.floor(x/cell)+','+Math.floor(z/cell);if(!grid.has(k))grid.set(k,[]);grid.get(k).push({x,z,lamp});};
+ const crowded=(x,z)=>{let X=Math.floor(x/cell),Z=Math.floor(z/cell);for(let i=X-1;i<=X+1;i++)for(let j=Z-1;j<=Z+1;j++)if((grid.get(i+','+j)||[]).some(p=>Math.hypot(x-p.x,z-p.z)<(p.lamp?10.5:2.1)))return true;return false;};
  for(const q of t.wcTrees)add(q.x,q.z);
  const roadSeen=new Set();
- for(const r of t.roadMask){if(r.bridge||r.airport||r.w<5||r.w>28)continue;const [A,B]=r.points,dx=B[0]-A[0],dz=B[1]-A[1],L=Math.hypot(dx,dz);if(L<7)continue;const ux=dx/L,uz=dz/L,count=Math.max(1,Math.round(L/29));
+ for(const r of t.roadMask){if(r.bridge||r.airport||r.w<5||r.w>28)continue;const [A,B]=r.points,dx=B[0]-A[0],dz=B[1]-A[1],L=Math.hypot(dx,dz);if(L<7)continue;const ux=dx/L,uz=dz/L,count=Math.max(1,Math.round(L/25));
   for(let i=0;i<count;i++)for(const side of [-1,1]){
-   const k=(i+.28+(side===1?.37:0))/count,X=A[0]+dx*k,Z=A[1]+dz*k;
-   const x=X-uz*side*(r.w/2+.92),z=Z+ux*side*(r.w/2+.92),key=Math.round(x/8)+','+Math.round(z/8);
-   if(x<b[0]+.4||x>=b[2]-.4||z<b[1]+.4||z>=b[3]-.4||roadSeen.has(key)||crowded(x,z)||!wcLocalOnLand(t,x,z)||wcLocalReserved(x,z,2)||wcLocalRoadClearance(t,x,z)<.60||near(x,z,1.4).some(f=>wcPointRing(x,z,f.rings[0])||f.wcEntry&&Math.hypot(x-f.wcEntry.x,z-f.wcEntry.z)<1.2))continue;
+   const ideal=(i+.28+(side===1?.37:0))/count;let selected=null;
+   // If a tree, door or corner blocks the first anchor, shift along the
+   // same street rather than leaving a dark stretch or moving behind houses.
+   for(const shift of [0,2.1,-2.1,4.2,-4.2,6.3,-6.3]){const k=ideal+shift/L;if(k<.07||k>.93)continue;
+    const X=A[0]+dx*k,Z=A[1]+dz*k;
+    for(const curb of [.48,.67,.91]){const x=X-uz*side*(r.w/2+curb),z=Z+ux*side*(r.w/2+curb),key=Math.round(x/8)+','+Math.round(z/8);
+     if(x<b[0]+.4||x>=b[2]-.4||z<b[1]+.4||z>=b[3]-.4||roadSeen.has(key)||crowded(x,z)||!wcLocalLampClear(t,near,x,z,X,Z))continue;
+     selected={x,z,X,Z,k,key};break;}
+    if(selected)break;
+   }
+   if(!selected)continue;const {x,z,X,Z,k,key}=selected;
    const y=wcLocalHeight(t,x,z),referenceLamp=wcLocalNewCityActive(),armX=uz*side,armZ=-ux*side,headX=referenceLamp?x:x+armX*1.14,headZ=referenceLamp?z:z+armZ*1.14,ground=r.heights[0]*(1-k)+r.heights[1]*k,steel=[.20,.23,.24];
    if(referenceLamp){wcRegisterStreetFurniture(props,'lamp',x,y,z,Math.atan2(ux,uz),1.25);}else{props.box(x,y,z,.30,.22,.30,[.35,.35,.32],33.5);props.box(x,y+.22,z,.14,5.55,.14,steel,33.7);
    const beam=(u,v,h)=>[x+armX*u- armZ*v,y+5.57+h,z+armZ*u+armX*v],A0=beam(0,-.055,0),B0=beam(1.22,-.055,0),C0=beam(1.22,.055,0),D0=beam(0,.055,0),A1=beam(0,-.055,.10),B1=beam(1.22,-.055,.10),C1=beam(1.22,.055,.10),D1=beam(0,.055,.10);
    props.quad(A0,B0,B1,A1,steel,33.7);props.quad(C0,D0,D1,C1,steel,33.7);props.quad(A1,B1,C1,D1,steel,33.7);props.quad(D0,C0,B0,A0,steel,33.7);
    props.box(headX,y+5.52,headZ,.39,.19,.39,steel,33.7);
-   props.box(headX,y+5.50,headZ,.30,.035,.30,[.94,.83,.57],5);}
+   props.box(headX,y+5.50,headZ,.30,.035,.30,[.94,.83,.57],5.26);}
    const rad=.15,ring=Array.from({length:8},(_,i)=>[x+Math.cos(i*Math.PI/4)*rad,z+Math.sin(i*Math.PI/4)*rad]);wcLocalGridInsert(t,{base:y,b:[x-rad,z-rad,x+rad,z+rad],rings:[ring],wcLamp:true});
-   const lamp={x,z,y,headX,headZ,headY:y+(referenceLamp?3.26445*1.25:5.52),ground,side};lamps.push(lamp);roadSeen.add(key);add(x,z);
+   const lamp={x,z,y,headX,headZ,headY:y+(referenceLamp?3.26445*1.25:5.52),ground,side,roadX:X,roadZ:Z};lamps.push(lamp);roadSeen.add(key);add(x,z,true);
    // Original source bins beside some lamps, never in the door access route.
    if(referenceLamp&&wcAssetHash(x,z,173)>.64){
     const shift=wcAssetHash(x,z,174)>.5?2.05:-2.05,bx=x+ux*shift,bz=z+uz*shift,clearance=wcLocalRoadClearance(t,bx,bz),A=Math.atan2(ux,uz)-Math.PI/2;
@@ -860,22 +880,27 @@ function wcLocalHydrants(t,props,near){
   }
  }return seen;
 }
-function wcLocalBindStreetLights(p,day){
- const values=new Float32Array(32),dark=1.-smoothstepReal(.08,.38,day);
+function wcLocalStreetNight(day,hour){
+ if(Number.isFinite(hour)){const h=((hour%24)+24)%24;return h<12?1.-smoothstepReal(5.5,7.3,h):smoothstepReal(17.5,19.5,h);}
+ return 1.-smoothstepReal(.30,.62,day);
+}
+function wcLocalBindStreetLights(p,day,hour){
+ const values=new Float32Array(32),dark=wcLocalStreetNight(day,hour);
  if(dark>.01&&p&&Number.isFinite(p.x)&&Number.isFinite(p.z)){
-  const lamps=[];for(const t of tiles.values())for(const o of (t.wcLamps||[])){const x=o.headX??o.x,z=o.headZ??o.z,d=Math.hypot(x-p.x,z-p.z);if(d<48)lamps.push({o,x,z,d});}
+  const lamps=[];for(const t of tiles.values())for(const o of (t.wcLamps||[])){const x=o.headX??o.x,z=o.headZ??o.z,d=Math.hypot(x-p.x,z-p.z);if(d<58)lamps.push({o,x,z,d});}
   lamps.sort((a,b)=>a.d-b.d);const seen=new Set();let i=0;
-  for(const {o,x,z,d} of lamps){const key=x.toFixed(2)+','+z.toFixed(2);if(seen.has(key))continue;seen.add(key);values.set([x,o.headY??((o.y||0)+5.45),z,dark*(1.-smoothstepReal(35.,48.,d))],i++*4);if(i===8)break;}
+  for(const {o,x,z,d} of lamps){const key=x.toFixed(2)+','+z.toFixed(2);if(seen.has(key))continue;seen.add(key);values.set([x,o.headY??((o.y||0)+5.45),z,dark*(1.-smoothstepReal(43.,58.,d))],i++*4);if(i===8)break;}
  }
  if(U['wcLamp[0]']!=null)gl.uniform4fv(U['wcLamp[0]'],values);
+ if(U.wcStreetNight!=null)gl.uniform1f(U.wcStreetNight,dark);
  if(ivBindSceneLights.u!=null)gl.uniform4fv(ivBindSceneLights.u,new Float32Array(16));
 }
-function wcLocalNightPools(p,day){
- if(day>.75)return;
+function wcLocalNightPools(p,day,hour){
+ if(wcLocalStreetNight(day,hour)<=.01)return;
  if(!nightPoolMesh){const b=new Mesh();b.floor(-1,-1,1,1,.021,white,30.2);nightPoolMesh=b.upload();}
  const near=[];for(const t of tiles.values())for(const o of t.wcLamps||[])if(Math.hypot(o.x-p.x,o.z-p.z)<48)near.push(o);
  near.sort((a,b)=>Math.hypot(a.x-p.x,a.z-p.z)-Math.hypot(b.x-p.x,b.z-p.z));gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE);gl.depthMask(false);
- for(const o of near.slice(0,22)){draw(nightPoolMesh,o.headX,o.ground,o.headZ,0,white,[4.9,1,4.9]);draw(nightPoolMesh,o.x,o.y-.009,o.z,0,white,[2.7,1,2.7]);}
+ for(const o of near.slice(8,22)){draw(nightPoolMesh,o.headX,o.y-.008,o.headZ,0,white,[3.45,1,3.45]);}
  gl.depthMask(true);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.disable(gl.BLEND);
 }
 // CC0 Poly Haven modular_street_seating, source components decimated with diffuse UV color samples. Existing wcRegisterTree uses original source tree model pack.
@@ -1003,7 +1028,7 @@ function wcNewLunaGeometry(b){
  box(143.77,3.77,216.7,.09,.055,11.7,C.steel);
  const glyph={L:['100','100','100','100','111'],U:['101','101','101','101','111'],N:['1001','1101','1011','1001','1001'],A:['010','101','111','101','101'],P:['110','101','110','100','100'],I:['111','010','010','010','111'],E:['111','100','110','100','111'],R:['110','101','110','101','101']};
  const str='LUNA PIER';let pos=212.65;
- for(const ch of str){if(ch===' '){pos+=.40;continue;}const rows=glyph[ch],n=rows[0].length;for(let i=0;i<5;i++)for(let j=0;j<n;j++)if(rows[i][j]==='1')box(143.79,4.36-i*.115,pos+j*.115,.045,.112,.112,C.warm,4.35);pos+=(n+1)*.115;}
+ for(const ch of str){if(ch===' '){pos+=.40;continue;}const rows=glyph[ch],n=rows[0].length;for(let i=0;i<5;i++)for(let j=0;j<n;j++)if(rows[i][j]==='1')box(143.79,4.36-i*.115,pos+j*.115,.045,.112,.112,C.warm,4.405);pos+=(n+1)*.115;}
  // Food stands and ticket kiosk, real walls, roof, trim, service hatch, window frames, door.
  function kiosk(x,z,w,d,facade,awning){
   box(x,.02,z,w,2.85,d,facade,2.1,true);box(x,2.85,z,w+.32,.19,d+.31,C.navy,33.5);
@@ -1026,7 +1051,7 @@ function wcNewLunaGeometry(b){
  box(cx,.08,cz,.42,4.51,.42,C.steel,0,true);
  for(let i=0;i<8;i++){const a=i*Math.PI/4,x=cx+3.3*Math.cos(a),z=cz+3.3*Math.sin(a);
   beam([x,.11,z],[x,3.72,z],.05,C.steel);hit(x,z,.13,.13);
-  b.ell(x,.91,z,.42,.39,.61,i%2?C.red:C.navy,9,5);b.ell(x,.70,z+.47,.22,.32,.25,C.cream,8,5);box(x,1.15,z,.48,.12,.43,C.wood);window(x,3.53,z,.18,.09,.18,C.warm);
+  b.ell(x,.91,z,.42,.39,.61,i%2?C.red:C.navy,9,5);b.ell(x,.70,z+.47,.22,.32,.25,C.cream,8,5);box(x,1.15,z,.48,.12,.43,C.wood);box(x,3.53,z,.18,.09,.18,C.warm,4.405);
  }
  // Ferris wheel: explicit metal rim pair, axle, sixteen truss spokes, and eight cabins.
  const wx=157.7,wz=234.0,wy=12.4,wr=9.7;
@@ -1034,7 +1059,7 @@ function wcNewLunaGeometry(b){
  for(const side of [-1,1]){
   const X=wx+side*.76;
   for(let i=0;i<36;i++){const a=i*Math.PI/18,A=(i+1)*Math.PI/18;beam(wheelPoint(a,X),wheelPoint(A,X),.092,C.steel);
-    if(i%3===0){const P=wheelPoint(a,X);box(P[0],P[1]-.08,P[2],.18,.16,.18,i%6===0?C.blue:C.warm,4.35);}
+    if(i%3===0){const P=wheelPoint(a,X);box(P[0],P[1]-.08,P[2],.18,.16,.18,i%6===0?C.blue:C.warm,4.405);}
     if(i%6===0)beam(wheelPoint(a,X),wheelPoint(a,wx-side*.76),.08,C.steel);
   }
   for(let i=0;i<8;i++){const a=i*Math.PI/4;beam([X,wy,wz],wheelPoint(a,X),.048,C.steel);}
