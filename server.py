@@ -5332,7 +5332,7 @@ def _wc_photo_assets(source):
     one(b'float shadowDepth(vec4 t)',Path(__file__).with_name('wc_photo_materials.glsl').read_bytes()+b'\nfloat shadowDepth(vec4 t)')
     one(b'function ivBindMaterials(){',Path(__file__).with_name('wc_photo_runtime.js').read_bytes()+b'\nfunction ivBindMaterials(){')
     one(b'if(!state.ready)return;\n for(let i=0;i<2;i++)',b'if(!state.ready)return;wcPhotoStart(state);wcPhotoUpload(state);\n for(let i=0;i<2;i++)')
-    one(b'gl.uniform1i(state.b,3);gl.uniform1f(state.on,1);',b'gl.uniform1i(state.b,3);gl.uniform1f(state.on,state.photoState==="photo"?2:1);')
+    one(b'gl.uniform1i(state.b,3);gl.uniform1f(state.on,1);',b'gl.uniform1i(state.b,3);gl.uniform1f(state.on,state.photoState==="photo"?(state.photoLevel||2):1);')
     # The original rainbow palette is reserved for night. Dark glass during daylight.
     one(b'col+=C*night*lit*.95;',b'col=mix(vec3(.012,.017,.022)+col*.075,mix(vec3(.020,.028,.034),C*.94+vec3(.045),lit),night);')
     # The compact-facade material uses the same day/night window logic.
@@ -5497,6 +5497,98 @@ def _wc_new_city_preview(source):
     return source
 HTML=_wc_new_city_preview(HTML)
 PEACEFUL_HTML=_wc_new_city_preview(PEACEFUL_HTML)
+
+# Source material UVs occupy C.rg only on four negative dedicated facade tags.
+# Exact source scan is shaded through the same BRDF, street lights, fog and filmic pipeline.
+def _wc_source_facade_photo(source):
+    def one(a,b):
+        nonlocal source
+        if source.count(a)!=1:raise RuntimeError('source facade photo anchor '+repr(a[:90])+': '+str(source.count(a)))
+        source=source.replace(a,b,1)
+    one(b'if(urbanRoad||urbanPaving||urbanConcrete||urbanBrick){',Path(__file__).with_name('wc_source_facade_photo.glsl').read_bytes()+b' else if(urbanRoad||urbanPaving||urbanConcrete||urbanBrick){')
+    one(b'float vis=(urbanRoad||urbanPaving||urbanConcrete||urbanBrick)?1.:sunVisibility(P,n);',b'float vis=(urbanRoad||urbanPaving||urbanConcrete||urbanBrick||wcSourceFace)?1.:sunVisibility(P,n);')
+    one(b'col+=C*vec3(1.,.72,.38)*wcLamp[li].w',b'col+=wcFaceAlbedo*vec3(1.,.72,.38)*wcLamp[li].w')
+    one(b'col=mix(col,max(col,C*vec3(.30,.37,.49))+C*vec3(.08,.10,.15),nightFill*.82);',b'col=mix(col,max(col,wcFaceAlbedo*vec3(.30,.37,.49))+wcFaceAlbedo*vec3(.08,.10,.15),nightFill*.82);')
+    one(b'col+=clamp(C*wcSurfaceTint,0.,1.)*min(ivLightSum,vec3(.55))',b'col+=clamp(wcFaceAlbedo*wcSurfaceTint,0.,1.)*min(ivLightSum,vec3(.55))')
+    one(b'if(dist<65. && M<10.',b'if(dist<65. && !wcSourceFace && M<10.')
+    one(b'outc+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-.5)/255.;',b'/* deterministic, grain-free image */')
+    one(b'vec3 groundBounce=vec3(.14,.12,.10);',b'vec3 groundBounce=mix(vec3(.14,.12,.10),vec3(.24,.22,.19),daySun);')
+    one(b'vec3 b=mix(vec3(l),c,mix(1.12,.93,clamp(wet,0.,1.)));',b'vec3 b=mix(vec3(l),c,mix(1.045,.95,clamp(wet,0.,1.)));')
+    one(b'vec3(.88,.96,1.10),low*.65',b'vec3(.95,.98,1.035),low*.55')
+
+    return source
+HTML=_wc_source_facade_photo(HTML)
+PEACEFUL_HTML=_wc_source_facade_photo(PEACEFUL_HTML)
+
+def wc_facility_photo(source):
+    def one(a,b):
+        nonlocal source
+        if source.count(a)!=1:raise RuntimeError('facility shader anchor '+repr(a[:100])+' '+str(source.count(a)))
+        source=source.replace(a,b,1)
+    one(b'vec3 col=C*wcHumanPixel.rgb,n=normalize(N);',b'''vec3 col=C*wcHumanPixel.rgb,n=normalize(N);
+ bool wcFacRoad=M>32.14&&M<32.26;
+ bool wcFacConcrete=M>33.535&&M<33.60;
+ bool wcFacMetal=M>33.725&&M<33.80;
+ bool wcFacGlass=M>4.355&&M<4.395;
+ bool wcFacGrass=M>6.04&&M<6.18;
+ bool wcFacWater=M>7.06&&M<7.24;
+''')
+    one(b'col=mix(col,realAlbedo*photoTint,fade*(urbanRoad?.88:.78));',b'''if(wcFacRoad||wcFacConcrete){
+  // Use luminance-normalized scanned detail, preserving original runway/paving
+  // gray and color rather than replacing source-correct paint with an atlas hue.
+  float texL=dot(realAlbedo,vec3(.2126,.7152,.0722));
+  float textureGain=clamp(texL/(urbanRoad?.350:.523),.62,1.38);
+  col=mix(col,C*textureGain,fade*.82);
+ }else col=mix(col,realAlbedo*photoTint,fade*(urbanRoad?.88:.78));''')
+    one(b'col=mix(C*.55,atmosphere(rr),.52);col=mix(col,vec3(.34,.38,.40),metal);col*=.85+.15*f.y;',
+        b'''if(wcFacMetal){
+ float wcFres=pow(1.-abs(dot(normalize(eye-P),n)),4.);
+ col=mix(C*(.87+.20*rnd),C*.72+atmosphere(rr)*.28,.14+.24*wcFres);
+ col*=1.-metal*.12;
+ }else{col=mix(C*.55,atmosphere(rr),.52);col=mix(col,vec3(.34,.38,.40),metal);col*=.85+.15*f.y;}''')
+    one(b'col=mix(vec3(.012,.017,.022)+col*.075,mix(vec3(.020,.028,.034),C*.94+vec3(.045),lit),night);',
+        b'''if(wcFacGlass){
+ // Opaque architectural window only; color and reflectivity vary per pane.
+ vec3 wcView=normalize(eye-P);float reflectAmt=.03+.10*pow(1.-abs(dot(wcView,n)),4.);
+ vec3 dayGlass=vec3(.012,.018,.023)+C*.025+atmosphere(reflect(-wcView,n))*reflectAmt;
+ vec2 wcPane=vec2(abs(n.x)>.5?P.z:P.x,P.y);
+ float wcSeed=hash2(floor(wcPane/vec2(2.4,2.7))+floor(P.xz*.07));
+ vec3 wcRoom=mix(vec3(.91,.70,.38),vec3(.58,.78,.94),step(.72,wcSeed));
+ vec3 nightGlass=mix(vec3(.020,.028,.034),wcRoom*(.70+.22*wcSeed),step(.28,wcSeed));
+ col=mix(dayGlass,nightGlass,night);
+ }else col=mix(vec3(.012,.017,.022)+col*.075,mix(vec3(.020,.028,.034),C*.94+vec3(.045),lit),night);''')
+    one(b'if(M>4.1&&M<4.4){vec2 pane=',b'if(M>4.1&&M<4.4&&!wcFacGlass){vec2 pane=')
+    one(b'if(M<6.25){col=mix(live,dead,decay)*(.82+.31*mix(.5,fine,nearGrass))*light;}',
+        b'''if(wcFacGrass){col=C*(.88+.20*tuft)*light;}
+ else if(M<6.25){col=mix(live,dead,decay)*(.82+.31*mix(.5,fine,nearGrass))*light;}''')
+    one(b'col=mix(col,g*light,fade*.78);',b'''if(wcFacGrass){
+  float wcGrassL=dot(g,vec3(.2126,.7152,.0722));
+  col=mix(col,C*clamp(wcGrassL/.515,.66,1.32)*light,fade*.63);
+ }else col=mix(col,g*light,fade*.78);''')
+    one(b'float shore=exp(-coastD*.085);vec3 deep=',b'''if(wcFacWater){
+  // Original relocated harbor center (680,-85.33), not old classic beach x=195.
+  vec2 wcH=P.xz-vec2(680.,-85.33);
+  coastD=abs(1.-length(wcH/vec2(215.,119.)))*119.;
+  if(wcH.x>190.&&abs(wcH.y)<49.)coastD=max(18.,coastD);
+ }
+ float shore=exp(-coastD*.085)*(wcFacWater?.18:1.);vec3 deep=''')
+    one(b'deep=mix(deep,vec3(.19,.52,.45),shore*.62);',
+        b'deep=mix(deep,vec3(.19,.52,.45),shore*.62);if(wcFacWater)deep=mix(C,vec3(.025,.16,.22),.35);')
+    return source
+
+HTML=wc_facility_photo(HTML)
+PEACEFUL_HTML=wc_facility_photo(PEACEFUL_HTML)
+
+# Use matching streamed lamp geometry to light the actual new city's streets.
+def _wc_wear_lighting(source):
+    a=b'float ivFogHeight=max(0.,(P.y+eye.y)*.5);'
+    if source.count(a)!=1:raise RuntimeError('wear fog anchor')
+    source=source.replace(a,Path(__file__).with_name('wc_material_wear.glsl').read_bytes()+b'\n'+a,1)
+    a=b'cinematicSky(c,w,h,false);geoY=0;for(const t of tiles.values())'
+    if source.count(a)!=1:raise RuntimeError('geo light anchor '+str(source.count(a)))
+    return source.replace(a,b'cinematicSky(c,w,h,false);if(wcLocalWorld)wcLocalBindStreetLights(p,light.level);geoY=0;for(const t of tiles.values())',1)
+HTML=_wc_wear_lighting(HTML)
+PEACEFUL_HTML=_wc_wear_lighting(PEACEFUL_HTML)
 
 _IV_REV=hashlib.sha256(HTML+b'\0'+PEACEFUL_HTML+repr(_IV_SLOTS).encode()).hexdigest()[:20]
 HTML,_IV_MAIN_MODULE=_iv_pack_live(HTML,'main')
@@ -6248,8 +6340,9 @@ class Handler(BaseHTTPRequestHandler):
             p=Path(__file__).with_name(name)
             if not p.is_file():return self.respond(503,{'error':'LA-Entwicklungsdatei fehlt.'})
             return self.respond(200,p.read_bytes(),mime)
-        if path in ('/assets/wc-photo-v1/albedo.jpg','/assets/wc-photo-v1/normal-rough.jpg'):
-            name='wc_photo_albedo_v1.jpg' if path.endswith('/albedo.jpg') else 'wc_photo_normal_rough_v1.jpg'
+        if path in ('/assets/wc-photo-v1/albedo.jpg','/assets/wc-photo-v1/normal-rough.jpg','/assets/wc-photo-v2/albedo.jpg','/assets/wc-photo-v2/normal-rough.jpg'):
+            version='v2' if '/wc-photo-v2/' in path else 'v1'
+            name=('wc_photo_albedo_' if path.endswith('/albedo.jpg') else 'wc_photo_normal_rough_')+version+'.jpg'
             p=Path(__file__).with_name(name)
             if not p.is_file():return self.respond(404,{'error':'Photo atlas missing'})
             data=p.read_bytes()

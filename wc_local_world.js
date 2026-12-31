@@ -93,7 +93,7 @@ function wcLocalRoadMesh(b,r,t){
    const u=Math.min(to,from+.022/L);if(i>0)strip(Math.min(k,o),Math.max(k,o),WC_LOCAL_CURB+.001,[.42,.42,.39],9.6,from,u);
   }
  }else for(const side of [-1,1]){const k=side*r.w/2;strip(Math.min(k,k+side*.13),Math.max(k,k+side*.13),.13,[.40,.41,.42],33.7);}
- if(r.w>=7.5){for(let j=0;j<L;j+=8){const from=j/L,to=Math.min(1,(j+3.1)/L),mid=at((from+to)/2);if(t?.wcJunctionAt?.(mid[0],mid[1],r.w*.68+1.6))continue;strip(-.055,.055,.014,[.88,.85,.77],0,from,to);}}
+ if(r.w>=7.5){for(let j=0;j<L;j+=8){const from=j/L,to=Math.min(1,(j+3.1)/L),mid=at((from+to)/2);if(t?.wcJunctionAt?.(mid[0],mid[1],r.w*.68+1.6))continue;strip(-.055,.055,.014,[.88,.85,.77],wcLocalNewCityActive()?-15:0,from,to);}}
 }
 function wcLocalJunctionIndex(t){
  const nodes=new Map();
@@ -206,28 +206,102 @@ function wcLocalAssetPump(){
 /* Memory-conscious original facility decoding. No intermediate triangle objects.
  * Exact same source positions, winding normals, colors and opaque material=0.
  * For existing airport/landmark 21-byte triangle packs only. */
-function wcFacilityVertices(buf,ax,az){
+/* Original facility material inference, deliberately conservative: packed source
+ * has no semantic IDs. RGB bytes and XYZ/normals remain exactly unchanged.
+ * Subtags stay inside existing engine asphalt/concrete/metal/grass/water ranges.
+ * Opaque architecture glass never uses the vehicle-glass 4.01–4.04 IDs.
+ */
+const wcFacilityRGB=(r,g,b)=>(r<<16)|(g<<8)|b;
+const wcFacilitySet=rows=>new Set(rows.map(a=>wcFacilityRGB(...a)));
+const wcFacilityAirportGlass=wcFacilitySet([[89,136,144],[79,126,136],[66,116,124],[52,97,111],[111,148,157],[153,194,203],[123,157,161],[39,84,103],[129,165,175]]);
+const wcFacilityAirportAsphalt=wcFacilitySet([[43,51,54],[43,45,47],[81,86,90],[94,100,103],[112,113,113]]);
+const wcFacilityAirportPaving=wcFacilitySet([[129,133,131],[171,171,169],[174,174,171],[197,197,190],[178,178,174],[169,170,167],[181,181,177],[165,167,167],[114,123,124],[228,225,217],[209,206,197]]);
+const wcFacilityAirportConcrete=wcFacilitySet([[193,195,195],[194,201,207],[126,134,139],[197,197,190],[228,225,217],[228,227,219],[182,186,182],[224,223,219],[215,209,197]]);
+const wcFacilityAirportMetal=wcFacilitySet([[163,178,185],[74,91,100],[194,201,207],[175,187,192],[231,234,237]]);
+const wcFacilityHarborConcrete=wcFacilitySet([[128,133,133],[77,84,84],[163,158,143],[227,224,201]]);
+const wcFacilityHarborMetal=wcFacilitySet([[22,74,125],[120,48,26],[31,138,153],[41,107,69],[178,19,10],[250,166,14],[214,87,15],[66,79,87],[59,69,77]]);
+const wcFacilityAirportCandidates=new Set([...wcFacilityAirportGlass,...wcFacilityAirportAsphalt,...wcFacilityAirportPaving,...wcFacilityAirportConcrete,...wcFacilityAirportMetal,wcFacilityRGB(102,125,77)]);
+const wcFacilityHarborCandidates=new Set([...wcFacilityHarborConcrete,...wcFacilityHarborMetal,wcFacilityRGB(10,64,87),wcFacilityRGB(17,20,22),wcFacilityRGB(36,94,115)]);
+function wcFacilityMaterial(kind,R,G,B,ny,area2,minY,maxY,Y,localX,localZ){
+ const rgb=wcFacilityRGB(R,G,B),flat=Math.abs(ny)>.90,standing=Math.abs(ny)<.35;
+ // Upper water surface only; never turn seabed or hulls into water.
+ if(kind==='harbor'&&rgb===wcFacilityRGB(10,64,87)&&flat&&Math.abs(Y+.90)<.035&&area2>2)return 7.15;
+ if(kind==='airport'){
+  // Specific expansive ground palette, exclude tiny colored signage/vehicle parts.
+  if(flat&&maxY<.70&&minY>-.42&&area2>2){
+   if(rgb===wcFacilityRGB(102,125,77)&&maxY<.25&&area2>8)return 6.12;
+   if(wcFacilityAirportAsphalt.has(rgb))return 32.20;
+   if(wcFacilityAirportPaving.has(rgb))return 33.57;
+  }
+  // Existing window colors repeated on large exterior terminal panes. Radius/height
+  // and vertical-span gating leave small cockpit panes, signs, ground and furnishings alone.
+  if(wcFacilityAirportGlass.has(rgb)&&minY>1.25&&maxY>2.5&&area2>2.0&&
+     ((standing&&maxY-minY>.75)||(Math.abs(ny)<.93&&minY>8&&maxY-minY>.3&&area2>9))
+     &&Math.abs(localX)<350&&Math.abs(localZ)<1780)return 4.37;
+  if(minY>.65&&area2>3.5&&wcFacilityAirportConcrete.has(rgb))return 33.57;
+  if(minY>1.15&&area2>.12&&area2<6.0&&wcFacilityAirportMetal.has(rgb))return 33.75;
+ }
+ if(kind==='harbor'){
+  if(flat&&maxY<.70&&minY>-.35&&area2>2){
+   if(rgb===wcFacilityRGB(17,20,22))return 32.20;
+   if(wcFacilityHarborConcrete.has(rgb)&&rgb!==wcFacilityRGB(227,224,201))return 33.57;
+  }
+  if(rgb===wcFacilityRGB(36,94,115)&&standing&&minY>1.5&&maxY-minY>.7&&area2>1.4)return 4.37;
+  if(minY>.60&&area2>2&&wcFacilityHarborConcrete.has(rgb))return 33.57;
+  if(maxY>1.4&&area2>.18&&wcFacilityHarborMetal.has(rgb))return 33.75;
+ }
+ // White/red/yellow painted road lines, bright equipment and unrecognised
+ // surfaces keep their exact authored RGB and legacy material.
+ return 0;
+}
+
+function wcFacilityVertices(buf,ax,az,kind=null){
  if(buf.byteLength%21!==0||!buf.byteLength)throw Error('Facility geometry invalid');
  const src=new DataView(buf),n=buf.byteLength/21,out=new Float32Array(n*30);
- for(let i=0,j=0;i<n;i++,j+=21){
+ wcFacilityDecodeRange(src,out,ax,az,kind,0,n);
+ return out;
+}
+function wcFacilityDecodeRange(src,out,ax,az,kind,from,to){
+ const candidates=kind==="airport"?wcFacilityAirportCandidates:kind==="harbor"?wcFacilityHarborCandidates:null;
+ for(let i=from,j=from*21;i<to;i++,j+=21){
   const x0=src.getInt16(j,true)/10+ax,y0=src.getInt16(j+2,true)/100,z0=src.getInt16(j+4,true)/10+az;
   const x1=src.getInt16(j+6,true)/10+ax,y1=src.getInt16(j+8,true)/100,z1=src.getInt16(j+10,true)/10+az;
   const x2=src.getInt16(j+12,true)/10+ax,y2=src.getInt16(j+14,true)/100,z2=src.getInt16(j+16,true)/10+az;
   const ux=x1-x0,uy=y1-y0,uz=z1-z0,vx=x2-x0,vy=y2-y0,vz=z2-z0;
   let nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;
   const len=Math.hypot(nx,ny,nz)||1;nx/=len;ny/=len;nz/=len;
-  const r=src.getUint8(j+18)/255,g=src.getUint8(j+19)/255,b=src.getUint8(j+20)/255;
+  const R=src.getUint8(j+18),G=src.getUint8(j+19),B=src.getUint8(j+20),r=R/255,g=G/255,b=B/255;
+  const mat=candidates?.has(wcFacilityRGB(R,G,B))?wcFacilityMaterial(kind,R,G,B,ny,len,Math.min(y0,y1,y2),Math.max(y0,y1,y2),(y0+y1+y2)/3,(x0+x1+x2)/3-ax,(z0+z1+z2)/3-az):0;
   const q=i*30;
   out[q]=x0;out[q+1]=y0;out[q+2]=z0;
   out[q+10]=x1;out[q+11]=y1;out[q+12]=z1;
   out[q+20]=x2;out[q+21]=y2;out[q+22]=z2;
-  for(let k=q;k<q+30;k+=10){out[k+3]=nx;out[k+4]=ny;out[k+5]=nz;out[k+6]=r;out[k+7]=g;out[k+8]=b;out[k+9]=0;}
+  for(let k=q;k<q+30;k+=10){out[k+3]=nx;out[k+4]=ny;out[k+5]=nz;out[k+6]=r;out[k+7]=g;out[k+8]=b;out[k+9]=mat;}
  }
- return out;
 }
-function wcFacilityMeshFast(buf,ax=0,az=0){
- const out=wcFacilityVertices(buf,ax,az),b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,out,gl.STATIC_DRAW);bound=null;
+function wcFacilityUpload(out){
+ const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,out,gl.STATIC_DRAW);bound=null;
  return {b,n:out.length/10,bytes:out.byteLength};
+}
+function wcFacilityMeshFast(buf,ax=0,az=0,kind=null){
+ return wcFacilityUpload(wcFacilityVertices(buf,ax,az,kind));
+}
+async function wcFacilityMeshFastAsync(buf,ax,az,kind,valid){
+ if(!kind)return valid()?wcFacilityMeshFast(buf,ax,az,null):null;
+ if(buf.byteLength%21!==0||!buf.byteLength)throw Error('Facility geometry invalid');
+ const src=new DataView(buf),n=buf.byteLength/21,out=new Float32Array(n*30);
+ let from=0,chunk=10000;
+ while(from<n){
+  if(!valid())return null;
+  const to=Math.min(n,from+chunk),start=performance.now();
+  wcFacilityDecodeRange(src,out,ax,az,kind,from,to);from=to;
+  // Limit each main-thread CPU slice to roughly 9–12ms after warm-up.
+  const ms=Math.max(.5,performance.now()-start);chunk=Math.max(3000,Math.min(45000,Math.floor(chunk*(10/ms))));
+  if(from<n)await new Promise(resolve=>setTimeout(resolve,0));
+ }
+ if(!valid())return null;
+ // GPU upload still uses the original exact single interleaved buffer.
+ return wcFacilityUpload(out);
 }
 
 // Loading one original facility tile at a time avoids several 100 MB vertex
@@ -242,9 +316,11 @@ function wcFacilityPump(){
  if(!wcFacilityPending.size)return;
  const pos=activated?(car||player):{x:spawn[0],z:spawn[1]},rank=r=>Math.hypot((r.t.bounds[0]+r.t.bounds[2])*.5-pos.x,(r.t.bounds[1]+r.t.bounds[3])*.5-pos.z);
  const r=[...wcFacilityPending.values()].sort((a,b)=>rank(a)-rank(b))[0];wcFacilityPending.delete(r.url);wcFacilityLoading=true;
- fetch(r.url).then(res=>res.ok?res.arrayBuffer():null).then(buf=>{
+ fetch(r.url).then(res=>res.ok?res.arrayBuffer():null).then(async buf=>{
   if(!buf||tiles.get(key(r.t.tx,r.t.ty,14))!==r.t)return;
-  const mesh=wcFacilityMeshFast(buf,r.x,r.z);mesh.wcFacility=true;r.t.meshes.push(mesh);
+  const kind=r.url.includes("/airport/")?"airport":r.url.includes("/landmark/harbor/")?"harbor":null;const valid=()=>tiles.get(key(r.t.tx,r.t.ty,14))===r.t;
+  const mesh=await wcFacilityMeshFastAsync(buf,r.x,r.z,kind,valid);
+  if(!mesh)return;if(!valid()){gl.deleteBuffer(mesh.b);return;}mesh.wcFacility=true;r.t.meshes.push(mesh);
  }).catch(e=>console.warn('Facility tile',e.message)).finally(()=>{wcFacilityLoading=false;wcFacilityPump();});
 }
 function wcLocalLoadAirport(t){
@@ -343,9 +419,19 @@ function wcLocalStreetLamps(t,props,near){
    props.box(headX,y+5.52,headZ,.39,.19,.39,steel,33.7);
    props.box(headX,y+5.50,headZ,.30,.035,.30,[.94,.83,.57],5);
    const rad=.15,ring=Array.from({length:8},(_,i)=>[x+Math.cos(i*Math.PI/4)*rad,z+Math.sin(i*Math.PI/4)*rad]);wcLocalGridInsert(t,{base:y,b:[x-rad,z-rad,x+rad,z+rad],rings:[ring],wcLamp:true});
-   const lamp={x,z,y,headX,headZ,ground,side};lamps.push(lamp);roadSeen.add(key);add(x,z);
+   const lamp={x,z,y,headX,headZ,headY:y+5.52,ground,side};lamps.push(lamp);roadSeen.add(key);add(x,z);
   }
  }return lamps;
+}
+function wcLocalBindStreetLights(p,day){
+ const values=new Float32Array(32),dark=1.-smoothstepReal(.08,.38,day);
+ if(dark>.01&&p&&Number.isFinite(p.x)&&Number.isFinite(p.z)){
+  const lamps=[];for(const t of tiles.values())for(const o of (t.wcLamps||[])){const x=o.headX??o.x,z=o.headZ??o.z,d=Math.hypot(x-p.x,z-p.z);if(d<48)lamps.push({o,x,z,d});}
+  lamps.sort((a,b)=>a.d-b.d);const seen=new Set();let i=0;
+  for(const {o,x,z,d} of lamps){const key=x.toFixed(2)+','+z.toFixed(2);if(seen.has(key))continue;seen.add(key);values.set([x,o.headY??((o.y||0)+5.45),z,dark*(1.-smoothstepReal(35.,48.,d))],i++*4);if(i===8)break;}
+ }
+ if(U['wcLamp[0]']!=null)gl.uniform4fv(U['wcLamp[0]'],values);
+ if(ivBindSceneLights.u!=null)gl.uniform4fv(ivBindSceneLights.u,new Float32Array(16));
 }
 function wcLocalNightPools(p,day){
  if(day>.75)return;
@@ -456,7 +542,7 @@ function wcNewCityCentralPark(t,props){
  for(const [x,z] of WC_PARK_LAMPS){if(!wcParkOwn(t,x,z)||wcParkPathAt(x,z,.15))continue;
   props.box(x,0,z,.23,.18,.23,[.32,.34,.32],33.7);props.box(x,.18,z,.12,3,.12,[.20,.23,.23],33.7);
   props.box(x,3.18,z,.31,.14,.31,[.21,.23,.23],33.7);props.box(x,3.32,z,.23,.26,.23,[1,.83,.53],5);props.box(x,3.58,z,.34,.1,.34,[.20,.23,.23],33.7);
-  t.wcLamps.push({x,z,y:0,headX:x,headZ:z,ground:0,side:0});wcParkCollider(t,x,z,.115,.115,0,'lamp');audit.lamps++;
+  t.wcLamps.push({x,z,y:0,headX:x,headZ:z,headY:3.34,ground:0,side:0});wcParkCollider(t,x,z,.115,.115,0,'lamp');audit.lamps++;
  }
  audit.triangles=(props.v.length-start)/30;t.wcCentralPark=audit;return audit;
 }
@@ -638,11 +724,14 @@ function wcLocalClosedShell(id){
  const mesh=b.upload();wcLocalShells.set(id,mesh);return mesh;
 }
 const wcLocalNewCityShells=new Map();let wcLocalNewCityDoor=null;
-function wcLocalNewCityShell(id){
- const family=id%3;if(wcLocalNewCityShells.has(family))return wcLocalNewCityShells.get(family);
- const b=new Mesh();b.box(0,0,0,1,1,1,[1,1,1],2+family*.1);
+function wcLocalNewCityShell(id,plain=false){
+ const family=id%3,key=family+(plain?10:0);if(wcLocalNewCityShells.has(key))return wcLocalNewCityShells.get(key);
+ // Detailed building is drawn first. A plain structural backing is behind
+ // the new wall plane; fake shader windows must never compete with real glass.
+ const m0=plain?(family===2?33.3:33.5):2+family*.1,b=new Mesh();
+ b.box(0,0,0,1,1,1,[1,1,1],m0);
  b.box(0,.985,0,1.015,.025,1.015,[.34,.33,.31],33.5);
- const m=b.upload();wcLocalNewCityShells.set(family,m);return m;
+ const m=b.upload();wcLocalNewCityShells.set(key,m);return m;
 }
 function wcLocalDrawTile(t,eye,shadow=false){
  const newCity=wcLocalNewCityActive();
@@ -652,7 +741,7 @@ function wcLocalDrawTile(t,eye,shadow=false){
  if(t.wcTreeOriginal?.length){cc45Range(72,110);wcDrawOriginal(t.wcTreeOriginal.filter(q=>Math.hypot(q.x-eye[0],q.z-eye[2])<115),0,0,0);cc45Range();}
  cc45Range(94,132);
  for(const f of (newCity?t.buildings.slice().sort((a,b)=>Math.hypot(a.x-eye[0],a.z-eye[2])-Math.hypot(b.x-eye[0],b.z-eye[2])):t.buildings)){if(!f.owned||Math.hypot(f.x-eye[0],f.z-eye[2])>145)continue;const a=wcLocalMetadata.assets[f.id],dist=Math.hypot(f.x-eye[0],f.z-eye[2]),near=dist<(quality===1?42:80);
-  if(newCity){draw(wcLocalNewCityShell(f.id),f.x,0,f.z,f.a,wcLocalPalette(f.id)[0],[f.w-.22,f.h,f.d-.22]);wcDrawFacade({w:f.w,d:f.d,h:f.h,source:f.id%3===2?'factory':'urban',a:f.a},f.x,0,f.z,dist);if(f.wcEntry&&dist<40){if(!wcLocalNewCityDoor){const b=new Mesh();b.v.push(...wcFacadeDoor(1.38).v);wcLocalNewCityDoor=b.upload();}const e=f.wcEntry;draw(wcLocalNewCityDoor,e.x,0,e.z,e.a,white,unit);}continue;}
+  if(newCity){const detailed=wcDrawFacade({w:f.w,d:f.d,h:f.h,source:f.id%3===2?'factory':'urban',a:f.a,col:wcLocalPalette(f.id)[0]},f.x,0,f.z,dist);draw(wcLocalNewCityShell(f.id,detailed),f.x,0,f.z,f.a,wcLocalPalette(f.id)[0],[f.w-.22,f.h,f.d-.22]);if(f.wcEntry&&dist<40){if(!wcLocalNewCityDoor){const b=new Mesh();b.v.push(...wcFacadeDoor(1.38).v);wcLocalNewCityDoor=b.upload();}const e=f.wcEntry;draw(wcLocalNewCityDoor,e.x,0,e.z,e.a,white,unit);}continue;}
   const full=near&&wcLocalMetadata.detailModels?.includes(f.id)?wcLocalAsset(f.id,true):null;
   // Never show the open, decimated triangle LOD to a nearby player. Pending/missing
   // models use a coherent closed shell until the complete original geometry is ready.

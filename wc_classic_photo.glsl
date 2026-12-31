@@ -1,7 +1,7 @@
 // Classic urban facades: per-building facade family, masonry, recessed window
 // reveals, sill shadows and glass. No additional texture or geometry draw calls.
 if(M>1.5&&M<2.5){
- float axis=abs(n.x)>.5?P.z:P.x;
+ float axis=dot(P.xz,normalize(vec2(-n.z,n.x)+vec2(.000001,0.)));
  float wcFamily=clamp(floor((M-2.)*10.+.5),0.,3.);
  float wcBay=mix(2.5,2.1,step(.5,wcFamily))+step(2.5,wcFamily)*1.15;
  float wcFloor=3.+step(1.5,wcFamily)*.20;
@@ -9,7 +9,7 @@ if(M>1.5&&M<2.5){
  vec2 w=fract(uv);
  float wcCityDist=length(eye-P);float wcFacadeFade=1.-smoothstep(42.,105.,wcCityDist);
  float facadeNoise=noise2(vec2(axis*.16,P.y*.22));
- col*=.89+.14*facadeNoise+.065*detailGrain(vec2(axis,P.y)*18.)*wcFacadeFade;
+ col*=.89+.14*facadeNoise+.022*detailGrain(vec2(axis,P.y)*18.)*wcFacadeFade;
  float wcBrickFade=1.-smoothstep(9.,44.,wcCityDist);
  float brick=seam(vec2(axis*2.7+.5*mod(floor(P.y*6.),2.),P.y*6.),.022);
  float wcJointMix=1.-step(.5,wcFamily)*.57;

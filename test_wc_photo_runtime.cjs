@@ -7,3 +7,11 @@ function check(fail=false){
  assert.equal(calls.at(-1),100);
 }
 check();check(true);console.log('Photo upload and rollback retain sampler slots and legacy textures');
+function checkExtended(fail=false){
+ const deletes=[],calls=[],gl={MAX_TEXTURE_SIZE:1,TEXTURE0:100,TEXTURE_2D:10,RGBA:11,UNSIGNED_BYTE:12,NO_ERROR:0,TEXTURE_WRAP_S:13,TEXTURE_WRAP_T:14,CLAMP_TO_EDGE:15,TEXTURE_MIN_FILTER:16,TEXTURE_MAG_FILTER:17,LINEAR_MIPMAP_LINEAR:18,LINEAR:19,getParameter:()=>4096,createTexture:()=>({fresh:true}),activeTexture:x=>calls.push(x),bindTexture(){},texImage2D(){},texParameteri(){},generateMipmap(){},getError:()=>fail?1:0,deleteTexture:t=>deletes.push(t)};
+ const c=vm.createContext({gl,console:{warn(){}},window:{}});vm.runInContext(fs.readFileSync('wc_photo_runtime.js','utf8'),c);const old=[{old:true},{old:true}],s={tex:old,photoState:'decoded',photoVersion:'v2',photoImages:[{width:2048,height:4096},{width:2048,height:4096}]};c.wcPhotoUpload(s);assert.equal(s.photoImages,null);
+ if(fail){assert.equal(s.photoState,null);assert.equal(s.noPhotoV2,true);assert.equal(s.tex,old);}
+ else {assert.equal(s.photoLevel,3);assert.equal(s.photoState,'photo');assert.deepEqual(deletes,old);}
+ assert.equal(calls.at(-1),100);
+}
+checkExtended();checkExtended(true);console.log('Full source UV atlas and safe v1 rollback passed');

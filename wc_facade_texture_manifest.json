@@ -1,0 +1,61 @@
+{
+  "license": "CC0 Poly Haven",
+  "cells": [
+    "urban plaster",
+    "urban window and door objects",
+    "factory brick",
+    "factory window frames"
+  ],
+  "uv": "glTF top-left, atlas rows accordingly; 12px wrap gutters",
+  "normalRough": "R normal X, G normal Y, B ARM roughness G",
+  "sources": [
+    {
+      "file": "modular_urban_apartments_facade_plaster_diff_1k.jpg",
+      "sha256": "aac6cb79d9a3f73ad360077a439e1b81b1e919d6ace658a27225b20858bcad3c"
+    },
+    {
+      "file": "modular_urban_apartments_facade_plaster_nor_gl_1k.jpg",
+      "sha256": "79cebca9b98dcb62efc5474a2d236c98a34b7260b58a65db24e501acf60de66c"
+    },
+    {
+      "file": "modular_urban_apartments_facade_plaster_arm_1k.jpg",
+      "sha256": "71c2ab6cfe97411f0111e99658b88cd22946abc96a3ed67051e06dab8dde5cb8"
+    },
+    {
+      "file": "modular_urban_apartments_facade_objects_diff_1k.jpg",
+      "sha256": "038083f96e63d92e6a30685f1a7f5b5b01a6448118dfecd6ed364d31088db7df"
+    },
+    {
+      "file": "modular_urban_apartments_facade_objects_nor_gl_1k.jpg",
+      "sha256": "e5bac0355cbacb09d4400398f7e5f159624fb0519d5c007b639da75e59137030"
+    },
+    {
+      "file": "modular_urban_apartments_facade_objects_arm_1k.jpg",
+      "sha256": "16c23388d22461b5fc8f2a879e5549bc1591d99e0da4f0c057fe2a49c458da38"
+    },
+    {
+      "file": "modular_factory_facade_brick_diff_1k.jpg",
+      "sha256": "852b01c61efc07fd8e60e59767657ef51112bf65f5eaf184f02c27ea5170582d"
+    },
+    {
+      "file": "modular_factory_facade_brick_nor_gl_1k.jpg",
+      "sha256": "1168796e949c5ce3957142e86bce1d09531466aaea90dc46cbc3f3225cbdd78e"
+    },
+    {
+      "file": "modular_factory_facade_brick_arm_1k.jpg",
+      "sha256": "322cba4e6b03e39fa2a57335deddfbda6d819f8b29b108b9000790ded99b0d95"
+    },
+    {
+      "file": "modular_factory_facade_windows_diff_1k.jpg",
+      "sha256": "d361dacbd23095dacf1d82eb5a509a305c44b007f8adfb221dc2e5efe56180e0"
+    },
+    {
+      "file": "modular_factory_facade_windows_nor_gl_1k.jpg",
+      "sha256": "4dc9e4a6b97d5384849faeebca87eae9f6736664971c6c10a41fc19bd01fc106"
+    },
+    {
+      "file": "modular_factory_facade_windows_arm_1k.jpg",
+      "sha256": "7bfc0d579188dd88bb2d8962ae81402e6ccabff244709e68ba3be4cc5d500d0d"
+    }
+  ]
+}
