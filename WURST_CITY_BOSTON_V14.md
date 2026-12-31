@@ -33,3 +33,11 @@ Die neue Pipeline gilt für **jede** 512-m-Kachel der gesamten Karte, nicht für
 - Tests: `python -m unittest -v test_wc_original_detail test_wc_frontages test_wc_landmarks`; `node --expose-internals test_wc_large_world.cjs HTML_assembled.js`; `node --expose-internals test_wc_landscape.js HTML_assembled.js`. Die vollständige WebGL-Spielsession auf Safari und die Bildqualität des tatsächlichen WebGL-Shaders sind weiterhin offen. Ein Offline-Cycles-Rendering verwendet die tatsächlichen exportierten V14-Geometrien und Original-Lookdev-Materialien, ist kein WebGL-Screenshot.
 
 Die tatsächlichen Straßenknoten mit mehreren Zufahrten erhalten eine gemeinsame Asphaltfläche aus den zugeschnittenen Zufahrtskanten. Dadurch werden deckungsgleiche asphaltierte Kreuzungsflächen vermieden und Mittellinien innerhalb von Kreuzungen ausgespart.
+
+## Spielstart und Stadtleben – echte PC-Fehler, 31.12.2026
+- Live in der Windows-Offline-Version eb4bff7 gesehen: Straßenrand-Start, transparente/fehlende Fassadendreiecke, frei stehende Dekotüren und keine sichtbaren normalen Verkehrsautos oder Fußgänger.
+- Kameraflug deaktiviert: Freies Spiel beginnt ohne Überflug; alter Einführungs-Cut/Sleep wird beim bewussten Spielstart übersprungen.
+- Der Start liegt nun auf einem freien Gehweg bei (2646,695; −188,123), Kachel (5,−1). Geprüft: 1,15 m Abstand zur Fahrbahnkante, 287 Gebäude in der Kachel; Start blickt entlang der Straße, nicht auf den Asphalt.
+- Die alte Verkehrsregel verlangte mindestens 18 m lange Einzelstücke; beide überprüften Kacheln enthielten **null** solche Straßenstücke. Jetzt werden kurze Stücke und zusammenhängende Gehwegabschnitte berücksichtigt. In der neuen Startkachel erzeugte der tatsächlich zusammengesetzte JS-Runtime-Test 22 Fußgänger innerhalb von 120 m und 15 Verkehrsautos innerhalb von 150 m. Das ist eine Simulations-/Spawn-Prüfung, noch kein neuer Windows-Screenshot.
+- Die bereits bereitgestellten 383 vollständigen Originalmodelle haben Vorrang. Beim Laden oder wenn ein Originalmodell fehlt, erscheint im Nahbereich anstelle eines dreieckigen Löcher-LOD eine geschlossene, farbige Ersatzhülle. Die künstlichen freien Dekotüren wurden entfernt; begehbare Gebäude verwenden weiterhin die geprüften, straßenseitigen Eingangspunkte.
+- Der vollständige Windows-Spieltest nach Aktualisierung ist der nächste Schritt.

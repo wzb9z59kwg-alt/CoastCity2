@@ -83,7 +83,7 @@ class World:
         if frontages['report']['source_sha256']!=hashlib.sha256(source).hexdigest():raise ValueError('frontage/source map mismatch')
         self.frontage_report=frontages['report'];self.original_count=len(d['rows'])
         if self.frontage_report['original_buildings']!=self.original_count or self.frontage_report['added_buildings']!=len(frontages['rows']):raise ValueError('frontage row count mismatch')
-        self.assets=d['meta'];self.airport=d['airport'];self.report={**d['report'],'original_buildings':self.original_count,'buildings':self.original_count+len(frontages['rows']),'frontages':self.frontage_report};self.spawn=d['spawn']
+        self.assets=d['meta'];self.airport=d['airport'];self.report={**d['report'],'original_buildings':self.original_count,'buildings':self.original_count+len(frontages['rows']),'frontages':self.frontage_report};self.spawn=[2646.695,-188.123]
         self.landmarks=json.loads((HERE/'wc_landmarks.json').read_text())
         self.land={14:{},11:{}};self.roads={14:{},11:{}};self.houses={}
         for poly in d['land']:

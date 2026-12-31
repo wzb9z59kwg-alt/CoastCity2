@@ -25,6 +25,27 @@ function wcLocalRoadMaskIndex(roads){
  return (x,z)=>grid.get(Math.floor(x/cell)+','+Math.floor(z/cell))||[];
 }
 function wcLocalRoadClearance(t,x,z){let d=Infinity;for(const r of (t.wcRoadMaskAt||t.wcRoadAt||(()=>[]))(x,z))d=Math.min(d,wcRoadDistance(x,z,r)-r.w/2);return d;}
+// Start on the actual pedestrian strip, facing along the street. The clear
+// callback checks loaded building and tree collisions, never just a guessed coordinate.
+function wcLocalChooseSpawn(t,preferred,clear){
+ if(!t||!Array.isArray(t.roads))return null;
+ let best=null,score=Infinity;
+ for(const r of t.roads){
+  if(r.bridge||r.airport||r.water||r.w<5)continue;
+  const [a,b]=r.points,dx=b[0]-a[0],dz=b[1]-a[1],L=Math.hypot(dx,dz);if(L<3)continue;
+  const u=dx/L,v=dz/L,projection=Math.max(.08,Math.min(.92,((preferred[0]-a[0])*dx+(preferred[1]-a[1])*dz)/(L*L)));
+  for(const delta of [0,-2,2,-4,4,-7,7]){
+   const k=Math.max(.08,Math.min(.92,projection+delta/L));
+   for(const side of [-1,1]){
+    const x=a[0]+dx*k-v*side*(r.w/2+1.15),z=a[1]+dz*k+u*side*(r.w/2+1.15),edge=wcLocalRoadClearance(t,x,z);
+    if(edge<.6||edge>1.55||!wcLocalOnLand(t,x,z)||wcLocalReserved(x,z,1)||!clear(x,z))continue;
+    const d=Math.hypot(x-preferred[0],z-preferred[1]);
+    if(d<score){score=d;best={x,z,a:Math.atan2(dx,dz),edge};}
+   }
+  }
+ }
+ return best;
+}
 function wcLocalHeight(t,x,z){
  if(!t?.wcRoadMaskAt&&!t?.wcRoadAt)return 0;let asphalt=null,pavement=null;
  for(const r of (t.wcRoadMaskAt||t.wcRoadAt)(x,z)){const L=r.l;if(L<.01)continue;const q=Math.max(0,Math.min(1,((x-r.a[0])*r.dx+(z-r.a[1])*r.dz)/L)),D0=Math.hypot(x-r.a[0]-q*r.dx,z-r.a[1]-q*r.dz),edge=D0-r.w/2,y=r.src.heights[0]*(1-q)+r.src.heights[1]*q;
@@ -292,8 +313,8 @@ function wcLocalBuild(t){
  t.wcAccessAudit={houses:0,entrances:0,blocked:0};
  for(const f of t.buildings){if(!f.owned)continue;t.wcAccessAudit.houses++;
   const col=wcLocalPalette(f.id)[0];
-  wcLocalBox(far,f,col);const edges=wcRectEdges(f),clear=(x,z)=>wcLocalOnLand(t,x,z)&&!near(x,z,.35).some(o=>o!==f&&wcPointRing(x,z,o.rings[0]));
-  const e=wcChooseEntry(edges.slice(0,1),tangent(f.x,f.z),clear,f.a)||wcChooseEntry(edges,tangent(f.x,f.z),clear,f.a);f.wcEntry=e;
+  wcLocalBox(far,f,col);const edges=wcRectEdges(f),clear=(x,z)=>wcLocalOnLand(t,x,z)&&wcLocalRoadClearance(t,x,z)>=.15&&!near(x,z,.35).some(o=>o!==f&&wcPointRing(x,z,o.rings[0]));
+  const e=wcChooseEntry(edges,tangent(f.x,f.z),clear,f.a);f.wcEntry=e;
   if(e)t.wcAccessAudit.entrances++;else t.wcAccessAudit.blocked++;
  }
  wcGeoEntryGrid(t);t.grid=new Map();for(const f of t.buildings)wcLocalGridInsert(t,f);
@@ -308,14 +329,32 @@ function wcLocalBuild(t){
  // Grass always uses the same road, sidewalk, building and water mask as this tile.
  t.wcGround=(x,z)=>wcLocalGrassGround(t,x,z);
 }
+const wcLocalShells=new Map();
+function wcLocalClosedShell(id){
+ if(wcLocalShells.has(id))return wcLocalShells.get(id);
+ const b=new Mesh(),roof=wcLocalPalette(id)[2];b.box(0,0,0,1,1,1,[1,1,1],33.5);
+ b.box(0,.98,0,1.015,.025,1.015,roof,33.5);
+ // Closed envelope with restrained façade details, never a partial triangle cloud.
+ for(let y=.20;y<.93;y+=.23)for(let x of [-.30,0,.30]){
+  for(const z of [-.503,.503])b.box(x,y,z,.16,.12,.012,[.24,.32,.38],4.12);
+  for(const X of [-.503,.503])b.box(X,y,x,.012,.12,.16,[.24,.32,.38],4.12);
+ }
+ const mesh=b.upload();wcLocalShells.set(id,mesh);return mesh;
+}
 function wcLocalDrawTile(t,eye,shadow=false){
  for(const m of t.meshes){if(m.wcLocalTreeFar){cc45Range(-72,110);draw(m);cc45Range();}else if(m.wcLocalFar){cc45Range(-94,132);draw(m);cc45Range();}else draw(m);}
- if(shadow){if(t.wcTreeOriginal?.length){cc45Range(72,110);wcDrawOriginal(t.wcTreeOriginal.filter(q=>Math.hypot(q.x-eye[0],q.z-eye[2])<115),0,0,0);cc45Range();}cc45Range(94,132);for(const f of t.buildings){if(!f.owned||Math.hypot(f.x-eye[0],f.z-eye[2])>145)continue;const a=wcLocalMetadata.assets[f.id],m=wcLocalAssetCache.get('detail/'+f.id)?.mesh||wcLocalAssetCache.get('model/'+f.id)?.mesh;if(m)draw(m,f.x,0,f.z,f.a,white,[f.w/a[2],f.h/a[3],f.d/a[4]]);else draw(wcOriginalFallbackMesh('house'),f.x,0,f.z,f.a,white,[f.w,f.h,f.d]);}cc45Range();return;}
+ if(shadow){if(t.wcTreeOriginal?.length){cc45Range(72,110);wcDrawOriginal(t.wcTreeOriginal.filter(q=>Math.hypot(q.x-eye[0],q.z-eye[2])<115),0,0,0);cc45Range();}cc45Range(94,132);for(const f of t.buildings){if(!f.owned||Math.hypot(f.x-eye[0],f.z-eye[2])>145)continue;const a=wcLocalMetadata.assets[f.id],near=Math.hypot(f.x-eye[0],f.z-eye[2])<(quality===1?42:80),m=near?wcLocalAssetCache.get('detail/'+f.id)?.mesh:wcLocalAssetCache.get('model/'+f.id)?.mesh;if(m)draw(m,f.x,0,f.z,f.a,white,[f.w/a[2],f.h/a[3],f.d/a[4]]);else draw(wcLocalClosedShell(f.id),f.x,0,f.z,f.a,white,[f.w,f.h,f.d]);}cc45Range();return;}
  wcOriginalLoad();
  if(t.wcTreeOriginal?.length){cc45Range(72,110);wcDrawOriginal(t.wcTreeOriginal.filter(q=>Math.hypot(q.x-eye[0],q.z-eye[2])<115),0,0,0);cc45Range();}
  cc45Range(94,132);
- for(const f of t.buildings){if(!f.owned||Math.hypot(f.x-eye[0],f.z-eye[2])>145)continue;const a=wcLocalMetadata.assets[f.id],dist=Math.hypot(f.x-eye[0],f.z-eye[2]),full=dist<(quality===1?32:55)&&wcLocalMetadata.detailModels?.includes(f.id)?wcLocalAsset(f.id,true):null,m=full||wcLocalAsset(f.id),s=m?[f.w/a[2],f.h/a[3],f.d/a[4]]:[f.w,f.h,f.d];draw(m||wcOriginalFallbackMesh('house'),f.x,0,f.z,f.a,m?white:wcLocalPalette(f.id)[0],s);
-  if(f.wcEntry){const e=f.wcEntry;if(!wcDoorModel)wcDoorModel=wcEntranceDecoration().upload();draw(wcDoorModel,e.x,0,e.z,e.a,white,unit);}
+ for(const f of t.buildings){if(!f.owned||Math.hypot(f.x-eye[0],f.z-eye[2])>145)continue;const a=wcLocalMetadata.assets[f.id],dist=Math.hypot(f.x-eye[0],f.z-eye[2]),near=dist<(quality===1?42:80);
+  const full=near&&wcLocalMetadata.detailModels?.includes(f.id)?wcLocalAsset(f.id,true):null;
+  // Never show the open, decimated triangle LOD to a nearby player. Pending/missing
+  // models use a coherent closed shell until the complete original geometry is ready.
+  const m=full||(!near?wcLocalAsset(f.id):null),s=m?[f.w/a[2],f.h/a[3],f.d/a[4]]:[f.w,f.h,f.d];
+  draw(m||wcLocalClosedShell(f.id),f.x,0,f.z,f.a,m?white:wcLocalPalette(f.id)[0],s);
+  // Source façades provide their own doors; avoid an unattached decorative door
+  // on the bounding box of an irregular or recessed original building.
  }
  cc45Range();
 }

@@ -1,9 +1,34 @@
+// V14 roads are stored in short, roughly 10–18 m pieces. The old 18 m
+// cut-off rejected every segment of the tested residential and downtown tiles.
+function wcGeoSidewalkRoute(t,q,n){
+ if(!wcLocalWorld)return null;
+ const {a,b,L,dir,w}=q;if(L<6||q.bridge||q.airport)return null;
+ const ux=(b[0]-a[0])/L,uz=(b[1]-a[1])/L;
+ let best=null,bestLen=0;
+ const clear=(x,z)=>{const edge=wcLocalRoadClearance(t,x,z);if(edge<.40||edge>1.82||!wcLocalOnLand(t,x,z)||wcLocalReserved(x,z,.3))return false;
+  return !(t.grid.get(Math.floor(x/32)+','+Math.floor(z/32))||[]).some(f=>wcPointRing(x,z,f.rings[0]));};
+ const inset=Math.min(1.6,L*.20),end=L-inset;
+ for(const side of [n%2?1:-1,n%2?-1:1])for(const offset of [1.12,.85,1.43]){
+  const nx=-uz*side*(w/2+offset),nz=ux*side*(w/2+offset);let run=null,prev=null;
+  for(let at=inset;at<=end+.001;at+=.75){
+   const x=a[0]+ux*at+nx,z=a[1]+uz*at+nz;
+   if(!clear(x,z)){run=null;prev=null;continue;}
+   if(run===null)run=[x,z,at];prev=[x,z,at];
+   if(at-run[2]>bestLen){bestLen=at-run[2];best={a:[run[0],run[1]],b:[prev[0],prev[1]],L:bestLen,dir};}
+  }
+ }
+ return bestLen>=3?best:null;
+}
 function lifeFor(t){
  if(geoLife.has(t))return geoLife.get(t);const people=[],traffic=[],segments=[];let n=0;
- for(const r of t.roads){if(r.water||r.w<5)continue;for(let i=1;i<r.points.length;i++){const a=r.points[i-1],b=r.points[i],L=Math.hypot(b[0]-a[0],b[1]-a[1]);if(L<8)continue;const dir=Math.atan2(b[0]-a[0],b[1]-a[1]);segments.push({a,b,L,dir,w:r.w});}}
- const step=Math.max(1,Math.floor(segments.length/90));
- for(let k=0;k<segments.length&&n<90;k+=step){const q=segments[k];if(q.L<18)continue;n++;let {a,b,L,dir,w}=q,side=n%2?1:-1,off=w/2+1.1,x=-Math.cos(dir)*off*side,z=Math.sin(dir)*off*side;people.push({a0:[a[0]+x,a[1]+z],b0:[b[0]+x,b[1]+z],x:a[0]+x,z:a[1]+z,a:dir,L,offset:n*9,phase:n,kind:n%5,civilian:true,hp:100});
- if(n%2===0){const c=makeCar(a[0],a[1],dir);c.geoTraffic=true;c.mode='traffic';c.v=5;c.wcRoute=q;c.wcS=L*((n*.618)%1);c.wcDir=n%4===0?-1:1;wcGeoPose(c);traffic.push(c);}}
+ for(const r of t.roads){if(r.water||r.w<5)continue;for(let i=1;i<r.points.length;i++){const a=r.points[i-1],b=r.points[i],L=Math.hypot(b[0]-a[0],b[1]-a[1]);if(L<8)continue;const dir=Math.atan2(b[0]-a[0],b[1]-a[1]);segments.push({a,b,L,dir,w:r.w,bridge:!!r.bridge,airport:!!r.airport});}}
+ const step=Math.max(1,Math.floor(segments.length/110));
+ for(let k=0;k<segments.length&&n<110;k+=step){const q=segments[k];if(q.L<(wcLocalWorld?8:18))continue;n++;
+ let {a,b,L,dir,w}=q,side=n%2?1:-1,off=w/2+1.1,x=-Math.cos(dir)*off*side,z=Math.sin(dir)*off*side;
+ const sidewalk=wcLocalWorld?wcGeoSidewalkRoute(t,q,n):null;
+ if(!wcLocalWorld||sidewalk){if(sidewalk){a=sidewalk.a;b=sidewalk.b;L=sidewalk.L;x=z=0;}people.push({a0:[a[0]+x,a[1]+z],b0:[b[0]+x,b[1]+z],x:a[0]+x,z:a[1]+z,a:dir,L,offset:n*9,phase:n,kind:n%5,civilian:true,hp:100});}
+ if(n%2===0&&!q.airport){const c=makeCar(q.a[0],q.a[1],q.dir);c.geoTraffic=true;c.mode='traffic';c.v=5;c.wcRoute=q;c.wcS=q.L*(.18+.64*((n*.618)%1));c.wcDir=n%4===0?-1:1;wcGeoPose(c);
+ if(!wcLocalWorld||(!wetAt(c.x,c.z)&&geoCarClear(c,c.x,c.z,c.a)&&!traffic.some(o=>D(o,c)<5.5)))traffic.push(c);}}
  const v={people,traffic,segments};geoLife.set(t,v);return v;
 }
 function wcGeoPose(c){const q=c.wcRoute,k=c.wcS/q.L,dir=q.dir+(c.wcDir<0?Math.PI:0),off=Math.min(1.7,q.w*.23);c.a=dir;c.x=q.a[0]+(q.b[0]-q.a[0])*k+Math.cos(dir)*off;c.z=q.a[1]+(q.b[1]-q.a[1])*k-Math.sin(dir)*off;c.wcGround=heightAt(c.x,c.z);}
