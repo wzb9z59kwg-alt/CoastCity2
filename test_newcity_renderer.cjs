@@ -15,7 +15,7 @@ function load(name,stack=[]){if(stack.includes(name))throw Error('cycle '+name);
 for(const n of geo)if(n.type==='FunctionDeclaration'&&['lifeFor','wcGeoSidewalkRoute','wcGeoPose'].includes(n.id.name))vm.runInContext(src.slice(n.start,n.end),c);
 vm.runInContext('const wcLocalWorld=true;const geoLife=new WeakMap();function makeCar(x,z,a){return {x,z,a,w:1.9,d:4.3}};function heightAt(x,z){return wcLocalHeight(t,x,z)};function wetAt(x,z){return !wcLocalOnLand(t,x,z)};function geoCarClear(o,x,z,a){return [0,-.8,.8].every(side=>[0,-1.7,1.7].every(d=>{const X=x+Math.cos(a)*side+Math.sin(a)*d,Z=z-Math.sin(a)*side+Math.cos(a)*d;return wcLocalOnLand(t,X,Z)&&!(t.grid.get(Math.floor(X/32)+","+Math.floor(Z/32))||[]).some(f=>wcPointRing(X,Z,f.rings[0]));}))}',c);
 
-const raws=JSON.parse(fs.readFileSync(process.argv[3],'utf8'));let totalBuildings=0,totalCars=0,totalPeople=0;
+const raws=JSON.parse(fs.readFileSync(process.argv[3],'utf8'));let totalBuildings=0,totalCars=0,totalPeople=0;let totalHydrants=0,totalBenches=0;
 for(const raw of raws){c.raw=raw;for(let i=0;i<60;i++){try{
  const t=vm.runInContext('(()=>{const t=wcLocalTileDecode(raw);wcLocalBuild(t);return t;})()',c,{timeout:30000});c.t=t;
  assert.equal(t.buildings.length,raw.houses.length);assert.equal(t.wcAccessAudit.houses,raw.houses.filter(h=>h[7]).length);assert(t.meshes.length);assert.equal(t.wcAccessAudit.entrances,t.wcAccessAudit.houses);assert.equal(t.wcAccessAudit.blocked,0);
@@ -26,6 +26,9 @@ for(const raw of raws){c.raw=raw;for(let i=0;i<60;i++){try{
  const parkCells=[...t.grid.values()].flat().filter(f=>f.wcPark);
  if(t.ty===-1&&(t.tx===-1||t.tx===0))assert(parkCells.length>0,'missing Central Park geometry/colliders');
 
+ for(const h of t.wcHydrants||[]){c.h=h;const clearance=vm.runInContext('wcLocalRoadClearance(t,h.x,h.z)',c);assert(clearance>=.35&&clearance<=.70,'hydrant road clearance');assert(t.wcTreeOriginal.some(o=>o.kind==='hydrant'&&o.x===h.x&&o.z===h.z),'original source hydrant placement');assert([...t.grid.values()].flat().some(f=>f.wcPark==='street-hydrant'&&h.x>=f.b[0]&&h.x<=f.b[2]&&h.z>=f.b[1]&&h.z<=f.b[3]),'hydrant collider');}
+ const benches=t.wcTreeOriginal.filter(o=>o.kind==='bench');for(const b of benches){assert(b.sx<=.76&&b.sz<=.96,'bench footprint fits prior collider');}
+ totalHydrants+=(t.wcHydrants||[]).length;totalBenches+=benches.length;
  const life=raw.houses.length?vm.runInContext('lifeFor(t)',c):{people:[],traffic:[]};
  if(t.tx===-1&&t.ty===0){
   const spawn=vm.runInContext('wcLocalChooseSpawn(t,[-306.425,82.222],(x,z)=>!(t.grid.get(Math.floor(x/32)+","+Math.floor(z/32))||[]).some(f=>wcPointRing(x,z,f.rings[0])))',c);
@@ -41,3 +44,5 @@ for(const raw of raws){c.raw=raw;for(let i=0;i<60;i++){try{
 }catch(e){let m=e.message.match(/^([\w$]+) is not defined$/);if(!m)throw e;load(m[1]);}}}
 assert.equal(totalBuildings,1260);assert(totalCars>10);assert(totalPeople>20);
 console.log('PASS actual generated tile builder and lifeFor:',totalBuildings,'buildings',totalPeople,'pedestrians',totalCars,'traffic vehicles (CPU/stub GL, not rendered gameplay)');
+
+assert(totalHydrants>=12);assert(totalBenches>=4);console.log('PASS source fixture placement and collision',totalHydrants,'original hydrants',totalBenches,'original benches');

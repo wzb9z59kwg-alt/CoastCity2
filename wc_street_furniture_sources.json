@@ -10,5 +10,71 @@
     "author": "GurJas Studios",
     "license": "CC0",
     "geometry_md5": "fbde1679a66ea644223b97ebc8336a77"
+  },
+  "fire_hydrant": {
+    "source": "https://polyhaven.com/a/fire_hydrant",
+    "author": "Gon\u00e7alo Fel\u00edcio",
+    "license": "CC0",
+    "geometry_md5": "636cd237cd1c9a793e3fc3edbf7f6a15",
+    "source_files": [
+      {
+        "size": 1928772,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/fire_hydrant/fire_hydrant.bin",
+        "md5": "636cd237cd1c9a793e3fc3edbf7f6a15",
+        "file": "fire_hydrant.bin"
+      },
+      {
+        "size": 629331,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/fire_hydrant/fire_hydrant_aged_diff_1k.jpg",
+        "md5": "7a01bfe1ec2235c3ae280544b258d16c",
+        "file": "textures/fire_hydrant_aged_diff_1k.jpg"
+      },
+      {
+        "size": 570746,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/fire_hydrant/fire_hydrant_diff_1k.jpg",
+        "md5": "ecd42c8726c77692c8ff2d5a236896b2",
+        "file": "textures/fire_hydrant_diff_1k.jpg"
+      }
+    ],
+    "geometry": "source component geometry clustered to near/far/tiny; vertex colors sampled from sourced diffuse; no invented geometry"
+  },
+  "modular_street_seating": {
+    "source": "https://polyhaven.com/a/modular_street_seating",
+    "author": "Stuart Attenborrow",
+    "license": "CC0",
+    "geometry_md5": "5c0426b5068d5d41f0a301035ecac9ab",
+    "source_files": [
+      {
+        "size": 721380,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/modular_street_seating/modular_street_seating_supports_diff_1k.jpg",
+        "md5": "f8f3ce0a8510267bb320523b147e8bc5",
+        "file": "textures/modular_street_seating_supports_diff_1k.jpg"
+      },
+      {
+        "size": 596026,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/modular_street_seating/modular_street_seating_timber_diff_1k.jpg",
+        "md5": "ef96054b965201bcf45a5fe1a137d853",
+        "file": "textures/modular_street_seating_timber_diff_1k.jpg"
+      },
+      {
+        "size": 612860,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/modular_street_seating/modular_street_seating_armrests_diff_1k.jpg",
+        "md5": "a1fa7086f8fadb9fc2861962505ee05d",
+        "file": "textures/modular_street_seating_armrests_diff_1k.jpg"
+      },
+      {
+        "size": 212785,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/modular_street_seating/modular_street_seating_connectors_diff_1k.jpg",
+        "md5": "f6718698d2c27333dd568db4a42798ff",
+        "file": "textures/modular_street_seating_connectors_diff_1k.jpg"
+      },
+      {
+        "size": 977224,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/4k/modular_street_seating/modular_street_seating.bin",
+        "md5": "5c0426b5068d5d41f0a301035ecac9ab",
+        "file": "modular_street_seating.bin"
+      }
+    ],
+    "geometry": "source component geometry clustered to near/far/tiny; vertex colors sampled from sourced diffuse; no invented geometry"
   }
 }

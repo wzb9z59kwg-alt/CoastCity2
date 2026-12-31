@@ -2,7 +2,7 @@
 var wcOriginalPack=null,wcOriginalPromise=null,wcOriginalGPU=new Map(),wcOriginalEye=[0,0,0],wcOriginalFallback=null;
 function wcAssetHash(x,z,s=0){let a=Math.sin(x*12.9898+z*78.233+s*17.731)*43758.5453;return a-Math.floor(a);}
 function wcOriginalLoad(){
- if(!wcOriginalPromise)wcOriginalPromise=fetch('/assets/wc-original-v1.pack?v=source-lod2').then(r=>{if(!r.ok)throw Error('Asset HTTP '+r.status);return r.arrayBuffer();}).then(buf=>{
+ if(!wcOriginalPromise)wcOriginalPromise=fetch('/assets/wc-original-v1.pack?v=source-lod3').then(r=>{if(!r.ok)throw Error('Asset HTTP '+r.status);return r.arrayBuffer();}).then(buf=>{
   const dv=new DataView(buf),len=dv.getUint32(0,true);
   if(len>100000||len+4>buf.byteLength)throw Error('Asset header');
   const meta=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,4,len))),start=4+len;
@@ -50,6 +50,11 @@ function wcFurniturePick(a,d,tier=3,shadow=false){
   else if(tier===3)name=d<14?'street_lamp_01_lamp':d<31?'street_lamp_01_lamp_far':d<58?'street_lamp_01_ultra':'street_lamp_01_tiny';
   else if(tier===2)name=d<10?'street_lamp_01_lamp':d<20?'street_lamp_01_lamp_far':d<40?'street_lamp_01_ultra':'street_lamp_01_tiny';
   else name=d<18?'street_lamp_01_ultra':'street_lamp_01_tiny';
+ }else if(a.kind==='hydrant'||a.kind==='bench'){
+  if(d>(a.kind==='hydrant'?55:78))return null;
+  const prefix=a.kind==='hydrant'?'fire_hydrant_hydrant':'modular_street_seating_bench';
+  name=prefix+(shadow||tier===1||d>22?'_tiny':tier===3&&d<9?'':'_far');
+  return wcOriginalMeta(name);
  }else if(a.kind==='bin'){
   if(shadow)name=d<12?'metal_trash_can_far':'metal_trash_can_ultra';
   else if(tier===3)name=d<9?'metal_trash_can_bin':d<25?'metal_trash_can_far':'metal_trash_can_ultra';
@@ -59,18 +64,19 @@ function wcFurniturePick(a,d,tier=3,shadow=false){
  return wcOriginalMeta(name)||(a.kind==='tree'?wcOriginalMeta('tree_far'):a.kind==='lamp'?wcOriginalMeta('street_lamp_01_lamp_far'):wcOriginalMeta('metal_trash_can_bin'));
 }
 function wcFurnitureTiny(a){
+ if(a.kind==='hydrant'||a.kind==='bench')return wcOriginalMeta(a.kind==='hydrant'?'fire_hydrant_hydrant_tiny':'modular_street_seating_bench_tiny');
  return wcOriginalMeta(a.kind==='tree'?'tree_tiny':a.kind==='lamp'?'street_lamp_01_tiny':'metal_trash_can_ultra')||wcFurniturePick(a,100,1);
 }
 function wcFurnitureIndividual(a,meta,ox=0,oy=0,oz=0){
  if(!meta)return;
- const scale=a.kind==='tree'?Array(3).fill(a.h/meta.span[1]):[1,a.sy||1,1];
+ const scale=a.kind==='tree'?Array(3).fill(a.h/meta.span[1]):[a.sx||1,a.sy||1,a.sz||1];
  draw(wcOriginalMesh(meta),a.x+ox,a.y+oy,a.z+oz,a.a||0,white,scale);
 }
 function wcFurnitureCells(t){
  if(t.wcFurnitureCells)return t.wcFurnitureCells;
  const cells=new Map(),size=32;
  for(const a of t.wcTreeOriginal||[]){
-  if(!['tree','lamp','bin'].includes(a.kind))continue;
+  if(!['tree','lamp','bin','hydrant','bench'].includes(a.kind))continue;
   const x=Math.floor(a.x/size)*size,z=Math.floor(a.z/size)*size,k=x+','+z;
   let c=cells.get(k);if(!c){c={x,z,list:[],gpu:new Map()};cells.set(k,c);}
   c.list.push(a);
@@ -95,7 +101,7 @@ function wcFurnitureBatch(cell,key,items){
  if(!items.length)return null;
  const n=items.reduce((s,t)=>s+t[1].count,0),v=new Float32Array(n*10);let at=0;
  for(const [a,meta] of items){
-  const src=wcOriginalVertices(meta),sx=a.kind==='tree'?a.h/meta.span[1]:1,sy=a.kind==='tree'?sx:a.sy||1,sz=sx,c=Math.cos(a.a||0),s=Math.sin(a.a||0);
+  const src=wcOriginalVertices(meta),sx=a.kind==='tree'?a.h/meta.span[1]:a.sx||1,sy=a.kind==='tree'?sx:a.sy||1,sz=a.kind==='tree'?sx:a.sz||1,c=Math.cos(a.a||0),s=Math.sin(a.a||0);
   // Same world pose as shader ry(v,a); inverse-transpose normal scaling.
   // C.rg is encoded source alpha UV for leaf triangles and is never remapped.
   for(let i=0;i<src.length;i+=10,at+=10){
@@ -121,7 +127,7 @@ function wcFurnitureDrawTile(t,eye,shadow=false){
  const threshold=shadow?20:tier===3?34:tier===2?25:16;
  const farRing=shadow?36:tier===3?73:tier===2?58:32;
  const cells=wcFurnitureCells(t).map(c=>[c,wcFurnitureCellDistance(c,eye)]).filter(x=>x[1]<=radius+5).sort((a,b)=>a[1]-b[1]);
- const budget={tree:tier===3?2:tier===2?1:0,lamp:tier===3?3:tier===2?1:0,bin:tier===3?2:tier===2?1:0};
+ const budget={tree:tier===3?2:tier===2?1:0,lamp:tier===3?3:tier===2?1:0,bin:tier===3?2:tier===2?1:0,hydrant:tier===3?2:0,bench:tier===3?2:0};
  let builds=shadow?5:tier===3?9:7;
  // Distance fade is continuous toward fog, rather than pixel-level reveal;
  // each spatial cell owns every source placement exactly once.
@@ -132,7 +138,7 @@ function wcFurnitureDrawTile(t,eye,shadow=false){
    for(const [a,dist] of near){
     if(dist>radius+5||(a.kind==='bin'&&dist>65))continue;
     let m=wcFurniturePick(a,dist,tier,shadow);if(!m)continue;
-    const full=m.name==='tree_near'||m.name==='street_lamp_01_lamp'||m.name==='metal_trash_can_bin';
+    const full=['tree_near','street_lamp_01_lamp','metal_trash_can_bin','fire_hydrant_hydrant','modular_street_seating_bench'].includes(m.name);
     if(full&&budget[a.kind]--<=0)m=wcFurniturePick(a,Math.max(dist,a.kind==='tree'?(tier===3?17:10):a.kind==='lamp'?(tier===3?14:10):9),tier,shadow);
     wcFurnitureIndividual(a,m);
    }
@@ -142,12 +148,12 @@ function wcFurnitureDrawTile(t,eye,shadow=false){
   // Source minimum distance selects one complete tier, no double-render.
   const tiny=d>=farRing,items=[];
   for(const a of cell.list){
-   if(a.kind==='bin'&&d>55)continue;
-   const m=tiny?wcFurnitureTiny(a):a.kind==='tree'?wcOriginalMeta('tree_ultra'):a.kind==='lamp'?wcOriginalMeta('street_lamp_01_ultra'):wcOriginalMeta('metal_trash_can_ultra');
+   if((a.kind==='bin'||a.kind==='hydrant')&&d>55||a.kind==='bench'&&d>78)continue;
+   const m=tiny||a.kind==='hydrant'||a.kind==='bench'?wcFurnitureTiny(a):a.kind==='tree'?wcOriginalMeta('tree_ultra'):a.kind==='lamp'?wcOriginalMeta('street_lamp_01_ultra'):wcOriginalMeta('metal_trash_can_ultra');
    if(m)items.push([a,m]);
   }
   if(!items.length)continue;
-  const key=(tiny?'tiny':'ultra')+(d>55?'-no-bins':'-bins');
+  const key=(tiny?'tiny':'ultra')+(d>78?'-no-small':d>55?'-no-bins':'-bins');
   let r=cell.gpu.get(key),mesh=null;
   // Cold entry must not issue hundreds of individual far draws. Every cell
   // has an original silhouette batch immediately; promote a bounded number
@@ -155,7 +161,7 @@ function wcFurnitureDrawTile(t,eye,shadow=false){
   if(r||tiny||builds>0){if(!r&&!tiny)builds--;mesh=wcFurnitureBatch(cell,key,items);}
   else{
    const fallback=items.map(([a])=>[a,wcFurnitureTiny(a)]).filter(x=>x[1]);
-   mesh=wcFurnitureBatch(cell,'tiny'+(d>55?'-no-bins':'-bins'),fallback);
+   mesh=wcFurnitureBatch(cell,'tiny'+(d>78?'-no-small':d>55?'-no-bins':'-bins'),fallback);
   }
   if(mesh)draw(mesh);
  }
@@ -167,8 +173,8 @@ function wcOriginalMesh(a){
  const vertices=wcOriginalVertices(a),buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferData(gl.ARRAY_BUFFER,vertices,gl.STATIC_DRAW);bound=null;
  const model={b:buf,n:vertices.length/10};wcOriginalGPU.set(a.name,model);return model;
 }
-function wcRegisterStreetFurniture(b,kind,x,y,z,a=0,sy=1){
- (b.wcOriginal||(b.wcOriginal=[])).push({kind,x,y,z,a,sy});
+function wcRegisterStreetFurniture(b,kind,x,y,z,a=0,sy=1,sx=1,sz=1){
+ (b.wcOriginal||(b.wcOriginal=[])).push({kind,x,y,z,a,sy,sx,sz});
 }
 function wcRegisterTree(b,x,y,z,seed,height=0){
  const h=height||6.4+wcAssetHash(x,z,seed)*2.1;

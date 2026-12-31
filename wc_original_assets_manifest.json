@@ -446,5 +446,77 @@
     "offset": 6259851,
     "source": "Poly Haven CC0 model, source geometry and albedo; source silhouette vertex-cluster material-preserving LOD",
     "lodSource": "metal_trash_can_bin"
+  },
+  {
+    "name": "fire_hydrant_hydrant",
+    "kind": "hydrant",
+    "count": 25689,
+    "span": [
+      0.27409832179546356,
+      0.7984625101089478,
+      0.3174997568130493
+    ],
+    "offset": 6273774,
+    "source": "Poly Haven CC0 model, source geometry and albedo, UV sampled vertex colors"
+  },
+  {
+    "name": "fire_hydrant_hydrant_far",
+    "kind": "hydrant_far",
+    "count": 7341,
+    "span": [
+      0.2691153436899185,
+      0.7984624537397025,
+      0.3087925314903259
+    ],
+    "offset": 6607731,
+    "source": "Poly Haven CC0 model, source geometry and albedo, UV sampled vertex colors"
+  },
+  {
+    "name": "fire_hydrant_hydrant_tiny",
+    "kind": "hydrant_tiny",
+    "count": 1815,
+    "span": [
+      0.2694579213857651,
+      0.7324056657720135,
+      0.28392206132411957
+    ],
+    "offset": 6703164,
+    "source": "Poly Haven CC0 model, source geometry and albedo, UV sampled vertex colors"
+  },
+  {
+    "name": "modular_street_seating_bench",
+    "kind": "bench",
+    "count": 12855,
+    "span": [
+      2.4521908462047577,
+      0.8651759655079139,
+      0.6703939139842987
+    ],
+    "offset": 6726759,
+    "source": "Poly Haven CC0 model, source geometry and albedo, UV sampled vertex colors"
+  },
+  {
+    "name": "modular_street_seating_bench_far",
+    "kind": "bench_far",
+    "count": 5787,
+    "span": [
+      2.4521908462047577,
+      0.8608521551689399,
+      0.6703939139842987
+    ],
+    "offset": 6893874,
+    "source": "Poly Haven CC0 model, source geometry and albedo, UV sampled vertex colors"
+  },
+  {
+    "name": "modular_street_seating_bench_tiny",
+    "kind": "bench_tiny",
+    "count": 2334,
+    "span": [
+      2.451265051960945,
+      0.8602902622366043,
+      0.6703939139842987
+    ],
+    "offset": 6969105,
+    "source": "Poly Haven CC0 model, source geometry and albedo, UV sampled vertex colors"
   }
 ]
