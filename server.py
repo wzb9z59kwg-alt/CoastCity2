@@ -5034,6 +5034,32 @@ def _wc_finalize_boot(source):
 HTML=_wc_finalize_boot(HTML)
 PEACEFUL_HTML=_wc_finalize_boot(PEACEFUL_HTML)
 
+# Software WebGL has very different costs from a dedicated GPU. On the offline
+# desktop default to the existing PERFORMANCE preset when SwiftShader or another
+# software backend is detected; the user may still select another quality.
+def _wc_software_profile(source):
+    def one(a,b):
+        nonlocal source
+        if source.count(a)!=1: raise RuntimeError('Software graphics anchor mismatch: '+repr(a))
+        source=source.replace(a,b,1)
+    backend=b"window.ccGraphicsBackend=cc44Backend.modern?'WebGL 2':'WebGL 1';"
+    detector=b"""function wcDetectSoftwareGraphics(context,offline){
+ if(!offline)return false;
+ try{const debug=context.getExtension('WEBGL_debug_renderer_info'),renderer=String(context.getParameter(debug?debug.UNMASKED_RENDERER_WEBGL:context.RENDERER)||'');return /swiftshader|llvmpipe|softpipe|software rasterizer|microsoft basic render/i.test(renderer);}catch(_){return false;}
+}
+const wcSoftwareGraphics=wcDetectSoftwareGraphics(gl,new URLSearchParams(location.search).get('offline')==='1');
+window.ccSoftwareGraphics=wcSoftwareGraphics;
+"""
+    one(backend,backend+detector)
+    one(b'scale=1,quality=2,fps=60',b'scale=wcSoftwareGraphics?.55:1,quality=wcSoftwareGraphics?1:2,fps=60')
+    one(b'if(blocked||!supported||!Number.isFinite(fps)||!Number.isFinite(scale))return false;',b'if(blocked||!supported||!Number.isFinite(fps)||!Number.isFinite(scale)||wcSoftwareGraphics&&quality===1)return false;')
+    one(b'function cc37DrawDistance(){const now=performance.now(),tier=',b'function cc37DrawDistance(){if(wcSoftwareGraphics&&quality===1)return 95+Math.min(20,Math.abs(car?.v||0)*.20);const now=performance.now(),tier=')
+    one(b'function wcFinishBoot(){init(true);',"function wcFinishBoot(){if(wcSoftwareGraphics){$('quality').textContent='GRAFIK: PERFORMANCE · '.concat(window.ccGraphicsBackend);}init(true);".encode())
+    return source
+
+HTML=_wc_software_profile(HTML)
+PEACEFUL_HTML=_wc_software_profile(PEACEFUL_HTML)
+
 _IV_REV=hashlib.sha256(HTML+b'\0'+PEACEFUL_HTML+repr(_IV_SLOTS).encode()).hexdigest()[:20]
 HTML,_IV_MAIN_MODULE=_iv_pack_live(HTML,'main')
 PEACEFUL_HTML,_IV_PEACE_MODULE=_iv_pack_live(PEACEFUL_HTML,'peace')

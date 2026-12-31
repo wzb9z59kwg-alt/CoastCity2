@@ -41,6 +41,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Geographic client seat validation failed' }
           node tests/gameplay_check.cjs
           if ($LASTEXITCODE -ne 0) { throw 'Gameplay validation failed' }
+          # Includes software-graphics detection and the deferred boot regression.
           node tests/boot_order_check.cjs
           if ($LASTEXITCODE -ne 0) { throw 'Boot order validation failed' }
           python -c "import server; server._release_http(); assert server._RELEASE_READY"

@@ -16,21 +16,22 @@ const {chromium}=require('playwright-core');
     await context.route('**/*',route=>{const url=route.request().url();return url.startsWith(origin+'/')||url.startsWith('data:')||url.startsWith('blob:'+origin)?route.continue():route.abort()});
     await page.locator('#game').waitFor({state:'visible',timeout:120000});
     await page.waitForFunction(()=>window.ccReady===true||document.getElementById('bootretry')?.style.display==='block'||window.ccFrameFailed===true,{},{timeout:180000});
-    const boot=await page.evaluate(()=>({ready:window.ccReady===true,frameFailed:window.ccFrameFailed===true,title:document.title,detail:document.getElementById('bootdetail')?.textContent,error:document.getElementById('error')?.textContent,backend:window.ccGraphicsBackend}));
+    const boot=await page.evaluate(()=>({ready:window.ccReady===true,frameFailed:window.ccFrameFailed===true,title:document.title,detail:document.getElementById('bootdetail')?.textContent,error:document.getElementById('error')?.textContent,backend:window.ccGraphicsBackend,software:window.ccSoftwareGraphics,quality:typeof quality==='undefined'?null:quality}));
     console.log('BOOT:',JSON.stringify(boot));
     assert.ok(boot.ready&&!boot.frameFailed,'Game boot failed: '+JSON.stringify(boot));
     await page.locator('#bootmsg').waitFor({state:'hidden',timeout:10000});
     assert.equal(await page.locator('#onlineMenu').isDisabled(),true);
-    await page.locator('#free').click({timeout:60000});
+    await page.locator('#free').click({timeout:180000});
     await page.waitForFunction(()=>typeof scene!=='undefined'&&scene==='play'&&typeof player!=='undefined'&&player&&Number.isFinite(player.x),{},{timeout:120000});
     await page.locator('#hud').waitFor({state:'visible',timeout:120000});
     const before=await page.evaluate(()=>({x:player.x,z:player.z,render:!!document.querySelector('#game').getContext('webgl2')||!!document.querySelector('#game').getContext('webgl')}));
     assert.ok(before.render,'real WebGL context');
-    await page.screenshot({path:'game-before.png'});
-    for(const key of ['w','d','s']){await page.keyboard.down(key);await page.waitForTimeout(1000);await page.keyboard.up(key);const p=await page.evaluate(()=>({x:player.x,z:player.z}));if(Math.hypot(p.x-before.x,p.z-before.z)>.1)break;}
+    await page.screenshot({path:'game-before.png',timeout:120000});
+    for(const key of ['w','d','s']){await page.keyboard.down(key);try{await page.waitForFunction(p=>Math.hypot(player.x-p.x,player.z-p.z)>.1,before,{timeout:15000});break}catch(e){if(e.name!=='TimeoutError')throw e}finally{await page.keyboard.up(key)}}
     const after=await page.evaluate(()=>({x:player.x,z:player.z}));
     assert.ok(Math.hypot(after.x-before.x,after.z-before.z)>.1,'player moves in free play');
-    await page.screenshot({path:'game-after.png'});
+    await page.screenshot({path:'game-after.png',timeout:120000});
+    assert.equal(await page.evaluate(()=>window.ccFrameFailed===true),false,'no render loop failure');
     assert.deepEqual(errors,[],'no unhandled page errors');
     console.log('PASS: installed Windows game, loopback-only, original WebGL, free play and motion');
   }catch(err){
