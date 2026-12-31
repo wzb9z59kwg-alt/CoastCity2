@@ -296,13 +296,23 @@ function wcLocalRoadMesh(b,r,t){
    }
    const q=wcAssetHash(mid[0],mid[1],72),col=[.53+q*.055,.52+q*.05,.48+q*.045];
    strip(Math.min(k,o),Math.max(k,o),WC_LOCAL_CURB,col,wcLocalNewCityActive()?9.65:9.6,from,to);
-   if(wcLocalNewCityActive())wcLocalPavingRecord(t,[p(at(from),0,k),p(at(from),0,o),p(at(to),0,o),p(at(to),0,k)]);
+   if(wcLocalNewCityActive()){
+    wcLocalPavingRecord(t,[p(at(from),0,k),p(at(from),0,o),p(at(to),0,o),p(at(to),0,k)]);
+    // Distinct scanned-concrete curb cap inside the existing sidewalk, without
+    // changing the carriageway mesh, road width, sidewalk height or collision.
+    const inner=k+side*.155,capClear=[from,(from+to)/2,to].every(v=>{const P=at(v);return !t||wcLocalRoadClearance(t,P[0]+nx*(k+side*.075),P[1]+nz*(k+side*.075))>=-.015;});if(capClear)strip(Math.min(k,inner),Math.max(k,inner),WC_LOCAL_CURB+.0028,[.59,.57,.53],33.55,from,to);
+   }
    b.quad(p(at(from),height(from),k),p(at(to),height(to),k),p(at(to),height(to)+WC_LOCAL_CURB,k),p(at(from),height(from)+WC_LOCAL_CURB,k),[.48,.47,.44],33.5);
    b.quad(p(at(to),0,o),p(at(from),0,o),p(at(from),height(from)+WC_LOCAL_CURB,o),p(at(to),height(to)+WC_LOCAL_CURB,o),[.44,.43,.40],33.5);
    // Thin slab joints are a true material strip, not a crack or hole in the sidewalk.
    const u=Math.min(to,from+.022/L);if(i>0)strip(Math.min(k,o),Math.max(k,o),WC_LOCAL_CURB+.001,[.42,.42,.39],wcLocalNewCityActive()?9.67:9.6,from,u);if(wcLocalNewCityActive()){const m=(k+o)/2;strip(m-.008,m+.008,WC_LOCAL_CURB+.0015,[.36,.35,.33],9.67,from,to);}
   }
  }else for(const side of [-1,1]){const k=side*r.w/2;strip(Math.min(k,k+side*.13),Math.max(k,k+side*.13),.13,[.40,.41,.42],33.7);}
+ if(wcLocalNewCityActive()&&r.w>=10&&!r.bridge&&first+last<L-.05){
+  // Thin edge lines along actual two-/four-lane approaches, never on sidewalks
+  // or inside junction polygons. Shader applies restrained physical paint wear.
+  for(const side of [-1,1]){const k=side*(r.w/2-.30);strip(k-.045,k+.045,.014,[.83,.82,.77],-15,first/L,1-last/L);}
+ }
  if(r.w>=7.5){for(let j=0;j<L;j+=8){const from=j/L,to=Math.min(1,(j+3.1)/L),mid=at((from+to)/2);if(t?.wcJunctionAt?.(mid[0],mid[1],r.w*.68+1.6))continue;strip(-.055,.055,.014,[.88,.85,.77],wcLocalNewCityActive()?-15:0,from,to);}}
 }
 function wcLocalJunctionIndex(t){

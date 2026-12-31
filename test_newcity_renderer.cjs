@@ -12,9 +12,21 @@ c.meta=process.argv[4]?JSON.parse(fs.readFileSync(process.argv[4],'utf8')):{airp
 function load(name,stack=[]){if(stack.includes(name))throw Error('cycle '+name);if(!decl.has(name))throw Error('no declaration '+name);let init=decl.get(name);if(init.length>100000||/\b(document|window|fetch|localStorage|sessionStorage|requestAnimationFrame)\b/.test(init))throw Error('unsafe initializer '+name);
  for(let i=0;i<80;i++){try{vm.runInContext('var '+name+'=('+init+');',c);return;}catch(e){let m=e.message.match(/^([\w$]+) is not defined$/);if(!m)throw e;load(m[1],[...stack,name]);}}}
 // Real generated streaming-city actor initialization, not hand-authored counts.
-for(const n of geo)if(n.type==='FunctionDeclaration'&&['lifeFor','wcGeoSidewalkRoute','wcGeoPose'].includes(n.id.name))vm.runInContext(src.slice(n.start,n.end),c);
+for(const n of geo)if(n.type==='FunctionDeclaration'&&['lifeFor','wcGeoSidewalkRoute','wcGeoPose','wcGeoTick','boxHit'].includes(n.id.name))vm.runInContext(src.slice(n.start,n.end),c);
 vm.runInContext('const wcLocalWorld=true;const geoLife=new WeakMap();function makeCar(x,z,a){return {x,z,a,w:1.9,d:4.3}};function heightAt(x,z){return wcLocalHeight(t,x,z)};function wetAt(x,z){return !wcLocalOnLand(t,x,z)};function geoCarClear(o,x,z,a){return [0,-.8,.8].every(side=>[0,-1.7,1.7].every(d=>{const X=x+Math.cos(a)*side+Math.sin(a)*d,Z=z-Math.sin(a)*side+Math.cos(a)*d;return wcLocalOnLand(t,X,Z)&&!(t.grid.get(Math.floor(X/32)+","+Math.floor(Z/32))||[]).some(f=>wcPointRing(X,Z,f.rings[0]));}))}',c);
 
+// Exercise the exact compiled geographic traffic/route loop in the CPU tile harness.
+function findFunction(node,name){if(!node||typeof node!=='object')return null;if(node.type==='FunctionDeclaration'&&node.id?.name===name)return node;for(const value of Object.values(node)){if(Array.isArray(value)){for(const item of value){const found=findFunction(item,name);if(found)return found;}}else if(value&&typeof value==='object'){const found=findFunction(value,name);if(found)return found;}}return null;}
+const boxHitFn=findFunction(ast,'boxHit');assert(boxHitFn);vm.runInContext(src.slice(boxHitFn.start,boxHitFn.end),c);
+c.WCLivingNPC=require('./WurstCityLivingNPC.js');
+vm.runInContext(`
+var cars=[],car=null,tiles=new Map(),wcGeoPedestrians=[],quality=3,clock=0,TAU=Math.PI*2;
+var identities=new WeakMap();
+function cc91Sim(){return false;}function wcV2GeoWorld(){return {};}function wcV2GeoCaption(){}
+function personProfile(p){if(!identities.has(p))identities.set(p,{pace:1.28,walk:0,phase:0});return identities.get(p);}
+function geoClear(x,z){return wcLocalOnLand(t,x,z)&&!(t.grid.get(Math.floor(x/32)+','+Math.floor(z/32))||[]).some(f=>wcPointRing(x,z,f.rings[0]));}
+function wcCanImpact(){return false;} // no combat: the test verifies ordinary travel
+`,c);
 const raws=JSON.parse(fs.readFileSync(process.argv[3],'utf8'));let totalBuildings=0,totalCars=0,totalPeople=0;let totalHydrants=0,totalBenches=0;
 for(const raw of raws){c.raw=raw;for(let i=0;i<60;i++){try{
  const t=vm.runInContext('(()=>{const t=wcLocalTileDecode(raw);wcLocalBuild(t);return t;})()',c,{timeout:30000});c.t=t;
@@ -30,6 +42,15 @@ for(const raw of raws){c.raw=raw;for(let i=0;i<60;i++){try{
  const benches=t.wcTreeOriginal.filter(o=>o.kind==='bench');for(const b of benches){assert(b.sx<=.76&&b.sz<=.96,'bench footprint fits prior collider');}
  totalHydrants+=(t.wcHydrants||[]).length;totalBenches+=benches.length;
  const life=raw.houses.length?vm.runInContext('lifeFor(t)',c):{people:[],traffic:[]};
+ assert(life.people.length<=140&&life.traffic.length<=78,'per-tile population budgets');
+ if(raw.houses.length){
+  const occupied=(arr)=>new Set(arr.map(p=>Math.floor(p.x/32)+','+Math.floor(p.z/32))).size;
+  const roadCells=new Set(life.segments.map(q=>Math.floor((q.a[0]+q.b[0])/64)+','+Math.floor((q.a[1]+q.b[1])/64)));
+  console.log('spatial coverage',t.tx,t.ty,roadCells.size,occupied(life.people),occupied(life.traffic));
+  for(const p of life.people){c.ped=p;assert(vm.runInContext('wcLocalRoadClearance(t,ped.x,ped.z)>.35&&wcLocalRoadClearance(t,ped.x,ped.z)<1.9&&wcLocalOnLand(t,ped.x,ped.z)',c),'pedestrian starts on actual sidewalk');}
+  for(const v of life.traffic){c.vCar=v;assert(vm.runInContext('vCar.wcRoute.bridge||[-vCar.d*.48,0,vCar.d*.48].every(d=>[-vCar.w*.48,vCar.w*.48].every(w=>wcLocalRoadClearance(t,vCar.x+Math.sin(vCar.a)*d+Math.cos(vCar.a)*w,vCar.z+Math.cos(vCar.a)*d-Math.sin(vCar.a)*w)<=-.12))',c),'car body on roadway');}
+  for(let i=0;i<life.traffic.length;i++)for(let j=i+1;j<life.traffic.length;j++)assert(Math.hypot(life.traffic[i].x-life.traffic[j].x,life.traffic[i].z-life.traffic[j].z)>=5.5,'no overlapping traffic spawns');
+ }
  if(t.tx===-1&&t.ty===0){
   const spawn=vm.runInContext('wcLocalChooseSpawn(t,[-306.425,82.222],(x,z)=>!(t.grid.get(Math.floor(x/32)+","+Math.floor(z/32))||[]).some(f=>wcPointRing(x,z,f.rings[0])))',c);
   assert(spawn&&Math.abs(spawn.edge-1.15)<.6,'sidewalk spawn missing');
@@ -38,11 +59,25 @@ for(const raw of raws){c.raw=raw;for(let i=0;i<60;i++){try{
   assert(people.length>=4,'spawn pedestrian count '+people.length);assert(traffic.length>=3,'spawn car count '+traffic.length);
   for(const q of people){c.q=q;const edge=vm.runInContext('wcLocalRoadClearance(t,q.x,q.z)',c);assert(edge>.3&&edge<1.9,'sidewalk pedestrian '+edge);}
   console.log('actual renderer sidewalk spawn',spawn,'nearby people',people.length,'traffic',traffic.length);
+  c.spawn=spawn;
+  let movement;
+  for(let trial=0;trial<40;trial++)try{movement=vm.runInContext(`(()=>{
+   tiles.clear();tiles.set('test',t);cars=[];const L=lifeFor(t),initial=L.traffic.map(q=>[q.x,q.z]),startPeople=L.people.map(q=>[q.x,q.z]);
+   const nearCars=L.traffic.map((q,i)=>Math.hypot(q.x-spawn.x,q.z-spawn.z)<135?i:-1).filter(i=>i>=0),nearPeople=L.people.map((q,i)=>Math.hypot(q.x-spawn.x,q.z-spawn.z)<100?i:-1).filter(i=>i>=0);
+   let maxSnap=0,offRoadTicks=0;
+   for(let frame=0;frame<160;frame++){const before=new Map(cars.map(q=>[q,[q.x,q.z]]));clock+=.05;wcGeoTick(.05,spawn);for(const q of cars){const p=before.get(q);if(p)maxSnap=Math.max(maxSnap,Math.hypot(q.x-p[0],q.z-p[1]));if(!q.wcRoute.bridge&&q.x>=t.bounds[0]&&q.x<t.bounds[2]&&q.z>=t.bounds[1]&&q.z<t.bounds[3]&&wcLocalRoadClearance(t,q.x,q.z)>.10)offRoadTicks++;}}
+   const movedCars=nearCars.filter(i=>Math.hypot(L.traffic[i].x-initial[i][0],L.traffic[i].z-initial[i][1])>1).length;
+   const movedPeople=nearPeople.filter(i=>Math.hypot(L.people[i].x-startPeople[i][0],L.people[i].z-startPeople[i][1])>.35).length;
+   return {cars:nearCars.length,movedCars,people:nearPeople.length,movedPeople,maxSnap,offRoadTicks,activeCars:cars.length};
+  })()`,c,{timeout:60000});break;}catch(e){let m=e.message.match(/^([\w$]+) is not defined$/);if(!m)throw e;load(m[1]);}
+  assert(movement&&movement.movedCars>=Math.max(3,movement.cars*.45)&&movement.movedPeople>=Math.max(3,movement.people*.50),'ordinary route travel');
+  assert(movement.maxSnap<1.6,'route transition bounded');assert.equal(movement.offRoadTicks,0,'car centers remain on road');
+  console.log('8s actual compiled geo tick CPU movement audit',movement);
  }
  totalBuildings+=raw.houses.filter(h=>h[7]).length;totalCars+=life.traffic.length;totalPeople+=life.people.length;
  console.log('tile',t.tx,t.ty,'buildings',raw.houses.filter(h=>h[7]).length,'trees',t.wcTrees.length,'lamps',t.wcLamps.length,'NPs',life.people.length,'traffic',life.traffic.length);break;
 }catch(e){let m=e.message.match(/^([\w$]+) is not defined$/);if(!m)throw e;load(m[1]);}}}
-assert.equal(totalBuildings,1260);assert(totalCars>10);assert(totalPeople>20);
+assert.equal(totalBuildings,1260);assert(totalCars>=275);assert(totalPeople>=500);
 console.log('PASS actual generated tile builder and lifeFor:',totalBuildings,'buildings',totalPeople,'pedestrians',totalCars,'traffic vehicles (CPU/stub GL, not rendered gameplay)');
 
 assert(totalHydrants>=12);assert(totalBenches>=4);console.log('PASS source fixture placement and collision',totalHydrants,'original hydrants',totalBenches,'original benches');

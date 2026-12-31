@@ -27,9 +27,9 @@ for(const raw of raws.filter(t=>t.houses.length)){c.raw=raw;let result;
  t.wcWalkBuildingAt=null;t.grid=new Map();for(const f of t.buildings)wcLocalGridInsert(t,f);
  for(const f of t.buildings){if(!f.owned)continue;const edges=wcRectEdges(f),clear=(x,z)=>wcLocalOnLand(t,x,z)&&wcLocalRoadClearance(t,x,z)>=.15&&!near(x,z,.35).some(o=>o!==f&&wcPointRing(x,z,o.rings[0]));f.wcEntry=wcChooseEntry(edges,tangent(f.x,f.z),clear,f.a);}
  if(typeof wcLocalFrontagePaving==='function')wcLocalFrontagePaving(b,t,near,wcLocalRoadMaskIndex(wcLocalRoadSegments(t.roadMask),5));
- const cells=new Map(),roads=[],pave=[],bad=[];
+ const cells=new Map(),roads=[],pave=[],bad=[];let curbCaps=0,paintTriangles=0;
  function cover(x,z,T){const [a,b,c]=T,sign=(q,p,r)=>(q[0]-r[0])*(p[1]-r[1])-(p[0]-r[0])*(q[1]-r[1]),d=[sign([x,z],a,b),sign([x,z],b,c),sign([x,z],c,a)];return !(d.some(q=>q<-.00001)&&d.some(q=>q>.00001));}
- for(let i=0;i<b.v.length;i+=30){const tag=b.v[i+9];if(tag>31.95&&tag<32.1){roads.push(...b.v.slice(i,i+30));continue;}if(tag<9.635||tag>9.685)continue;
+ for(let i=0;i<b.v.length;i+=30){const tag=b.v[i+9];if(Math.abs(tag-33.55)<.001||Math.abs(tag+15)<.001){const x=(b.v[i]+b.v[i+10]+b.v[i+20])/3,z=(b.v[i+2]+b.v[i+12]+b.v[i+22])/3,edge=wcLocalRoadClearance(t,x,z);if(Math.abs(tag-33.55)<.001){curbCaps++;if(edge<-.025)bad.push([x,z,'curb cap over road']);}else{paintTriangles++;if(edge>-.08)bad.push([x,z,'paint outside asphalt']);}continue;}if(tag>31.95&&tag<32.1){roads.push(...b.v.slice(i,i+30));continue;}if(tag<9.635||tag>9.685)continue;
  const tri=[0,10,20].map(o=>[b.v[i+o],b.v[i+o+2]]),bb=[Math.min(...tri.map(p=>p[0])),Math.min(...tri.map(p=>p[1])),Math.max(...tri.map(p=>p[0])),Math.max(...tri.map(p=>p[1]))],Y=b.v[i+1];
  for(let x=Math.floor(bb[0]/4);x<=Math.floor(bb[2]/4);x++)for(let z=Math.floor(bb[1]/4);z<=Math.floor(bb[3]/4);z++){const k=x+','+z;if(!cells.has(k))cells.set(k,[]);cells.get(k).push(tri);}
  if(Y>.135&&Y<.145&&tag===9.65){const X=tri.reduce((a,p)=>a+p[0],0)/3,Z=tri.reduce((a,p)=>a+p[1],0)/3;if(wcLocalRoadClearance(t,X,Z)<-.03)bad.push([X,Z,'road overlap']);}
@@ -43,11 +43,11 @@ for(const raw of raws.filter(t=>t.houses.length)){c.raw=raw;let result;
  const ok=(cells.get(Math.floor(x/4)+','+Math.floor(z/4))||[]).some(T=>cover(x,z,T));
  samples++;if(ok)covered++;if(Math.hypot(x+126,z-20)<55){localSamples++;if(ok)localCovered++;}
  }}
- return {tx:t.tx,ty:t.ty,samples,covered,localSamples,localCovered,bad,audit:t.wcPavingAudit,time:performance.now()-time,roads};
+ return {tx:t.tx,ty:t.ty,samples,covered,localSamples,localCovered,curbCaps,paintTriangles,bad,audit:t.wcPavingAudit,time:performance.now()-time,roads};
  })()`,c,{timeout:60000});break;
  }catch(e){let m=e.message.match(/^([\w$]+) is not defined$/);if(!m)throw e;load(m[1]);}
  if(!result)throw Error('no result');
  const hash=require('crypto').createHash('sha256').update(Buffer.from(Float64Array.from(result.roads).buffer)).digest('hex');delete result.roads;result.roadHash=hash;console.log(result);results.push(result);
 }
 if(process.argv[6])fs.writeFileSync(process.argv[6],JSON.stringify(results,null,2));
-const samples=results.reduce((a,t)=>a+t.samples,0),covered=results.reduce((a,t)=>a+t.covered,0);assert(covered/samples>.999);assert(results.every(t=>!t.bad.length));console.log('PASS actual sidewalk coverage',covered,samples,'zero tested road overlaps or grass leaks');
+const samples=results.reduce((a,t)=>a+t.samples,0),covered=results.reduce((a,t)=>a+t.covered,0);assert(covered/samples>.999);assert(results.every(t=>!t.bad.length));assert(results.reduce((n,t)=>n+t.curbCaps,0)>1000);assert(results.reduce((n,t)=>n+t.paintTriangles,0)>1000);console.log('PASS actual sidewalk coverage',covered,samples,'zero tested road overlaps or grass leaks');
