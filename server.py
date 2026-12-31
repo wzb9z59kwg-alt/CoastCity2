@@ -5217,7 +5217,14 @@ def _wc_large_world_patch(source):
     aa=t.index(b'if(!geoRequested){');bb=t.index(b'const origin=',aa)
     t=t[:aa]+b"if(!geoRequested){return;}\n"+t[bb:]
     rep(b'range=[-18000,12000,-15000,17000]',b'range=wcLocalWorld?[-25000,25000,-20000,20000]:[-18000,12000,-15000,17000]')
-    rep(b'const spawn=coord(-80.1870,25.7760)',b'const spawn=wcLocalWorld?[-1605,-7948]:coord(-80.1870,25.7760)')
+    rep(b'const spawn=coord(-80.1870,25.7760)',b'const spawn=wcLocalWorld?[2646.695,-188.123]:coord(-80.1870,25.7760)')
+    spawn_start=b'let start=spawn.slice();const tile=need(...spawn);let score=Infinity;'
+    spawn_end=b'activated=true;free=true;releaseStarted=true;'
+    sa=t.index(spawn_start);sb=t.index(spawn_end,sa)
+    original=t[sa:sb]
+    body=original[len(spawn_start):]
+    t=t[:sa]+b'let start=spawn.slice(),spawnHeading=0;const tile=need(...spawn);if(wcLocalWorld){const q=wcLocalChooseSpawn(tile,spawn,(x,z)=>!collides(x,z)&&!wetAt(x,z));if(!q){notice("Gehweg wird geladen");return;}start=[q.x,q.z];spawnHeading=q.a;}else{let score=Infinity;'+body+b'}'+t[sb:]
+    rep(b'player={x:start[0],z:start[1],a:0,gait:0};yaw=0;pitch=.28;',b'player={x:start[0],z:start[1],a:spawnHeading,gait:0};yaw=spawnHeading;pitch=.18;')
     rep(b'function tileXY(x,z,zoom){',b'function tileXY(x,z,zoom){if(wcLocalWorld){const s=zoom===14?512:4096;return [Math.floor(x/s),Math.floor(z/s)];}')
     rep(b'function tileBounds(tx,ty,zoom){',b'function tileBounds(tx,ty,zoom){if(wcLocalWorld){const s=zoom===14?512:4096;return [tx*s,ty*s,(tx+1)*s,(ty+1)*s];}')
     rep(b'let VectorTile,PbfReader;',b'let VectorTile,PbfReader;\n'+Path(__file__).with_name('wc_local_world.js').read_bytes()+b'\n')
@@ -5238,6 +5245,8 @@ def _wc_large_world_patch(source):
     # No extra temporary city models or roads added by geo infill.
     rep(b'for(const m of t.meshes)draw(m);}for(const a of cars)',b'if(wcLocalWorld)wcLocalDrawTile(t,center,true);else for(const m of t.meshes)draw(m);}for(const a of cars)')
     rep(b'for(const m of t.meshes)draw(m);drawGeoLife(t,p,performance.now());',b'if(wcLocalWorld)wcLocalDrawTile(t,c.e);else for(const m of t.meshes)draw(m);drawGeoLife(t,p,performance.now());')
+    rep(b'wcGrassGeo.draw(Array.from(tiles.keys()).sort().join("|"),c.e[0],c.e[2],',b'wcGrassGeo.draw(Array.from(tiles.keys()).sort().join("|"),wcLocalWorld?p.x:c.e[0],wcLocalWorld?p.z:c.e[2],')
+    rep(b'},quality);drawGeoRamps(p);',b'},quality);if(wcLocalWorld)wcLocalNightPools(p,light.level);drawGeoRamps(p);')
     rep(b'S=t.z===14?768:1024;',b'S=wcLocalWorld?(t.z===14?512:192):(t.z===14?768:1024);')
     rep(b"g.fillStyle='#63795c';g.fillRect(0,0,S,S);",b"g.fillStyle=wcLocalWorld?'#2c6579':'#63795c';g.fillRect(0,0,S,S);")
     rep(b"for(const f of t.parks)fill(f.rings,'#395844');",b"if(wcLocalWorld)for(const r of t.land)fill([r],'#63795c');for(const f of t.parks)fill(f.rings,'#395844');")
@@ -5411,6 +5420,32 @@ PEACEFUL_HTML=_wcVehicleVisuals(PEACEFUL_HTML)
 from wc_facade_patch import facade_patch as _wcFacadePatch
 HTML=_wcFacadePatch(HTML)
 PEACEFUL_HTML=_wcFacadePatch(PEACEFUL_HTML)
+
+# Optional replacement city: separate local tile endpoint and no multiplayer.
+def _wc_new_city_preview(source):
+    def one(a,b):
+        nonlocal source
+        if source.count(a)!=1:raise RuntimeError('new-city preview anchor '+repr(a)+': '+str(source.count(a)))
+        source=source.replace(a,b,1)
+    one(b"const wcLocalWorld=new URLSearchParams(location.search).get('world')==='wurst';",b"const wcNewCity=new URLSearchParams(location.search).get('world')==='newcity';const wcLocalWorld=wcNewCity||new URLSearchParams(location.search).get('world')==='wurst';const wcLocalBase=wcNewCity?'/api/wc-new-city':'/api/wc-world';")
+    one(b"range=wcLocalWorld?[-25000,25000,-20000,20000]",b"range=wcNewCity?[-512,2560,-1024,4608]:wcLocalWorld?[-25000,25000,-20000,20000]")
+    one(b"fetchTimeout('/api/wc-world/meta')",b"fetchTimeout(wcLocalBase+'/meta')")
+    one(b"spawn.splice(0,2,...wcLocalMetadata.spawn);",b"spawn.splice(0,2,...wcLocalMetadata.spawn);if(wcNewCity&&Array.isArray(wcLocalMetadata.range))range.splice(0,4,...wcLocalMetadata.range);")
+    one(b"template='/api/wc-world/tile/{z}/{x}/{y}'",b"template=wcLocalBase+'/tile/{z}/{x}/{y}'")
+    one(b"fetchTimeout('/api/wc-world/'+v.key)",b"fetchTimeout(wcLocalBase+'/'+v.key)")
+    one(b"const b=t.bounds,a=wcLocalMetadata.airport;if(",b"const b=t.bounds,a=wcLocalMetadata.airport;if(!a)return;if(")
+    one(b"const local=geo&&typeof location!=='undefined'&&new URLSearchParams(location.search).get('world')==='wurst';",b"const local=geo&&typeof location!=='undefined'&&['wurst','newcity'].includes(new URLSearchParams(location.search).get('world'));")
+    one("wcLocalWorld?'Wurst City V14 geladen'".encode(),b"wcNewCity?'Neue Stadt - Vorschau geladen':wcLocalWorld?'Wurst City V14 geladen'")
+    one("wcLocalWorld?'WURST CITY · GESAMTKARTE 50 × 40 km'".encode(),"wcNewCity?'WURST CITY · NEUE STADT · PROTOTYP':wcLocalWorld?'WURST CITY · GESAMTKARTE 50 × 40 km'".encode())
+    one("attr.textContent='Originale Wurst City V14 Karte · Airport V4';".encode(),"attr.textContent=wcNewCity?'Stadt-Vorschau · Parks · Hafen · Flughafen V4 · Freies Spiel': 'Originale Wurst City V14 Karte · Airport V4';".encode())
+    one("wcLocalWorld?'FREIES SPIEL · WURST CITY'".encode(),"wcNewCity?'FREIES SPIEL · NEUE STADT':wcLocalWorld?'FREIES SPIEL · WURST CITY'".encode())
+    one("wcLocalWorld?'WURST CITY · 50 × 40 km'".encode(),"wcNewCity?'NEUE STADT · PROTOTYP':wcLocalWorld?'WURST CITY · 50 × 40 km'".encode())
+    one("wcLocalWorld?'WURST CITY · Freie Erkundung'".encode(),"wcNewCity?'NEUE STADT · Freie Erkundung (Vorschau)':wcLocalWorld?'WURST CITY · Freie Erkundung'".encode())
+    one(b"if(!geoRequested){return;}\n",b"""if(!geoRequested){const btn=document.createElement('button');btn.textContent='NEUE STADT (TEST)';btn.style.gridColumn='span 2';btn.onclick=()=>location.href='/?world=newcity'+(new URLSearchParams(location.search).get('offline')==='1'?'&offline=1':'');(document.querySelector('#menu .cc13actions')||document.getElementById('menu'))?.prepend(btn);return;}\n""")
+    one(b"const wcP2Frame=wcP2Begin(c,w,h,false);",b"if(wcNewCity){wcFacadeBegin();}const wcP2Frame=wcP2Begin(c,w,h,false);")
+    return source
+HTML=_wc_new_city_preview(HTML)
+PEACEFUL_HTML=_wc_new_city_preview(PEACEFUL_HTML)
 
 _IV_REV=hashlib.sha256(HTML+b'\0'+PEACEFUL_HTML+repr(_IV_SLOTS).encode()).hexdigest()[:20]
 HTML,_IV_MAIN_MODULE=_iv_pack_live(HTML,'main')
@@ -6108,6 +6143,10 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_header('Content-Length','0')
                 self.end_headers()
                 return
+        if path.startswith('/api/wc-new-city/'):
+            from wc_new_city_tiles import route
+            status,body,mime=route(path)
+            return self.respond(status,body,mime)
         if path.startswith('/api/wc-world/'):
             from wc_world_data import route
             status,body,mime=route(path)

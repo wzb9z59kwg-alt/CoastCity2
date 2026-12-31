@@ -54,7 +54,7 @@ function wcDrawFacade(a,x,y,z,dist){
  while(wcFacadeGPU.size>14){const [k,v]=wcFacadeGPU.entries().next().value;gl.deleteBuffer(v.b);if(bound===v)bound=null;wcFacadeGPU.delete(k);}
  wcFacadeBudget-=model.n/3;
  // Keep scale close to 1, all detailed geometry inside existing AABB.
- draw(model,x,y,z,0,white,[a.w/(cols*3),a.h/(floors*3),a.d/(rows*3)]);
+ draw(model,x,y,z,a.a||0,white,[a.w/(cols*3),a.h/(floors*3),a.d/(rows*3)]);
 }
 function wcFacadeDoor(width){
  const src=wcFacadeSource('urban_door'),w=Math.max(.85,Math.min(1.85,width)),v=[];
