@@ -20,7 +20,7 @@ vm.runInContext('const wcLocalWorld=true;const geoLife=new WeakMap();function ma
 
 // Exercise the exact compiled geographic traffic/route loop in the CPU tile harness.
 function findFunction(node,name){if(!node||typeof node!=='object')return null;if(node.type==='FunctionDeclaration'&&node.id?.name===name)return node;for(const value of Object.values(node)){if(Array.isArray(value)){for(const item of value){const found=findFunction(item,name);if(found)return found;}}else if(value&&typeof value==='object'){const found=findFunction(value,name);if(found)return found;}}return null;}
-const boxHitFn=findFunction(ast,'boxHit');assert(boxHitFn);vm.runInContext(src.slice(boxHitFn.start,boxHitFn.end),c);
+for(const name of ['boxHit','wcTrafficOverlap']){const f=findFunction(ast,name);assert(f,name);vm.runInContext(src.slice(f.start,f.end),c);}
 c.WCLivingNPC=require('./WurstCityLivingNPC.js');
 vm.runInContext(`
 var cars=[],car=null,tiles=new Map(),wcGeoPedestrians=[],quality=3,clock=0,TAU=Math.PI*2;

@@ -30,16 +30,14 @@ if(wcBakedFacade){
  wcFaceAlbedo=tex*shade*mix(vec3(1.),clamp(wcSurfaceTint,vec3(.30),vec3(1.)),bi<1.5?.24:.12);
  float filmWet=clamp(wet,0.,1.)*.22;rough=mix(rough,.32,filmWet);
  vec3 opaque=wcUrbanBRDF(wcFaceAlbedo,n,normalize(eye-P),normalize(sunDirection),rough,filmWet,.96,sunVisibility(P,normalize(N)));
- float night=1.-smoothstep(.08,.42,light);
- // Same dark daylight architectural glass and colored night rooms as near
- // meshes, but emission is restricted to the exact source-baked glass mask.
+ // The genuine baked source-glass coverage is the only luminous mask.
+ // Defer emission to the final material pass so shadows never turn rooms off.
  vec3 v=normalize(eye-P);float reflectAmt=.03+.10*pow(1.-abs(dot(v,n)),4.);
- vec3 dayGlass=vec3(.010,.016,.023)+atmosphere(reflect(-v,n))*reflectAmt*.16;
- float seed=hash2(floor(C.xy)+vec2(C.b*73.1,C.b*151.7));
- vec3 nightColor=seed<.18?vec3(1.,.49,.16):seed<.36?vec3(.24,.75,1.):seed<.54?vec3(.62,.31,1.):seed<.72?vec3(.35,1.,.62):vec3(1.,.85,.39);
- float occupied=step(.36,hash2(floor(C.xy)+vec2(C.b*17.1+31.,C.b*41.7+23.)));
- vec3 litGlass=mix(vec3(.021,.027,.039),nightColor*.78+vec3(.035),occupied);
- col=mix(opaque,mix(dayGlass,litGlass,night),pane);
+ wcWindowDay=vec3(.010,.016,.023)+atmosphere(reflect(-v,n))*reflectAmt*.16;
+ float stableSeed=floor(clamp(C.b,0.,1.)*128.+.5);
+ float seed=hash2(floor(C.xy)+vec2(stableSeed*73.,stableSeed*151.));
+ wcWindowMask=pane*(1.-step(.5,interiorLight));wcWindowRadiance=wcArchitecturalGlow(seed);
+ col=opaque;
 }else if(wcSourceFace){
  float sourceIndex=clamp(floor(-M+.5)-41.,0.,6.);
  float distance=length(eye-P),fade=1.-smoothstep(20.,100.,distance);

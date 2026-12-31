@@ -5326,13 +5326,13 @@ float nightSky=(1.-smoothstep(.24,.43,light))''')
     one(b'col+=C*night*lit*.95;',b'col=mix(vec3(.012,.017,.022)+col*.075,mix(vec3(.020,.028,.034),C*.94+vec3(.045),lit),night);')
     # The compact-facade material uses the same day/night window logic.
     one(b'col=mix(col,vec3(.095,.11,.11),wcReveal*.75*wcFacadeFade);',b'''col=mix(col,vec3(.095,.11,.11),wcReveal*.75*wcFacadeFade);
- float wcNight=1.-smoothstep(.08,.42,light);
- vec3 wcNightColor=room<.20?vec3(1.,.49,.16):room<.40?vec3(.24,.75,1.):room<.60?vec3(.62,.31,1.):room<.80?vec3(.35,1.,.62):vec3(1.,.85,.39);
- float wcLit=step(.49,hash2(floor(uv)+vec2(17.,31.)));
- float wcBars=max(wcMullion*.8,wcTransom);
- vec3 wcDayGlass=vec3(.011,.016,.022)+col*.085;
- vec3 wcNightGlass=mix(vec3(.025,.034,.045),wcNightColor*.87,wcLit)*(1.-max(wcBars*.75,wcReveal*.82));
- col=mix(wcDayGlass,wcNightGlass,wcNight);''')
+ // All actual pane surface is luminous at night. Keep opaque mullions
+ // and reveal edges out of the emissive mask, including at a distant LOD.
+ float wcBars=max(wcMullion,wcTransom);
+ wcWindowMask=(1.-max(wcBars,wcReveal))*(1.-step(.5,interiorLight));
+ wcWindowDay=vec3(.010,.015,.022)+col*.035;
+ wcWindowRadiance=wcArchitecturalGlow(room);
+ col=mix(col,wcWindowDay,wcWindowMask);''')
     # Explicit frontages use independent colored window selection in the dedicated facade tag.
     one(b'return 4.11+.27*(a-Math.floor(a));',b'return 4.35;')
     one(b'place(u,y,ww,hh,.08,[.19,.28,.35],pane(f,j,side,axis),.025);',b'''const wcPaneSeed=wcAssetHash(x+j*1.7+side,z+f*2.9,axis+60),wcPaneColors=[[1,.49,.16],[.24,.75,1],[.62,.31,1],[.35,1,.62],[1,.85,.39]];place(u,y,ww,hh,.08,wcPaneSeed<.49?[.12,.16,.19]:wcPaneColors[Math.floor(wcPaneSeed*17)%5],pane(f,j,side,axis),.025);''')
@@ -5519,8 +5519,11 @@ def wc_facility_photo(source):
  bool wcFacRoad=M>32.14&&M<32.26;
  bool wcFacConcrete=M>33.535&&M<33.60;
  bool wcFacMetal=M>33.725&&M<33.80;
- bool wcSourceGlass=M>4.396&&M<4.400;
- bool wcFacGlass=(M>4.355&&M<4.395)||wcSourceGlass;
+ // Architectural glass occupies the 4.1..4.4 band; original vehicles
+ // use their separate <4.1 or negative source-glass material tags.
+ bool wcFacGlass=M>4.1&&M<4.4&&wcVehicleTint<.5&&interiorLight<.5;
+ float wcWindowMask=0.;
+ vec3 wcWindowDay=vec3(.010,.015,.022),wcWindowRadiance=vec3(0.);
  bool wcFacGrass=M>6.04&&M<6.18;
  bool wcFacWater=M>7.06&&M<7.24;
 ''')
@@ -5537,18 +5540,33 @@ def wc_facility_photo(source):
  col=mix(C*(.87+.20*rnd),C*.72+atmosphere(rr)*.28,.14+.24*wcFres);
  col*=1.-metal*.12;
  }else{col=mix(C*.55,atmosphere(rr),.52);col=mix(col,vec3(.34,.38,.40),metal);col*=.85+.15*f.y;}''')
+    # One deterministic palette across all architectural window families.
+    # Emit above display white on the FP16 path for real bloom; no occupancy
+    # cutoff anywhere. Retain the existing fog/filmic output and day glass.
+    one(b'float shadowDepth(vec4 t)',b'''vec3 wcArchitecturalGlow(float seed){
+ vec3 room=seed<.20?vec3(1.,.49,.16):seed<.40?vec3(.29,.70,1.):seed<.60?vec3(.72,.40,1.):seed<.80?vec3(.43,1.,.67):vec3(1.,.85,.46);
+ return room*(1.12+.32*fract(seed*17.73))+vec3(.025);
+}
+float shadowDepth(vec4 t)''')
+    one(b'if(M>4.30&&M<4.40){float night=',b'if(wcFacGlass||(M>4.30&&M<4.40&&wcVehicleTint<.5)){float night=')
     one(b'col=mix(vec3(.012,.017,.022)+col*.075,mix(vec3(.020,.028,.034),C*.94+vec3(.045),lit),night);',
         b'''if(wcFacGlass){
  // Opaque architectural window only; color and reflectivity vary per pane.
  vec3 wcView=normalize(eye-P);float reflectAmt=.03+.10*pow(1.-abs(dot(wcView,n)),4.);
- vec3 dayGlass=vec3(.012,.018,.023)+C*.025+atmosphere(reflect(-wcView,n))*reflectAmt;
- vec2 wcPane=vec2(abs(n.x)>.5?P.z:P.x,P.y);
- float wcSeed=hash2(floor(wcPane/vec2(2.4,2.7))+floor(P.xz*.07));
- vec3 wcRoom=wcSourceGlass?(wcSeed<.20?vec3(1.,.49,.16):wcSeed<.40?vec3(.24,.75,1.):wcSeed<.60?vec3(.62,.31,1.):wcSeed<.80?vec3(.35,1.,.62):vec3(1.,.85,.39)):mix(vec3(.91,.70,.38),vec3(.58,.78,.94),step(.72,wcSeed));
- vec3 nightGlass=mix(vec3(.020,.028,.034),wcRoom*(.70+.22*wcSeed),step(.28,wcSeed));
- col=mix(dayGlass,nightGlass,night);
+ wcWindowDay=vec3(.010,.015,.022)+atmosphere(reflect(-wcView,n))*reflectAmt*.16;
+ vec3 wcKey=floor(clamp(C,0.,1.)*16.+.5);float wcSeed=hash2(vec2(wcKey.r*7.+wcKey.b*3.,wcKey.g*11.+wcKey.b*5.));
+ wcWindowMask=1.;wcWindowRadiance=wcArchitecturalGlow(wcSeed);
+ col=wcWindowDay;
  }else col=mix(vec3(.012,.017,.022)+col*.075,mix(vec3(.020,.028,.034),C*.94+vec3(.045),lit),night);''')
-    one(b'if(M>4.1&&M<4.4){vec2 pane=',b'if(M>4.1&&M<4.4&&!wcFacGlass){vec2 pane=')
+    one(b'if(M>4.1&&M<4.4){vec2 pane=',b'if(M>4.1&&M<4.4&&!wcFacGlass&&wcVehicleTint<.5){vec2 pane=')
+    # Resolve emission after direct illumination, shadow attenuation,
+    # reflectivity, weather, local street lamps, and opacity branches.
+    # Every actual window surface lights at full night; fog still applies.
+    one(b'vec3 outc=mix(col,haze,clamp(max(fog,wcRangeFog),0.,1.));',b'''if(M>4.401&&M<4.409&&interiorLight<.5){wcWindowMask=1.;wcWindowDay=vec3(.018,.021,.027)+C*.045;wcWindowRadiance=C*1.24+vec3(.04);}
+    float wcAllWindowsNight=1.-smoothstep(.08,.42,light);
+    col=mix(col,mix(wcWindowDay,wcWindowRadiance,wcAllWindowsNight),clamp(wcWindowMask,0.,1.));
+    vec3 outc=mix(col,haze,clamp(max(fog,wcRangeFog),0.,1.));''')
+
     one(b'if(M<6.25){col=mix(live,dead,decay)*(.82+.31*mix(.5,fine,nearGrass))*light;}',
         b'''if(wcFacGrass){col=C*(.88+.20*tuft)*light;}
  else if(M<6.25){col=mix(live,dead,decay)*(.82+.31*mix(.5,fine,nearGrass))*light;}''')
@@ -5690,6 +5708,30 @@ def _wc_furniture_production_dispose(source):
 HTML=_wc_furniture_production_dispose(HTML)
 PEACEFUL_HTML=_wc_furniture_production_dispose(PEACEFUL_HTML)
 
+# Street fixture lights: broad soft pool and physical direct illumination,
+# taking day/night from the same clock as the world rather than ambient floor.
+def _wc_street_night_lighting(source):
+    def one(a,b):
+        nonlocal source
+        if source.count(a)!=1: raise RuntimeError('street lighting anchor '+repr(a[:90]))
+        source=source.replace(a,b,1)
+    one(b'wcLocalBindStreetLights(p,light.level);',b'wcLocalBindStreetLights(p,light.level,light.hour);')
+    one(b'wcLocalNightPools(p,light.level);',b'wcLocalNightPools(p,light.level,light.hour);')
+    one(b'uniform vec4 wcLamp[8];',b'uniform vec4 wcLamp[8];uniform float wcStreetNight;')
+    if b"'wcLamp[0]','wcNearShadowTex'" in source:
+        one(b"'wcLamp[0]','wcNearShadowTex'",b"'wcLamp[0]','wcStreetNight','wcNearShadowTex'")
+    else:
+        one(b"'wcLamp[0]'])U[k]=gl.getUniformLocation",b"'wcLamp[0]','wcStreetNight'])U[k]=gl.getUniformLocation")
+    one(b'gl.uniform1f(U.light,inside?(scene===\'sleep\'?sleepDay()*.65+.3:worldLightLevel()):(Math.max(.035,day)));',b'gl.uniform1f(U.light,inside?(scene===\'sleep\'?sleepDay()*.65+.3:worldLightLevel()):(Math.max(.035,day)));gl.uniform1f(U.wcStreetNight,inside?0:wcLocalStreetNight(day,lighting.hour));')
+    one(b'gl.uniform1f(U.light,Math.max(.16,light.level));',b'gl.uniform1f(U.light,Math.max(.16,light.level));gl.uniform1f(U.wcStreetNight,wcLocalStreetNight(light.level,light.hour));')
+    one(b'float wcAllWindowsNight=1.-smoothstep(.08,.42,light);',b'float wcAllWindowsNight=wcStreetNight;')
+    one(b'float cone=smoothstep(.9063078,.96,L.y);',b'float cone=smoothstep(.77,.94,L.y);')
+    one(b'wcLamp[li].w*cone*max(0.,dot(n,L))*8./(1.+len*len);',b'wcLamp[li].w*cone*max(0.,dot(n,L))*16./(1.+len*len);')
+    one(b'if(M>4.5&&M<5.5)col=C*wcSurfaceTint*(interiorLight>.5?clamp(light*1.15,.22,1.):1.);',b'if(M>4.5&&M<5.5){if(M>5.22&&M<5.30){col=mix(vec3(.13,.135,.12),vec3(1.38,1.09,.68),wcStreetNight);}else col=C*wcSurfaceTint*(interiorLight>.5?clamp(light*1.15,.22,1.):1.);}')
+    return source
+HTML=_wc_street_night_lighting(HTML)
+PEACEFUL_HTML=_wc_street_night_lighting(PEACEFUL_HTML)
+
 # Reuse the exact original Poly Haven sky panorama already in the material
 # atlas for vehicle clearcoat and panes. No new sampler, texture or scene pass.
 def _wc_source_car_reflections(source):
@@ -5750,6 +5792,15 @@ PEACEFUL_HTML=_wcTexCar(PEACEFUL_HTML)
 from wc_texcar_mid import apply as _wcTexCarMid
 HTML=_wcTexCarMid(HTML)
 PEACEFUL_HTML=_wcTexCarMid(PEACEFUL_HTML)
+
+# Preserve real source diffuse colors under local lamps and blue night fill.
+# Human mesh vertex colors are usually white, and car vertices may encode UV.
+def _wc_night_source_albedo(source):
+    old=b'vec3 wcFaceAlbedo=wcLeafBase;'
+    if source.count(old)!=1: raise RuntimeError('source night albedo anchor')
+    return source.replace(old,b"""vec3 wcFaceAlbedo=wcTexCar?wcTexCarSample.rgb*clamp(-C.b,.55,1.)*mix(vec3(1.),tint,clamp((.50-wcTexCarSample.a)/.375,0.,1.)):wcLeafBase*wcHumanPixel.rgb*(wcVehicleTint>.5&&M>2.5&&M<3.5?tint:vec3(1.));""",1)
+HTML=_wc_night_source_albedo(HTML)
+PEACEFUL_HTML=_wc_night_source_albedo(PEACEFUL_HTML)
 
 _IV_REV=hashlib.sha256(HTML+b'\0'+PEACEFUL_HTML+repr(_IV_SLOTS).encode()).hexdigest()[:20]
 HTML,_IV_MAIN_MODULE=_iv_pack_live(HTML,'main')
