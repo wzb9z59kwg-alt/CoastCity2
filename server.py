@@ -5590,6 +5590,10 @@ def _wc_wear_lighting(source):
 HTML=_wc_wear_lighting(HTML)
 PEACEFUL_HTML=_wc_wear_lighting(PEACEFUL_HTML)
 
+from wc_crash_particles import apply as _wcCrashParticles
+HTML=_wcCrashParticles(HTML)
+PEACEFUL_HTML=_wcCrashParticles(PEACEFUL_HTML)
+
 _IV_REV=hashlib.sha256(HTML+b'\0'+PEACEFUL_HTML+repr(_IV_SLOTS).encode()).hexdigest()[:20]
 HTML,_IV_MAIN_MODULE=_iv_pack_live(HTML,'main')
 PEACEFUL_HTML,_IV_PEACE_MODULE=_iv_pack_live(PEACEFUL_HTML,'peace')

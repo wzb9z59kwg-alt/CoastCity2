@@ -1,0 +1,95 @@
+// Wurst City fictional game collision/environment VFX. One dynamic billboard batch.
+function wcCrashCreate(random=Math.random){
+ const p=[],last=new WeakMap(),smoke=new WeakMap(),burst=new WeakMap();let events=[],limit=280,serial=0;
+ const r=(a,b)=>a+(b-a)*random(),cl=(x,a,b)=>Math.max(a,Math.min(b,x));
+ const add=(kind,x,y,z,vx,vy,vz,g,life,size,alpha,rgb)=>{
+  if(p.length>=limit){let i=p.findIndex(q=>q.kind===0||q.kind===1);if(i<0)i=0;p.splice(i,1);}
+  p.push({kind,x,y,z,vx,vy,vz,g,life,age:0,size,alpha,rgb,seed:r(0,6.283),id:serial++});
+ };
+ const dust=(x,y,z,count,g,wet=0,dx=0,dz=0,strength=1)=>{
+  for(let i=0;i<Math.min(14,Math.max(1,count));i++){const a=r(0,6.283),v=r(.25,1.9)*strength;
+   add(1,x+r(-.20,.20),y+r(0,.15),z+r(-.20,.20),Math.cos(a)*v+dx*.6,r(.18,.95),Math.sin(a)*v+dz*.6,g,r(.45,1.5)*(1-.35*wet),r(.10,.24),r(.20,.42)*(1-.45*wet),wet>.6?[.66,.72,.76]:[.42,.36,.29]);}
+ };
+ const impact=(c,speed,other,zone,g,wet,now)=>{
+  if(!c||!Number.isFinite(speed)||speed<4.2||!Number.isFinite(c.x)||!Number.isFinite(c.z)||!Number.isFinite(c.a)||c.cc93Wreck||now-(last.get(c)??-1e9)<590)return false;
+  last.set(c,now);const a=c.a,s=Math.sin(a),C=Math.cos(a),end=(zone===0||zone===1),sgn=zone===0||zone===3?1:-1;
+  const dx=end?s*sgn:C*sgn,dz=end?C*sgn:-s*sgn,d=end?(c.d||4.3)*.47:(c.w||2.1)*.47;
+  const x=c.x+dx*d,z=c.z+dz*d,y=g+(c.airY||0)+(end?.43:.37),force=cl((speed-4.2)/16,0,1.6);
+  events=events.filter(q=>now-q.t<180);if(events.some(q=>Math.hypot(x-q.x,z-q.z)<1.25))return false;
+  events.push({x,z,t:now});if(events.length>16)events.shift();
+  const soft=['tree','bush','bench','plant','hedge'].includes(other?.kind),n=soft?0:Math.floor((4+force*12)*(1-.35*wet));
+  for(let i=0;i<n;i++){const angle=r(-1.3,1.3),v=r(2,7+force*7),tangent=r(-2.8,2.8);
+   add(2,x+r(-.13,.13),y+r(-.14,.12),z+r(-.13,.13),-dx*v*Math.cos(angle)+dz*tangent,r(1.0,4.0+force*3),-dz*v*Math.cos(angle)-dx*tangent,g,r(.20,.67),r(.012,.026),r(.72,1),[1,r(.29,.64),r(.035,.13)]);}
+  dust(x,g+.13+(c.airY||0),z,Math.floor(4+force*7),g,wet,-dx,-dz,.9+force*.3);
+  return true;
+ };
+ const plume=(c,g,wet,now)=>{
+  if(!c||!Number.isFinite(c.x)||!Number.isFinite(c.z)||!Number.isFinite(c.a)||(!c.cc93Wreck&&(c.damage||0)<72)||now-(smoke.get(c)??-1e9)<(c.cc93Wreck?155:260))return false;
+  smoke.set(c,now);const a=c.a,x=c.x+Math.sin(a)*1.12,z=c.z+Math.cos(a)*1.12,y=g+(c.airY||0)+.73;
+  const steam=c.cc93Wet||wet>.85;
+  add(0,x+r(-.18,.18),y+r(0,.18),z+r(-.16,.16),r(-.30,.30),r(.55,1.25),r(-.30,.30),g,r(1.6,3.0),r(.11,.23),r(.22,.40),steam?[.65,.68,.70]:[.19,.20,.21]);
+  if(!steam&&c.cc93Wreck&&c.damage>=100&&now-(burst.get(c)??-1e9)<4000){add(3,x,y+.09,z,r(-.2,.2),r(.7,1.9),r(-.2,.2),g,r(.24,.56),r(.15,.26),.8,[1,r(.18,.46),.025]);}
+  return true;
+ };
+ const wreck=(c,g,wet,now)=>{
+  if(!c||!Number.isFinite(c.x)||!Number.isFinite(c.z)||now-(burst.get(c)??-1e9)<1800)return false;burst.set(c,now);
+  const x=c.x,z=c.z,y=g+.7;
+  for(let i=0;i<12;i++){const a=r(0,6.283),v=r(.4,2.1),rgb=wet?[.66,.72,.76]:[.18,.19,.20];
+   add(0,x+r(-.5,.5),y+r(-.2,.36),z+r(-.5,.5),Math.cos(a)*v,r(.9,2.4),Math.sin(a)*v,g,r(1.4,3.2),r(.18,.33),r(.32,.54),rgb);}
+  if(!wet){for(let i=0;i<15;i++){const a=r(0,6.283),v=r(.5,4.1);add(3,x+r(-.35,.35),y+r(-.25,.25),z+r(-.35,.35),Math.cos(a)*v,r(1,3.2),Math.sin(a)*v,g,r(.18,.68),r(.14,.38),r(.62,.95),[1,r(.18,.54),.035]);}
+   for(let i=0;i<14;i++){const a=r(0,6.283),v=r(2.5,8);add(2,x,y,z,Math.cos(a)*v,r(1.5,5.5),Math.sin(a)*v,g,r(.22,.65),r(.012,.024),.9,[1,.43,.075]);}}
+  return true;
+ };
+ const step=(dt,wx,wz,cap=280)=>{
+  limit=cl(Math.floor(cap)||280,64,320);if(p.length>limit)p.splice(0,p.length-limit);
+  dt=cl(Number.isFinite(dt)?dt:0,0,.1);const steps=Math.max(1,Math.ceil(dt*60)),h=dt/steps;
+  for(let k=0;k<steps;k++)for(let i=p.length-1;i>=0;i--){const q=p[i];q.age+=h;if(q.age>=q.life){p.splice(i,1);continue;}
+   const spark=q.kind===2,fire=q.kind===3,sm=q.kind===0,drag=Math.exp(-h*(spark?1.1:fire?1.7:sm?.75:2.5));
+   q.vx=q.vx*drag+wx*h*(spark?.11:sm?.72:.45);q.vz=q.vz*drag+wz*h*(spark?.11:sm?.72:.45);
+   q.vy=q.vy*drag+h*(spark?-9.81:fire?2.3:sm?.48:-.45);q.x+=q.vx*h;q.y+=q.vy*h;q.z+=q.vz*h;
+   if(q.y<q.g+.018){q.y=q.g+.018;if(spark&&q.vy<-.8){q.vy=-q.vy*.31;q.vx*=.64;q.vz*=.64;}else if(spark){q.age=q.life;continue;}else q.vy=Math.max(.08,q.vy);}
+  }
+ };
+ return {p,impact,plume,wreck,dust,step,reset(){p.length=0;events=[];},get limit(){return limit;}};
+}
+const wcCrashRuntime=wcCrashCreate();let wcCrashContext=null,wcCrashRoom=null,wcCrashClock=-1,wcCrashMesh=null;
+const wcCrashArray=new Float32Array(320*6*10);
+function wcCrashGround(c){const q=wcGeoRules?.active()&&wcGeoRules.heightAt?.(c.x,c.z);return Number.isFinite(q)?q:0;}
+function wcCrashWet(){return currentClimate().wet||0;}
+function wcCrashImpact(c,speed,other,zone){
+ if(!active()||roomAt)return false;const a=actor();if(a&&D(a,c)>100)return false;
+ return wcCrashRuntime.impact(c,speed,other,zone,wcCrashGround(c),wcCrashWet(),performance.now());
+}
+function wcCrashWreck(c,wet=false){if(!active()||roomAt||D(c,actor())>120)return;wcCrashRuntime.wreck(c,wcCrashGround(c),!!wet,performance.now());}
+function wcCrashDust(x,y,z,count){if(roomAt||!active())return false;wcCrashRuntime.dust(x,y,z,Math.min(10,count),wcCrashGround({x,z}),wcCrashWet());return true;}
+function wcCrashTick(now,dt){
+ const key=regionIndex+'|'+(wcGeoRules?.active()?location.search:'classic');
+ if(key!==wcCrashContext||roomAt!==wcCrashRoom||clock+.01<wcCrashClock){wcCrashRuntime.reset();wcCrashContext=key;wcCrashRoom=roomAt;}wcCrashClock=clock;
+ if(!active()||roomAt){wcCrashRuntime.step(dt,0,0,quality===1?120:280);return;}
+ const wx=.6+.35*Math.sin(worldClock()*.045),wz=.34+.29*Math.cos(worldClock()*.029);wcCrashRuntime.step(dt,wx,wz,quality===1?120:quality===2?220:280);
+ const a=actor(),wet=wcCrashWet();for(const c of cars){if((c.cc93Wreck||c.damage>=72)&&D(c,a)<85)wcCrashRuntime.plume(c,wcCrashGround(c),wet,now);}
+}
+function wcCrashBillboards(camera,values,out){
+ const normV=v=>{const m=Math.hypot(...v)||1;return v.map(q=>q/m);},crossV=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],dotV=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+ const f=normV(camera.t.map((q,i)=>q-camera.e[i])),right=normV(crossV(f,Math.abs(f[1])>.98?[0,0,1]:[0,1,0])),up=normV(crossV(right,f));let pos=0;
+ const visible=values.filter(q=>Math.hypot(q.x-camera.e[0],q.z-camera.e[2])<95&&q.age<q.life).map(q=>[q,(q.x-camera.e[0])**2+(q.y-camera.e[1])**2+(q.z-camera.e[2])**2]).sort((a,b)=>b[1]-a[1]);
+ for(const [q,dist] of visible){if(pos+60>out.length)break;const life=q.age/q.life,spark=q.kind===2,fire=q.kind===3;
+  const alpha=q.alpha*Math.min(1,life*12+.25)*(1-life)**(spark?.7:1.55)*Math.min(1,Math.max(0,(95-Math.sqrt(dist))/22));
+  if(alpha<.012)continue;
+  const angle=q.seed+q.age*.65,v=[q.vx,q.vy,q.vz],vx=dotV(v,right),vy=dotV(v,up),L=Math.hypot(vx,vy)||1,co=spark?vy/L:Math.cos(angle),si=spark?-vx/L:Math.sin(angle);
+  const R=right.map((r,i)=>r*co+up[i]*si),U=right.map((r,i)=>-r*si+up[i]*co),sz=q.size*(spark?1:fire?1+life:1+life*3.2),sx=sz,sy=spark?Math.min(.22,Math.max(.052,Math.hypot(...v)*.012)):sz*(fire?1.6:.84);
+  for(const [u,w] of [[-1,-1],[1,-1],[1,1],[-1,-1],[1,1],[-1,1]]){
+   out[pos++]=q.x+R[0]*sx*u+U[0]*sy*w;out[pos++]=q.y+R[1]*sx*u+U[1]*sy*w;out[pos++]=q.z+R[2]*sx*u+U[2]*sy*w;
+   out[pos++]=u;out[pos++]=w;out[pos++]=alpha;out[pos++]=q.rgb[0];out[pos++]=q.rgb[1];out[pos++]=q.rgb[2];out[pos++]=39.05+.10*q.kind;
+  }
+ }
+ return pos;
+}
+function wcCrashDraw(camera){
+ if(roomAt||wcCrashRuntime.p.length===0)return;const n=wcCrashBillboards(camera,wcCrashRuntime.p,wcCrashArray);if(!n)return;
+ if(!wcCrashMesh)wcCrashMesh={b:gl.createBuffer(),n:0};if(!wcCrashMesh.b)return;
+ const blend=gl.isEnabled(gl.BLEND),cull=gl.isEnabled(gl.CULL_FACE),depth=gl.getParameter(gl.DEPTH_WRITEMASK),src=gl.getParameter(gl.BLEND_SRC_RGB),dst=gl.getParameter(gl.BLEND_DST_RGB),sa=gl.getParameter(gl.BLEND_SRC_ALPHA),da=gl.getParameter(gl.BLEND_DST_ALPHA);
+ gl.bindBuffer(gl.ARRAY_BUFFER,wcCrashMesh.b);gl.bufferData(gl.ARRAY_BUFFER,wcCrashArray.subarray(0,n),gl.DYNAMIC_DRAW);wcCrashMesh.n=n/10;bound=null;
+ gl.enable(gl.BLEND);gl.disable(gl.CULL_FACE);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
+ try{draw(wcCrashMesh);}finally{gl.depthMask(depth);gl.blendFuncSeparate(src,dst,sa,da);if(!blend)gl.disable(gl.BLEND);if(cull)gl.enable(gl.CULL_FACE);bound=null;}
+}
