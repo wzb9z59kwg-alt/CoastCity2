@@ -38,9 +38,10 @@ function wcMoreVehicleDecode(raw,key,level){
 // checks keep their existing APIs. No model switch after a normal crash.
 function wcMoreDamageState(c){
  const old=damageLevels(c),p=Array.isArray(c.panelDamage)?c.panelDamage:old.map(v=>v*20);
- // Full visual range follows the existing 0..100 persistent damage. A
- // minor touch never looks like a completely demolished panel.
- const thresholds=[3,12,25,43,65,88];
+ // Calibrated against the real existing impact damage curve: one fast
+ // crash bends the source metal substantially, two major crashes can reach
+ // full crumple. The underlying 0..100 vehicle health and network remain unchanged.
+ const thresholds=[2,5,11,18,30,55];
  const levels=Array.from({length:4},(_,i)=>thresholds.reduce((n,t)=>n+(Math.max(0,Number(p[i])||0)>=t?1:0),0));
  return {levels,flat:(c.cc97Tires||0)&15,burn:c.cc93Wreck===2};
 }
@@ -142,7 +143,7 @@ function wcMoreEvictDamage(){
   wcMoreDamageBytes-=e.bytes;wcMoreDamageCache.delete(key);
  }
 }
-function wcMoreDamageKey(base,state){return [base.wcMoreKey,base.wcMoreLevel,state.levels.join(''),state.flat,state.burn?1:0].join(':');}
+function wcMoreDamageKey(base,state){return [base.wcMoreKey,base.wcMoreLevel,base.wcSourceTexture?'uv':'legacy',state.levels.join(''),state.flat,state.burn?1:0].join(':');}
 function wcMoreDamageHit(key){
  const hit=wcMoreDamageCache.get(key);
  if(hit){hit.frame=wcMoreTick;wcMoreDamageCache.delete(key);wcMoreDamageCache.set(key,hit);return hit.model;}return null;

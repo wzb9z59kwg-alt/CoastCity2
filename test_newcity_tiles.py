@@ -29,10 +29,20 @@ class NewCityTests(unittest.TestCase):
   paths=re.findall(rb'<script defer src="(/engine/[^"]+)"',doc)
   self.assertTrue(paths)
   js=b''.join(self.get(x.decode())[1] for x in paths)
-  self.assertIn(b"NEUE STADT \xc2\xb7 ORIGINALMODELLE",js);self.assertIn(b"wcLocalNewCityShell",js);self.assertIn(b"wcFacadeBegin();",js);self.assertIn(b"const wcNewCity=",js);self.assertIn(b"onlineButton.disabled=wcLocalWorld",js)
+  self.assertIn(b"NEUE STADT \xc2\xb7 ORIGINALMODELLE",js);self.assertIn(b"wcLocalNewCityShell",js);self.assertIn(b"wcFacadeBegin(c);",js);self.assertIn(b'wcGeoRenderSize(cv.clientWidth,cv.clientHeight,devicePixelRatio||1,quality,scale)',js);self.assertIn(b'wcLocalTileDetailScore(a,c.e)-wcLocalTileDetailScore(b,c.e)',js);self.assertIn(b"const wcNewCity=",js);self.assertIn(b"onlineButton.disabled=wcLocalWorld",js)
   self.assertIn(b"wcLocalBase+'/tile/{z}/{x}/{y}'",js)
   self.assertEqual(self.get('/?world=wurst')[0],302)
   self.assertEqual(self.get('/?offline=1')[0],200)
+  # Actual HTTP-served main boot, not raw index.html. All the controller and
+  # geographic declarations precede the one deferred initial render.
+  self.assertEqual(js.count(b'wcFinishBoot();'),1)
+  self.assertLess(js.index(b'const wcPad='),js.index(b'wcFinishBoot();'))
+  self.assertLess(js.index(b'function wcGeoRenderSize('),js.index(b'wcFinishBoot();'))
+  self.assertLess(js.index(b'function wcFinishBoot(){'),js.index(b'wcFinishBoot();'))
+  code,peace=self.get('/peaceful?world=newcity&offline=1');self.assertEqual(code,200)
+  self.assertIn(b'wcGeoRenderSize(cv.clientWidth,cv.clientHeight,devicePixelRatio||1,quality,scale)',peace)
+  self.assertLess(peace.index(b'const wcPad='),peace.index(b'wcFinishBoot();'))
+
   code,payload=self.get('/api/wc-new-city/meta');self.assertEqual(code,200)
   meta=json.loads(payload);self.assertEqual(meta['airport'][:2],[1173,2415]);self.assertEqual(meta['landmarks']['harbor']['sourceScale'],1);self.assertEqual(meta['range'],[-512,2560,-1024,4608]);self.assertTrue(meta['report']['prototype'])
   code,payload=self.get('/api/wc-new-city/tile/14/-1/0');self.assertEqual(code,200)

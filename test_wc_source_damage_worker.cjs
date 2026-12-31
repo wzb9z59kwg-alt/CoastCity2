@@ -9,7 +9,7 @@ class BrowserWorkerStub{
 }
 const c=vm.createContext({Worker:BrowserWorkerStub,Blob:BlobStub,URL:{createObjectURL:b=>(workerCode=b.code,'blob:test'),revokeObjectURL(){}},Float32Array,Math,damageLevels:()=>[0,0,0,0]});
 vm.runInContext(range('function wcMoreDamageState','function wcMoreUploadDamage')+range('let wcMoreDamageWorker=null','function wcMoreEvictDamage')+';this.deform=wcMoreDeform;this.state=wcMoreDamageState;this.create=wcMoreGetDamageWorker;',c);
-const values=[0,2,3,12,25,43,65,88,100],expected=[0,0,1,2,3,4,5,6,6];
+const values=[0,1,2,5,11,18,30,55,100],expected=[0,0,1,2,3,4,5,6,6];
 assert.deepEqual(values.map(v=>c.state({panelDamage:[v,0,0,0]}).levels[0]),expected);
 const worker=c.create();assert(worker);
 async function run(){

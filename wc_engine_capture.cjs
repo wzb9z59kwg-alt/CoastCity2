@@ -53,10 +53,10 @@ let result;
 for(let i=0;i<70;i++)try{
  result=vm.runInContext(`
  (()=>{quality=3;fps=60;const eye=cam;wcOriginalEye=eye;
- allTiles.sort((a,b)=>{const d=t=>Math.hypot(Math.max(t.bounds[0]-eye[0],0,eye[0]-t.bounds[2]),Math.max(t.bounds[1]-eye[2],0,eye[2]-t.bounds[3]));return d(a)-d(b);});
+ wcFacadeBegin({e:eye,t:aim});allTiles.sort((a,b)=>wcLocalTileDetailScore(a,eye)-wcLocalTileDetailScore(b,eye));
  const ts=allTiles.filter(t=>Math.hypot(Math.max(t.bounds[0]-eye[0],0,eye[0]-t.bounds[2]),Math.max(t.bounds[1]-eye[2],0,eye[2]-t.bounds[3]))<180);
- for(let f=0;f<7;f++){wcFacadeBegin();counts={calls:0,tris:0,groups:{}};capture=null;for(const t of ts)wcLocalDrawTile(t,eye,false);}
- wcFacadeBegin();counts={calls:0,tris:0,groups:{}};capture=[];for(const t of ts)wcLocalDrawTile(t,eye,false);
+ for(let f=0;f<7;f++){wcFacadeBegin({e:eye,t:aim});counts={calls:0,tris:0,groups:{}};capture=null;for(const t of ts)wcLocalDrawTile(t,eye,false);}
+ wcFacadeBegin({e:eye,t:aim});counts={calls:0,tris:0,groups:{}};capture=[];for(const t of ts)wcLocalDrawTile(t,eye,false);
  const g=new Mesh(),X=Math.floor(eye[0]/4),Z=Math.floor(eye[2]/4);
  for(let i=X-3;i<=X+3;i++)for(let j=Z-3;j<=Z+3;j++){wcGrassPatch(g,i*4,j*4,4,Math.hypot((i+.5)*4-eye[0],(j+.5)*4-eye[2])<3.6?.34:.35,(x,z)=>{if(Math.hypot(x-eye[0],z-eye[2])>10)return null;const t=ts.find(t=>x>=t.bounds[0]&&x<t.bounds[2]&&z>=t.bounds[1]&&z<t.bounds[3]);return t?t.wcGround(x,z):null;},true);}
  cc45Range();drawGroup='real source grass';if(g.v.length)draw(g.upload());const visible=capture;
@@ -65,7 +65,7 @@ for(let i=0;i<70;i++)try{
  const people=[],traffic=[];for(const tile of ts){globalThis.t=tile;const L=lifeFor(tile);
   for(const p of L.people)if(Math.hypot(p.x-eye[0],p.z-eye[2])<100)people.push({x:p.x,z:p.z,a:p.a,y:wcLocalHeight(tile,p.x,p.z),seed:p.wcV2Seed??p.phase});
   for(const c of L.traffic)if(Math.hypot(c.x-eye[0],c.z-eye[2])<100&&!traffic.some(v=>Math.hypot(v.x-c.x,v.z-c.z)<3.7))traffic.push({x:c.x,z:c.z,a:c.a,y:wcLocalHeight(tile,c.x,c.z),w:c.w,d:c.d,kind:c.kind,tint:c.t,sourceKey:wcMoreSourceKey(c)});
- }return {visible,shadow,eye,people,traffic};
+ }return {visible,shadow,eye,people,traffic,mediumRelief:wcMidFacadeUsed};
  })()`,c,{timeout:60000});break;
 }catch(e){let m=e.message.match(/^([\w$]+) is not defined$/);if(!m)throw e;load(m[1]);}
 assert(result,'capture failed');
@@ -108,4 +108,4 @@ function replay(list){return list.map(({m,...rest})=>{
 });}
 const vis=replay(result.visible.concat(carDraws.filter(v=>!v.glass))),shadow=replay(result.shadow.concat(carDraws.filter(v=>!v.glass))),glass=replay(carDraws.filter(v=>v.glass));const file=process.argv[5]||'actual_capture';
 fs.writeFileSync(file+'.bin',Buffer.concat(parts));fs.writeFileSync(file+'.json',JSON.stringify({visible:vis,shadow,glass,meshes:metadata,eye:result.eye,target:c.aim,people:result.people,traffic:result.traffic,crashPreview:c.crashPreview}));
-console.log('Real draw calls captured, warm visible',vis.length,'shadow',shadow.length,'unique GPU meshes',metadata.length,'triangles in distinct buffers',metadata.reduce((n,m)=>n+m.count/3,0),'actual nearby people',result.people.length,'traffic',result.traffic.length);
+console.log('Medium source facade extra triangles',result.mediumRelief);console.log('Real draw calls captured, warm visible',vis.length,'shadow',shadow.length,'unique GPU meshes',metadata.length,'triangles in distinct buffers',metadata.reduce((n,m)=>n+m.count/3,0),'actual nearby people',result.people.length,'traffic',result.traffic.length);
