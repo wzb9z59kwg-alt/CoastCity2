@@ -34,6 +34,7 @@ const WCHumanV3=(()=>{
   if(meta.version!==3)throw Error('Human V3 version');
   return {meta,buffer,base};
  }
+ const lodPacks=new Map(),lodCache=new Map();
  const cache=new Map(),textures=new Map(),queue=[],identity=new WeakMap(),actorStates=new WeakMap();
  let motion=null,motionPromise=null,inflight=0,serial=0,gpu=null,failed=false;
  const get=path=>fetch(BASE+path,{cache:'force-cache'}).then(r=>{if(!r.ok)throw Error('Human V3 HTTP '+r.status);return r.arrayBuffer()});
@@ -75,7 +76,7 @@ const WCHumanV3=(()=>{
  function upload(o){
   const {gl}=gpu;
   if(!Array.isArray(o.meta.parts)||o.meta.parts.length>60||!o.meta.parts.length)throw Error('Human V3 parts');
-  const parts=[],female=o.meta.id==='lina'||/^npc-0(?:[0-4][0-9]|50)$/.test(o.meta.id)||/^police-0(?:[01][0-9]|2[0-4])$/.test(o.meta.id);
+  const parts=[],female=!o.meta.lod&&(o.meta.id==='lina'||/^npc-0(?:[0-4][0-9]|50)$/.test(o.meta.id)||/^police-0(?:[01][0-9]|2[0-4])$/.test(o.meta.id));
   try{for(const p of o.meta.parts){
    if(!Number.isInteger(p.vertices)||p.vertices<1||p.vertices>=65536||!Number.isInteger(p.indices)||p.indices%3||p.indices<3||p.offset<0||p.indexOffset<0||o.base+p.offset+p.vertices*32>o.buffer.byteLength||o.base+p.indexOffset+p.indices*2>o.buffer.byteLength)throw Error('Human V3 mesh bounds');
    const rawVertices=new Uint8Array(o.buffer,o.base+p.offset,p.vertices*32),vertices=female&&p.vertices===552&&parts.length===o.meta.parts.length-1?femaleEyes(rawVertices,o.meta.id):rawVertices,indices=new Uint16Array(o.buffer,o.base+p.indexOffset,p.indices);
@@ -84,7 +85,7 @@ const WCHumanV3=(()=>{
    gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,vertices,gl.STATIC_DRAW);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,i);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices,gl.STATIC_DRAW);
    parts.push({...p,b,i,skin:female&&parts.length===0?1:0,expression:o.meta.id==='milo'&&p.texture==='862a26e335e958b7.jpg'?[1,1.5686]:o.meta.id==='claude'&&parts.length===0?[-1,1.5601]:[0,0],tex:image(p.texture)});
   }}catch(e){for(const p of parts){gl.deleteBuffer(p.b);gl.deleteBuffer(p.i);}throw e;}
-  return {wcHumanV3:true,name:o.meta.id,scale:o.meta.scale,clips:Object.fromEntries(clipNames.map(k=>[k,true])),gpu:{parts},hand:[.25,.95,.15],last:performance.now()};
+  return {wcHumanV3:true,lod:!!o.meta.lod,name:o.meta.id,scale:o.meta.scale,clips:Object.fromEntries(clipNames.map(k=>[k,true])),gpu:{parts},hand:[.25,.95,.15],last:performance.now()};
  }
  function evict(){
   const {gl}=gpu;
@@ -99,6 +100,33 @@ const WCHumanV3=(()=>{
   let entry=cache.get(id);
   if(!entry||entry.error&&performance.now()>entry.retry){entry={};cache.set(id,entry);if(queue.length<MAX_MODELS*2){queue.push(id);pump();}else cache.delete(id);}
   if(entry.model&&!entry.model.disabled&&motion&&entry.model.gpu.parts.every(p=>!p.tex||p.tex.ready||p.tex.error)){entry.model.last=performance.now();return entry.model;}return null;
+ }
+ function lodModel(id,gl,prog,A,U){
+  if(failed)return null;try{init(gl,prog,A,U);preload();image('npc-lod-atlas.png');}catch(e){return null;}
+  if(!/^(npc|police)-\d{3}$/.test(id))return null;
+  const n=Number(id.slice(-3)),group=id.startsWith('police')?(n<25?2:3):(n<51?0:1);
+  let pack=lodPacks.get(group);
+  if(!pack||pack.error&&performance.now()>pack.retry){
+   pack={};lodPacks.set(group,pack);
+   get('npc-lod'+group+'.whv').then(buffer=>{
+    const d=new DataView(buffer);if(d.byteLength<8||d.getUint32(0,true)!==0x444c4357)throw Error('NPC LOD header');
+    const len=d.getUint32(4,true),base=8+len;if(len>65536||base>buffer.byteLength)throw Error('NPC LOD directory');
+    const header=JSON.parse(new TextDecoder().decode(new Uint8Array(buffer,8,len)));
+    if(header.version!==1)throw Error('NPC LOD version');
+    pack.models=header.models;pack.buffer=buffer;pack.base=base;
+   }).catch(e=>{pack.error=e;pack.retry=performance.now()+30000;console.warn('NPC LOD pack',group,e);});
+  }
+  if(!motion||!pack.models||!image('npc-lod-atlas.png')?.ready)return null;
+  let m=lodCache.get(id);
+  if(!m){
+   const rec=pack.models[id];if(!rec)return null;
+   const [start,len]=rec,base=pack.base+start;
+   if(start<0||len<8||base+len>pack.buffer.byteLength)return null;
+   try{const o=decode(pack.buffer.slice(base,base+len));if(o.meta.id!==id)throw Error('NPC LOD id');o.meta.lod=true;m=upload(o);lodCache.set(id,m);}
+   catch(e){console.warn('NPC LOD actor',id,e);lodCache.set(id,{disabled:true});return null;}
+  }
+  if(m.disabled)return null;
+  m.last=performance.now();return m;
  }
  function npcId(p){
   if(Number.isInteger(p.wcPoliceIndex)&&p.wcPoliceIndex>=0&&p.wcPoliceIndex<50)return 'police-'+String(p.wcPoliceIndex).padStart(3,'0');
@@ -151,8 +179,8 @@ const WCHumanV3=(()=>{
  function render(m,p,s,where){
   const g=gpu,{gl,A,U}=g,now=performance.now(),[name,value,loop]=choose(s);
   let st=actorStates.get(p);if(!st){st={name,at:now,mat:new Float32Array(288),prev:new Float32Array(288),hand:new Float32Array(3),previousHand:new Float32Array(3)};sample(name,value,loop,st.mat,st.hand,s.carry);actorStates.set(p,st);}
-  if(st.name!==name){st.name=name;st.at=now;st.prev.set(st.mat);st.previousHand.set(st.hand);}
-  sample(name,value,loop,st.mat,st.hand,s.carry);
+  if(st.name!==name){st.name=name;st.at=now;st.prev.set(st.mat);st.previousHand.set(st.hand);st.sampleAt=-Infinity;}
+  if(!m.lod||now-(st.sampleAt??-Infinity)>=70){sample(name,value,loop,st.mat,st.hand,s.carry);st.sampleAt=now;}
   const w=clamp((now-st.at)/160,0,1);if(w<1&&st.prev[15]!==0){const t=w*w*(3-2*w);for(let i=0;i<288;i++)st.mat[i]=st.prev[i]*(1-t)+st.mat[i]*t;for(let i=0;i<3;i++)st.hand[i]=st.previousHand[i]*(1-t)+st.hand[i]*t;}
   m.hand=Array.from(st.hand).map(v=>v*m.scale);
   // Blend the displayed prop on the same timeline as the pose.
@@ -174,6 +202,6 @@ const WCHumanV3=(()=>{
    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,v.i);gl.drawElements(gl.TRIANGLES,v.indices,gl.UNSIGNED_SHORT,0);
   }}finally{gl.uniform1f(g.on,0);gl.uniform1f(g.texOn,0);gl.uniform1f(g.alpha,0);gl.uniform1f(g.skin,0);gl.uniform1f(g.grip,0);gl.uniform2f(g.expression,0,0);for(const k of attr)gl.disableVertexAttribArray(k);gl.enableVertexAttribArray(A.c);gl.enableVertexAttribArray(A.m);}
  }
- return {choose,decode,model,npcId,render,carryAngles,carryRotate,femaleEyes,FEMALE_EYE_CENTERS};
+ return {choose,decode,model,lodModel,npcId,render,carryAngles,carryRotate,femaleEyes,FEMALE_EYE_CENTERS};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=WCHumanV3;

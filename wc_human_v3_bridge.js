@@ -10,12 +10,32 @@ function wcHumanNearby(p){
  const now=performance.now(),focus=actor(),limit=roomAt?24:20;
  if(now-wcHumanNearbyAt>180){
   wcHumanNearbyAt=now;
-  const civilians=roomAt?[...people,...(worldRoom()?.customers||[])]:people;const candidates=[...civilians,...(roomAt?[]:guards)];const near=candidates.filter(q=>q&&D(q,focus)<(guards.includes(q)?28:limit)).sort((a,b)=>D(a,focus)-D(b,focus)).slice(0,12);
+  const civilians=roomAt?[...people,...(worldRoom()?.customers||[])]:people;const candidates=[...civilians,...(roomAt?[]:guards)];const near=candidates.filter(q=>q&&D(q,focus)<(guards.includes(q)?28:limit)).sort((a,b)=>D(a,focus)-D(b,focus)).slice(0,5);
   wcHumanNearbySet=new WeakSet(near);
  }
  return wcHumanNearbySet.has(p);
 }
 
+// Full-resolution and distant mesh share the same identity, rig and texture source.
+function wcNPCModel(p,near=false){
+ const id=WCHumanV3.npcId(p);
+ return (near&&WCHumanV3.model(id,gl,prog,A,U))||WCHumanV3.lodModel(id,gl,prog,A,U);
+}
+window.wcV3DrawDriver=function(c,x,y,z,a,scale){
+ const own=c===car,p=own?player:c;
+ const m=own?modelAt(selection):wcNPCModel(c);
+ if(!m)return;
+ try{WCHumanV3.render(m,p,{time:performance.now()/1000,seated:true,driving:true},[x,y,z,a,[scale,scale,scale],0,0]);}
+ finally{bound=null;}
+};
+window.wcV3DrawRagdoll=function(p){
+ const m=p===player?modelAt(selection):wcNPCModel(p);
+ if(!m)return;
+ const h=p.wcRagdoll.nodes[0],head=p.wcRagdoll.nodes[2];
+ const a=Math.atan2(head.x-h.x,head.z-h.z);
+ try{WCHumanV3.render(m,p,{time:performance.now()/1000,dead:true,fall:1},[h.x,Math.max(0,h.y-.14),h.z,a,[1,1,1],0,0]);}
+ finally{bound=null;}
+};
 function wcHumanRenderPose(m,x,y,z,a,size,tilt,character,joints,roll,face,own,p){
  const now=performance.now(),local=p===player,mode=character?.[3]??0,t=now/1000;
  let st=wcHumanEntryState.get(p);

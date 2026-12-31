@@ -5108,14 +5108,15 @@ varying mediump vec2 wcHumanTexUV;uniform sampler2D wcHumanTex;uniform float wcH
     one('<div id="releaseProfile"></div>','<div id="releaseProfile"></div><div id="wcMainCharacters" aria-label="Hauptfigur auswählen" style="width:min(540px,90vw);margin:7px auto;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;"><div style="grid-column:1/-1;font-size:13px;font-weight:800;text-align:left">HAUPTFIGUR AUSWÄHLEN</div><button type="button" data-wc-main="3" aria-pressed="false" style="width:100%">MICHAEL</button><button type="button" data-wc-main="0" aria-pressed="false" style="width:100%">NIKO</button><button type="button" data-wc-main="1" aria-pressed="false" style="width:100%">CLAUDE</button><div style="font-size:11px;text-align:center">$1.000.000</div><div style="font-size:11px;text-align:center">$10.000 · Ausrüstung</div><div style="font-size:11px;text-align:center">$0</div></div>')
     one("btn.onclick=()=>{refresh();panel.style.display='flex';};","window.wcSelectMainCharacter=function(value){if(![0,1,3].includes(value))return false;wcLeadSwitch(value);selection=value;window.wcPendingMainCharacter=value;updateChoice();modelAt(value);cc49DanceStart=-1;refresh();return true;};\n const refreshMain=()=>{for(const b of document.querySelectorAll('button[data-wc-main]')){const on=Number(b.dataset.wcMain)===selection;b.setAttribute('aria-pressed',String(on));b.style.borderColor=on?'#76e2c2':'#637d8d';b.style.background=on?'#31584f':'#152532';b.textContent=(on?'✓ ':'')+({0:'NIKO',1:'CLAUDE',3:'MICHAEL'}[b.dataset.wcMain]);}};\n for(const b of document.querySelectorAll('#wcMainCharacters button[data-wc-main]'))b.onclick=()=>window.wcSelectMainCharacter(Number(b.dataset.wcMain));\n const oldRefresh=refresh;refresh=function(){oldRefresh();refreshMain();};refreshMain();\n btn.onclick=()=>{refresh();panel.style.display='flex';};")
     one("button('ORIGINALE FIGUR',()=>{selection=-1;try{localStorage.setItem('ccchar-choice','-1');}catch(_){}if(expansion&&expansion.avatar>=3)expansion.avatar=0;refresh();});",'')
-    one("status.textContent='Jannick und die Originalfiguren sind bereit. NPCs behalten ihre eigenen Originalmodelle.';","status.textContent='Michael, Niko und Claude sind auswählbar. 102 menschliche NPC-Varianten werden in der Nähe nachgeladen.';")
+    one("status.textContent='Jannick und die Originalfiguren sind bereit. NPCs behalten ihre eigenen Originalmodelle.';","status.textContent='Michael, Niko und Claude sind auswählbar. 102 menschliche NPC-Varianten und 50 Polizeimodelle mit Distanz-LOD.';")
     one("if(selection!==3){notice('Tanzen ist mit Jannick verfügbar.');return;}","if(![0,1,3].includes(selection)){notice('Wähle eine Hauptfigur.');return;}")
     one("return (performance.now()-cc49DanceStart)/1000%cc49DanceDuration+.001;","return (performance.now()-cc49DanceStart)/1000%wcHumanDanceDuration(selection,wcHumanDanceStyle)+.001;")
     one("function renderPose(m,x,y,z,a,size,tilt,character,joints,roll,face,own,p){","function renderPose(m,x,y,z,a,size,tilt,character,joints,roll,face,own,p){if(m.wcHumanV3)return wcHumanRenderPose(m,x,y,z,a,size,tilt,character,joints,roll,face,own,p);")
     one("function handPosition(m,gesture){","function handPosition(m,gesture){if(m.wcHumanV3)return m.hand;")
-    one("id=own?selection:peer&&p.avatar===6?3:-1,model=modelAt(id);","id=own?selection:peer&&p.avatar===6?3:peer&&p.avatar===3?0:peer&&p.avatar===4?1:-1;let model=modelAt(id);if(!own&&!peer&&wcHumanNearby(p))model=WCHumanV3.model(WCHumanV3.npcId(p),gl,prog,A,U);")
-    one("if(!own&&!peer){return wcOriginalNPC(p,phase,kind,tilt);}","if(!own&&!peer&&!model){return wcOriginalNPC(p,phase,kind,tilt);}")
-    one("console.warn('Character action fallback:',e);failed=true;draw=oldDraw;","console.warn('Character action fallback:',e);if(model?.wcHumanV3)model.disabled=true;else failed=true;draw=oldDraw;")
+    one("id=own?selection:peer&&p.avatar===6?3:-1,model=modelAt(id);","id=own?selection:peer&&p.avatar===6?3:peer&&p.avatar===3?0:peer&&p.avatar===4?1:-1;let model=modelAt(id);if(!own&&!peer)model=wcNPCModel(p,wcHumanNearby(p));")
+    one("if(!own&&!peer){return wcOriginalNPC(p,phase,kind,tilt);}","if(p.wcRagdoll){wcDrawRagdoll(p);return;}if(!own&&!peer&&!model)return;")
+    one("const imported=model&&!failed;","const imported=model&&(model.wcHumanV3||!failed);")
+    one("console.warn('Character action fallback:',e);failed=true;draw=oldDraw;","console.warn('Character action fallback:',e);if(model?.wcHumanV3)model.disabled=true;else failed=true;draw=oldDraw;if(!own&&!peer)return;")
     one("if(modelAt(selection)&&!failed)out.avatar=3+selection;out.dance=cc49DancePhase();","if([0,1,3].includes(selection)&&!failed)out.avatar=3+selection;out.dance=cc49DancePhase();out.humanDanceStyle=wcHumanDanceStyle;")
     one("if(d.avatar===6)o.avatar=6;o.dance=Number.isFinite(d.dance)?clamp(d.dance,0,9.901):0;","if([3,4,6].includes(d.avatar))o.avatar=d.avatar;o.dance=Number.isFinite(d.dance)?clamp(d.dance,0,12.001):0;o.humanDanceStyle=clamp(Math.round(Number(d.humanDanceStyle)||0),0,2);")
     one("if(d.avatar===6)p.avatar=6;p.ivAiming","if([3,4,6].includes(d.avatar))p.avatar=d.avatar;p.wcHumanDanceStyle=clamp(Math.round(Number(d.humanDanceStyle)||0),0,2);p.ivAiming")
@@ -5319,6 +5320,94 @@ if(ivMaterialsOn>.5&&ivMaterialsOn<1.5&&dist<105.){""")
 HTML=_wc_photo_assets(HTML)
 PEACEFUL_HTML=_wc_photo_assets(PEACEFUL_HTML)
 
+# Distance rendering without screen-door dithering: opaque geometry keeps depth
+# correctness, single-LOD partitioning avoids overlapping silhouettes, and the
+# atmospheric horizon continuously hides the end of the visible world.
+def _wc_fog_reveal(source):
+    start=b'if(shadowPass<.5&&cc45Fade.y>0.){float vis='
+    i=source.find(start)
+    if i<0: raise RuntimeError('range dither anchor missing')
+    end=b'}if(shadowPass>.5){'
+    j=source.find(end,i)
+    if j<0: raise RuntimeError('range dither end missing')
+    replacement=b"""float wcRangeFog=0.;
+if(shadowPass<.5&&abs(cc45Fade.y)>0.){
+ float nearD=abs(cc45Fade.x),farD=abs(cc45Fade.y),d=length(P.xz-eye.xz);
+ float wcSwitch=.5*(nearD+farD);
+ // Complementary near/far LODs have one identical world-unit switch boundary.
+ if(cc45Fade.x<0.){if(d<wcSwitch)discard;}
+ else if(cc45Fade.y<0.){if(d>=wcSwitch)discard;}
+ else{if(d>=farD)discard;wcRangeFog=smoothstep(nearD,farD,d);}
+}
+if(shadowPass>.5){"""
+    source=source[:i]+replacement+source[j+len(end):]
+    import re
+    source,n=re.subn(rb'vec3 outc=mix\(col,haze,clamp\(fog,0\.,(?:1\.|\.94)\)\);',
+        b'vec3 outc=mix(col,haze,clamp(max(fog,wcRangeFog),0.,1.));',source,count=1)
+    if n!=1: raise RuntimeError('range haze anchor missing')
+    # The classic streamed skyline and the detailed block share the same cutoff.
+    if b'wcDrawHorizon(regionWorld,c,r)' in source:
+        source=source.replace(b'cc45Range(start,end);draw(o.m);',b'cc45Range(start,-end);draw(o.m);',1)
+        source=source.replace(b'd>970||!cc45Chunk(o,c,920,95)',b'd>Math.max(180,Math.min(780,r*2.2))+100||!cc45Chunk(o,c,Math.max(180,Math.min(780,r*2.2)),95)',1)
+        source=source.replace(b'gl.uniform1f(U.wcStreamHorizon,0);let realShadows=',b'gl.uniform1f(U.wcStreamHorizon,inside||scene==="flight"?0:Math.max(180,Math.min(780,cc37DrawDistance()*2.2)));let realShadows=',1)
+        source=source.replace(b'horizonLimit*.56),horizonLimit',b'horizonLimit*.30),horizonLimit',1)
+        source=source.replace(b'cc45Range(72,110);wcDrawOriginal',b'cc45Range(72,-110);wcDrawOriginal',2)
+        source=source.replace(b'cc45Range(94,132);for(const f',b'cc45Range(94,-132);for(const f',1)
+        source=source.replace(b'cc45Range(94,132);\n for(const f',b'cc45Range(94,-132);\n for(const f',1)
+    return source
+HTML=_wc_fog_reveal(HTML)
+PEACEFUL_HTML=_wc_fog_reveal(PEACEFUL_HTML)
+
+# Protect frame rate before the expanded, high-detail asset set is drawn.
+# Reduce resolution and far geometry only under sustained frame pressure.
+def _wc_frame_pressure(source):
+    a=b'if((quality!==1)&&now-q.scaleAt>3000){if(q.down>=3){scale=clamp(scale-.075,.43,1);q.down=0;q.scaleAt=now;}else if(q.up>=8){scale=clamp(scale+.035,.43,1);q.up=0;q.scaleAt=now;}}'
+    b=b'if(now-q.scaleAt>1000&&fps<18){scale=clamp(scale-(fps<10?.20:.12),.40,1);q.down=0;q.scaleAt=now;}else if(now-q.scaleAt>3000){if(q.down>=2){scale=clamp(scale-.075,.40,1);q.down=0;q.scaleAt=now;}else if(q.up>=8){scale=clamp(scale+.035,.40,1);q.up=0;q.scaleAt=now;}}'
+    if source.count(a)!=1: raise RuntimeError('frame resolution anchor')
+    source=source.replace(a,b,1)
+    a=b'target=(quality===3?[180,235,310]:[150,195,245])[tier]+Math.min(35,Math.abs(car?.v||0)*.20);'
+    b=b'target=Math.min((quality===3?[180,235,310]:[150,195,245])[tier]+Math.min(35,Math.abs(car?.v||0)*.20),(cc43Quality.state?.avg||30)<17?112:(cc43Quality.state?.avg||30)<24?145:420);'
+    if source.count(a)!=1: raise RuntimeError('frame distance anchor')
+    source=source.replace(a,b,1)
+    a=b'wcGrassClassic.draw(regionWorld,p.x,p.z,regionWorld.wcGround,quality);'
+    b=b'wcGrassClassic.draw(regionWorld,p.x,p.z,regionWorld.wcGround,Math.min(quality,cc43Quality(null,quality)+1));'
+    if source.count(a)!=1: raise RuntimeError('frame grass anchor')
+    return source.replace(a,b,1)
+HTML=_wc_frame_pressure(HTML)
+PEACEFUL_HTML=_wc_frame_pressure(PEACEFUL_HTML)
+
+# Local wheel-surface visuals, applied after grass and weather materials.
+def _wc_tire_tracks(source):
+    def one(a,b):
+        nonlocal source
+        if source.count(a)!=1: raise RuntimeError("WC tire track anchor missing/ambiguous: "+repr(a))
+        source=source.replace(a,b,1)
+    module=__import__("pathlib").Path(__file__).with_name("wc_tire_tracks.js").read_bytes()
+    one(b'function wcSurfaceTriangles(v){',module+b'\nfunction wcSurfaceTriangles(v){')
+    one(b'cx,cz,y,green,area,b:',b'cx,cz,y,green,road:m>31.5&&m<32.5,area,b:')
+    one(b'draw(key,x,z,ground,tier=2){',b'draw(key,x,z,ground,tier=2,marks=null){')
+    one(b'need.push({k,i,j,d,level,old});',b'need.push({k,i,j,d,level,old,rev:marks?marks.chunkRevision(i,j):0});')
+    one(b'if(v.old?.level===v.level||budget<=0)continue;',b'if((v.old?.level===v.level&&v.old?.trackRev===v.rev)||budget<=0)continue;')
+    one(b':.36,ground);dispose(v.old);chunks.set(v.k,{level:v.level,',b':.36,v.rev?(x,z)=>marks.crushed(x,z)?null:ground(x,z):ground);dispose(v.old);chunks.set(v.k,{trackRev:v.rev,level:v.level,')
+    grass=b'wcGrassClassic.draw(regionWorld,p.x,p.z,regionWorld.wcGround,'
+    i=source.index(grass)
+    j=source.index(b';',i)
+    call=source[i:j]
+    one(call,b'wcTireRuntime.tick(performance.now(),regionWorld,active()&&!roomAt?car:null,active()&&!roomAt?cars:[],p);'+call[:-1]+b',wcTireRuntime)')
+    one(b'gl.enable(gl.BLEND);gl.depthMask(false);for(let o of cars)if(D(o,p)<65)draw(shadowModel,',b'wcTireRuntime.draw(performance.now(),p);gl.enable(gl.BLEND);gl.depthMask(false);for(let o of cars)if(D(o,p)<65)draw(shadowModel,')
+    one(b'if(M>4.006&&M<4.045){float broken=',b"""if(M<=-8.&&M>-9.){
+      float a=clamp(-M-8.,0.,.85),d=length(eye-P);
+      float grain=noise2(P.xz*36.);vec3 mud=C*(.30+.70*light)*(.78+.36*grain);
+      gl_FragColor=vec4(wcP4Output(mud),a*(1.-smoothstep(42.,55.,d)));return;
+    }if(M>4.006&&M<4.045){float broken=""")
+    return source
+HTML=_wc_tire_tracks(HTML)
+PEACEFUL_HTML=_wc_tire_tracks(PEACEFUL_HTML)
+
+from wc_vehicle_visuals import apply as _wcVehicleVisuals
+HTML=_wcVehicleVisuals(HTML)
+PEACEFUL_HTML=_wcVehicleVisuals(PEACEFUL_HTML)
+
 _IV_REV=hashlib.sha256(HTML+b'\0'+PEACEFUL_HTML+repr(_IV_SLOTS).encode()).hexdigest()[:20]
 HTML,_IV_MAIN_MODULE=_iv_pack_live(HTML,'main')
 PEACEFUL_HTML,_IV_PEACE_MODULE=_iv_pack_live(PEACEFUL_HTML,'peace')
@@ -5456,7 +5545,7 @@ def txt(v,n): return v[:n] if isinstance(v,str) else ''
 def color(v): return [num(x,0,1,.5) for x in v] if isinstance(v,list) and len(v)==3 else [.18,.52,.78]
 def car(d):
     if not isinstance(d,dict) or not txt(d.get('id'),29): return None
-    return dict(airY=num(d.get('airY'),0,100),airPitch=num(d.get('airPitch'),-100,100),airRoll=num(d.get('airRoll'),-100,100),id=txt(d['id'],29),sport=d.get('sport') if d.get('sport') in ('starter','sunset','midnight','sand','coast-lambo','coast-bolide') else '',x=num(d.get('x'),-5200,5200),z=num(d.get('z'),-5200,5200),a=num(d.get('a'),-1e6,1e6)%(2*math.pi),v=num(d.get('v'),-200,200),kind=int(num(d.get('kind'),0,1)),t=color(d.get('t')),damage=num(d.get('damage'),0,100),panels=[num(x,0,100) for x in d.get('panels',[])[:4]] if isinstance(d.get('panels'),list) and len(d['panels'])==4 else [0]*4,driver=int(num(d.get('driver'),0,MAX_PLAYERS)))
+    return dict(airY=num(d.get('airY'),0,100),airPitch=num(d.get('airPitch'),-100,100),airRoll=num(d.get('airRoll'),-100,100),id=txt(d['id'],29),sport=d.get('sport') if d.get('sport') in ('starter','sunset','midnight','sand','coast-lambo','coast-bolide','coast-luxury') else '',x=num(d.get('x'),-5200,5200),z=num(d.get('z'),-5200,5200),a=num(d.get('a'),-1e6,1e6)%(2*math.pi),v=num(d.get('v'),-200,200),kind=int(num(d.get('kind'),0,1)),t=color(d.get('t')),damage=num(d.get('damage'),0,100),panels=[num(x,0,100) for x in d.get('panels',[])[:4]] if isinstance(d.get('panels'),list) and len(d['panels'])==4 else [0]*4,driver=int(num(d.get('driver'),0,MAX_PLAYERS)))
 LOOK_LIMITS={'skin':5,'hair':6,'shirt':8,'pants':5}
 LOOK_OPTIONS={'haircut':('short','long','curl','bun','bald'),'wear':('tee','hoodie','jacket','coat'),'cap':('0','1'),'glasses':('0','1'),'pack':('0','1'),'shorts':('0','1'),'build':('0.88','1','1.14')}
 LOOK_DEFAULT={'skin':2,'hair':0,'shirt':0,'pants':0,'haircut':'short','wear':'tee','cap':'0','glasses':'0','pack':'0','shorts':'0','build':'1'}
@@ -6082,7 +6171,7 @@ class Handler(BaseHTTPRequestHandler):
         if path.startswith('/assets/human-v3/'):
             import re
             name=path.removeprefix('/assets/human-v3/')
-            if not re.fullmatch(r'(?:lina|milo|niko|claude|motion|npc-0[0-9][0-9]|npc-10[01]|police-0[0-4][0-9])\.whv|[a-f0-9]{16}\.(?:jpg|png)|(?:manifest|police-manifest)\.json',name):
+            if not re.fullmatch(r'(?:lina|milo|niko|claude|motion|npc-0[0-9][0-9]|npc-10[01]|police-0[0-4][0-9]|npc-lod[0-3])\.whv|npc-lod-atlas\.png|[a-f0-9]{16}\.(?:jpg|png)|(?:manifest|police-manifest)\.json',name):
                 return self.respond(404,{'error':'Human V3 asset not found'})
             root=Path(__file__).with_name('human-v3')
             compressed=name.endswith('.whv')

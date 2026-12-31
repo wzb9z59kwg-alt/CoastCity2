@@ -37,7 +37,7 @@ const road=(x,z,a)=>({points:[[x-30*Math.cos(a),z+30*Math.sin(a)],[x+30*Math.cos
 // The game's forward axis is +Z, so a driver looking forward has +X to their left.
 {
  const seatCalls=[],rayCalls=[],c={x:0,z:0,a:0,kind:0,mode:'traffic'};
- const cx=vm.createContext({console,Math,civilianLow:[{}],car:null,white:[1,1,1],draw:(...args)=>seatCalls.push(args),carLightPoint:(c,x,z)=>({x:c.x+Math.cos(c.a)*x+Math.sin(c.a)*z,z:c.z-Math.sin(c.a)*x+Math.cos(c.a)*z}),cc97Ray:(...args)=>{rayCalls.push(args);return {t:1}}});
+ const cx=vm.createContext({console,Math,window:{wcV3DrawDriver:(...args)=>seatCalls.push(args)},car:null,white:[1,1,1],draw:()=>{throw Error('Legacy occupant');},carLightPoint:(c,x,z)=>({x:c.x+Math.cos(c.a)*x+Math.sin(c.a)*z,z:c.z-Math.sin(c.a)*x+Math.cos(c.a)*z}),cc97Ray:(...args)=>{rayCalls.push(args);return {t:1}}});
  vm.runInContext(fs.readFileSync('wc_vehicle_physics.js','utf8')+'\nthis.driverTest={wcDrawCarOccupant,wcDriverRay};',cx);
  cx.driverTest.wcDrawCarOccupant(c);cx.driverTest.wcDrawCarOccupant({...c,kind:1,a:Math.PI});cx.driverTest.wcDriverRay(c,[0,1,3],[0,0,-1],10);
  assert.equal(seatCalls[0][1],.4);assert.equal(seatCalls[0][2],.38);assert(Math.abs(seatCalls[1][1]+.4)<1e-8);assert.equal(seatCalls[1][2],.69);assert(rayCalls[0][3][0]>0);console.log('PASS: driver, steering-side targeting and raised seating for sedan/SUV');
