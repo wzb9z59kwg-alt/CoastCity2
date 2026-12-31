@@ -1,0 +1,462 @@
+{
+  "version": 3,
+  "actors": [
+    {
+      "id": "police-000",
+      "sourceActor": "npc-000",
+      "gender": "female",
+      "triangles": 34662,
+      "scale": 0.9435034315048996,
+      "uniformTexture": "e8eee9ff84361674.jpg",
+      "shoeTexture": "246bd55e5f92ef67.jpg"
+    },
+    {
+      "id": "police-001",
+      "sourceActor": "npc-003",
+      "gender": "female",
+      "triangles": 31320,
+      "scale": 0.9375547448071897,
+      "uniformTexture": "76118d8394ab539f.jpg",
+      "shoeTexture": "246bd55e5f92ef67.jpg"
+    },
+    {
+      "id": "police-002",
+      "sourceActor": "npc-006",
+      "gender": "female",
+      "triangles": 26786,
+      "scale": 0.9937531147306937,
+      "uniformTexture": "76118d8394ab539f.jpg",
+      "shoeTexture": "431ce89f62b1a675.jpg"
+    },
+    {
+      "id": "police-003",
+      "sourceActor": "npc-007",
+      "gender": "female",
+      "triangles": 29276,
+      "scale": 0.9238879735139867,
+      "uniformTexture": "e8eee9ff84361674.jpg",
+      "shoeTexture": "75929203bbb25bc9.jpg"
+    },
+    {
+      "id": "police-004",
+      "sourceActor": "npc-009",
+      "gender": "female",
+      "triangles": 29872,
+      "scale": 0.9388332246606496,
+      "uniformTexture": "76118d8394ab539f.jpg",
+      "shoeTexture": "431ce89f62b1a675.jpg"
+    },
+    {
+      "id": "police-005",
+      "sourceActor": "npc-010",
+      "gender": "female",
+      "triangles": 28436,
+      "scale": 0.9203447695280828,
+      "uniformTexture": "e8eee9ff84361674.jpg",
+      "shoeTexture": "246bd55e5f92ef67.jpg"
+    },
+    {
+      "id": "police-006",
+      "sourceActor": "npc-012",
+      "gender": "female",
+      "triangles": 28750,
+      "scale": 0.9655813567327454,
+      "uniformTexture": "76118d8394ab539f.jpg",
+      "shoeTexture": "e4511e0b0bd67b79.jpg"
+    },
+    {
+      "id": "police-007",
+      "sourceActor": "npc-013",
+      "gender": "female",
+      "triangles": 29866,
+      "scale": 0.8882926990251119,
+      "uniformTexture": "e8eee9ff84361674.jpg",
+      "shoeTexture": "246bd55e5f92ef67.jpg"
+    },
+    {
+      "id": "police-008",
+      "sourceActor": "npc-016",
+      "gender": "female",
+      "triangles": 34406,
+      "scale": 0.9488344310894444,
+      "uniformTexture": "e8eee9ff84361674.jpg",
+      "shoeTexture": "431ce89f62b1a675.jpg"
+    },
+    {
+      "id": "police-009",
+      "sourceActor": "npc-019",
+      "gender": "female",
+      "triangles": 31108,
+      "scale": 0.9945231146640652,
+      "uniformTexture": "76118d8394ab539f.jpg",
+      "shoeTexture": "431ce89f62b1a675.jpg"
+    },
+    {
+      "id": "police-010",
+      "sourceActor": "npc-022",
+      "gender": "female",
+      "triangles": 27882,
+      "scale": 0.9303638335497785,
+      "uniformTexture": "76118d8394ab539f.jpg",
+      "shoeTexture": "e4511e0b0bd67b79.jpg"
+    },
+    {
+      "id": "police-011",
+      "sourceActor": "npc-023",
+      "gender": "female",
+      "triangles": 29532,
+      "scale": 0.9349711260113954,
+      "uniformTexture": "e8eee9ff84361674.jpg",
+      "shoeTexture": "246bd55e5f92ef67.jpg"
+    },
+    {
+      "id": "police-012",
+      "sourceActor": "npc-025",
+      "gender": "female",
+      "triangles": 31008,
+      "scale": 0.9103675877680234,
+      "uniformTexture": "76118d8394ab539f.jpg",
+      "shoeTexture": "e4511e0b0bd67b79.jpg"
+    },
+    {
+      "id": "police-013",
+      "sourceActor": "npc-026",
+      "gender": "female",
+      "triangles": 28180,
+      "scale": 0.9245694735433709,
+      "uniformTexture": "e8eee9ff84361674.jpg",
+      "shoeTexture": "431ce89f62b1a675.jpg"
+    },
+    {
+      "id": "police-014",
+      "sourceActor": "npc-028",
+      "gender": "female",
+      "triangles": 27626,
+      "scale": 0.8826348489980148,
+      "uniformTexture": "76118d8394ab539f.jpg",
+      "shoeTexture": "822948f2c046875c.jpg"
+    },
+    {
+      "id": "police-015",
+      "sourceActor": "npc-029",
+      "gender": "female",
+      "triangles": 29610,
+      "scale": 1.000037960145825,
+      "uniformTexture": "e8eee9ff84361674.jpg",
+      "shoeTexture": "431ce89f62b1a675.jpg"
+    },
+    {
+      "id": "police-016",
+      "sourceActor": "npc-032",
+      "gender": "female",
+      "triangles": 35470,
+      "scale": 0.943801017494922,
+      "uniformTexture": "e8eee9ff84361674.jpg",
+      "shoeTexture": "e4511e0b0bd67b79.jpg"
+    },
+    {
+      "id": "police-017",
+      "sourceActor": "npc-035",
+      "gender": "female",
+      "triangles": 32144,
+      "scale": 0.9484947944632445,
+      "uniformTexture": "76118d8394ab539f.jpg",
+      "shoeTexture": "e4511e0b0bd67b79.jpg"
+    },
+    {
+      "id": "police-018",
+      "sourceActor": "npc-038",
+      "gender": "female",
+      "triangles": 26790,
+      "scale": 0.9789645298673567,
+      "uniformTexture": "76118d8394ab539f.jpg",
+      "shoeTexture": "822948f2c046875c.jpg"
+    },
+    {
+      "id": "police-019",
+      "sourceActor": "npc-039",
+      "gender": "female",
+      "triangles": 27854,
+      "scale": 0.9103713282437651,
+      "uniformTexture": "e8eee9ff84361674.jpg",
+      "shoeTexture": "431ce89f62b1a675.jpg"
+    },
+    {
+      "id": "police-020",
+      "sourceActor": "npc-041",
+      "gender": "female",
+      "triangles": 29852,
+      "scale": 0.8902432095574445,
+      "uniformTexture": "76118d8394ab539f.jpg",
+      "shoeTexture": "822948f2c046875c.jpg"
+    },
+    {
+      "id": "police-021",
+      "sourceActor": "npc-042",
+      "gender": "female",
+      "triangles": 32514,
+      "scale": 0.9737110573719533,
+      "uniformTexture": "e8eee9ff84361674.jpg",
+      "shoeTexture": "e4511e0b0bd67b79.jpg"
+    },
+    {
+      "id": "police-022",
+      "sourceActor": "npc-044",
+      "gender": "female",
+      "triangles": 27702,
+      "scale": 0.9593120392148877,
+      "uniformTexture": "76118d8394ab539f.jpg",
+      "shoeTexture": "75929203bbb25bc9.jpg"
+    },
+    {
+      "id": "police-023",
+      "sourceActor": "npc-045",
+      "gender": "female",
+      "triangles": 30340,
+      "scale": 0.982340661959317,
+      "uniformTexture": "e8eee9ff84361674.jpg",
+      "shoeTexture": "e4511e0b0bd67b79.jpg"
+    },
+    {
+      "id": "police-024",
+      "sourceActor": "npc-048",
+      "gender": "female",
+      "triangles": 28180,
+      "scale": 0.9041919911400709,
+      "uniformTexture": "e8eee9ff84361674.jpg",
+      "shoeTexture": "822948f2c046875c.jpg"
+    },
+    {
+      "id": "police-025",
+      "sourceActor": "npc-051",
+      "gender": "male",
+      "triangles": 40790,
+      "scale": 0.9239063243709112,
+      "uniformTexture": "cbf863392b2c2072.jpg",
+      "shoeTexture": "246bd55e5f92ef67.jpg"
+    },
+    {
+      "id": "police-026",
+      "sourceActor": "npc-053",
+      "gender": "male",
+      "triangles": 28286,
+      "scale": 0.9246156525937358,
+      "uniformTexture": "a9554c53cb62d9a0.jpg",
+      "shoeTexture": "e4511e0b0bd67b79.jpg"
+    },
+    {
+      "id": "police-027",
+      "sourceActor": "npc-055",
+      "gender": "male",
+      "triangles": 32452,
+      "scale": 1.0748311142385145,
+      "uniformTexture": "22c59b29c960310d.jpg",
+      "shoeTexture": "75929203bbb25bc9.jpg"
+    },
+    {
+      "id": "police-028",
+      "sourceActor": "npc-057",
+      "gender": "male",
+      "triangles": 32116,
+      "scale": 1.0318227252739134,
+      "uniformTexture": "1cfe336dcd12a761.jpg",
+      "shoeTexture": "431ce89f62b1a675.jpg"
+    },
+    {
+      "id": "police-029",
+      "sourceActor": "npc-059",
+      "gender": "male",
+      "triangles": 27222,
+      "scale": 1.0463397900768472,
+      "uniformTexture": "a9554c53cb62d9a0.jpg",
+      "shoeTexture": "822948f2c046875c.jpg"
+    },
+    {
+      "id": "police-030",
+      "sourceActor": "npc-061",
+      "gender": "male",
+      "triangles": 30096,
+      "scale": 1.0624333057405018,
+      "uniformTexture": "4436802405d3586d.jpg",
+      "shoeTexture": "246bd55e5f92ef67.jpg"
+    },
+    {
+      "id": "police-031",
+      "sourceActor": "npc-063",
+      "gender": "male",
+      "triangles": 33180,
+      "scale": 0.9477228358550923,
+      "uniformTexture": "1cfe336dcd12a761.jpg",
+      "shoeTexture": "e4511e0b0bd67b79.jpg"
+    },
+    {
+      "id": "police-032",
+      "sourceActor": "npc-065",
+      "gender": "male",
+      "triangles": 26542,
+      "scale": 0.9237358288481864,
+      "uniformTexture": "268621ed186f1257.jpg",
+      "shoeTexture": "75929203bbb25bc9.jpg"
+    },
+    {
+      "id": "police-033",
+      "sourceActor": "npc-067",
+      "gender": "male",
+      "triangles": 29840,
+      "scale": 0.9781604327129857,
+      "uniformTexture": "4436802405d3586d.jpg",
+      "shoeTexture": "431ce89f62b1a675.jpg"
+    },
+    {
+      "id": "police-034",
+      "sourceActor": "npc-069",
+      "gender": "male",
+      "triangles": 38718,
+      "scale": 1.068820185937284,
+      "uniformTexture": "84f2a8693f416149.jpg",
+      "shoeTexture": "822948f2c046875c.jpg"
+    },
+    {
+      "id": "police-035",
+      "sourceActor": "npc-071",
+      "gender": "male",
+      "triangles": 26798,
+      "scale": 0.9958419907422391,
+      "uniformTexture": "268621ed186f1257.jpg",
+      "shoeTexture": "246bd55e5f92ef67.jpg"
+    },
+    {
+      "id": "police-036",
+      "sourceActor": "npc-073",
+      "gender": "male",
+      "triangles": 29588,
+      "scale": 0.9423094483552082,
+      "uniformTexture": "485b2e0caa8325f0.jpg",
+      "shoeTexture": "e4511e0b0bd67b79.jpg"
+    },
+    {
+      "id": "police-037",
+      "sourceActor": "npc-076",
+      "gender": "male",
+      "triangles": 27294,
+      "scale": 0.9952945548281171,
+      "uniformTexture": "485b2e0caa8325f0.jpg",
+      "shoeTexture": "e4511e0b0bd67b79.jpg"
+    },
+    {
+      "id": "police-038",
+      "sourceActor": "npc-078",
+      "gender": "male",
+      "triangles": 31030,
+      "scale": 0.968801051593923,
+      "uniformTexture": "22c59b29c960310d.jpg",
+      "shoeTexture": "75929203bbb25bc9.jpg"
+    },
+    {
+      "id": "police-039",
+      "sourceActor": "npc-080",
+      "gender": "male",
+      "triangles": 40534,
+      "scale": 0.9296055129695728,
+      "uniformTexture": "cbf863392b2c2072.jpg",
+      "shoeTexture": "431ce89f62b1a675.jpg"
+    },
+    {
+      "id": "police-040",
+      "sourceActor": "npc-082",
+      "gender": "male",
+      "triangles": 26350,
+      "scale": 0.9254539884234473,
+      "uniformTexture": "a9554c53cb62d9a0.jpg",
+      "shoeTexture": "822948f2c046875c.jpg"
+    },
+    {
+      "id": "police-041",
+      "sourceActor": "npc-084",
+      "gender": "male",
+      "triangles": 31286,
+      "scale": 1.0015290810974897,
+      "uniformTexture": "22c59b29c960310d.jpg",
+      "shoeTexture": "246bd55e5f92ef67.jpg"
+    },
+    {
+      "id": "police-042",
+      "sourceActor": "npc-086",
+      "gender": "male",
+      "triangles": 33180,
+      "scale": 0.992662751762414,
+      "uniformTexture": "1cfe336dcd12a761.jpg",
+      "shoeTexture": "e4511e0b0bd67b79.jpg"
+    },
+    {
+      "id": "police-043",
+      "sourceActor": "npc-088",
+      "gender": "male",
+      "triangles": 26350,
+      "scale": 0.9457062607218325,
+      "uniformTexture": "a9554c53cb62d9a0.jpg",
+      "shoeTexture": "75929203bbb25bc9.jpg"
+    },
+    {
+      "id": "police-044",
+      "sourceActor": "npc-090",
+      "gender": "male",
+      "triangles": 28418,
+      "scale": 0.9280474533203542,
+      "uniformTexture": "4436802405d3586d.jpg",
+      "shoeTexture": "431ce89f62b1a675.jpg"
+    },
+    {
+      "id": "police-045",
+      "sourceActor": "npc-092",
+      "gender": "male",
+      "triangles": 32116,
+      "scale": 0.9714221883770258,
+      "uniformTexture": "1cfe336dcd12a761.jpg",
+      "shoeTexture": "822948f2c046875c.jpg"
+    },
+    {
+      "id": "police-046",
+      "sourceActor": "npc-094",
+      "gender": "male",
+      "triangles": 25926,
+      "scale": 0.9942117820200442,
+      "uniformTexture": "268621ed186f1257.jpg",
+      "shoeTexture": "246bd55e5f92ef67.jpg"
+    },
+    {
+      "id": "police-047",
+      "sourceActor": "npc-096",
+      "gender": "male",
+      "triangles": 29482,
+      "scale": 1.0666893414312597,
+      "uniformTexture": "4436802405d3586d.jpg",
+      "shoeTexture": "e4511e0b0bd67b79.jpg"
+    },
+    {
+      "id": "police-048",
+      "sourceActor": "npc-098",
+      "gender": "male",
+      "triangles": 38718,
+      "scale": 0.94314092618496,
+      "uniformTexture": "84f2a8693f416149.jpg",
+      "shoeTexture": "75929203bbb25bc9.jpg"
+    },
+    {
+      "id": "police-049",
+      "sourceActor": "npc-101",
+      "gender": "male",
+      "triangles": 37218,
+      "scale": 1.0634440101873117,
+      "uniformTexture": "84f2a8693f416149.jpg",
+      "shoeTexture": "246bd55e5f92ef67.jpg"
+    }
+  ],
+  "animations": "motion.whv",
+  "count": 50,
+  "genderCounts": {
+    "female": 25,
+    "male": 25
+  },
+  "source": "Human V3 open human assets; original fictional dark-blue Wurst City police uniform textures."
+}

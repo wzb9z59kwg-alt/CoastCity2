@@ -81,6 +81,7 @@ const WCHumanV3=(()=>{
   if(entry.model&&!entry.model.disabled&&motion&&entry.model.gpu.parts.every(p=>!p.tex||p.tex.ready||p.tex.error)){entry.model.last=performance.now();return entry.model;}return null;
  }
  function npcId(p){
+  if(Number.isInteger(p.wcPoliceIndex)&&p.wcPoliceIndex>=0&&p.wcPoliceIndex<50)return 'police-'+String(p.wcPoliceIndex).padStart(3,'0');
   if(!identity.has(p)){
    // Stable for the lifetime of a pedestrian; use the synchronized identity seed where available.
    const seed=p.identity?.seed??p.seed??p.id??++serial;

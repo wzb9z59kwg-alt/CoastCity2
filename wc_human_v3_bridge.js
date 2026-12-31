@@ -6,11 +6,11 @@ function wcHumanDanceDuration(id,style=0){return id===0?wcHumanDanceDurations[st
 const wcHumanEntryState=new WeakMap();
 let wcHumanNearbyAt=-Infinity,wcHumanNearbySet=new WeakSet();
 function wcHumanNearby(p){
- if(!p||!(p.civilian||people.includes(p))||guards.includes(p))return false;
+ if(!p||!(p.civilian||people.includes(p)||guards.includes(p)))return false;
  const now=performance.now(),focus=actor(),limit=roomAt?24:20;
  if(now-wcHumanNearbyAt>180){
   wcHumanNearbyAt=now;
-  const candidates=roomAt?[...people,...(worldRoom()?.customers||[])]:people;const near=candidates.filter(q=>q&&D(q,focus)<limit&&!guards.includes(q)).sort((a,b)=>D(a,focus)-D(b,focus)).slice(0,12);
+  const civilians=roomAt?[...people,...(worldRoom()?.customers||[])]:people;const candidates=[...civilians,...(roomAt?[]:guards)];const near=candidates.filter(q=>q&&D(q,focus)<(guards.includes(q)?28:limit)).sort((a,b)=>D(a,focus)-D(b,focus)).slice(0,12);
   wcHumanNearbySet=new WeakSet(near);
  }
  return wcHumanNearbySet.has(p);
@@ -49,7 +49,7 @@ function wcHumanRenderPose(m,x,y,z,a,size,tilt,character,joints,roll,face,own,p)
  else if(mode>1.5&&!local&&!state.carPose){state.other='action';state.otherLoop=true;state.otherPhase=t;}
  if(!local&&!state.other&&!state.seated&&state.speed<.22&&p.identity&&(Math.floor(t/6+(p.identity.seed||0))%3===0)){state.other='look';state.otherLoop=true;state.otherPhase=t;}
  const eq=wcGearState(p,now);
- state.aim=local?!!(aim&&weapon):!!p.ivAiming;
+ state.aim=local?!!(aim&&weapon):guards.includes(p)?!!(character?.[1]>.5):!!p.ivAiming;
  state.aimPhase=local?gestureAmount:1;
  if(eq.id&&eq.q<1&&!state.carPose&&!state.seated)state.drawing=eq.q;
  if(local&&state.aim&&now-recoilAt<580&&now>=recoilAt&&!state.carPose&&!state.seated)state.recoil=(now-recoilAt)/580;

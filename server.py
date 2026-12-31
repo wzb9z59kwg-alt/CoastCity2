@@ -4136,61 +4136,49 @@ for _iv_city_old,_iv_city_new in [("function expTick(dt){if(!expJob)return;let j
     _iv_city_a,_iv_city_b=_iv_city_old.encode(),_iv_city_new.encode()
     if HTML.count(_iv_city_a)==1: HTML=HTML.replace(_iv_city_a,_iv_city_b,1)
     else: print('IV city life anchor skipped',flush=True)
-# IV police: road junctions are too sparse on the expanded map. Keep dispatch
-# independent of junction spacing, and show a small ambient patrol at zero stars.
+# Police V3: wanted-only dispatch, with a rotating 50-character roster.
+# Keep the existing maximum of six active guards and normal collision/AI logic.
 def _iv_restore_police(source):
     import re
     before=b'let p=actor();if(!wanted){guards=guards.filter(g=>g.dead);return}'
     after=r"""let p=actor();
+   if(!wanted){guards=guards.filter(g=>g.dead);return;}
    if(race)return;
-   if(ivPoliceNext>clock+2)ivPoliceNext=clock;
-   if(!wanted){
-    guards=guards.filter(g=>g.dead||(g.ivPatrol&&g.hp>0&&D(g,p)<55));
-    if(!guards.some(g=>g.ivPatrol&&g.hp>0)&&clock>=ivPoliceNext){
-     ivPoliceNext=clock+2;
-     ivPoliceSpawn(p,true);
-    }
-    for(const g of guards){
-     if(!g.ivPatrol||g.hp<=0||tickNPC(g,dt))continue;
-     g.ivPatrolTurn=(g.ivPatrolTurn||0)-dt;
-     if(g.ivPatrolTurn<=0){g.ivPatrolTurn=4;g.ivPatrolHeading=g.a+.7;}
-     g.a=turn(g.a,g.ivPatrolHeading,dt*2);
-     let x=g.x+Math.sin(g.a)*dt*1.25,z=g.z+Math.cos(g.a)*dt*1.25;
-     if(D({x,z},p)<48&&clearWalk(x,z)){g.x=x;g.z=z;g.phase+=dt*4;}
-     else{g.ivPatrolHeading=g.a+1.6;g.ivPatrolTurn=3;}
-    }
-    return;
-   }
-   for(const g of guards)if(g.ivPatrol){g.ivPatrol=false;g.wait=2;}""".encode()
+   if(ivPoliceNext>clock+2)ivPoliceNext=clock;""".encode()
     if source.count(before)!=1:
-        print('IV police: pursuit body anchor missing',flush=True)
+        print('Police V3: pursuit body anchor missing',flush=True)
         return source
     pattern=rb'if\(guards\.filter\(g=>g\.hp>0\)\.length<[^\n]+?if\(n\)guards\.push\(\{x:n\.x,z:n\.z,a:0,phase:0,wait:2,hp:GUARD_HP,maxHP:GUARD_HP,stun:0\}\)\}'
     matches=list(re.finditer(pattern,source))
     if len(matches)!=1:
-        print('IV police: dispatch anchor missing',flush=True)
+        print('Police V3: dispatch anchor missing',flush=True)
         return source
-    helper=r"""let ivPoliceNext=0;
-function ivPoliceSpawn(p,patrol=false){
- const free=q=>clearWalk(q.x,q.z)&&D(q,p)>=8&&guards.every(g=>g.hp<=0||D(g,q)>5);
- const base=Number.isFinite(p.a)?p.a:yaw;
- // Try collision-checked positions along the player's vicinity rather than
- // requiring an intersection within a fixed annulus.
- for(const radius of [24,32,16,40,10]){
-  for(let i=0;i<16;i++){
-   const a=base+(i%2===0?1:-1)*Math.ceil(i/2)*Math.PI/8;
-   const q={x:p.x+Math.sin(a)*radius,z:p.z+Math.cos(a)*radius};
-   if(!free(q))continue;
-   guards.push({x:q.x,z:q.z,a:angle(q,p),phase:0,wait:2,hp:GUARD_HP,maxHP:GUARD_HP,stun:0,ivPatrol:patrol,ivPatrolTurn:0});
-   return true;
+    helper=r"""let ivPoliceNext=0,ivPoliceSerial=0;
+function ivPoliceSpawn(p){
+ if(!wanted||!p||!Number.isFinite(p.x)||!Number.isFinite(p.z))return false;
+ const free=q=>D(q,p)>=34&&D(q,p)<=74&&clearWalk(q.x,q.z)&&guards.every(g=>g.hp<=0||D(g,q)>5);
+ // Use existing road nodes where available; never appear ten metres in front
+ // of a player. Keep only the next clear position in the normal world area.
+ const candidates=nodes.filter(q=>free(q)).sort((a,b)=>D(a,p)-D(b,p));
+ let q=candidates[0];
+ if(!q){
+  const base=Number.isFinite(p.a)?p.a:yaw;
+  for(const radius of [40,52,64]){
+   for(let i=0;i<16;i++){
+    const a=base+i*Math.PI/8,point={x:p.x+Math.sin(a)*radius,z:p.z+Math.cos(a)*radius};
+    if(free(point)){q=point;break;}
+   }
+   if(q)break;
   }
  }
- return false;
+ if(!q)return false;
+ guards.push({x:q.x,z:q.z,a:angle(q,p),phase:0,wait:2,hp:GUARD_HP,maxHP:GUARD_HP,stun:0,wcPoliceIndex:ivPoliceSerial++%50});
+ return true;
 }
 """.encode()
     source=source[:matches[0].start()]+b'if(guards.filter(g=>g.hp>0).length<Math.min(6,wanted)&&clock>=ivPoliceNext){ivPoliceNext=clock+.65;ivPoliceSpawn(p);}' +source[matches[0].end():]
     source=source.replace(before,after,1)
-    source=source.replace(b'function pursuit(dt){',helper+b'function pursuit(dt){',1)
+    source=source.replace(b'function pursuit(dt){',helper+b'function pursuit(dt){if(!wanted){guards=guards.filter(g=>g.dead);policeHeli=null;return;}',1)
     return source
 
 HTML=_iv_restore_police(HTML)
@@ -5904,7 +5892,7 @@ class Handler(BaseHTTPRequestHandler):
         if path.startswith('/assets/human-v3/'):
             import re
             name=path.removeprefix('/assets/human-v3/')
-            if not re.fullmatch(r'(?:lina|milo|motion|npc-0[0-9][0-9]|npc-10[01])\.whv|[a-f0-9]{16}\.(?:jpg|png)|manifest\.json',name):
+            if not re.fullmatch(r'(?:lina|milo|motion|npc-0[0-9][0-9]|npc-10[01]|police-0[0-4][0-9])\.whv|[a-f0-9]{16}\.(?:jpg|png)|(?:manifest|police-manifest)\.json',name):
                 return self.respond(404,{'error':'Human V3 asset not found'})
             root=Path(__file__).with_name('human-v3')
             compressed=name.endswith('.whv')
