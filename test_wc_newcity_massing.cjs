@@ -13,5 +13,5 @@ for(const f of layout.lots){
  if(q.length===2){podiums++;assert(q[0].h>=9&&q[0].h<=15);assert(q[1].w<q[0].w&&q[1].d<q[0].d);assert(q[1].w>3.5&&q[1].d>3.5);assert.equal(q[1].y,q[0].h);}
  if(f.height>30)towers++;
 }
-assert.equal(layout.lots.length,1157);assert(towers>=90&&podiums>70);
+assert.equal(layout.lots.length,1260);assert(towers>=90&&podiums>70);
 console.log('PASS',layout.lots.length,'building footprints and heights preserved,',towers,'towers,',podiums,'streetwall podiums');

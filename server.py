@@ -5397,7 +5397,7 @@ def _wc_tire_tracks(source):
     one(b'draw(key,x,z,ground,tier=2){',b'draw(key,x,z,ground,tier=2,marks=null){')
     one(b'need.push({k,i,j,d,level,old});',b'need.push({k,i,j,d,level,old,rev:marks?marks.chunkRevision(i,j):0});')
     one(b'if(v.old?.level===v.level||budget<=0)continue;',b'if((v.old?.level===v.level&&v.old?.trackRev===v.rev)||budget<=0)continue;')
-    one(b':.36,ground);dispose(v.old);chunks.set(v.k,{level:v.level,',b':.36,v.rev?(x,z)=>marks.crushed(x,z)?null:ground(x,z):ground);dispose(v.old);chunks.set(v.k,{trackRev:v.rev,level:v.level,')
+    one(b':.36,ground,sourceGrass);dispose(v.old);chunks.set(v.k,{level:v.level,',b':.36,v.rev?(x,z)=>marks.crushed(x,z)?null:ground(x,z):ground,sourceGrass);dispose(v.old);chunks.set(v.k,{trackRev:v.rev,level:v.level,')
     grass=b'wcGrassClassic.draw(regionWorld,p.x,p.z,regionWorld.wcGround,'
     i=source.index(grass)
     j=source.index(b';',i)
@@ -5478,7 +5478,8 @@ def wc_facility_photo(source):
  bool wcFacRoad=M>32.14&&M<32.26;
  bool wcFacConcrete=M>33.535&&M<33.60;
  bool wcFacMetal=M>33.725&&M<33.80;
- bool wcFacGlass=M>4.355&&M<4.395;
+ bool wcSourceGlass=M>4.396&&M<4.400;
+ bool wcFacGlass=(M>4.355&&M<4.395)||wcSourceGlass;
  bool wcFacGrass=M>6.04&&M<6.18;
  bool wcFacWater=M>7.06&&M<7.24;
 ''')
@@ -5502,7 +5503,7 @@ def wc_facility_photo(source):
  vec3 dayGlass=vec3(.012,.018,.023)+C*.025+atmosphere(reflect(-wcView,n))*reflectAmt;
  vec2 wcPane=vec2(abs(n.x)>.5?P.z:P.x,P.y);
  float wcSeed=hash2(floor(wcPane/vec2(2.4,2.7))+floor(P.xz*.07));
- vec3 wcRoom=mix(vec3(.91,.70,.38),vec3(.58,.78,.94),step(.72,wcSeed));
+ vec3 wcRoom=wcSourceGlass?(wcSeed<.20?vec3(1.,.49,.16):wcSeed<.40?vec3(.24,.75,1.):wcSeed<.60?vec3(.62,.31,1.):wcSeed<.80?vec3(.35,1.,.62):vec3(1.,.85,.39)):mix(vec3(.91,.70,.38),vec3(.58,.78,.94),step(.72,wcSeed));
  vec3 nightGlass=mix(vec3(.020,.028,.034),wcRoom*(.70+.22*wcSeed),step(.28,wcSeed));
  col=mix(dayGlass,nightGlass,night);
  }else col=mix(vec3(.012,.017,.022)+col*.075,mix(vec3(.020,.028,.034),C*.94+vec3(.045),lit),night);''')
@@ -5564,17 +5565,58 @@ def _wc_tree_leaf_reference(source):
         if source.count(a)!=1:raise RuntimeError('tree leaf anchor '+repr(a[:90])+': '+str(source.count(a)))
         source=source.replace(a,b,1)
     one(b'uniform sampler2D wcHumanTex;',b'uniform sampler2D wcHumanTex;uniform sampler2D wcTreeLeafTex;uniform float wcTreeLeafOn;')
-    one(b'vec4 wcHumanPixel=vec4(1.);',b'''vec4 wcTreeSample=vec4(1.);bool wcTreeCard=M>35.165&&M<35.205;
- if(wcTreeCard){if(wcTreeLeafOn<.5)discard;wcTreeSample=texture2D(wcTreeLeafTex,C.rg);if(wcTreeSample.a<.32)discard;}
- vec3 wcLeafBase=wcTreeCard?wcTreeSample.rgb:C;
+    one(b'vec4 wcHumanPixel=vec4(1.);',b'''vec4 wcTreeSample=vec4(1.);bool wcTreeCard=M>35.165&&M<35.205;bool wcGrassCard=M>6.36&&M<6.39;
+ if(wcTreeCard||wcGrassCard){if(wcTreeLeafOn<.5)discard;vec2 foliageUV=(C.rg*.984375+vec2(.0078125))*vec2(.5,1.);foliageUV.x+=wcGrassCard?.5:0.;wcTreeSample=texture2D(wcTreeLeafTex,foliageUV);if(wcTreeSample.a<(wcGrassCard?.28:.32))discard;}
+ vec3 wcLeafBase=wcTreeCard||wcGrassCard?wcTreeSample.rgb:C;
  vec4 wcHumanPixel=vec4(1.);''')
     one(b'vec3 col=C*wcHumanPixel.rgb,n=normalize(N);',b'vec3 col=wcLeafBase*wcHumanPixel.rgb,n=normalize(N);')
+    one(b'col=C*wcSurfaceTint*(.81+.22*tuft)*light;',b'col=wcGrassCard?wcLeafBase*vec3(1.10,1.17,1.06)*(.81+.22*tuft)*light:C*wcSurfaceTint*(.81+.22*tuft)*light;')
     one(b'col+=C*vec3(.24,.30,.08)*trans*light*.45;',b'col+=wcLeafBase*vec3(.24,.30,.08)*trans*light*.45;')
     one(b'vec3 wcFaceAlbedo=C;',b'vec3 wcFaceAlbedo=wcLeafBase;')
     one(b'col+=C*vec3(.39,.55,.18)*ivLeafBack',b'col+=wcLeafBase*vec3(.39,.55,.18)*ivLeafBack');
     return source
 HTML=_wc_tree_leaf_reference(HTML)
 PEACEFUL_HTML=_wc_tree_leaf_reference(PEACEFUL_HTML)
+
+# Reference road/paving: actual scanned material for new-city slab geometry.
+# Legacy sidewalks, source facade UVs, airport material subtags remain unchanged.
+def _wc_reference_street_surface(source):
+    def one(a,b):
+        nonlocal source
+        if source.count(a)!=1:raise RuntimeError('street source anchor '+repr(a[:90])+': '+str(source.count(a)))
+        source=source.replace(a,b,1)
+    one(b'bool urbanPaving=M>.5&&M<1.5;',b'''bool wcScannedRoad=M>32.025&&M<32.075;
+bool wcScannedWalk=M>9.635&&M<9.661;
+bool wcScannedJoint=M>9.661&&M<9.685;
+bool urbanPaving=(M>.5&&M<1.5)||wcScannedWalk||wcScannedJoint;''')
+    one(b'vec2 texuv=uv/(urbanRoad?3.0:urbanBrick?2.45:1.75);',b'vec2 texuv=uv/(urbanRoad?3.0:urbanBrick?2.45:1.75);')
+    one(b'}else col=mix(col,realAlbedo*photoTint,fade*(urbanRoad?.88:.78));',b'''}else if(wcScannedRoad||wcScannedWalk||wcScannedJoint){
+ // Actual source scan grain, normalized toward the cool neutral paving of the
+ // approved street. Physical slab cuts/curbs still come from geometry.
+ float sourceL=dot(realAlbedo,vec3(.2126,.7152,.0722));
+ vec3 neutralScan=mix(realAlbedo,vec3(sourceL),wcScannedRoad?.65:.82);
+ float scaleL=wcScannedRoad?1.27:wcScannedJoint?.72:1.10;
+ float macro= .93+.13*noise2(P.xz*.19);
+ col=mix(col,clamp(neutralScan*scaleL*macro,0.,1.),fade*.97);
+ wcFaceAlbedo=col;
+ }else col=mix(col,realAlbedo*photoTint,fade*(urbanRoad?.88:.78));''')
+    one(b'n=wcPhotoPerturb(n,nr.rg,(1.-smoothstep(7.,38.,length(eye-P)))*.46);',b'n=wcPhotoPerturb(n,nr.rg,(1.-smoothstep(7.,38.,length(eye-P)))*(wcScannedRoad||wcScannedWalk?.74:.46));')
+    one(b'if(M>9.5&&M<10.){vec2 tile=P.xz/vec2(.48,.62);',b'if(M>9.5&&M<10.&&!wcScannedWalk&&!wcScannedJoint){vec2 tile=P.xz/vec2(.48,.62);')
+    # Existing grass scan is naturally ochre. Retain its real luminosity texture,
+    # restore living grass hue, blend to physically generated blade color.
+    one(b'}else col=mix(col,g*light,fade*.78);',b'''}else {
+ float gL=dot(g,vec3(.2126,.7152,.0722));
+ vec3 grassBase=mix(vec3(.26,.35,.14),vec3(.41,.44,.20),noise2(P.xz*.21));
+ vec3 sourceGrass=grassBase*clamp(gL/.52,.60,1.42)*light;
+ col=mix(col,sourceGrass,fade*.84);
+ }''')
+    return source
+HTML=_wc_reference_street_surface(HTML)
+PEACEFUL_HTML=_wc_reference_street_surface(PEACEFUL_HTML)
+
+from wc_reference_gear import apply as _wcReferenceGear
+HTML=_wcReferenceGear(HTML)
+PEACEFUL_HTML=_wcReferenceGear(PEACEFUL_HTML)
 
 _IV_REV=hashlib.sha256(HTML+b'\0'+PEACEFUL_HTML+repr(_IV_SLOTS).encode()).hexdigest()[:20]
 HTML,_IV_MAIN_MODULE=_iv_pack_live(HTML,'main')
@@ -6326,8 +6368,8 @@ class Handler(BaseHTTPRequestHandler):
             p=Path(__file__).with_name(name)
             if not p.is_file():return self.respond(503,{'error':'LA-Entwicklungsdatei fehlt.'})
             return self.respond(200,p.read_bytes(),mime)
-        if path in ('/assets/wc-photo-v1/albedo.jpg','/assets/wc-photo-v1/normal-rough.jpg','/assets/wc-photo-v2/albedo.jpg','/assets/wc-photo-v2/normal-rough.jpg'):
-            version='v2' if '/wc-photo-v2/' in path else 'v1'
+        if path in ('/assets/wc-photo-v1/albedo.jpg','/assets/wc-photo-v1/normal-rough.jpg','/assets/wc-photo-v2/albedo.jpg','/assets/wc-photo-v2/normal-rough.jpg','/assets/wc-photo-v3/albedo.jpg','/assets/wc-photo-v3/normal-rough.jpg'):
+            version='v3' if '/wc-photo-v3/' in path else 'v2' if '/wc-photo-v2/' in path else 'v1'
             name=('wc_photo_albedo_' if path.endswith('/albedo.jpg') else 'wc_photo_normal_rough_')+version+'.jpg'
             p=Path(__file__).with_name(name)
             if not p.is_file():return self.respond(404,{'error':'Photo atlas missing'})
@@ -6348,10 +6390,25 @@ class Handler(BaseHTTPRequestHandler):
             try:self.wfile.write(data)
             except (BrokenPipeError,ConnectionResetError):pass
             return
+        if path=='/assets/wc-foliage-v2.png':
+            p=Path(__file__).with_name('wc_foliage_v2.png')
+            if not p.is_file():return self.respond(503,{'error':'Foliage source texture missing'})
+            return self.respond(200,p.read_bytes(),'image/png')
         if path=='/assets/wc-tree-leaf-v1.png':
             p=Path(__file__).with_name('wc_tree_leaf_v1.png')
             if not p.is_file():return self.respond(503,{'error':'Leaf source texture missing'})
             return self.respond(200,p.read_bytes(),'image/png')
+        if path in ('/assets/wc-refprop-pistol-v1.bin','/assets/wc-refprop-long-v1.bin','/assets/wc-refprop-throw-v1.bin'):
+            name=path.removeprefix('/assets/wc-refprop-').removesuffix('-v1.bin')
+            p=Path(__file__).with_name('wc_refprop_'+name+'.bin.gz')
+            if not p.is_file():return self.respond(503,{'error':'Reference prop asset missing'})
+            data=p.read_bytes()
+            self.send_response(200);self.send_header('Content-Type','application/octet-stream');self.send_header('Content-Encoding','gzip')
+            self.send_header('Content-Length',str(len(data)));self.send_header('Cache-Control','private, max-age=31536000, immutable')
+            self.send_header('X-Content-Type-Options','nosniff');self.end_headers()
+            try:self.wfile.write(data)
+            except (BrokenPipeError,ConnectionResetError):pass
+            return
         if path=='/assets/wc-original-v1.pack':
             p=Path(__file__).with_name('wc_original_assets.pack.gz')
             if not p.is_file():return self.respond(503,{'error':'Original asset pack missing'})
@@ -6359,7 +6416,7 @@ class Handler(BaseHTTPRequestHandler):
         if path.startswith('/assets/human-v3/'):
             import re
             name=path.removeprefix('/assets/human-v3/')
-            if not re.fullmatch(r'(?:lina|milo|niko|claude|motion|npc-0[0-9][0-9]|npc-10[01]|police-0[0-4][0-9]|npc-lod[0-3])\.whv|npc-lod-atlas\.png|[a-f0-9]{16}\.(?:jpg|png)|(?:manifest|police-manifest)\.json',name):
+            if not re.fullmatch(r'(?:lina|milo|niko|claude|motion|npc-0[0-9][0-9]|npc-10[01]|police-0[0-4][0-9]|npc-lod[0-3]|ref-[fmp][0-9]{2}|ref-lod|ref-police-lod)\.whv|npc-lod-atlas\.png|[a-f0-9]{16}\.(?:jpg|png)|(?:manifest|police-manifest|reference-manifest|reference-police-manifest)\.json',name):
                 return self.respond(404,{'error':'Human V3 asset not found'})
             root=Path(__file__).with_name('human-v3')
             compressed=name.endswith('.whv')

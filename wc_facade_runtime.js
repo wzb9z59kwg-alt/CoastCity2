@@ -3,17 +3,17 @@
 // New material tags -41 plaster, -42 objects, -43 brick, -44 windows.
 // C.rg is glTF top-origin UV for negative tags, C.b neutral fallback parameter.
 const wcFacadeDecoded=new Map(),wcFacadeGPU=new Map();
-let wcFacadeBudget=0,wcFacadeBuilds=0,wcFacadePass=false;
+let wcFacadeBudget=0,wcFacadeBuilds=0,wcFacadePass=false,wcFacadeGPUBytes=0;
 function wcFacadeBegin(){
  // Keep the entire visible street coherent instead of just one detailed house.
  // Actual frame pressure automatically selects mid detail before a large GPU stall.
  const rate=typeof fps==='number'&&fps>0?fps:60,pressure=rate<23?.38:rate<35?.64:1;
- wcFacadeBudget=Math.round((quality>=3?112000:quality===2?66000:0)*pressure);
+ wcFacadeBudget=Math.round((quality>=3?245000:quality===2?120000:0)*pressure);
  wcFacadeBuilds=rate<23?2:4;wcFacadePass=true;
 }
 function wcFacadeSource(key){
  if(wcFacadeDecoded.has(key))return wcFacadeDecoded.get(key);
- const raw=atob(WC_FACADE_UV[key]||WC_FACADE_ARCH[key]),bytes=new Uint8Array(raw.length);
+ const raw=atob(WC_FACADE_UV[key]||WC_FACADE_ARCH[key]||(typeof WC_FACADE_COMPLETE!=='undefined'&&WC_FACADE_COMPLETE[key])),bytes=new Uint8Array(raw.length);
  for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
  const d=new DataView(bytes.buffer),out=new Float32Array(raw.length/14*10);
  for(let i=0,j=0;i<raw.length;i+=14,j+=10){
@@ -111,16 +111,16 @@ function wcFacadeDeepGeometry(source,cols,rows,floors,opt){
     if(x0> -1.5){quad([x0,y0,z0],[x0,y0,z1],[x0,y1,z1],[x0,y1,z0],[-1,0,0],33.5,col);}
     if(x1<1.5){quad([x1,y0,z0],[x1,y1,z0],[x1,y1,z1],[x1,y0,z1],[1,0,0],33.5,col);}
    }
-   function kit(v,transform,col=null){
+   function kit(v,transform,col=null,sourceExact=false){
     for(let i=0;i<v.length;i+=30){
      const type=v[i+9],p=[transform(v[i],v[i+1],v[i+2]),transform(v[i+10],v[i+11],v[i+12]),transform(v[i+20],v[i+21],v[i+22])],
      u=p[1].map((x,k)=>x-p[0][k]),w=p[2].map((x,k)=>x-p[0][k]),cross=[u[1]*w[2]-u[2]*w[1],u[2]*w[0]-u[0]*w[2],u[0]*w[1]-u[1]*w[0]];
      if(Math.hypot(...cross)<1e-8)continue;
      for(let k=0;k<3;k++){
-      const j=i+k*10,rgb=col||(type===5?glow:[v[j+6],v[j+7],0]),mat=col?33.5:wcFacadeMaterial(type);
+      const j=i+k*10,rgb=col||(type===5?glow:[v[j+6],v[j+7],0]),mat=col?33.5:sourceExact&&type===6?(source==='urban'?-45:-46):sourceExact&&type===5?4.397:wcFacadeMaterial(type);
       // Source normals transform inversely with the effective transverse
       // scaling; re-normalizing avoids incorrect lighting on deep profiles.
-      const nn=[v[j+3],v[j+4],v[j+5]*zscale/.85],L=Math.hypot(...nn)||1;
+      const nn=[v[j+3],v[j+4],v[j+5]*zscale/(sourceExact?1:.85)],L=Math.hypot(...nn)||1;
       push(p[k],nn.map(x=>x/L),rgb,mat);
      }
     }
@@ -130,12 +130,21 @@ function wcFacadeDeepGeometry(source,cols,rows,floors,opt){
     // Only the real registered entrance receives a source door, drawn
     // independently at its exact coordinate. This bay has no fake window.
     masonry(-1.5,0,1.5,3);
+   }else if(opt.originalFaces&&(opt.originalFaces&(1<<f))&&typeof WC_FACADE_COMPLETE!=='undefined'){
+    // Exact matching original wall and window from the approved test world's
+    // Poly Haven kit. No hand-shaped aperture and no collapse decimation on
+    // the closest façade; planar-only wall dissolve preserves UV boundaries.
+    const altKey=source==='urban'&&r>0&&(j+f+r+opt.variant)%3===1?'_alt':'';
+    const wallSrc=wcFacadeSource(source+'_whole_wall'+altKey+'_planar');
+    const windowSrc=wcFacadeSource(source+'_whole_window'+altKey+(opt.tier==='source-planar'?'_planar':''));
+    const direct=(x,y,z)=>[x,y,depth(-.175+z)];
+    kit(wallSrc,direct,null,true);kit(windowSrc,direct,null,true);
    }else{
     // Exact rectangular aperture measured from source GLTF boundary edges.
     // Even the material behind the glass is now a structural wall, not fake panes.
     masonry(-1.5,0,lo,3);masonry(hi,0,1.5,3);masonry(lo,0,hi,bottom);masonry(lo,top,hi,3);
     jamb(lo,hi,bottom,top);
-    const v=opt.tier==='mid'?mid:(source==='urban'&&r>0&&(j+f+r+opt.variant)%3===1?alt:full);
+    const v=(opt.tier==='mid'||opt.originalFaces)?mid:(source==='urban'&&r>0&&(j+f+r+opt.variant)%3===1?alt:full);
     kit(v,(x,y,z)=>[x,y,depth(-.18+.85*z)]);
     // Source building window frames have visible lintels and sills; these
     // subtle strips add the shadow-catching border seen in Testviertel.
@@ -144,11 +153,11 @@ function wcFacadeDeepGeometry(source,cols,rows,floors,opt){
    if(r===0&&!entry){
     // The true source plinth mesh is only 8 triangles. Scale its height;
     // original width stays exact. Keep main doorway path uncovered.
-    kit(base,(x,y,z)=>[x,y*.42,depth(-.18+.77*z)],trim);
+    if(opt.originalFaces&&(opt.originalFaces&(1<<f))&&typeof WC_FACADE_COMPLETE!=='undefined'&&WC_FACADE_COMPLETE[source+'_whole_base']){kit(wcFacadeSource(source+'_whole_base'),(x,y,z)=>[x,y*.42,depth(-.21+z)],null,true);}else kit(base,(x,y,z)=>[x,y*.42,depth(-.18+.77*z)],trim);
    }
    // Source cornice and two-stage dimensional coping at every roof edge.
    if(r===floors-1){
-    kit(cornice,(x,y,z)=>[x,2.78+y*.92,depth(-.065+.50*z)],trim);
+    if(opt.originalFaces&&(opt.originalFaces&(1<<f))&&typeof WC_FACADE_COMPLETE!=='undefined'){kit(wcFacadeSource(source+'_whole_cornice'),(x,y,z)=>[x,2.78+y*.92,depth(-.060+z)],null,true);}else kit(cornice,(x,y,z)=>[x,2.78+y*.92,depth(-.065+.50*z)],trim);
     band(2.93,2.98,wall,front,trim);
     band(2.85,2.93,wall,ledge,stone);
    }else if(r>0&&(r%3===0)){
@@ -164,30 +173,42 @@ function wcFacadeGeometry(source,cols,rows,floors,opt=null){
 }
 
 function wcDrawFacade(a,x,y,z,dist){
- if(!wcFacadePass||!wcFacadeBudget||dist>(quality>=3?46:32))return false;
+ if(!wcFacadePass||!wcFacadeBudget||dist>(quality>=3?72:quality===2?52:32))return false;
  const [cols,rows,floors]=wcFacadeShape(a),sx=a.w/(cols*3),sy=a.h/(floors*3),sz=a.d/(rows*3);
  // Root new-city podium backing begins .45m inward. Protect shallow
  // footprints and pathological scales rather than introducing clipping.
  const deep=!!a.deep&&Math.min(a.w,a.d)>2.7;
  const [entryFace,entryBay]=deep?wcFacadeEntryBay(a,x,z,cols,rows,sx,sz):[-1,-1],
- opt={deep,depthX:wcFacadeDepthClass(sx),depthZ:wcFacadeDepthClass(sz),entryFace,entryBay,variant:(a.variant||0)%3,tier:'full'};
+ opt={deep,depthX:wcFacadeDepthClass(sx),depthZ:wcFacadeDepthClass(sz),entryFace,entryBay,variant:(a.variant||0)%3,tier:'full',originalFaces:0};
  let faces=(cols+rows)*2*floors,count=(2+wcFacadeSource(a.source+'_window').length/30)*faces;
  if(deep){
   count=(26+Math.max(wcFacadeSource(a.source+'_window').length/30,wcFacadeSource(a.source+'_window_alt').length/30))*faces+(cols+rows)*2*54;
   if(count>wcFacadeBudget||dist>27){opt.tier='mid';count=(26+wcFacadeSource(a.source+'_window_mid').length/30)*faces+(cols+rows)*2*54;}
+  // Reserve enough triangles for surrounding blocks. Original source faces
+  // are selected from physical camera-facing sides, not fabricated windows.
+  if(a.eye&&dist<40&&quality>=2&&typeof WC_FACADE_COMPLETE!=='undefined'){
+   const dx=a.eye[0]-x,dz=a.eye[2]-z,c=Math.cos(a.a||0),s=Math.sin(a.a||0),lx=c*dx-s*dz,lz=s*dx+c*dz;
+   const mask=(lz>=0?1:4)|(lx>=0?2:8),n=(cols+rows)*floors;
+   const wallCost=Math.max(wcFacadeSource(a.source+'_whole_wall_planar').length,wcFacadeSource(a.source+'_whole_wall_alt_planar').length)/30;
+   for(const tier of (dist<21?['source-full','source-planar']:['source-planar'])){
+    const suffix=tier==='source-planar'?'_planar':'',winCost=Math.max(wcFacadeSource(a.source+'_whole_window'+suffix).length,wcFacadeSource(a.source+'_whole_window_alt'+suffix).length)/30;
+    const estimate=count+n*(wallCost+winCost+12);
+    if(estimate<=wcFacadeBudget*.76){opt.tier=tier;opt.originalFaces=mask;count=estimate;break;}
+   }
+  }
  }
  if(count>wcFacadeBudget)return false;
- const key=[a.source,cols,rows,floors,deep?opt.depthX:'s',deep?opt.depthZ:0,entryFace,entryBay,opt.tier,opt.variant].join(':');
+ const key=[a.source,cols,rows,floors,deep?opt.depthX:'s',deep?opt.depthZ:0,entryFace,entryBay,opt.tier,opt.variant,opt.originalFaces].join(':');
  let model=wcFacadeGPU.get(key);
  if(!model){
   if(wcFacadeBuilds<=0)return false;wcFacadeBuilds--;
   const v=wcFacadeGeometry(a.source,cols,rows,floors,opt);if(v.length/30>wcFacadeBudget)return false;
   const b=gl.createBuffer();if(!b)return false;
   gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,v,gl.STATIC_DRAW);bound=null;
-  model={b,n:v.length/10};wcFacadeGPU.set(key,model);
+  model={b,n:v.length/10,bytes:v.byteLength};wcFacadeGPU.set(key,model);wcFacadeGPUBytes+=model.bytes;
  }else{wcFacadeGPU.delete(key);wcFacadeGPU.set(key,model);}
  if(model.n/3>wcFacadeBudget)return false;
- while(wcFacadeGPU.size>24){const [k,v]=wcFacadeGPU.entries().next().value;gl.deleteBuffer(v.b);if(bound===v)bound=null;wcFacadeGPU.delete(k);}
+ while(wcFacadeGPU.size>24||(wcFacadeGPUBytes>64000000&&wcFacadeGPU.size>1)){const [k,v]=wcFacadeGPU.entries().next().value;gl.deleteBuffer(v.b);if(bound===v)bound=null;wcFacadeGPUBytes-=v.bytes||0;wcFacadeGPU.delete(k);}
  wcFacadeBudget-=model.n/3;
  draw(model,x,y,z,a.a||0,a.col||white,[sx,sy,sz]);return true;
 }

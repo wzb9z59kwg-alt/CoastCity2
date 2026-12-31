@@ -3,6 +3,16 @@
 const WCHumanV3=(()=>{
  const BASE='/assets/human-v3/',MAX_MODELS=14,MAX_REQUESTS=2;
  const clipNames=['idle','walk','run','dance','dance_alt','dance_macarena','aim','shoot','recoil','drawGear','carDoor','carPull','carStep','carSeat','carClose','carEntry','carExit','carDriver','seat','jump','land','lie','swim','climb','sneak','phone','wave','chat','look','sip','pet','punch','kick','push','wipe','action','entry'];
+ // Original Mint CC0 actor models keep existing NPC identity and shared motion.
+ const sourceReferenceIds={f:["ref-f00", "ref-f01", "ref-f02", "ref-f03"],m:["ref-m00", "ref-m01", "ref-m02", "ref-m03"]};
+ function referenceModelId(id) {
+  const referencePolice=/^police-\d{3}$/.test(id);
+  if(referencePolice){const n=Number(id.slice(-3));return n<25?'ref-p00':n%2===0?'ref-p01':'ref-p02';}
+  if(!/^npc-\d{3}$/.test(id))return id;
+  const n=Number(id.slice(-3)),list=sourceReferenceIds[n<51?'f':'m'];
+  return list[(n<51?n:n-51)%list.length];
+ }
+ const sourceReferenceActive=typeof location!=='undefined';
  const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
  // Art-only prop and arm rotation, in the same coordinates as the existing renderer.
  function carryAngles(human){return [human?.36:.54,human?.91:-.72];}
@@ -96,19 +106,22 @@ const WCHumanV3=(()=>{
   while(inflight<MAX_REQUESTS&&queue.length){const id=queue.shift(),e=cache.get(id);if(!e||e.model)continue;inflight++;get(id+'.whv').then(decode).then(o=>{e.model=upload(o);evict();}).catch(error=>{e.error=error;e.retry=performance.now()+30000;console.warn('Human V3 actor:',id,error);}).finally(()=>{inflight--;pump();});}
  }
  function model(id,gl,prog,A,U){
+  if(sourceReferenceActive)id=referenceModelId(id);
   if(failed)return null;try{init(gl,prog,A,U);preload();}catch(e){failed=true;console.warn(e);return null;}
   let entry=cache.get(id);
   if(!entry||entry.error&&performance.now()>entry.retry){entry={};cache.set(id,entry);if(queue.length<MAX_MODELS*2){queue.push(id);pump();}else cache.delete(id);}
   if(entry.model&&!entry.model.disabled&&motion&&entry.model.gpu.parts.every(p=>!p.tex||p.tex.ready||p.tex.error)){entry.model.last=performance.now();return entry.model;}return null;
  }
  function lodModel(id,gl,prog,A,U){
-  if(failed)return null;try{init(gl,prog,A,U);preload();image('npc-lod-atlas.png');}catch(e){return null;}
-  if(!/^(npc|police)-\d{3}$/.test(id))return null;
-  const n=Number(id.slice(-3)),group=id.startsWith('police')?(n<25?2:3):(n<51?0:1);
+  if(sourceReferenceActive)id=referenceModelId(id);
+  const reference=/^ref-[fmp]\d{2}$/.test(id),referencePolice=id.startsWith('ref-p');
+  if(failed)return null;try{init(gl,prog,A,U);preload();if(!reference)image('npc-lod-atlas.png');}catch(e){return null;}
+  if(!reference&&!/^(npc|police)-\d{3}$/.test(id))return null;
+  const n=Number(id.slice(-3)),group=referencePolice?5:reference?4:id.startsWith('police')?(n<25?2:3):(n<51?0:1);
   let pack=lodPacks.get(group);
   if(!pack||pack.error&&performance.now()>pack.retry){
    pack={};lodPacks.set(group,pack);
-   get('npc-lod'+group+'.whv').then(buffer=>{
+   get(referencePolice?'ref-police-lod.whv':reference?'ref-lod.whv':'npc-lod'+group+'.whv').then(buffer=>{
     const d=new DataView(buffer);if(d.byteLength<8||d.getUint32(0,true)!==0x444c4357)throw Error('NPC LOD header');
     const len=d.getUint32(4,true),base=8+len;if(len>65536||base>buffer.byteLength)throw Error('NPC LOD directory');
     const header=JSON.parse(new TextDecoder().decode(new Uint8Array(buffer,8,len)));
@@ -116,7 +129,7 @@ const WCHumanV3=(()=>{
     pack.models=header.models;pack.buffer=buffer;pack.base=base;
    }).catch(e=>{pack.error=e;pack.retry=performance.now()+30000;console.warn('NPC LOD pack',group,e);});
   }
-  if(!motion||!pack.models||!image('npc-lod-atlas.png')?.ready)return null;
+  if(!motion||!pack.models||(!reference&&!image('npc-lod-atlas.png')?.ready))return null;
   let m=lodCache.get(id);
   if(!m){
    const rec=pack.models[id];if(!rec)return null;
@@ -125,14 +138,14 @@ const WCHumanV3=(()=>{
    try{const o=decode(pack.buffer.slice(base,base+len));if(o.meta.id!==id)throw Error('NPC LOD id');o.meta.lod=true;m=upload(o);lodCache.set(id,m);}
    catch(e){console.warn('NPC LOD actor',id,e);lodCache.set(id,{disabled:true});return null;}
   }
-  if(m.disabled)return null;
+  if(m.disabled||(reference&&!m.gpu.parts.every(p=>!p.tex||p.tex.ready||p.tex.error)))return null;
   m.last=performance.now();return m;
  }
  function npcId(p){
   if(Number.isInteger(p.wcPoliceIndex)&&p.wcPoliceIndex>=0&&p.wcPoliceIndex<50)return 'police-'+String(p.wcPoliceIndex).padStart(3,'0');
   if(!identity.has(p)){
    // Stable for the lifetime of a pedestrian; use the synchronized identity seed where available.
-   const seed=p.identity?.seed??p.seed??p.id??++serial;
+   const seed=p.identity?.seed??p.seed??p.id??p.wcV2Seed??p.identity?.id??++serial;
    let h=2166136261;for(const c of String(seed)){h=Math.imul(h^c.charCodeAt(0),16777619)>>>0;}
    identity.set(p,'npc-'+String(h%102).padStart(3,'0'));
   }return identity.get(p);
@@ -202,6 +215,6 @@ const WCHumanV3=(()=>{
    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,v.i);gl.drawElements(gl.TRIANGLES,v.indices,gl.UNSIGNED_SHORT,0);
   }}finally{gl.uniform1f(g.on,0);gl.uniform1f(g.texOn,0);gl.uniform1f(g.alpha,0);gl.uniform1f(g.skin,0);gl.uniform1f(g.grip,0);gl.uniform2f(g.expression,0,0);for(const k of attr)gl.disableVertexAttribArray(k);gl.enableVertexAttribArray(A.c);gl.enableVertexAttribArray(A.m);}
  }
- return {choose,decode,model,lodModel,npcId,render,carryAngles,carryRotate,femaleEyes,FEMALE_EYE_CENTERS};
+ return {choose,decode,model,lodModel,npcId,referenceModelId,render,carryAngles,carryRotate,femaleEyes,FEMALE_EYE_CENTERS};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=WCHumanV3;
