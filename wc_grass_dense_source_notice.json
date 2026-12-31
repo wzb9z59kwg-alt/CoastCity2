@@ -1,0 +1,91 @@
+{
+  "source": "https://polyhaven.com/a/grass_medium_02",
+  "license": "CC0",
+  "authors": {
+    "Rico Cilliers": "All"
+  },
+  "source_mesh_md5": "145041ae03fe02783a0adbd1cdcb4988",
+  "variants": [
+    {
+      "name": "a_near",
+      "kind": "medium",
+      "triangles": 103,
+      "height": 0.1327335387468338,
+      "source_components": 18,
+      "source_triangles": 714
+    },
+    {
+      "name": "a_far",
+      "kind": "medium",
+      "triangles": 90,
+      "height": 0.1327335387468338,
+      "source_components": 18,
+      "source_triangles": 714
+    },
+    {
+      "name": "b_near",
+      "kind": "medium",
+      "triangles": 302,
+      "height": 0.1365959793329239,
+      "source_components": 46,
+      "source_triangles": 1760
+    },
+    {
+      "name": "b_far",
+      "kind": "medium",
+      "triangles": 254,
+      "height": 0.1365959793329239,
+      "source_components": 46,
+      "source_triangles": 1760
+    },
+    {
+      "name": "c_near",
+      "kind": "medium",
+      "triangles": 260,
+      "height": 0.22318768501281738,
+      "source_components": 27,
+      "source_triangles": 1215
+    },
+    {
+      "name": "c_far",
+      "kind": "medium",
+      "triangles": 220,
+      "height": 0.22104805707931519,
+      "source_components": 27,
+      "source_triangles": 1215
+    },
+    {
+      "name": "d_near",
+      "kind": "medium",
+      "triangles": 522,
+      "height": 0.2316708117723465,
+      "source_components": 55,
+      "source_triangles": 2489
+    },
+    {
+      "name": "d_far",
+      "kind": "medium",
+      "triangles": 442,
+      "height": 0.2316708117723465,
+      "source_components": 55,
+      "source_triangles": 2489
+    },
+    {
+      "name": "e_near",
+      "kind": "medium",
+      "triangles": 276,
+      "height": 0.23175375163555145,
+      "source_components": 45,
+      "source_triangles": 1664
+    },
+    {
+      "name": "e_far",
+      "kind": "medium",
+      "triangles": 180,
+      "height": 0.23175375163555145,
+      "source_components": 45,
+      "source_triangles": 1664
+    }
+  ],
+  "alpha": "Official 16-bit opacity map downsampled to 8 bits, combined with original tree + Bermuda in 2048x2048 alpha atlas. Leaf-wise UV clustering retains original source triangles and every component."
+}

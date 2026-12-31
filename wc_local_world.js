@@ -21,8 +21,8 @@ function wcLocalReserved(x,z,r=0){
  if(wcLocalNewCityActive()&&(wcParkInside(x,z,r)||(x>=WC_LUNA_BOUNDS[0]-r&&x<=WC_LUNA_BOUNDS[2]+r&&z>=WC_LUNA_BOUNDS[1]-r&&z<=WC_LUNA_BOUNDS[3]+r)))return true;
  return Object.values(wcLocalMetadata?.landmarks||{}).some(m=>x>=m.bounds[0]-r&&x<=m.bounds[2]+r&&z>=m.bounds[1]-r&&z<=m.bounds[3]+r);
 }
-function wcLocalRoadMaskIndex(roads){
- const cell=12,grid=new Map();for(const r of roads){const x=r.a[0],z=r.a[1],X=x+r.dx,Z=z+r.dz,pad=r.w/2+WC_LOCAL_SIDEWALK+.5;
+function wcLocalRoadMaskIndex(roads,extra=.5){
+ const cell=12,grid=new Map();for(const r of roads){const x=r.a[0],z=r.a[1],X=x+r.dx,Z=z+r.dz,pad=r.w/2+WC_LOCAL_SIDEWALK+extra;
   for(let i=Math.floor((Math.min(x,X)-pad)/cell);i<=Math.floor((Math.max(x,X)+pad)/cell);i++)for(let j=Math.floor((Math.min(z,Z)-pad)/cell);j<=Math.floor((Math.max(z,Z)+pad)/cell);j++){const k=i+','+j;if(!grid.has(k))grid.set(k,[]);grid.get(k).push(r);}}
  return (x,z)=>grid.get(Math.floor(x/cell)+','+Math.floor(z/cell))||[];
 }
@@ -57,7 +57,7 @@ function wcLocalHeight(t,x,z){
 }
 function wcLocalGrassGround(t,x,z){
  const central=wcLocalNewCityActive()&&wcParkInside(x,z),luna=wcLocalNewCityActive()&&x>=WC_LUNA_BOUNDS[0]&&x<=WC_LUNA_BOUNDS[2]&&z>=WC_LUNA_BOUNDS[1]&&z<=WC_LUNA_BOUNDS[3];
- if(!wcLocalOnLand(t,x,z)||(!central&&!luna&&wcLocalReserved(x,z))||wcLocalRoadClearance(t,x,z)<=WC_LOCAL_SIDEWALK+.10||central&&wcNewCityCentralParkGrassMask(x,z)||luna&&!wcNewLunaGrassAt(x,z))return null;
+ if(!wcLocalOnLand(t,x,z)||t.wcPavedFrontAt?.(x,z)||(!central&&!luna&&wcLocalReserved(x,z))||wcLocalRoadClearance(t,x,z)<=WC_LOCAL_SIDEWALK+.10||central&&wcNewCityCentralParkGrassMask(x,z)||luna&&!wcNewLunaGrassAt(x,z))return null;
  const list=t.grid?.get(Math.floor(x/32)+','+Math.floor(z/32))||[];
  for(const f of list)if(x>=f.b[0]-.06&&x<=f.b[2]+.06&&z>=f.b[1]-.06&&z<=f.b[3]+.06&&wcPointRing(x,z,f.rings[0]))return null;
  return luna?.019:0;
@@ -77,11 +77,207 @@ function wcLocalMassing(f){
  const setback=Math.min(1.25,Math.max(.45,Math.min(f.w,f.d)*.13));
  return [{...part,h:base},{...f,y:base,h:f.h-base,w:f.w-2*setback,d:f.d-2*setback,podium:false}];
 }
+// Authentic source-baked LOD for new-city only. Every tile is projected
+// from original CC0 Poly Haven wall + window geometry and source textures.
+// Not a procedural window shader: actual source frame/glass silhouette.
+const wcTowerLODGPU=new Map();let wcTowerLODBytes=0;
+function wcTowerShape(o){
+ if(o.shapeOverride)return o.shapeOverride;
+ return [Math.max(1,Math.min(64,Math.round(o.w/3))),Math.max(1,Math.min(64,Math.round(o.d/3))),Math.max(1,Math.min(64,o.floors||Math.round(o.h/3)))];
+}
+function wcTowerSource(o){return o.source||(o.id%3===2?'factory':'urban');}
+function wcTowerSeed(o){return Number.isFinite(o.seed)?o.seed:typeof wcAssetHash==='function'?wcAssetHash(o.x||0,o.z||0,76):.37;}
+function wcTowerVariant(source,row,face,bay,seed){const k=(row*5+face*3+bay*7+Math.floor(seed*11))%3===0?1:0;return -48-(source==='factory'?2:0)-k;}
+function wcTowerLODEmit(out,o,coarse=false){
+ const [cols,rows,floors]=wcTowerShape(o),source=wcTowerSource(o),seed=Math.floor(wcTowerSeed(o)*8)/8+.03125,startFloor=o.floorOffset||0,c=Math.cos(o.a||0),s=Math.sin(o.a||0);
+ const W=o.w,D=o.d,H=o.h,Y=o.y||0,X=o.x||0,Z=o.z||0;
+ const push=(p,N,uv,tag)=>{const [x,y,z]=p,[nx,ny,nz]=N;out.push(X+c*x+s*z,Y+y,Z-s*x+c*z,c*nx+s*nz,ny,-s*nx+c*nz,...uv,tag);};
+ // Per-bay triangles in visible individual towers avoid fract derivatives
+ // across window seams; horizon batch is only 8 side tris per building part.
+ for(let f=0;f<4;f++){
+  const h=f*Math.PI/2,C=Math.cos(h),S=Math.sin(h),span=f%2?D:W,dep=f%2?W:D,nb=f%2?rows:cols,
+   half=Math.max(.02,dep/2-(o.shapeOverride?0:.012)),n=[S,0,C];
+  function point(t,y){return [S*half+C*t,y,C*half-S*t];}
+  function face(lo,hi,y0,y1,U,V,mat,k,u0=0,v0=0){
+   const a=point(lo,y0),b=point(hi,y0),d=point(hi,y1),e=point(lo,y1);
+   // glTF atlas rows are top-left; V descends with increasing world height.
+   const uv0=[u0+.0002,v0+V-.0002,k],uv1=[u0+U-.0002,v0+V-.0002,k],uv2=[u0+U-.0002,v0+.0002,k],uv3=[u0+.0002,v0+.0002,k];
+   for(const [p,uv] of [[a,uv0],[b,uv1],[d,uv2],[a,uv0],[d,uv2],[e,uv3]])push(p,n,uv,mat);
+  }
+  const k=(seed+.073*f)%1;
+  if(coarse){
+   face(-span/2,span/2,0,H,nb,floors,wcTowerVariant(source,startFloor,f,0,seed),k,0,-startFloor-floors);
+  }else{
+   for(let r=0;r<floors;r++)for(let j=0;j<nb;j++){
+    const lo=span*(j/nb-.5),hi=span*((j+1)/nb-.5),y0=H*r/floors,y1=H*(r+1)/floors;
+    face(lo,hi,y0,y1,1,1,wcTowerVariant(source,r+startFloor,f,j,seed),k,j,-(startFloor+r+1));
+   }
+  }
+ }
+ // Solid roof remains actual building dimensions, no extra collision height.
+ const a=[-W/2,H,-D/2],b=[W/2,H,-D/2],d=[W/2,H,D/2],e=[-W/2,H,D/2],roof=[.39,.38,.36],top=[0,1,0];
+ for(const p of [a,e,d,a,d,b])push(p,top,roof,33.5);
+}
+function wcTowerLODAppend(b,o,col,coarse=true){
+ wcTowerLODEmit(b.v,o,coarse);return b;
+}
+function wcTowerLODBuffer(o){
+ const [cols,rows,floors]=wcTowerShape(o),source=wcTowerSource(o),
+ seed=Math.floor(wcTowerSeed(o)*8)/8+.03125,off=(o.floorOffset||0)%18;
+ const key=[source,cols,rows,floors,Math.floor(seed*8),off].join(':');
+ let mesh=wcTowerLODGPU.get(key);
+ if(mesh){wcTowerLODGPU.delete(key);wcTowerLODGPU.set(key,mesh);return mesh;}
+ // Build in normalized building-local coordinates; actual instance scale
+ // retains exact old footprint, total height and source bay aspect.
+ const v=[];wcTowerLODEmit(v,{x:0,y:0,z:0,a:0,w:1,d:1,h:1,source,seed,floors,cols,rows,floorOffset:off,shapeOverride:[cols,rows,floors]},false);
+ const a=new Float32Array(v),b=gl.createBuffer();if(!b)return null;
+ gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,a,gl.STATIC_DRAW);bound=null;
+ mesh={b,n:a.length/10,bytes:a.byteLength};wcTowerLODGPU.set(key,mesh);wcTowerLODBytes+=mesh.bytes;
+ while(wcTowerLODGPU.size>48||(wcTowerLODBytes>8000000&&wcTowerLODGPU.size>1)){
+  const [k,v]=wcTowerLODGPU.entries().next().value;gl.deleteBuffer(v.b);if(bound===v)bound=null;wcTowerLODBytes-=v.bytes;wcTowerLODGPU.delete(k);
+ }
+ return mesh;
+}
+function wcTowerLODDraw(o,col=white){
+ const mesh=wcTowerLODBuffer(o);if(!mesh)return false;
+ draw(mesh,o.x,o.y||0,o.z,o.a||0,col,[o.w,o.h,o.d]);return true;
+}
+
 function wcLocalBox(b,o,col){
+ if(wcLocalNewCityActive())return wcTowerLODAppend(b,o,col,true);
  const c=Math.cos(o.a),s=Math.sin(o.a),p=(x,y,z)=>[o.x+c*x+s*z,y+(o.y||0),o.z-s*x+c*z],w=o.w/2,d=o.d/2,h=o.h;
  const A=p(-w,0,-d),B=p(w,0,-d),C=p(w,0,d),D=p(-w,0,d),E=p(-w,h,-d),F=p(w,h,-d),G=p(w,h,d),H=p(-w,h,d);
  const [,baseMat,roof]=wcLocalPalette(o.id),mat=wcLocalNewCityActive()?2+(o.id%3)*.1:baseMat;b.quad(D,C,G,H,col,mat);b.quad(B,A,E,F,col,mat);b.quad(A,D,H,E,col,mat);b.quad(C,B,F,G,col,mat);b.quad(E,H,G,F,roof,33.5);
 }
+// New city only: actual road-distance band repairs absent sidewalk seams.
+// Existing main sidewalk slabs and curb collisions remain authoritative.
+function wcLocalPavingSample(t,x,z){
+ let edge=Infinity,y=0;
+ for(const r of t.wcRoadMaskAt(x,z)){if(r.src.bridge||r.src.airport||r.l<.01)continue;
+  const q=Math.max(0,Math.min(1,((x-r.a[0])*r.dx+(z-r.a[1])*r.dz)/r.l)),d=Math.hypot(x-r.a[0]-q*r.dx,z-r.a[1]-q*r.dz)-r.w/2;
+  if(d<edge){edge=d;y=r.src.heights[0]*(1-q)+r.src.heights[1]*q;}
+ }
+ return [edge,y];
+}
+function wcLocalPavingClip(poly,limit,above){
+ const out=[];for(let i=0;i<poly.length;i++){const a=poly[i],b=poly[(i+1)%poly.length],A=above?a[2]>=limit:a[2]<=limit,B=above?b[2]>=limit:b[2]<=limit;
+  if(A)out.push(a);if(A!==B){const d=b[2]-a[2],f=Math.abs(d)<1e-8?0:(limit-a[2])/d;out.push([a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f,limit,a[3]+(b[3]-a[3])*f]);}
+ }return out;
+}
+function wcLocalPavingRecord(t,ring){
+ if(!wcLocalNewCityActive())return;
+ const g=t.wcWalkMain||(t.wcWalkMain=new Map()),P=ring.map(p=>[p[0],p[2]]),bb=[Math.min(...P.map(p=>p[0])),Math.min(...P.map(p=>p[1])),Math.max(...P.map(p=>p[0])),Math.max(...P.map(p=>p[1]))];
+ for(let i=Math.floor(bb[0]/4);i<=Math.floor(bb[2]/4);i++)for(let j=Math.floor(bb[1]/4);j<=Math.floor(bb[3]/4);j++){const k=i+','+j;if(!g.has(k))g.set(k,[]);g.get(k).push(P);}
+}
+function wcLocalPavingFill(b,t,bounds){
+ if(!wcLocalNewCityActive())return;
+ const cell=.5,B=t.bounds,S=t.wcWalkFillSeen||(t.wcWalkFillSeen=new Set()),cache=t.wcWalkFillCache||(t.wcWalkFillCache=new Map());
+ const sample=(i,j)=>{const k=i+','+j;if(cache.has(k))return cache.get(k);const x=i*cell,z=j*cell,[d,y]=wcLocalPavingSample(t,x,z);const r=[x,z,Number.isFinite(d)?d:20,y];cache.set(k,r);return r;};
+ const h=(p)=>[p[0],p[3]+WC_LOCAL_CURB-.009,p[1]];
+ const validCache=t.wcWalkValid||(t.wcWalkValid=new Map());
+ const covered=(x,z)=>(t.wcWalkMain?.get(Math.floor(x/4)+','+Math.floor(z/4))||[]).some(P=>wcPointRing(x,z,P));
+ const valid=(x,z)=>{const k=Math.round(x*1000)+','+Math.round(z*1000);if(validCache.has(k))return validCache.get(k);const [edge]=wcLocalPavingSample(t,x,z),ok=edge>=.035&&edge<=WC_LOCAL_SIDEWALK+.08&&wcLocalOnLand(t,x,z)&&!wcLocalReserved(x,z)&&!t.wcWalkBuildingAt?.(x,z);validCache.set(k,ok);return ok;};
+ const col=[.55,.54,.51];
+ for(let i=Math.ceil(Math.max(B[0],bounds[0])/cell-.0001);(i+1)*cell<=Math.min(B[2],bounds[2])+cell+.0001;i++)for(let j=Math.ceil(Math.max(B[1],bounds[1])/cell-.0001);(j+1)*cell<=Math.min(B[3],bounds[3])+cell+.0001;j++){
+  const x=i*cell,z=j*cell;if(x<B[0]||x+cell>B[2]+.0001||z<B[1]||z+cell>B[3]+.0001)continue;
+  const key=i+','+j;if(S.has(key))continue;S.add(key);
+  if(covered(x+cell*.5,z+cell*.5)&&[[.03,.03],[.03,.97],[.97,.03],[.97,.97]].every(([u,v])=>covered(x+cell*u,z+cell*v)))continue;
+  const a=sample(i,j),c=sample(i+1,j+1),q=sample(i+1,j),p=sample(i,j+1);
+  if(Math.min(a[2],c[2],q[2],p[2])>WC_LOCAL_SIDEWALK+.35||Math.max(a[2],c[2],q[2],p[2])<-.07)continue;
+  for(const tri of [[a,p,c],[a,c,q]]){
+   // Conservative clearance prevents any triangle covering the carriageway.
+   const ring=wcLocalPavingClip(wcLocalPavingClip(tri,.145,true),WC_LOCAL_SIDEWALK+.025,false);
+   if(ring.length<3)continue;
+   for(let k=1;k+1<ring.length;k++){
+    const T=[ring[0],ring[k],ring[k+1]],cX=T.reduce((v,p)=>v+p[0],0)/3,cZ=T.reduce((v,p)=>v+p[1],0)/3;
+    if(!valid(cX,cZ)||T.some((p,l)=>{const q=T[(l+1)%3];return !valid(p[0],p[1])||!valid((p[0]+q[0])/2,(p[1]+q[1])/2);} ))continue;
+    b.tri(h(T[0]),h(T[1]),h(T[2]),col,9.65);
+    t.wcPavingAudit.seamTriangles++;
+   }
+  }
+ }
+}
+function wcLocalPavingNodeFills(b,t){
+ if(!wcLocalNewCityActive())return;
+ for(const B of t.wcWalkSkipped||[])wcLocalPavingFill(b,t,B);
+ for(const rows of t.wcJunctionNodes.values()){
+  if(rows.length<2)continue;
+  if(rows.length===2&&Math.abs(rows[0].w-rows[1].w)<.015&&rows[0].ux*rows[1].ux+rows[0].uz*rows[1].uz<-.9997)continue;
+  const v=rows.slice().sort((a,b)=>Math.atan2(a.uz,a.ux)-Math.atan2(b.uz,b.ux)),[x,z]=v[0].p;
+  // Only short sector wedges between adjacent real curb offset endpoints,
+  // not a large square around every tiny curve node.
+  for(let i=0;i<v.length;i++){const A=v[i],B=v[(i+1)%v.length],P=[];
+   for(const [q,side] of [[A,1],[B,-1]])for(const radius of [q.w*.5,q.w*.5+WC_LOCAL_SIDEWALK])P.push([x-q.uz*side*radius,z+q.ux*side*radius]);
+   wcLocalPavingFill(b,t,[Math.min(...P.map(p=>p[0]))-.45,Math.min(...P.map(p=>p[1]))-.45,Math.max(...P.map(p=>p[0]))+.45,Math.max(...P.map(p=>p[1]))+.45]);
+  }
+ }
+ // Free scratch state after geometry emission; it never becomes a collision grid.
+ t.wcWalkFillSeen=null;t.wcWalkFillCache=null;t.wcWalkValid=null;t.wcWalkSkipped=null;t.wcWalkMain=null;
+}
+function wcLocalFrontageClip(poly,axis,limit,above){
+ const out=[];for(let i=0;i<poly.length;i++){const a=poly[i],b=poly[(i+1)%poly.length],A=above?a[axis]>=limit:a[axis]<=limit,B=above?b[axis]>=limit:b[axis]<=limit;if(A)out.push(a);if(A!==B){const f=(limit-a[axis])/(b[axis]-a[axis]);out.push([a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f]);}}return out;
+}
+function wcLocalFrontageAdd(b,t,ring){
+ const B=t.bounds;let P=ring;for(const [axis,limit,above] of [[0,B[0],true],[0,B[2],false],[1,B[1],true],[1,B[3],false]]){P=wcLocalFrontageClip(P,axis,limit,above);if(P.length<3)return;}
+ // Ground-level forecourt, no new barrier or collision; sidewalk keeps 15cm curb.
+ const h=p=>[p[0],.011,p[1]],col=[.53,.52,.49];
+ // Source road mask is authoritative even when a wider face spans several
+ // spatial index cells. Reject a polygon if a point could encroach on the curb band.
+ for(let i=1;i+1<P.length;i++){const T=[P[0],P[i],P[i+1]],X=T.reduce((a,p)=>a+p[0],0)/3,Z=T.reduce((a,p)=>a+p[1],0)/3;if(wcLocalRoadClearance(t,X,Z)<1.9||T.some(p=>wcLocalRoadClearance(t,p[0],p[1])<1.86))return;}
+ for(let i=1;i+1<P.length;i++)b.tri(h(P[0]),h(P[i]),h(P[i+1]),col,9.65);
+ const bb=[Math.min(...P.map(p=>p[0])),Math.min(...P.map(p=>p[1])),Math.max(...P.map(p=>p[0])),Math.max(...P.map(p=>p[1]))],o={ring:P,b:bb};
+ const g=t.wcFrontageGrid;for(let i=Math.floor(bb[0]/8);i<=Math.floor(bb[2]/8);i++)for(let j=Math.floor(bb[1]/8);j<=Math.floor(bb[3]/8);j++){const k=i+','+j;if(!g.has(k))g.set(k,[]);g.get(k).push(o);}
+ t.wcPavingAudit.frontagePolygons++;
+}
+function wcLocalFrontagePaving(b,t,near,roadLookup){
+ if(!wcLocalNewCityActive())return;
+ t.wcFrontageGrid=new Map();const grid=t.wcFrontageGrid;
+ t.wcPavedFrontAt=(x,z)=>(grid.get(Math.floor(x/8)+','+Math.floor(z/8))||[]).some(o=>x>=o.b[0]-.01&&x<=o.b[2]+.01&&z>=o.b[1]-.01&&z<=o.b[3]+.01&&wcPointRing(x,z,o.ring));
+ for(const f of t.buildings){
+  if(f.b[2]+5<t.bounds[0]||f.b[0]-5>t.bounds[2]||f.b[3]+5<t.bounds[1]||f.b[1]-5>t.bounds[3])continue;
+  const edges=wcRectEdges(f),roads=roadLookup(f.x,f.z).filter(r=>!r.src.bridge&&!r.src.airport);
+  const close=near(f.x,f.z,Math.max(f.w,f.d)*.65+5).filter(o=>o!==f);
+  const other=(x,z)=>close.some(o=>x>=o.b[0]&&x<=o.b[2]&&z>=o.b[1]&&z<=o.b[3]&&wcPointRing(x,z,o.rings[0]));
+  const reservedNear=wcLocalReserved(f.x,f.z,Math.max(f.w,f.d)*.75+5);
+  const clear=(x,z)=>wcLocalOnLand(t,x,z)&&(!reservedNear||!wcLocalReserved(x,z))&&!other(x,z);
+  const e=f.wcEntry||(!f.owned?wcChooseEntry(edges,roads,(x,z)=>clear(x,z)&&wcLocalRoadClearance(t,x,z)>=.15,f.a):null);
+  if(!e)continue;const edge=edges.find(o=>o.edge===e.edge);if(!edge||edge.w<1.6)continue;
+  const nx=Math.sin(edge.a),nz=Math.cos(edge.a),ux=Math.cos(edge.a),uz=-Math.sin(edge.a),rayCache=new Map();
+  // One outward ray from the actual registered street-facing face. Do not pave
+  // a rear garden, park, distant setback, another lot, or any roadway.
+  function dist(x,z){let d=Infinity;for(const r of roadLookup(x,z))d=Math.min(d,wcRoadDistance(x,z,r)-r.w/2);return d;}
+  function ray(off,limit){
+   const key=off.toFixed(3)+','+limit;if(rayCache.has(key))return rayCache.get(key);
+   const report=v=>{rayCache.set(key,v);return v;};
+   const x=edge.x+ux*off,z=edge.z+uz*off,first=dist(x,z);
+   if(first<WC_LOCAL_SIDEWALK-.035||first>WC_LOCAL_SIDEWALK+limit+.08)return report(null);
+   if(!clear(x+nx*.035,z+nz*.035))return report(null);
+   if(first<=WC_LOCAL_SIDEWALK+.035)return report({base:[x-nx*.045,z-nz*.045],end:[x+nx*.035,z+nz*.035],d:.035});
+   let prior=first,last=0;
+   // Signed distance to the source road decreases continuously along the
+   // chosen frontage. Coarse safe brackets then five bisection steps.
+   for(let D=.48;last<limit-.0001;D+=.48){D=Math.min(D,limit);const X=x+nx*D,Z=z+nz*D,d=dist(X,Z);
+    if(!clear(X,Z)||!clear(x+nx*(last+D)*.5,z+nz*(last+D)*.5)||d<.10)return report(null);
+    if(d<=WC_LOCAL_SIDEWALK+.015&&prior>d){let lo=last,hi=D;for(let j=0;j<5;j++){const v=(lo+hi)*.5;if(dist(x+nx*v,z+nz*v)>WC_LOCAL_SIDEWALK)lo=v;else hi=v;}const end=hi+.025;return report({base:[x-nx*.045,z-nz*.045],end:[x+nx*end,z+nz*end],d:end});}
+    prior=d;last=D;
+   }return report(null);
+  }
+  function strip(lo,hi,limit){
+   const A=ray(lo,limit),B=ray(hi,limit),C=ray((lo+hi)/2,limit);
+   if(!A||!B||!C||Math.abs(A.d-B.d)>1.05||Math.max(A.d,B.d,C.d)<.07)return false;
+   const P=[A.base,B.base,B.end,A.end];
+   // Intermediate samples catch a neighbour footprint or reserved boundary.
+   for(const u of [.25,.5,.75])for(const k of [.15,.52,.86]){const x=(A.base[0]*(1-u)+B.base[0]*u)*(1-k)+(A.end[0]*(1-u)+B.end[0]*u)*k,z=(A.base[1]*(1-u)+B.base[1]*u)*(1-k)+(A.end[1]*(1-u)+B.end[1]*u)*k;if(!clear(x,z)||dist(x,z)<WC_LOCAL_SIDEWALK-.10)return false;}
+   wcLocalFrontageAdd(b,t,P);return true;
+  }
+  // Dense attached streetwalls get short contiguous forecourt paving. For a
+  // larger setback, only a real entry path (~1.4m wide) may be paved.
+  const half=edge.w*.5-.035,count=Math.max(1,Math.ceil(half*2/1.85));
+  let n=0;for(let i=0;i<count;i++)if(strip(-half+2*half*i/count,-half+2*half*(i+1)/count,2.4))n++;
+  if(!n){const off=e.offset||0,lo=Math.max(-half,off-.72),hi=Math.min(half,off+.72);if(hi-lo>.6)strip(lo,hi,4.2);}
+ }
+}
+
 function wcLocalRoadMesh(b,r,t){
  if(r.airport)return;const [A,B]=r.points,dx=B[0]-A[0],dz=B[1]-A[1],L=Math.hypot(dx,dz);if(L<.01)return;
  const nx=-dz/L,nz=dx/L,[ay,by]=r.heights,layer=.0005+wcAssetHash(A[0],A[1],141)*.0025,p=(q,y,o)=>[q[0]+nx*o,y+layer,q[1]+nz*o],at=k=>[A[0]+dx*k,A[1]+dz*k],height=k=>ay+(by-ay)*k;
@@ -94,9 +290,13 @@ function wcLocalRoadMesh(b,r,t){
   // Paving slabs and real curbs run on both sides, but stop before intersecting asphalt.
   const count=Math.max(1,Math.ceil(L/2.2));for(const side of [-1,1])for(let i=0;i<count;i++){
    const from=i/count,to=(i+1)/count,mid=at((from+to)/2),k=side*r.w/2,o=k+side*WC_LOCAL_SIDEWALK;
-   if(t&&[.48,1.48].some(v=>wcLocalRoadClearance(t,mid[0]+nx*(k+side*v),mid[1]+nz*(k+side*v))<.17))continue;
+   if(t&&[.48,1.48].some(v=>wcLocalRoadClearance(t,mid[0]+nx*(k+side*v),mid[1]+nz*(k+side*v))<.17)){
+    if(wcLocalNewCityActive()){const q=[p(at(from),0,k),p(at(from),0,o),p(at(to),0,k),p(at(to),0,o)];(t.wcWalkSkipped||(t.wcWalkSkipped=[])).push([Math.min(...q.map(a=>a[0]))-.3,Math.min(...q.map(a=>a[2]))-.3,Math.max(...q.map(a=>a[0]))+.3,Math.max(...q.map(a=>a[2]))+.3]);}
+    continue;
+   }
    const q=wcAssetHash(mid[0],mid[1],72),col=[.53+q*.055,.52+q*.05,.48+q*.045];
    strip(Math.min(k,o),Math.max(k,o),WC_LOCAL_CURB,col,wcLocalNewCityActive()?9.65:9.6,from,to);
+   if(wcLocalNewCityActive())wcLocalPavingRecord(t,[p(at(from),0,k),p(at(from),0,o),p(at(to),0,o),p(at(to),0,k)]);
    b.quad(p(at(from),height(from),k),p(at(to),height(to),k),p(at(to),height(to)+WC_LOCAL_CURB,k),p(at(from),height(from)+WC_LOCAL_CURB,k),[.48,.47,.44],33.5);
    b.quad(p(at(to),0,o),p(at(from),0,o),p(at(from),height(from)+WC_LOCAL_CURB,o),p(at(to),height(to)+WC_LOCAL_CURB,o),[.44,.43,.40],33.5);
    // Thin slab joints are a true material strip, not a crack or hole in the sidewalk.
@@ -715,8 +915,10 @@ function wcLocalBuild(t){
  for(const p of (t.renderLand||t.land))poly(ground,[p],0,[.34,.46,.25],6);
  if(wcLocalNewCityActive())for(const p of (t.accessPlazas||[]))poly(ground,[p],.025,[.55,.53,.49],9.6);
  t.wcRoadAt=wcRoadLocal(wcLocalRoadSegments(t.roads));t.wcRoadMaskAt=wcLocalRoadMaskIndex(wcLocalRoadSegments(t.roadMask));t.wcJunctionNodes=wcLocalJunctionIndex(t);
- for(const r of t.roads)wcLocalRoadMesh(roads,r,t);wcLocalRoadJoints(roads,t);
  const near=wcSpatialBuildings(t.buildings,f=>f.b),tangent=wcRoadLocal(wcRoadSegments(t.roads));
+ if(wcLocalNewCityActive()){t.wcPavingAudit={seamTriangles:0,frontagePolygons:0};t.wcWalkBuildingAt=(x,z)=>near(x,z,.08).some(f=>wcPointRing(x,z,f.rings[0]));}
+ for(const r of t.roads)wcLocalRoadMesh(roads,r,t);wcLocalRoadJoints(roads,t);
+ if(wcLocalNewCityActive()){wcLocalPavingNodeFills(roads,t);t.wcWalkBuildingAt=null;}
  t.wcAccessAudit={houses:0,entrances:0,blocked:0};
  for(const f of t.buildings){if(!f.owned)continue;t.wcAccessAudit.houses++;
   const col=wcLocalPalette(f.id)[0];
@@ -724,14 +926,13 @@ function wcLocalBuild(t){
   const e=wcChooseEntry(edges,tangent(f.x,f.z),clear,f.a);f.wcEntry=e;
   if(e)t.wcAccessAudit.entrances++;else t.wcAccessAudit.blocked++;
  }
+ if(wcLocalNewCityActive())wcLocalFrontagePaving(roads,t,near,wcLocalRoadMaskIndex(wcLocalRoadSegments(t.roadMask),5));
  wcGeoEntryGrid(t);t.grid=new Map();for(const f of t.buildings)wcLocalGridInsert(t,f);if(wcLocalNewCityActive())wcFacilityColliderGrid(t);
  const micro=wcLocalStreetDetails(t.roads.filter(r=>!r.airport),{surface:(x,z,on)=>wcLocalHeight(t,x,z),available:(x,z,on)=>x>b[0]+1&&x<b[2]-1&&z>b[1]+1&&z<b[3]-1&&wcLocalOnLand(t,x,z)&&!wcLocalReserved(x,z)&&!near(x,z,.1).some(f=>wcPointRing(x,z,f.rings[0]))&&(on?t.wcRoadAt(x,z).some(r=>wcRoadDistance(x,z,r)<r.w/2):t.wcRoadAt(x,z).some(r=>{const d=wcRoadDistance(x,z,r)-r.w/2;return d>.18&&d<1.8;}))});
  t.wcTrees=wcLocalStreetTrees(t,props,near);t.wcTrees.push(...wcLocalLandscapeTrees(t,props,near));t.wcLamps=wcLocalStreetLamps(t,props,near);
  if(wcLocalNewCityActive()){wcNewCityCentralPark(t,props);wcNewLunaAddTile(t,props);wcNewCityTransferPlazas(t,props);}
- // Keep actual original tree meshes close; batch distant silhouettes rather than one draw call per tree.
- t.wcTreeOriginal=props.wcOriginal||[];props.wcOriginal=[];const treeFar=new Mesh();
- for(const q of t.wcTrees){const {x,z,y,h}=q;treeFar.box(x,y,z,.32,h*.67,.32,[.31,.24,.15],35.3);treeFar.ell(x,y+h*.70,z,h*.29,h*.31,h*.29,[.24,.39,.17],8,5);}
- if(treeFar.v.length){const m=treeFar.upload();m.wcLocalTreeFar=true;t.meshes.push(m);}
+ // Source-only tree/furniture data; no duplicate ellipsoid far-tree mesh.
+ t.wcTreeOriginal=props.wcOriginal||[];props.wcOriginal=[];
  for(const m of [ground,sea,roads,props])if(m.v.length||m.wcOriginal?.length)t.meshes.push(m.upload());t.meshes.push(...micro.chunks.map(q=>q.m));
  if(far.v.length){const m=far.upload();m.wcLocalFar=true;t.meshes.push(m);}
  // Grass always uses the same road, sidewalk, building and water mask as this tile.
@@ -765,9 +966,28 @@ let wcLocalRoofCap=null,wcLocalRoofVent=null;
 function wcLocalMassingDraw(f,eye,shadow=false){
  const parts=wcLocalMassing(f),col=wcLocalPalette(f.id)[0],distance=Math.hypot(f.x-eye[0],f.z-eye[2]);let podiumDetailed=false;
  for(const part of parts){
-  const detail=!shadow&&part.podium&&wcDrawFacade({w:part.w,d:part.d,h:part.h,source:f.id%3===2?'factory':'urban',a:f.a,col,deep:true,eye,entry:f.wcEntry,variant:Math.floor(wcAssetHash(f.x,f.z,41)*3)},f.x,part.y,f.z,distance);if(part.podium)podiumDetailed=detail;
-  const inset=detail?1.02:.22;
-  draw(wcLocalNewCityShell(f.id,detail),part.x,part.y,part.z,part.a,col,[part.w-inset,part.h,part.d-inset]);
+  const source=wcTowerSource(f),seed=wcTowerSeed(f),common={...part,source,seed},variant=Math.floor(wcAssetHash(f.x,f.z,41)*3);
+  const detail=!shadow&&part.podium&&wcDrawFacade({w:part.w,d:part.d,h:part.h,source,a:f.a,col,deep:true,eye,entry:f.wcEntry,variant},f.x,part.y,f.z,distance);if(part.podium)podiumDetailed=detail;
+  if(shadow||detail){
+   const inset=detail?1.02:.22;
+   draw(wcLocalNewCityShell(f.id,true),part.x,part.y,part.z,part.a,col,[part.w-inset,part.h,part.d-inset]);
+  }else if(!part.podium&&quality>=2&&eye[1]>=part.y+1.5&&eye[1]<=part.y+part.h+5&&distance<22){
+   // Aerial/upper-storey approach: nearest real three-floor source slice,
+   // remaining height stays exact source-baked LOD. Street-level never spends
+   // nearby podium budgets on the top of a skyscraper.
+   const F=wcTowerShape(part)[2],fh=part.h/F,N=Math.min(3,F),i=Math.max(0,Math.min(F-N,Math.floor((eye[1]-part.y)/fh)-1)),y=part.y+i*fh,h=N*fh;
+   const d3=Math.hypot(distance,eye[1]-(y+h*.5));
+   const high=wcDrawFacade({w:part.w,d:part.d,h,source,a:f.a,col,deep:true,eye,variant,noBase:i>0||part.y>0,noRoof:i+N<F},f.x,y,f.z,d3);
+   if(high){
+    if(i>0)wcTowerLODDraw({...common,h:i*fh,floors:i},col);
+    draw(wcLocalNewCityShell(f.id,true),part.x,y,part.z,part.a,col,[part.w-1.02,h,part.d-1.02]);
+    if(i+N<F)wcTowerLODDraw({...common,y:y+h,h:(F-i-N)*fh,floors:F-i-N,floorOffset:i+N},col);
+   }else wcTowerLODDraw(common,col);
+  }else{
+   // Every upper tower and every budget-limited/distant podium uses actual
+   // source-baked wall/window meshes. No fake M2 checkerboard.
+   if(!wcTowerLODDraw(common,col))draw(wcLocalNewCityShell(f.id,true),part.x,part.y,part.z,part.a,col,[part.w-.22,part.h,part.d-.22]);
+  }
   if(!shadow&&distance<75){
    if(!wcLocalRoofCap){const b=new Mesh();b.box(0,0,0,1,.20,1,[.48,.46,.43],33.5);b.box(0,.20,0,.98,.12,.98,[.31,.32,.32],33.5);wcLocalRoofCap=b.upload();}
    draw(wcLocalRoofCap,part.x,part.y+part.h-.08,part.z,part.a,white,[part.w,1,part.d]);
@@ -781,10 +1001,9 @@ function wcLocalMassingDraw(f,eye,shadow=false){
 }
 function wcLocalDrawTile(t,eye,shadow=false){
  const newCity=wcLocalNewCityActive();
- for(const m of t.meshes){if(m.wcFacility&&shadow&&(eye[0]<t.bounds[0]-100||eye[0]>t.bounds[2]+100||eye[2]<t.bounds[1]-100||eye[2]>t.bounds[3]+100))continue;if(m.wcLocalTreeFar){cc45Range(-72,110);draw(m);cc45Range();}else if(m.wcLocalFar){cc45Range(-94,132);draw(m);cc45Range();}else draw(m);}
- if(shadow){if(t.wcTreeOriginal?.length){cc45Range(72,110);wcDrawOriginal(t.wcTreeOriginal.filter(q=>Math.hypot(q.x-eye[0],q.z-eye[2])<115),0,0,0);cc45Range();}cc45Range(94,132);for(const f of t.buildings){if(!f.owned||Math.hypot(f.x-eye[0],f.z-eye[2])>145)continue;if(newCity){wcLocalMassingDraw(f,eye,true);continue;}const a=wcLocalMetadata.assets[f.id],near=Math.hypot(f.x-eye[0],f.z-eye[2])<(quality===1?42:80),m=near?wcLocalAssetCache.get('detail/'+f.id)?.mesh:wcLocalAssetCache.get('model/'+f.id)?.mesh;if(m)draw(m,f.x,0,f.z,f.a,white,[f.w/a[2],f.h/a[3],f.d/a[4]]);else draw(wcLocalClosedShell(f.id),f.x,0,f.z,f.a,white,[f.w,f.h,f.d]);}cc45Range();return;}
- wcOriginalLoad();
- if(t.wcTreeOriginal?.length){cc45Range(72,110);wcDrawOriginal(t.wcTreeOriginal.filter(q=>Math.hypot(q.x-eye[0],q.z-eye[2])<115),0,0,0);cc45Range();}
+ for(const m of t.meshes){if(m.wcFacility&&shadow&&(eye[0]<t.bounds[0]-100||eye[0]>t.bounds[2]+100||eye[2]<t.bounds[1]-100||eye[2]>t.bounds[3]+100))continue;if(m.wcLocalTreeFar){continue;}else if(m.wcLocalFar){cc45Range(-94,132);draw(m);cc45Range();}else draw(m);}
+ wcFurnitureDrawTile(t,eye,shadow);
+ if(shadow){cc45Range(94,132);for(const f of t.buildings){if(!f.owned||Math.hypot(f.x-eye[0],f.z-eye[2])>145)continue;if(newCity){wcLocalMassingDraw(f,eye,true);continue;}const a=wcLocalMetadata.assets[f.id],near=Math.hypot(f.x-eye[0],f.z-eye[2])<(quality===1?42:80),m=near?wcLocalAssetCache.get('detail/'+f.id)?.mesh:wcLocalAssetCache.get('model/'+f.id)?.mesh;if(m)draw(m,f.x,0,f.z,f.a,white,[f.w/a[2],f.h/a[3],f.d/a[4]]);else draw(wcLocalClosedShell(f.id),f.x,0,f.z,f.a,white,[f.w,f.h,f.d]);}cc45Range();return;}
  cc45Range(94,132);
  for(const f of (newCity?t.buildings.slice().sort((a,b)=>Math.hypot(a.x-eye[0],a.z-eye[2])-Math.hypot(b.x-eye[0],b.z-eye[2])):t.buildings)){if(!f.owned||Math.hypot(f.x-eye[0],f.z-eye[2])>145)continue;const a=wcLocalMetadata.assets[f.id],dist=Math.hypot(f.x-eye[0],f.z-eye[2]),near=dist<(quality===1?42:80);
   if(newCity){const detailed=wcLocalMassingDraw(f,eye,false);if(f.wcEntry&&dist<40){if(!wcLocalNewCityDoor){const b=new Mesh();b.v.push(...wcFacadeDoor(1.38).v);wcLocalNewCityDoor=b.upload();}const e=f.wcEntry,offset=detailed?.18:0;draw(wcLocalNewCityDoor,e.x-Math.sin(e.a)*offset,0,e.z-Math.cos(e.a)*offset,e.a,white,unit);}continue;}

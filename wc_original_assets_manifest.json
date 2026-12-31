@@ -26,14 +26,15 @@
   {
     "name": "tree_far",
     "kind": "tree",
-    "count": 4467,
+    "count": 4185,
     "span": [
       3.2154130935668945,
       4.556740760803223,
       5.819700717926025
     ],
     "offset": 813072,
-    "source": "Poly Haven Tree Small 02 CC0, geometry LOD/source albedo"
+    "source": "Poly Haven Tree Small 02 CC0: exact connected source trunk collapse + original alpha leaf-card grouped coverage LOD",
+    "lodSource": "tree_near"
   },
   {
     "name": "House_001",
@@ -44,7 +45,7 @@
       4.199999809265137,
       8.21591567993164
     ],
-    "offset": 871143
+    "offset": 867477
   },
   {
     "name": "House_007",
@@ -55,7 +56,7 @@
       4.199999809265137,
       8.465950012207031
     ],
-    "offset": 910455
+    "offset": 906789
   },
   {
     "name": "House_012",
@@ -66,7 +67,7 @@
       10.850000381469727,
       8.491676330566406
     ],
-    "offset": 949767
+    "offset": 946101
   },
   {
     "name": "Haus_013",
@@ -77,7 +78,7 @@
       7.0,
       9.667887687683105
     ],
-    "offset": 1072617
+    "offset": 1068951
   },
   {
     "name": "Haus_019",
@@ -88,7 +89,7 @@
       7.0,
       10.097346305847168
     ],
-    "offset": 1176045
+    "offset": 1172379
   },
   {
     "name": "Haus_024",
@@ -99,7 +100,7 @@
       14.425000190734863,
       11.21876335144043
     ],
-    "offset": 1292577
+    "offset": 1288911
   },
   {
     "name": "Haus_025",
@@ -110,7 +111,7 @@
       14.329999923706055,
       9.304912567138672
     ],
-    "offset": 1753401
+    "offset": 1749735
   },
   {
     "name": "Haus_040",
@@ -121,7 +122,7 @@
       14.329999923706055,
       11.864639282226562
     ],
-    "offset": 1999101
+    "offset": 1995435
   },
   {
     "name": "Haus_054",
@@ -132,7 +133,7 @@
       8.529999732971191,
       9.388473510742188
     ],
-    "offset": 2243709
+    "offset": 2240043
   },
   {
     "name": "Haus_055",
@@ -143,7 +144,7 @@
       7.099999904632568,
       10.561119079589844
     ],
-    "offset": 2351661
+    "offset": 2347995
   },
   {
     "name": "Haus_065",
@@ -154,7 +155,7 @@
       11.258526802062988,
       10.018644332885742
     ],
-    "offset": 2426073
+    "offset": 2422407
   },
   {
     "name": "Haus_074",
@@ -165,7 +166,7 @@
       8.247214317321777,
       8.792915344238281
     ],
-    "offset": 2876445
+    "offset": 2872779
   },
   {
     "name": "Haus_075",
@@ -176,7 +177,7 @@
       6.400000095367432,
       9.616477966308594
     ],
-    "offset": 3247725
+    "offset": 3244059
   },
   {
     "name": "Haus_085",
@@ -187,7 +188,7 @@
       11.151802062988281,
       9.733482360839844
     ],
-    "offset": 3346473
+    "offset": 3342807
   },
   {
     "name": "Haus_094",
@@ -198,7 +199,7 @@
       7.498350620269775,
       8.732566833496094
     ],
-    "offset": 3646461
+    "offset": 3642795
   },
   {
     "name": "Haus_135",
@@ -209,7 +210,7 @@
       7.7788286209106445,
       11.005888938903809
     ],
-    "offset": 3902925
+    "offset": 3899259
   },
   {
     "name": "Haus_155",
@@ -220,7 +221,7 @@
       13.613452911376953,
       9.653242111206055
     ],
-    "offset": 4205487
+    "offset": 4201821
   },
   {
     "name": "Haus_174",
@@ -231,7 +232,7 @@
       12.024999618530273,
       9.16796875
     ],
-    "offset": 4590417
+    "offset": 4586751
   },
   {
     "name": "Haus_175",
@@ -242,7 +243,7 @@
       12.5,
       8.919082641601562
     ],
-    "offset": 4771065
+    "offset": 4767399
   },
   {
     "name": "Haus_195",
@@ -253,7 +254,7 @@
       9.5,
       11.955926895141602
     ],
-    "offset": 4896957
+    "offset": 4893291
   },
   {
     "name": "Haus_214",
@@ -264,7 +265,7 @@
       14.6278076171875,
       12.212791442871094
     ],
-    "offset": 4973709
+    "offset": 4970043
   },
   {
     "name": "Haus_215",
@@ -275,7 +276,7 @@
       6.400000095367432,
       11.1765775680542
     ],
-    "offset": 5100693
+    "offset": 5097027
   },
   {
     "name": "Haus_235",
@@ -286,7 +287,7 @@
       9.199999809265137,
       11.118728637695312
     ],
-    "offset": 5150769
+    "offset": 5147103
   },
   {
     "name": "Haus_254",
@@ -297,7 +298,7 @@
       8.43529224395752,
       7.936767578125
     ],
-    "offset": 5243433
+    "offset": 5239767
   },
   {
     "name": "Haus_255",
@@ -308,7 +309,7 @@
       12.300000190734863,
       10.211971282958984
     ],
-    "offset": 5303649
+    "offset": 5299983
   },
   {
     "name": "Haus_278",
@@ -319,7 +320,7 @@
       14.163159370422363,
       6.8505706787109375
     ],
-    "offset": 5408013
+    "offset": 5404347
   },
   {
     "name": "Haus_300",
@@ -330,7 +331,7 @@
       13.743709564208984,
       11.642433166503906
     ],
-    "offset": 5497245
+    "offset": 5493579
   },
   {
     "name": "street_lamp_01_lamp",
@@ -341,7 +342,7 @@
       3.8705554008483887,
       0.38622304797172546
     ],
-    "offset": 5601921,
+    "offset": 5598255,
     "source": "Poly Haven CC0 model, source geometry and albedo"
   },
   {
@@ -353,7 +354,7 @@
       3.865750551223755,
       0.38622304797172546
     ],
-    "offset": 5903625,
+    "offset": 5899959,
     "source": "Poly Haven CC0 model, source geometry and albedo"
   },
   {
@@ -365,7 +366,85 @@
       0.9061599323104019,
       0.5562899482665671
     ],
-    "offset": 5979129,
+    "offset": 5975463,
     "source": "Poly Haven CC0 model, source geometry and albedo"
+  },
+  {
+    "name": "tree_ultra",
+    "kind": "tree",
+    "count": 1719,
+    "span": [
+      3.2154130935668945,
+      4.556740760803223,
+      5.819700717926025
+    ],
+    "offset": 6158607,
+    "source": "Poly Haven Tree Small 02 CC0: exact connected source trunk collapse + original alpha leaf-card grouped coverage LOD",
+    "lodSource": "tree_near"
+  },
+  {
+    "name": "tree_tiny",
+    "kind": "tree",
+    "count": 537,
+    "span": [
+      3.2154130935668945,
+      4.556740760803223,
+      5.819700717926025
+    ],
+    "offset": 6180954,
+    "source": "Poly Haven Tree Small 02 CC0: exact connected source trunk collapse + original alpha leaf-card grouped coverage LOD",
+    "lodSource": "tree_near"
+  },
+  {
+    "name": "street_lamp_01_ultra",
+    "kind": "lamp_ultra",
+    "count": 1656,
+    "span": [
+      0.6891903877258301,
+      3.865750551223755,
+      0.38622304797172546
+    ],
+    "offset": 6187935,
+    "source": "Poly Haven CC0 model, source geometry and albedo; source silhouette vertex-cluster material-preserving LOD",
+    "lodSource": "street_lamp_01_lamp_far"
+  },
+  {
+    "name": "street_lamp_01_tiny",
+    "kind": "lamp_tiny",
+    "count": 702,
+    "span": [
+      0.6891903877258301,
+      3.865750551223755,
+      0.38622304797172546
+    ],
+    "offset": 6209463,
+    "source": "Poly Haven CC0 model, source geometry and albedo; source silhouette vertex-cluster material-preserving LOD",
+    "lodSource": "street_lamp_01_lamp_far"
+  },
+  {
+    "name": "metal_trash_can_far",
+    "kind": "bin_far",
+    "count": 3174,
+    "span": [
+      0.9053753627955692,
+      0.9061599323104019,
+      0.5562899482665671
+    ],
+    "offset": 6218589,
+    "source": "Poly Haven CC0 model, source geometry and albedo; source silhouette vertex-cluster material-preserving LOD",
+    "lodSource": "metal_trash_can_bin"
+  },
+  {
+    "name": "metal_trash_can_ultra",
+    "kind": "bin_ultra",
+    "count": 1071,
+    "span": [
+      0.9053753627955692,
+      0.9061599323104019,
+      0.5562899482665671
+    ],
+    "offset": 6259851,
+    "source": "Poly Haven CC0 model, source geometry and albedo; source silhouette vertex-cluster material-preserving LOD",
+    "lodSource": "metal_trash_can_bin"
   }
 ]

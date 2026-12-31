@@ -29,7 +29,7 @@ class NewCityTests(unittest.TestCase):
   paths=re.findall(rb'<script defer src="(/engine/[^"]+)"',doc)
   self.assertTrue(paths)
   js=b''.join(self.get(x.decode())[1] for x in paths)
-  self.assertIn(b"NEUE STADT (TEST)",js);self.assertIn(b"wcLocalNewCityShell",js);self.assertIn(b"wcFacadeBegin();",js);self.assertIn(b"const wcNewCity=",js);self.assertIn(b"onlineButton.disabled=wcLocalWorld",js)
+  self.assertIn(b"NEUE STADT \xc2\xb7 ORIGINALMODELLE",js);self.assertIn(b"wcLocalNewCityShell",js);self.assertIn(b"wcFacadeBegin();",js);self.assertIn(b"const wcNewCity=",js);self.assertIn(b"onlineButton.disabled=wcLocalWorld",js)
   self.assertIn(b"wcLocalBase+'/tile/{z}/{x}/{y}'",js)
   self.assertEqual(self.get('/?world=wurst')[0],302)
   self.assertEqual(self.get('/?offline=1')[0],200)

@@ -2,7 +2,7 @@
 var wcOriginalPack=null,wcOriginalPromise=null,wcOriginalGPU=new Map(),wcOriginalEye=[0,0,0],wcOriginalFallback=null;
 function wcAssetHash(x,z,s=0){let a=Math.sin(x*12.9898+z*78.233+s*17.731)*43758.5453;return a-Math.floor(a);}
 function wcOriginalLoad(){
- if(!wcOriginalPromise)wcOriginalPromise=fetch('/assets/wc-original-v1.pack').then(r=>{if(!r.ok)throw Error('Asset HTTP '+r.status);return r.arrayBuffer();}).then(buf=>{
+ if(!wcOriginalPromise)wcOriginalPromise=fetch('/assets/wc-original-v1.pack?v=source-lod2').then(r=>{if(!r.ok)throw Error('Asset HTTP '+r.status);return r.arrayBuffer();}).then(buf=>{
   const dv=new DataView(buf),len=dv.getUint32(0,true);
   if(len>100000||len+4>buf.byteLength)throw Error('Asset header');
   const meta=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,4,len))),start=4+len;
@@ -11,15 +11,160 @@ function wcOriginalLoad(){
  }).catch(e=>{console.warn('Wurst City original assets:',e);return false;});
  return wcOriginalPromise;
 }
-function wcOriginalMesh(a){
- if(wcOriginalGPU.has(a.name))return wcOriginalGPU.get(a.name);
+// Detail budget and batched original-source tree/furniture silhouettes.
+// No generated ellipsoid trees. Position, material tags, alpha UV, lights,
+// colliders and registered world placement are unchanged.
+var wcSourceDecoded=new Map(),wcFurnitureBatchCache=new Map(),wcFurnitureBatchBytes=0;
+function wcOriginalVertices(a){
+ const old=wcSourceDecoded.get(a.name);if(old)return old;
  const {dv,start}=wcOriginalPack;let vertices=new Float32Array(a.count*10),tags=[0,35.15,35.35,4.12,33.7,35.18,5];
  for(let i=0;i<a.count;i++){let p=start+a.offset+i*13,q=i*10;
-  for(let k=0;k<3;k++){vertices[q+k]=dv.getUint16(p+k*2,true)*a.span[k]/65535-(k===1?0:a.span[k]*.5);vertices[q+3+k]=dv.getInt8(p+6+k)/127;const lin=dv.getUint8(p+9+k)/255;vertices[q+6+k]=dv.getUint8(p+12)===5?lin:lin<=.0031308?12.92*lin:1.055*Math.pow(lin,1/2.4)-.055;}
+  for(let k=0;k<3;k++){
+   vertices[q+k]=dv.getUint16(p+k*2,true)*a.span[k]/65535-(k===1?0:a.span[k]*.5);
+   vertices[q+3+k]=dv.getInt8(p+6+k)/127;
+   const lin=dv.getUint8(p+9+k)/255;vertices[q+6+k]=dv.getUint8(p+12)===5?lin:lin<=.0031308?12.92*lin:1.055*Math.pow(lin,1/2.4)-.055;
+  }
   vertices[q+9]=tags[dv.getUint8(p+12)]||0;
  }
  vertices=wcHouseVertices(a,vertices);
- const buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferData(gl.ARRAY_BUFFER,vertices,gl.STATIC_DRAW);bound=null;
+ if(a.kind!=='house')wcSourceDecoded.set(a.name,vertices);
+ return vertices;
+}
+function wcOriginalMeta(name){return wcOriginalPack?.meta.find(m=>m.name===name)||null;}
+function wcFurnitureTier(q=quality,r=typeof fps==='number'&&fps>0?fps:60){
+ // Quality choices stay authoritative; poor measured frame time can only
+ // reduce distant model density, not change collision or visible near source.
+ if(q>=3&&r>=35)return 3;if(q>=2&&r>=24)return 2;return 1;
+}
+function wcFurniturePick(a,d,tier=3,shadow=false){
+ // Actual source meshes in all distance tiers. The smallest bins fall below
+ // a few pixels after 60m; tree and lamp silhouettes remain beyond that.
+ let name;
+ if(a.kind==='tree'){
+  if(shadow)name=d<13?'tree_mid':d<29?'tree_far':'tree_tiny';
+  else if(tier===3)name=d<17?'tree_near':d<31?'tree_mid':d<49?'tree_far':d<77?'tree_ultra':'tree_tiny';
+  else if(tier===2)name=d<10?'tree_near':d<24?'tree_mid':d<37?'tree_far':d<57?'tree_ultra':'tree_tiny';
+  else name=d<13?'tree_far':d<32?'tree_ultra':'tree_tiny';
+ }else if(a.kind==='lamp'){
+  if(shadow)name=d<12?'street_lamp_01_lamp_far':'street_lamp_01_tiny';
+  else if(tier===3)name=d<14?'street_lamp_01_lamp':d<31?'street_lamp_01_lamp_far':d<58?'street_lamp_01_ultra':'street_lamp_01_tiny';
+  else if(tier===2)name=d<10?'street_lamp_01_lamp':d<20?'street_lamp_01_lamp_far':d<40?'street_lamp_01_ultra':'street_lamp_01_tiny';
+  else name=d<18?'street_lamp_01_ultra':'street_lamp_01_tiny';
+ }else if(a.kind==='bin'){
+  if(shadow)name=d<12?'metal_trash_can_far':'metal_trash_can_ultra';
+  else if(tier===3)name=d<9?'metal_trash_can_bin':d<25?'metal_trash_can_far':'metal_trash_can_ultra';
+  else if(tier===2)name=d<7?'metal_trash_can_bin':d<18?'metal_trash_can_far':'metal_trash_can_ultra';
+  else name=d<8?'metal_trash_can_far':'metal_trash_can_ultra';
+ }
+ return wcOriginalMeta(name)||(a.kind==='tree'?wcOriginalMeta('tree_far'):a.kind==='lamp'?wcOriginalMeta('street_lamp_01_lamp_far'):wcOriginalMeta('metal_trash_can_bin'));
+}
+function wcFurnitureTiny(a){
+ return wcOriginalMeta(a.kind==='tree'?'tree_tiny':a.kind==='lamp'?'street_lamp_01_tiny':'metal_trash_can_ultra')||wcFurniturePick(a,100,1);
+}
+function wcFurnitureIndividual(a,meta,ox=0,oy=0,oz=0){
+ if(!meta)return;
+ const scale=a.kind==='tree'?Array(3).fill(a.h/meta.span[1]):[1,a.sy||1,1];
+ draw(wcOriginalMesh(meta),a.x+ox,a.y+oy,a.z+oz,a.a||0,white,scale);
+}
+function wcFurnitureCells(t){
+ if(t.wcFurnitureCells)return t.wcFurnitureCells;
+ const cells=new Map(),size=32;
+ for(const a of t.wcTreeOriginal||[]){
+  if(!['tree','lamp','bin'].includes(a.kind))continue;
+  const x=Math.floor(a.x/size)*size,z=Math.floor(a.z/size)*size,k=x+','+z;
+  let c=cells.get(k);if(!c){c={x,z,list:[],gpu:new Map()};cells.set(k,c);}
+  c.list.push(a);
+ }
+ return t.wcFurnitureCells=[...cells.values()];
+}
+function wcFurnitureCellDistance(cell,eye){
+ const d=Math.hypot(Math.max(cell.x-eye[0],0,eye[0]-cell.x-32),Math.max(cell.z-eye[2],0,eye[2]-cell.z-32));
+ return d;
+}
+function wcFurnitureDropRecord(r){
+ if(bound===r.mesh)bound=null;gl.deleteBuffer(r.mesh.b);
+ r.cell.gpu.delete(r.key);wcFurnitureBatchCache.delete(r);wcFurnitureBatchBytes-=r.bytes;
+}
+function wcFurnitureDisposeTile(t){
+ for(const cell of t.wcFurnitureCells||[])for(const r of [...cell.gpu.values()])wcFurnitureDropRecord(r);
+ t.wcFurnitureCells=null;
+}
+function wcFurnitureBatch(cell,key,items){
+ let r=cell.gpu.get(key);
+ if(r){wcFurnitureBatchCache.delete(r);wcFurnitureBatchCache.set(r,r);return r.mesh;}
+ if(!items.length)return null;
+ const n=items.reduce((s,t)=>s+t[1].count,0),v=new Float32Array(n*10);let at=0;
+ for(const [a,meta] of items){
+  const src=wcOriginalVertices(meta),sx=a.kind==='tree'?a.h/meta.span[1]:1,sy=a.kind==='tree'?sx:a.sy||1,sz=sx,c=Math.cos(a.a||0),s=Math.sin(a.a||0);
+  // Same world pose as shader ry(v,a); inverse-transpose normal scaling.
+  // C.rg is encoded source alpha UV for leaf triangles and is never remapped.
+  for(let i=0;i<src.length;i+=10,at+=10){
+   const x=src[i]*sx,z=src[i+2]*sz,nx=src[i+3]/sx,nz=src[i+5]/sz;
+   v[at]=a.x+c*x+s*z;v[at+1]=(a.y||0)+src[i+1]*sy;v[at+2]=a.z-s*x+c*z;
+   v[at+3]=c*nx+s*nz;v[at+4]=src[i+4]/sy;v[at+5]=-s*nx+c*nz;
+   v[at+6]=src[i+6];v[at+7]=src[i+7];v[at+8]=src[i+8];v[at+9]=src[i+9];
+  }
+ }
+ const b=gl.createBuffer();if(!b)return null;gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,v,gl.STATIC_DRAW);bound=null;
+ const mesh={b,n,wcOriginalBatch:true},bytes=v.byteLength;
+ r={cell,key,mesh,bytes};cell.gpu.set(key,r);wcFurnitureBatchCache.set(r,r);wcFurnitureBatchBytes+=bytes;
+ // Bounded shared batch memory, old tile buffers explicitly freed on stream
+ // eviction and all other old batches evicted by true LRU.
+ while(wcFurnitureBatchBytes>32*1024*1024||wcFurnitureBatchCache.size>180){
+  const old=wcFurnitureBatchCache.keys().next().value;if(old===r)break;wcFurnitureDropRecord(old);
+ }
+ return mesh;
+}
+function wcFurnitureDrawTile(t,eye,shadow=false){
+ wcOriginalLoad();if(!wcTreeLeafBind()||!wcOriginalPack)return;
+ const tier=wcFurnitureTier(),radius=shadow?62:tier===3?142:tier===2?123:94;
+ const threshold=shadow?20:tier===3?34:tier===2?25:16;
+ const farRing=shadow?36:tier===3?73:tier===2?58:32;
+ const cells=wcFurnitureCells(t).map(c=>[c,wcFurnitureCellDistance(c,eye)]).filter(x=>x[1]<=radius+5).sort((a,b)=>a[1]-b[1]);
+ const budget={tree:tier===3?2:tier===2?1:0,lamp:tier===3?3:tier===2?1:0,bin:tier===3?2:tier===2?1:0};
+ let builds=shadow?5:tier===3?9:7;
+ // Distance fade is continuous toward fog, rather than pixel-level reveal;
+ // each spatial cell owns every source placement exactly once.
+ cc45Range(shadow?0:radius-21,radius);
+ for(const [cell,d] of cells){
+  if(d<threshold){
+   const near=cell.list.map(a=>[a,Math.hypot(a.x-eye[0],a.z-eye[2])]).sort((a,b)=>a[1]-b[1]);
+   for(const [a,dist] of near){
+    if(dist>radius+5||(a.kind==='bin'&&dist>65))continue;
+    let m=wcFurniturePick(a,dist,tier,shadow);if(!m)continue;
+    const full=m.name==='tree_near'||m.name==='street_lamp_01_lamp'||m.name==='metal_trash_can_bin';
+    if(full&&budget[a.kind]--<=0)m=wcFurniturePick(a,Math.max(dist,a.kind==='tree'?(tier===3?17:10):a.kind==='lamp'?(tier===3?14:10):9),tier,shadow);
+    wcFurnitureIndividual(a,m);
+   }
+   continue;
+  }
+  // Cells outside detailed radius are merged into one static GPU draw.
+  // Source minimum distance selects one complete tier, no double-render.
+  const tiny=d>=farRing,items=[];
+  for(const a of cell.list){
+   if(a.kind==='bin'&&d>55)continue;
+   const m=tiny?wcFurnitureTiny(a):a.kind==='tree'?wcOriginalMeta('tree_ultra'):a.kind==='lamp'?wcOriginalMeta('street_lamp_01_ultra'):wcOriginalMeta('metal_trash_can_ultra');
+   if(m)items.push([a,m]);
+  }
+  if(!items.length)continue;
+  const key=(tiny?'tiny':'ultra')+(d>55?'-no-bins':'-bins');
+  let r=cell.gpu.get(key),mesh=null;
+  // Cold entry must not issue hundreds of individual far draws. Every cell
+  // has an original silhouette batch immediately; promote a bounded number
+  // of those small batches to the richer ultra tier per frame.
+  if(r||tiny||builds>0){if(!r&&!tiny)builds--;mesh=wcFurnitureBatch(cell,key,items);}
+  else{
+   const fallback=items.map(([a])=>[a,wcFurnitureTiny(a)]).filter(x=>x[1]);
+   mesh=wcFurnitureBatch(cell,'tiny'+(d>55?'-no-bins':'-bins'),fallback);
+  }
+  if(mesh)draw(mesh);
+ }
+ cc45Range();
+}
+
+function wcOriginalMesh(a){
+ if(wcOriginalGPU.has(a.name))return wcOriginalGPU.get(a.name);
+ const vertices=wcOriginalVertices(a),buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferData(gl.ARRAY_BUFFER,vertices,gl.STATIC_DRAW);bound=null;
  const model={b:buf,n:vertices.length/10};wcOriginalGPU.set(a.name,model);return model;
 }
 function wcRegisterStreetFurniture(b,kind,x,y,z,a=0,sy=1){
@@ -107,7 +252,7 @@ function wcTreeLeafBind(){
    wcTreeLeafTexture=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,wcTreeLeafTexture);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);
    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,im);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.generateMipmap(gl.TEXTURE_2D);
    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,oldFlip);gl.activeTexture(oldUnit);wcTreeLeafReady=true;
-  };im.onerror=()=>console.warn('Wurst City leaf source texture unavailable');im.src='/assets/wc-foliage-v2.png';
+  };im.onerror=()=>console.warn('Wurst City leaf source texture unavailable');im.src='/assets/wc-foliage-v4.png';
  }
  gl.uniform1i(wcTreeLeafTexLoc,7);gl.uniform1f(wcTreeLeafOnLoc,wcTreeLeafReady?1:0);
  if(wcTreeLeafReady){const old=gl.getParameter(gl.ACTIVE_TEXTURE);gl.activeTexture(gl.TEXTURE0+7);gl.bindTexture(gl.TEXTURE_2D,wcTreeLeafTexture);gl.activeTexture(old);}
@@ -118,14 +263,10 @@ function wcDrawOriginal(list,ox,oy,oz){
  for(const a of list){
   const x=a.x+ox,y=a.y+oy,z=a.z+oz,dist=Math.hypot(x-wcOriginalEye[0],z-wcOriginalEye[2]);
   if(a.kind==='tree'){
-   if(dist>480){draw(wcOriginalFallbackMesh('tree'),x,y,z,a.a,white,[a.h*.63,a.h,a.h*.63]);continue;}
-   const rate=typeof fps==='number'&&fps>0?fps:60,near=dist<(quality>=3&&rate>=28?20:11)&&quality>=2,mid=dist<(quality===1?12:rate<25?28:43),idx=near?0:mid?1:2,meta=leafReady?wcOriginalPack?.meta[idx]:null;
-   if(meta){const k=a.h/meta.span[1];draw(wcOriginalMesh(meta),x,y,z,a.a,white,[k,k,k]);}
-   else draw(wcOriginalFallbackMesh('tree'),x,y,z,a.a,white,[a.h*.63,a.h,a.h*.63]);
+   // No box placeholder while original alpha atlas/source pack is loading.
+   if(wcOriginalPack&&leafReady&&dist<=500)wcFurnitureIndividual(a,wcFurniturePick(a,dist,wcFurnitureTier(),false),ox,oy,oz);
   }else if(a.kind==='lamp'||a.kind==='bin'){
-   const k=a.kind==='lamp'&&dist>24?'lamp_far':a.kind,meta=wcOriginalPack?.meta.find(m=>m.kind===k);
-   if(meta)draw(wcOriginalMesh(meta),x,y,z,a.a,white,[1,a.sy||1,1]);
-   else draw(wcOriginalFallbackMesh(a.kind),x,y,z,a.a,white,[1,a.sy||1,1]);
+   const max=a.kind==='bin'?65:180;if(wcOriginalPack&&dist<=max)wcFurnitureIndividual(a,wcFurniturePick(a,dist,wcFurnitureTier(),false),ox,oy,oz);
   }else{
    
    let selected=null;const swap=!a.local&&Math.abs(Math.sin(a.a))>.5,w=swap?a.d:a.w,d=swap?a.w:a.d;
