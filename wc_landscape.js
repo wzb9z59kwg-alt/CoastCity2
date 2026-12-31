@@ -65,11 +65,11 @@ function wcNewGrassStream(geo=false){
    if(local&&typeof owner==='string'&&typeof key==='string'){const old=new Set(owner.split('|')),next=new Set(key.split('|'));for(const [k,o] of chunks){const tile='14/'+Math.floor(o.i*size/512)+'/'+Math.floor(o.j*size/512);if(old.has(tile)!==next.has(tile)){dispose(o);chunks.delete(k);}}}
    else this.clear();owner=key;
   }
-  const radius=local?10:tier===1?20:28,near=10,need=[];
+  const radius=(!geo||local)?10:tier===1?20:28,near=10,need=[];
   const X=Math.floor(x/size),Z=Math.floor(z/size),R=Math.ceil(radius/size);
   const loaded=local?new Set(key.split('|')):null;
   for(let i=X-R;i<=X+R;i++)for(let j=Z-R;j<=Z+R;j++){if(loaded&&!loaded.has('14/'+Math.floor(i*size/512)+'/'+Math.floor(j*size/512)))continue;const d=Math.hypot((i+.5)*size-x,(j+.5)*size-z);if(d>radius+size*.7)continue;const k=i+','+j,old=chunks.get(k),level=d<near+(old?.level===1?2:0)?1:0;need.push({k,i,j,d,level,old});}
-  need.sort((a,b)=>a.d-b.d);let budget=local?(tier===1?1:2):tier===1?2:4;
+  need.sort((a,b)=>a.d-b.d);let budget=(!geo||local)?(tier===1?1:2):tier===1?2:4;
   for(const v of need){if(v.old?.level===v.level||budget<=0)continue;budget--;const b=new Mesh(),n=wcGrassPatch(b,v.i*size,v.j*size,size,v.level?(local?(tier===1?.125:.085):tier===1?.15:.085):.36,ground);dispose(v.old);chunks.set(v.k,{level:v.level,i:v.i,j:v.j,mesh:n?b.upload():null});}
   for(const [k,o] of chunks){const d=Math.hypot((o.i+.5)*size-x,(o.j+.5)*size-z);if(d>radius+9){dispose(o);chunks.delete(k);}else if(d<=radius+size*.7&&o.mesh)draw(o.mesh);}
  }};

@@ -4550,7 +4550,7 @@ def _wc_landscape_patch(source):
     span(b'for(let X=-360;X<176;X+=32)for(let Z=-360;Z<360;Z+=32){',b'const street=new Mesh(),placed=[];',b'// Grass is streamed around the camera everywhere using the completed world geometry.')
     rep(b'const wcLateAccess=wcAttachLateHomes(',b'const wcDoorReserve=wcSpatialBuildings([...extraBuildings,...shops].filter(o=>o.door),o=>[o.door.x-2,o.door.z-2,o.door.x+2,o.door.z+2]);const wcTreeReserve=wcSpatialBuildings(usableProps.filter(o=>o.kind==="tree"),o=>[o.x-1,o.z-1,o.x+1,o.z+1]);const wcGapCount=wcClassicInfill(region,roads,blocks,chunks,roadDist,(x,z,r)=>wcTreeReserve(x,z,r).some(o=>Math.hypot(x-o.x,z-o.z)<r+.7)||airportReserved(x,z,r)||parkReserved(x,z,r)||beachReserved(x,z,r)||wcDoorReserve(x,z,r).some(o=>Math.abs(x-o.door.x)<r+2&&Math.abs(z-o.door.z)<r+2));const wcLateAccess=wcAttachLateHomes(')
     rep(b'const cityShadows=shadeMesh.upload();return {wcHouseAudit,',b'const cityShadows=shadeMesh.upload(),wcGround=wcClassicGround(region,ground,chunks,detailChunks,streetMesh,blocks,roads,[...shops,...extraBuildings],(x,z)=>airportReserved(x,z,.1)||beachReserved(x,z,.1),boxHit,roadDist);return {wcGround,wcGapCount,wcHouseAudit,')
-    rep(b'}draw(ground);cc84DrawPark();',b'}draw(ground);wcGrassClassic.draw(regionWorld,c.e[0],c.e[2],regionWorld.wcGround,quality);cc84DrawPark();')
+    rep(b'}draw(ground);cc84DrawPark();',b'}draw(ground);wcGrassClassic.draw(regionWorld,p.x,p.z,regionWorld.wcGround,quality);cc84DrawPark();')
     rep(b'let old=regionWorld,next=',b'wcGrassClassic.clear();let old=regionWorld,next=')
     # Streamed tiles use the same gap rules, exact building/water masks, and a per-tile ground sampler.
     rep(b'function build(tile){const b=tile.bounds,',b'function build(tile){tile.wcGapCount=wcGeoInfill(tile);const b=tile.bounds,')
@@ -5321,6 +5321,64 @@ def _wc_classic_photorealism(source):
 HTML=_wc_classic_photorealism(HTML)
 PEACEFUL_HTML=_wc_classic_photorealism(PEACEFUL_HTML)
 
+# Photo-scanned materials use the existing two WebGL texture slots and asynchronous
+# local assets. Preserve procedural fallback on low-memory devices or failed uploads.
+def _wc_photo_assets(source):
+    def one(a,b):
+        nonlocal source
+        if source.count(a)!=1: raise RuntimeError('photo atlas anchor '+repr(a[:90])+' '+str(source.count(a)))
+        source=source.replace(a,b,1)
+    one(b'float shadowDepth(vec4 t)',Path(__file__).with_name('wc_photo_materials.glsl').read_bytes()+b'\nfloat shadowDepth(vec4 t)')
+    one(b'function ivBindMaterials(){',Path(__file__).with_name('wc_photo_runtime.js').read_bytes()+b'\nfunction ivBindMaterials(){')
+    one(b'if(!state.ready)return;\n for(let i=0;i<2;i++)',b'if(!state.ready)return;wcPhotoStart(state);wcPhotoUpload(state);\n for(let i=0;i<2;i++)')
+    one(b'gl.uniform1i(state.b,3);gl.uniform1f(state.on,1);',b'gl.uniform1i(state.b,3);gl.uniform1f(state.on,state.photoState==="photo"?2:1);')
+    # The original rainbow palette is reserved for night. Dark glass during daylight.
+    one(b'col+=C*night*lit*.95;',b'col=mix(vec3(.012,.017,.022)+col*.075,mix(vec3(.020,.028,.034),C*.94+vec3(.045),lit),night);')
+    # The compact-facade material uses the same day/night window logic.
+    one(b'col=mix(col,vec3(.095,.11,.11),wcReveal*.75*wcFacadeFade);',b'''col=mix(col,vec3(.095,.11,.11),wcReveal*.75*wcFacadeFade);
+ float wcNight=1.-smoothstep(.08,.42,light);
+ vec3 wcNightColor=room<.20?vec3(1.,.49,.16):room<.40?vec3(.24,.75,1.):room<.60?vec3(.62,.31,1.):room<.80?vec3(.35,1.,.62):vec3(1.,.85,.39);
+ float wcLit=step(.49,hash2(floor(uv)+vec2(17.,31.)));
+ float wcBars=max(wcMullion*.8,wcTransom);
+ vec3 wcDayGlass=vec3(.011,.016,.022)+col*.085;
+ vec3 wcNightGlass=mix(vec3(.025,.034,.045),wcNightColor*.87,wcLit)*(1.-max(wcBars*.75,wcReveal*.82));
+ col=mix(wcDayGlass,wcNightGlass,wcNight);''')
+    # Explicit frontages use independent colored window selection in the dedicated facade tag.
+    one(b'return 4.11+.27*(a-Math.floor(a));',b'return 4.35;')
+    one(b'place(u,y,ww,hh,.08,[.19,.28,.35],pane(f,j,side,axis),.025);',b'''const wcPaneSeed=wcAssetHash(x+j*1.7+side,z+f*2.9,axis+60),wcPaneColors=[[1,.49,.16],[.24,.75,1],[.62,.31,1],[.35,1,.62],[1,.85,.39]];place(u,y,ww,hh,.08,wcPaneSeed<.49?[.12,.16,.19]:wcPaneColors[Math.floor(wcPaneSeed*17)%5],pane(f,j,side,axis),.025);''')
+
+    # Sample scanned albedo, normal XY and roughness before the existing direct-light BRDF.
+    one(b'float film=clamp(wet,0.,1.)*(urbanRoad?',b"""if(ivMaterialsOn>1.5&&interiorLight<.5){
+ float tile=urbanRoad?0.:urbanBrick?2.:1.;
+ float fade=(1.-smoothstep(27.,92.,length(eye-P)));
+ vec2 texuv=uv/(urbanRoad?3.0:urbanBrick?2.45:1.75);
+ vec3 realAlbedo=wcPhotoColor(texuv,tile),nr=wcPhotoNormalRough(texuv,tile);
+ vec3 photoTint=mix(vec3(1.),C,urbanRoad?.10:.27);
+ col=mix(col,realAlbedo*photoTint,fade*(urbanRoad?.88:.78));
+ roughness=mix(roughness,nr.b,fade*.78);
+ n=wcPhotoPerturb(n,nr.rg,(1.-smoothstep(7.,38.,length(eye-P)))*.46);
+}
+float film=clamp(wet,0.,1.)*(urbanRoad?""")
+    # Compact facade gets photo masonry on the wall, never over the window glass.
+    one(b'float wcLeft=mix(.18,.10,step(1.5,wcFamily));',b"""if(ivMaterialsOn>1.5&&abs(n.y)<.65){
+ float tile=wcFamily<.5?2.:1.;
+ vec2 texuv=vec2(axis,P.y)/(tile>1.5?2.45:1.75);
+ vec3 tex=wcPhotoColor(texuv,tile);
+ col=mix(col,tex*mix(vec3(1.),C,.24),wcFacadeFade*.77);
+}
+float wcLeft=mix(.18,.10,step(1.5,wcFamily));""")
+    # Leave blade geometry in place; photo grass only affects underlying terrain.
+    one(b'if(ivMaterialsOn>.5&&dist<105.){',b"""if(ivMaterialsOn>1.5&&dist<105.&&interiorLight<.5){
+ if(M>5.5&&M<6.25||M>32.9&&M<33.2&&C.g>C.r*1.04){
+  float fade=1.-smoothstep(18.,95.,dist);vec3 g=wcPhotoColor(P.xz/2.5,3.);
+  col=mix(col,g*light,fade*.78);
+ }
+}
+if(ivMaterialsOn>.5&&ivMaterialsOn<1.5&&dist<105.){""")
+    return source
+HTML=_wc_photo_assets(HTML)
+PEACEFUL_HTML=_wc_photo_assets(PEACEFUL_HTML)
+
 _IV_REV=hashlib.sha256(HTML+b'\0'+PEACEFUL_HTML+repr(_IV_SLOTS).encode()).hexdigest()[:20]
 HTML,_IV_MAIN_MODULE=_iv_pack_live(HTML,'main')
 PEACEFUL_HTML,_IV_PEACE_MODULE=_iv_pack_live(PEACEFUL_HTML,'peace')
@@ -6067,6 +6125,16 @@ class Handler(BaseHTTPRequestHandler):
             p=Path(__file__).with_name(name)
             if not p.is_file():return self.respond(503,{'error':'LA-Entwicklungsdatei fehlt.'})
             return self.respond(200,p.read_bytes(),mime)
+        if path in ('/assets/wc-photo-v1/albedo.jpg','/assets/wc-photo-v1/normal-rough.jpg'):
+            name='wc_photo_albedo_v1.jpg' if path.endswith('/albedo.jpg') else 'wc_photo_normal_rough_v1.jpg'
+            p=Path(__file__).with_name(name)
+            if not p.is_file():return self.respond(404,{'error':'Photo atlas missing'})
+            data=p.read_bytes()
+            self.send_response(200);self.send_header('Content-Type','image/jpeg');self.send_header('Content-Length',str(len(data)))
+            self.send_header('Cache-Control','private, max-age=31536000, immutable');self.end_headers()
+            try:self.wfile.write(data)
+            except (BrokenPipeError,ConnectionResetError):pass
+            return
         if path=='/assets/wc-original-v1.pack':
             p=Path(__file__).with_name('wc_original_assets.pack.gz')
             if not p.is_file():return self.respond(503,{'error':'Original asset pack missing'})
