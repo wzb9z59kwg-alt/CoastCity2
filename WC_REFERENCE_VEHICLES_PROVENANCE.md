@@ -1,0 +1,9 @@
+# Near reference vehicle assets — Wurst City
+
+- Sedan source: Mint **Realistic Modern Car**, https://mint.gg/free-3d-models/realistic-modern-car ; direct GLB https://mint.gg/free-3d-models/download/realistic-modern-car.glb. This was one of the source cars used for the approved reference district.
+- SUV source: Mint **White SUV**, https://mint.gg/free-3d-models/white-suv ; direct GLB https://mint.gg/free-3d-models/download/white-suv.glb. Matching source class, not asserted to be in the original reference screenshot.
+- Each source page identifies its model and embedded textures as CC0 1.0; see https://creativecommons.org/publicdomain/zero/1.0/. No brand or real manufacturer attribution is claimed.
+
+Derived geometry: exact source triangle topology and smooth normals adapted by island-wise bounded vertex clustering, normalized to Wurst City's existing vehicle dimensions. Four source wheel islands (plus SUV hubcaps) are matched to the existing game pivots and steering/shader material offsets. Source diffuse texture samples are carried into RGB per corner. Window triangles are classified from source geometry/texture and converted to game transparent window material tags; original car cabin is inserted behind them. Source paint, fixed trim/lamps, wheel/rim and window materials remain separated. These are not full original textures and not a complete replacement for the existing damage/door/special-car geometry. Existing damage, wheel flats, wrecks, far/low-quality and entry visuals remain fallback.
+
+See asset_report.json for source SHA256, exact triangle and glass-tag counts. test_wc_reference_vehicles.cjs exercises the real decoded source geometry and in-game Mesh/vehicle upload functions (stubbed GL buffers), validates wheel axes/rotation envelopes and transparent material separation, and verifies near/FPS budget selection. No browser gameplay benchmark has been performed.
