@@ -1,0 +1,32 @@
+[
+  {
+    "name": "service_pistol",
+    "key": "pistol",
+    "input_triangles": 7158,
+    "render_triangles": 2528,
+    "bytes": 35113,
+    "sha256": "b7a7f3cacbc57fb193438d596d4d34d03e9d3ed94fa96af0580e44c704fb27ee",
+    "license": "CC0",
+    "scope": "visual only; simplified exterior silhouette"
+  },
+  {
+    "name": "bolt_action_rifle_7_62",
+    "key": "long",
+    "input_triangles": 16266,
+    "render_triangles": 1953,
+    "bytes": 25798,
+    "sha256": "7237dfe629b26dd3427919ab09f72002d52f25829b2020c26004ed43e1e28d7e",
+    "license": "CC0",
+    "scope": "visual only; simplified exterior silhouette"
+  },
+  {
+    "name": "stick_grenade",
+    "key": "throw",
+    "input_triangles": 4612,
+    "render_triangles": 1502,
+    "bytes": 15830,
+    "sha256": "a5101fe127437248b97fed4a11787cab46e130f403f1e96d5194b0fe02f174d3",
+    "license": "CC0",
+    "scope": "visual only; simplified exterior silhouette"
+  }
+]

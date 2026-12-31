@@ -1,0 +1,54 @@
+{
+  "before": {
+    "lots": 1157,
+    "frontageMetres": 9664.75,
+    "roadSideMetres": 25315.68,
+    "frontagePercent": 38.18,
+    "roadsBothSides": 240,
+    "ordinaryRoads": 271,
+    "zones": {
+      "downtown": 341,
+      "port": 22,
+      "residential": 605,
+      "industrial": 141,
+      "airport": 17,
+      "coastal": 31
+    },
+    "zoneFrontagePercent": {
+      "downtown": 35.13,
+      "residential": 40.32,
+      "industrial": 36.97,
+      "coastal": 37.19,
+      "port": 35.11,
+      "airport": 44.18
+    }
+  },
+  "after": {
+    "lots": 1260,
+    "frontageMetres": 10095.63,
+    "roadSideMetres": 25315.68,
+    "frontagePercent": 39.88,
+    "roadsBothSides": 248,
+    "ordinaryRoads": 271,
+    "zones": {
+      "downtown": 369,
+      "port": 22,
+      "residential": 660,
+      "industrial": 157,
+      "airport": 17,
+      "coastal": 35
+    },
+    "zoneFrontagePercent": {
+      "downtown": 36.8,
+      "residential": 42.02,
+      "industrial": 38.83,
+      "coastal": 39.05,
+      "port": 35.65,
+      "airport": 44.18
+    }
+  },
+  "added": 103,
+  "narrow_pass_added": 82,
+  "elapsedSecondsNarrowPass": 1.63,
+  "algorithm": "add-only curved street frontage gap scan; second pass narrow 3.8\u20134.2m townhouses/shop lots like European traditional streetwall, max 4\u20135 floors downtown; SAT, .55m edge samples, access path and reserve protection"
+}

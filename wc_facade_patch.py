@@ -1,7 +1,7 @@
 """Install module files beside server.py and call facade_patch on final HTML bytes."""
 from pathlib import Path
 def facade_patch(source):
-    js=b'\n'.join(Path(__file__).with_name(name).read_bytes() for name in ('wc_facade_data.js','wc_facade_runtime.js'))
+    js=b'\n'.join(Path(__file__).with_name(name).read_bytes() for name in ('wc_facade_data.js','wc_facade_complete_data.js','wc_facade_runtime.js'))
     def one(a,b):
         nonlocal source
         if source.count(a)!=1: raise RuntimeError('Facade anchor changed: '+repr(a[:100])+': '+str(source.count(a)))

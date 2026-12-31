@@ -1,5 +1,6 @@
 // Photo-scanned CC0 material atlas. Tile order: asphalt, concrete, brick, grass.
 vec2 wcPhotoUV(vec2 uv,float tile){
+ if(ivMaterialsOn>3.5){vec2 cell=vec2(mod(tile,4.),floor(tile*.25));return (cell+vec2(.01171875)+fract(uv)*.9765625)*.25;}
  vec2 cell=vec2(mod(tile,2.),floor(tile*.5));
  return (cell+vec2(.01171875)+fract(uv)*.9765625)*vec2(.5,ivMaterialsOn>2.5?.25:.5);
 }

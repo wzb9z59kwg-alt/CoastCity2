@@ -89,18 +89,18 @@ function wcLocalRoadMesh(b,r,t){
  // Trim each approach at the matching source-network node. The join polygon
  // below owns the intersection surface; crossing strips never stack coplanarly.
  const getTrim=(p,ux,uz)=>{const a=t?.wcJunctionNodes?.get(p.map(v=>v.toFixed(2)).join(','));if(!a||a.length<2)return 0;const q=a.find(o=>o.ux*ux+o.uz*uz>.995&&Math.abs(o.w-r.w)<.01);return q?.trim||0;},first=getTrim(A,dx/L,dz/L),last=getTrim(B,-dx/L,-dz/L);
- if(first+last<L-.001)strip(-r.w/2,r.w/2,0,[.215,.23,.245],32,first/L,1-last/L);
+ if(first+last<L-.001)strip(-r.w/2,r.w/2,0,wcLocalNewCityActive()?[.34,.35,.36]:[.215,.23,.245],wcLocalNewCityActive()?32.05:32,first/L,1-last/L);
  if(!r.bridge){
   // Paving slabs and real curbs run on both sides, but stop before intersecting asphalt.
   const count=Math.max(1,Math.ceil(L/2.2));for(const side of [-1,1])for(let i=0;i<count;i++){
    const from=i/count,to=(i+1)/count,mid=at((from+to)/2),k=side*r.w/2,o=k+side*WC_LOCAL_SIDEWALK;
    if(t&&[.48,1.48].some(v=>wcLocalRoadClearance(t,mid[0]+nx*(k+side*v),mid[1]+nz*(k+side*v))<.17))continue;
    const q=wcAssetHash(mid[0],mid[1],72),col=[.53+q*.055,.52+q*.05,.48+q*.045];
-   strip(Math.min(k,o),Math.max(k,o),WC_LOCAL_CURB,col,9.6,from,to);
+   strip(Math.min(k,o),Math.max(k,o),WC_LOCAL_CURB,col,wcLocalNewCityActive()?9.65:9.6,from,to);
    b.quad(p(at(from),height(from),k),p(at(to),height(to),k),p(at(to),height(to)+WC_LOCAL_CURB,k),p(at(from),height(from)+WC_LOCAL_CURB,k),[.48,.47,.44],33.5);
    b.quad(p(at(to),0,o),p(at(from),0,o),p(at(from),height(from)+WC_LOCAL_CURB,o),p(at(to),height(to)+WC_LOCAL_CURB,o),[.44,.43,.40],33.5);
    // Thin slab joints are a true material strip, not a crack or hole in the sidewalk.
-   const u=Math.min(to,from+.022/L);if(i>0)strip(Math.min(k,o),Math.max(k,o),WC_LOCAL_CURB+.001,[.42,.42,.39],9.6,from,u);if(wcLocalNewCityActive()){const m=(k+o)/2;strip(m-.008,m+.008,WC_LOCAL_CURB+.0015,[.36,.35,.33],9.6,from,to);}
+   const u=Math.min(to,from+.022/L);if(i>0)strip(Math.min(k,o),Math.max(k,o),WC_LOCAL_CURB+.001,[.42,.42,.39],wcLocalNewCityActive()?9.67:9.6,from,u);if(wcLocalNewCityActive()){const m=(k+o)/2;strip(m-.008,m+.008,WC_LOCAL_CURB+.0015,[.36,.35,.33],9.67,from,to);}
   }
  }else for(const side of [-1,1]){const k=side*r.w/2;strip(Math.min(k,k+side*.13),Math.max(k,k+side*.13),.13,[.40,.41,.42],33.7);}
  if(r.w>=7.5){for(let j=0;j<L;j+=8){const from=j/L,to=Math.min(1,(j+3.1)/L),mid=at((from+to)/2);if(t?.wcJunctionAt?.(mid[0],mid[1],r.w*.68+1.6))continue;strip(-.055,.055,.014,[.88,.85,.77],wcLocalNewCityActive()?-15:0,from,to);}}
@@ -125,7 +125,7 @@ function wcLocalRoadJoints(b,t){
   for(const p of corners){while(low.length>=2&&orient(low[low.length-2],low[low.length-1],p)<=1e-7)low.pop();low.push(p);}
   for(const p of corners.slice().reverse()){while(high.length>=2&&orient(high[high.length-2],high[high.length-1],p)<=1e-7)high.pop();high.push(p);}
   const hull=low.slice(0,-1).concat(high.slice(0,-1));if(hull.length<3)continue;
-  const center=[p[0],y+.0015,p[1]],col=[.215,.23,.245];for(let i=0;i<hull.length;i++)b.tri(center,hull[(i+1)%hull.length],hull[i],col,32);
+  const center=[p[0],y+.0015,p[1]],col=wcLocalNewCityActive()?[.34,.35,.36]:[.215,.23,.245];for(let i=0;i<hull.length;i++)b.tri(center,hull[(i+1)%hull.length],hull[i],col,wcLocalNewCityActive()?32.05:32);
  }
 }
 // The compact V14 triangle pack flattened many original materials to one
@@ -765,7 +765,7 @@ let wcLocalRoofCap=null,wcLocalRoofVent=null;
 function wcLocalMassingDraw(f,eye,shadow=false){
  const parts=wcLocalMassing(f),col=wcLocalPalette(f.id)[0],distance=Math.hypot(f.x-eye[0],f.z-eye[2]);let podiumDetailed=false;
  for(const part of parts){
-  const detail=!shadow&&part.podium&&wcDrawFacade({w:part.w,d:part.d,h:part.h,source:f.id%3===2?'factory':'urban',a:f.a,col,deep:true,entry:f.wcEntry,variant:Math.floor(wcAssetHash(f.x,f.z,41)*3)},f.x,part.y,f.z,distance);if(part.podium)podiumDetailed=detail;
+  const detail=!shadow&&part.podium&&wcDrawFacade({w:part.w,d:part.d,h:part.h,source:f.id%3===2?'factory':'urban',a:f.a,col,deep:true,eye,entry:f.wcEntry,variant:Math.floor(wcAssetHash(f.x,f.z,41)*3)},f.x,part.y,f.z,distance);if(part.podium)podiumDetailed=detail;
   const inset=detail?1.02:.22;
   draw(wcLocalNewCityShell(f.id,detail),part.x,part.y,part.z,part.a,col,[part.w-inset,part.h,part.d-inset]);
   if(!shadow&&distance<75){
