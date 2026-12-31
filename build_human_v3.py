@@ -111,5 +111,7 @@ def main():
  (out/'manifest.json').write_text(json.dumps(dict(version=3,actors=rows,animations=[s['name'] for s in clips],textures=len(tex),source='MakeHuman CC0; human motion data from mocap.cs.cmu.edu (NSF EIA-0196217); authored game animation clips.'),indent=2))
  from build_lina import build_lina
  build_lina(out)
+ from build_main_men import build_main_men
+ build_main_men(out)
  print('Actors',len(rows),'clips',len(clips),'textures',len(tex),'total MiB',round(sum(p.stat().st_size for p in out.iterdir())/1048576,2))
 if __name__=='__main__':main()

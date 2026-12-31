@@ -8,8 +8,8 @@ def readpack(p):
  raw=p.read_bytes() if p.is_file() else b"".join(p.with_name(p.name+f".part{i:02d}").read_bytes() for i in range(8));data=gzip.decompress(raw);magic,n=struct.unpack_from('<4sI',data);assert magic==b'WHV3';return json.loads(data[8:8+n]),memoryview(data)[8+n:]
 class HumanV3Tests(unittest.TestCase):
  def test_assets(self):
-  manifest=json.loads((ROOT/'human-v3/manifest.json').read_text());self.assertEqual(len(manifest['actors']),104);self.assertEqual(len(manifest['animations']),37)
-  self.assertEqual(sum(r['gender']=='female' for r in manifest['actors'][2:]),51);self.assertEqual(sum(r['gender']=='male' for r in manifest['actors'][2:]),51)
+  manifest=json.loads((ROOT/'human-v3/manifest.json').read_text());self.assertEqual(len(manifest['actors']),106);self.assertEqual(len(manifest['animations']),37)
+  self.assertEqual(sum(r['gender']=='female' for r in manifest['actors'] if r['id'].startswith('npc-')),51);self.assertEqual(sum(r['gender']=='male' for r in manifest['actors'] if r['id'].startswith('npc-')),51)
   for row in manifest['actors']:
    m,b=readpack(ROOT/'human-v3'/(row['id']+'.whv.gz'));total=0
    for p in m['parts']:
@@ -24,7 +24,7 @@ class HumanV3Tests(unittest.TestCase):
  def test_http_and_modes(self):
   h=ThreadingHTTPServer(('127.0.0.1',0),server.Handler);threading.Thread(target=h.serve_forever,daemon=True).start();base='http://127.0.0.1:'+str(h.server_port)
   try:
-   for p in ['manifest.json','motion.whv','lina.whv','milo.whv','npc-000.whv','npc-101.whv']:
+   for p in ['manifest.json','motion.whv','lina.whv','milo.whv','niko.whv','claude.whv','npc-000.whv','npc-101.whv']:
     req=urllib.request.Request(base+'/assets/human-v3/'+p,headers={'Accept-Encoding':'gzip'})
     with urllib.request.urlopen(req) as r:
      self.assertEqual(r.status,200);data=r.read()

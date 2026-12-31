@@ -7,15 +7,25 @@
       "scale": 1,
       "gender": "male",
       "mainCharacter": true,
-      "name": "Jannick"
+      "name": "Michael"
     },
     {
-      "id": "lina",
-      "triangles": 31706,
-      "scale": 0.9435034315048996,
-      "gender": "female",
+      "id": "niko",
+      "name": "Niko",
+      "gender": "male",
+      "scale": 0.9781604327129857,
+      "triangles": 29840,
       "mainCharacter": true,
-      "name": "Lina"
+      "sourceActor": "npc-067"
+    },
+    {
+      "id": "claude",
+      "name": "Claude",
+      "gender": "male",
+      "scale": 0.9254539884234473,
+      "triangles": 26350,
+      "mainCharacter": true,
+      "sourceActor": "npc-082"
     },
     {
       "id": "npc-000",
@@ -628,6 +638,14 @@
       "triangles": 37218,
       "scale": 1.0634440101873117,
       "gender": "male"
+    },
+    {
+      "id": "lina",
+      "triangles": 31706,
+      "scale": 0.9435034315048996,
+      "gender": "female",
+      "mainCharacter": false,
+      "name": "Lina"
     }
   ],
   "animations": [
@@ -673,16 +691,28 @@
   "source": "MakeHuman CC0; human motion data from mocap.cs.cmu.edu (NSF EIA-0196217); authored game animation clips.",
   "mainCharacters": [
     {
-      "id": "jannick",
-      "name": "Jannick",
+      "id": "michael",
+      "name": "Michael",
       "type": "human",
-      "asset": "milo"
+      "asset": "milo",
+      "selection": 3,
+      "avatar": 6
     },
     {
-      "id": "lina",
-      "name": "Lina",
+      "id": "niko",
+      "name": "Niko",
       "type": "human",
-      "asset": "lina"
+      "asset": "niko",
+      "selection": 0,
+      "avatar": 3
+    },
+    {
+      "id": "claude",
+      "name": "Claude",
+      "type": "human",
+      "asset": "claude",
+      "selection": 1,
+      "avatar": 4
     }
   ]
 }
