@@ -5141,6 +5141,12 @@ def _wc_carry_presentation(source):
   const tx=x+c*(h[0]-pivot[0])+q*(h[2]-pivot[2]),tz=z-q*(h[0]-pivot[0])+c*(h[2]-pivot[2]);
   drawFn(carriedEquipment[equipped],tx,y+h[1]-pivot[1],tz,a+angles[1],white,unit,angles[0],[0,0,0,0],[0,0,0,0]);""")
     # Keep the existing flash only in the actual aim state; this is a display check, not a shooting rule.
+    # A legacy equipment vertex tag invokes the old skeletal shader. Duplicate the same
+    # mesh with a plain material for the imported presentation; retain legacy rendering.
+    one("for(let n=9;n<b.v.length;n+=10)b.v[n]=16.25;out.push(b.upload());",
+        "for(let n=9;n<b.v.length;n+=10)b.v[n]=16.25;const original=b.upload();for(let n=9;n<b.v.length;n+=10)b.v[n]=0;original.wcCarryMesh=b.upload();out.push(original);")
+    one("drawFn(carriedEquipment[equipped],tx,y+h[1]-pivot[1],tz,a+angles[1]",
+        "drawFn(carriedEquipment[equipped].wcCarryMesh,tx,y+h[1]-pivot[1],tz,a+angles[1]")
     one("if(elapsed>=0&&elapsed<120){","if(amount>.5&&elapsed>=0&&elapsed<120){")
     return source
 

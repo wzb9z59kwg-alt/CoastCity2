@@ -71,6 +71,8 @@ console.log('Actual Jannick mesh: carry, aim, both palms and gait checked.');
    self.assertIn("state.carry=ccLoadoutOn()",text)
    self.assertIn('m.frame=ck',text)
    self.assertIn('a+angles[1],white,unit,angles[0]',text)
+   self.assertIn('original.wcCarryMesh=b.upload()',text)
+   self.assertIn('drawFn(carriedEquipment[equipped].wcCarryMesh',text)
    self.assertIn('input.fire=false;return;',text)
    for js in re.findall(rb'<script(?: [^>]*)?>(.*?)</script>',src,re.S):
     if b'WCHumanV3' not in js:continue
