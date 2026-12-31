@@ -97,6 +97,7 @@ jobs:
           path: |
             offline/game-before.png
             offline/game-after.png
+            offline/game-boot-failure.png
             offline/dist/*.sha256
           if-no-files-found: warn
       - name: Publish tested GitHub preview

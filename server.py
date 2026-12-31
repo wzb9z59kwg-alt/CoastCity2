@@ -4827,7 +4827,7 @@ def _wc_next_gameplay(source):
         if source.count(old)!=1:
             raise RuntimeError('gameplay anchor mismatch: '+repr(old[:100]))
         source=source.replace(old,new,1)
-    one(b'function cc94Swim(p){return',b'''let wcGeoRules=null;
+    one(b'function cc94Swim(p){return',b'''var wcGeoRules=null;
 function cc94Swim(p){if(wcGeoRules?.active())return wcGeoRules.swimming(p);return''')
     one(b'function cc93Tick(now,dt){cc93Context();',b'function cc93Tick(now,dt){if(wcGeoRules?.active())return;cc93Context();')
     one(b'function geoClear(x,z){return !collides(x,z);}',b'''function geoClear(x,z){return !collides(x,z);}

@@ -12,7 +12,9 @@ const TAU=Math.PI*2,within=(x,z)=>Math.abs(x)<100&&Math.abs(z)<100,need=(x,z)=>w
 let notices=[],legacy=0,activated=true,roomAt=null,outdoor=null,car=null,player={x:0,z:0,a:0},mpDead=false,geoLastSafe={x:0,z:0,a:0},geoFlight=false,flightTarget=0,flightHeight=0,jump=0,jv=0,aim=false,clock=0,keys=new Set(),input={x:0,y:0,gas:false,brake:false,fire:false},wheelOpen=false,wheelUntil=Infinity,mapOpen=false,phoneOpen=false,cars=[],wcGeoPedestrians=[],peers=new Map(),yaw=0,pitch=0,walkPhase=0,physics;
 function make(x,z,v=12){return {x,z,a:Math.PI/2,w:2,d:4,v,damage:0,mode:'player'}}
 `,ctx);
-vm.runInContext(range('let wcGeoRules=null;','function cc94Walkable'),ctx);
+// The original Classic renderer calls the hoisted function before the geographic
+// module evaluates. Reproduce that exact ordering, not just its post-boot state.
+vm.runInContext('assert.equal(cc94Swim(player),false);\n'+range('var wcGeoRules=null;','function cc94Walkable'),ctx);
 vm.runInContext(range('function geoClear(x,z)','const oldPhysics=physics,oldRender=render'),ctx);
 vm.runInContext(range('physics=function(dt){if(!activated||roomAt)return oldPhysics(dt);','releaseTick=function(dt)'),ctx);
 vm.runInContext(`
