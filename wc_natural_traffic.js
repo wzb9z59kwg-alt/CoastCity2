@@ -75,15 +75,21 @@ function wcNaturalStep(c,dt,graph,grid){
  if(!c.wcNaturalPlan&&progress>=q.L-14&&(!c.wcNaturalRetry||c.wcNaturalRetry<=clock||c.wcNaturalGraph!==graph.revision)){
   c.wcNaturalPlan=wcNaturalPlan(c,graph);c.wcNaturalRetry=clock+.65;c.wcNaturalGraph=graph.revision;}
  const p=c.wcNaturalPlan,base=(q.w>=10?11.2:q.w>=7.5?9.5:7.8)*(.86+.24*c.wcNaturalSeed);
- let desired=base;if(p){desired=Math.min(desired,c.wcNaturalArc!=null?p.limit:Math.sqrt(p.limit*p.limit+2*2.9*Math.max(0,p.start-progress)));}
+ // Start braking before a short piece ends, not only after entering the sharp turn.
+ if(p&&p.preview===undefined){p.preview=null;if(p.r.L-p.out<18){const probe={...c,wcRoute:p.r,wcDir:p.dir,wcS:p.dir>0?p.out:p.r.L-p.out,wcNaturalTurns:(c.wcNaturalTurns||0)+1};p.preview=wcNaturalPlan(probe,graph);}}
+ let desired=base;if(p){desired=Math.min(desired,c.wcNaturalArc!=null?p.limit:Math.sqrt(p.limit*p.limit+2*2.9*Math.max(0,p.start-progress)));if(p.preview){const dist=(c.wcNaturalArc!=null?Math.max(0,p.total-c.wcNaturalArc):Math.max(0,p.start-progress)+p.total)+Math.max(0,p.preview.start-p.out);desired=Math.min(desired,Math.sqrt(p.preview.limit*p.preview.limit+2*2.5*dist));}}
  else if(progress>q.L-14)desired=Math.min(desired,Math.sqrt(2*2.8*Math.max(0,q.L-progress-.35)));
  const near=wcNaturalNeighbors(grid,c,32),oldV=Math.max(0,c.v||0);desired=wcNaturalDesired(c,near,desired);
  const raw=Math.max(-5.4,Math.min(2.1,(desired-oldV)*1.8)),last=c.wcNaturalAccel||0,jerk=raw<-4.5?9:4.2;
  c.wcNaturalAccel=last+Math.max(-jerk*dt,Math.min(jerk*dt,raw-last));c.v=Math.max(0,Math.min(12.5,oldV+c.wcNaturalAccel*dt));if(desired<.04&&c.v<.07)c.v=0;
  let step=(oldV+c.v)*.5*dt;if(c.v<.002&&desired<.04)step=0;
  const lane=(r,d,s)=>{const pos=wcNaturalLane(r,d,s);c.x=pos[0];c.z=pos[1];c.a=pos[2];c.wcS=d>0?s:r.L-s;};
- if(p&&(c.wcNaturalArc!=null||progress+step>=p.start)){const arc=c.wcNaturalArc==null?Math.max(0,progress+step-p.start):c.wcNaturalArc+step;c.wcNaturalArc=arc;const pos=wcNaturalCurveAt(p,Math.min(p.total,arc));c.x=pos[0];c.z=pos[1];c.a=pos[2];c.wcS=c.wcDir>0?p.start:q.L-p.start;
-  if(arc>=p.total){const extra=arc-p.total;c.wcRoute=p.r;c.wcDir=p.dir;lane(p.r,p.dir,Math.min(p.r.L,p.out+extra));c.wcNaturalArc=null;c.wcNaturalPlan=null;c.wcNaturalRetry=0;c.wcNaturalTurns=(c.wcNaturalTurns||0)+1;}}
+ if(p&&(c.wcNaturalArc!=null||progress+step>=p.start)){
+  const startArc=c.wcNaturalArc??0,approach=c.wcNaturalArc==null?Math.max(0,p.start-progress):0;let arc=startArc+Math.max(0,step-approach),pos=wcNaturalCurveAt(p,Math.min(p.total,arc));
+  // Emergency geometric bound for a newly visible very tight corner: advance less on the curve rather than rotate the body in place.
+  const maxYaw=Math.max(.035,Math.min(.24,dt*3.4));if(Math.abs(wcNaturalAngle(pos[2]-prev.a))>maxYaw){let lo=startArc,hi=Math.min(p.total,arc);for(let i=0;i<8;i++){const m=(lo+hi)*.5,h=wcNaturalCurveAt(p,m)[2];if(Math.abs(wcNaturalAngle(h-prev.a))<=maxYaw)lo=m;else hi=m;}arc=lo;pos=wcNaturalCurveAt(p,arc);const actual=approach+Math.max(0,arc-startArc);c.v=Math.min(c.v,actual/Math.max(.001,dt));c.wcNaturalAccel=Math.min(0,c.wcNaturalAccel);}
+  c.wcNaturalArc=arc;c.x=pos[0];c.z=pos[1];c.a=pos[2];c.wcS=c.wcDir>0?p.start:q.L-p.start;
+  if(arc>=p.total){const extra=arc-p.total;c.wcRoute=p.r;c.wcDir=p.dir;lane(p.r,p.dir,Math.min(p.r.L,p.preview?p.preview.start:p.r.L,p.out+extra));c.wcNaturalArc=null;c.wcNaturalPlan=p.preview||null;c.wcNaturalRetry=0;c.wcNaturalTurns=(c.wcNaturalTurns||0)+1;}}
  else lane(q,c.wcDir,Math.min(p?p.start:Math.max(0,q.L-.06),progress+step));
  c.wcGround=heightAt(c.x,c.z);c.wcJoin=null;
  // Existing oriented footprint contact, only small neighboring grid, rollback progress with the pose.
