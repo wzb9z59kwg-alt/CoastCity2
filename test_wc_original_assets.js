@@ -8,8 +8,8 @@ vm.createContext(ctx);vm.runInContext(fs.readFileSync('wc_original_assets.js','u
 for(const lamp of ctx.wcOriginalPack.meta.filter(m=>/^lamp(?:_|$)/.test(m.kind))){
  const v=ctx.wcOriginalVertices(lamp),tags=Array.from(v).filter((_,i)=>i%10===9);
  assert(tags.some(x=>Math.abs(x-5.26)<.001),lamp.name+' bulb tag');
- assert(tags.some(x=>Math.abs(x-4.08)<.001),lamp.name+' lens tag');
- assert(!tags.some(x=>Math.abs(x-4.12)<.001||Math.abs(x-5)<.001),lamp.name+' old bulb or architectural glass');
+ assert(tags.filter(x=>Math.abs(x-5.26)<.001).length>=30,lamp.name+' complete original diffuser and bulb surfaces');
+ assert(!tags.some(x=>Math.abs(x-4.12)<.001||Math.abs(x-4.08)<.001||Math.abs(x-5)<.001),lamp.name+' old bulb or architectural glass');
 }
 ctx.Mesh=class{constructor(){this.v=[];}box(...args){this.v.push(args.at(-1));}upload(){return this.v;}};
 const lampFallback=ctx.wcOriginalFallbackMesh('lamp');assert(lampFallback.includes(5.26)&&!lampFallback.includes(4.12),'fallback lamp is never architectural glass');
