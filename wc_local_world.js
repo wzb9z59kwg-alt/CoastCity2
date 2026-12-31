@@ -982,8 +982,15 @@ function wcLocalNewCityShell(id,plain=false){
 // Street-level architectural detail stays in the facade budget; upper floors
 // get properly sized 3m fallback windows and cheap roof silhouettes.
 let wcLocalRoofCap=null,wcLocalRoofVent=null;
+// Distance to the actual rotated wall/footprint, not the building centroid.
+// A wide building can be directly beside the player while its center is far away.
+function wcLocalFacadeDistance(f,eye){
+ const dx=eye[0]-f.x,dz=eye[2]-f.z,c=Math.cos(f.a||0),s=Math.sin(f.a||0);
+ const x=c*dx-s*dz,z=s*dx+c*dz;
+ return Math.hypot(Math.max(0,Math.abs(x)-f.w*.5),Math.max(0,Math.abs(z)-f.d*.5));
+}
 function wcLocalMassingDraw(f,eye,shadow=false){
- const parts=wcLocalMassing(f),col=wcLocalPalette(f.id)[0],distance=Math.hypot(f.x-eye[0],f.z-eye[2]);let podiumDetailed=false;
+ const parts=wcLocalMassing(f),col=wcLocalPalette(f.id)[0],distance=wcLocalFacadeDistance(f,eye),centerDistance=Math.hypot(f.x-eye[0],f.z-eye[2]);let podiumDetailed=false;
  for(const part of parts){
   const source=wcTowerSource(f),seed=wcTowerSeed(f),common={...part,source,seed},variant=Math.floor(wcAssetHash(f.x,f.z,41)*3);
   const detail=!shadow&&part.podium&&wcDrawFacade({w:part.w,d:part.d,h:part.h,source,a:f.a,col,deep:true,eye,entry:f.wcEntry,variant},f.x,part.y,f.z,distance);if(part.podium)podiumDetailed=detail;
@@ -995,7 +1002,7 @@ function wcLocalMassingDraw(f,eye,shadow=false){
    // remaining height stays exact source-baked LOD. Street-level never spends
    // nearby podium budgets on the top of a skyscraper.
    const F=wcTowerShape(part)[2],fh=part.h/F,N=Math.min(3,F),i=Math.max(0,Math.min(F-N,Math.floor((eye[1]-part.y)/fh)-1)),y=part.y+i*fh,h=N*fh;
-   const d3=Math.hypot(distance,eye[1]-(y+h*.5));
+   const d3=Math.hypot(wcLocalFacadeDistance(part,eye),eye[1]-(y+h*.5));
    const high=wcDrawFacade({w:part.w,d:part.d,h,source,a:f.a,col,deep:true,eye,variant,noBase:i>0||part.y>0,noRoof:i+N<F},f.x,y,f.z,d3);
    if(high){
     if(i>0)wcTowerLODDraw({...common,h:i*fh,floors:i},col);
@@ -1007,7 +1014,7 @@ function wcLocalMassingDraw(f,eye,shadow=false){
    // source-baked wall/window meshes. No fake M2 checkerboard.
    if(!wcTowerLODDraw(common,col))draw(wcLocalNewCityShell(f.id,true),part.x,part.y,part.z,part.a,col,[part.w-.22,part.h,part.d-.22]);
   }
-  if(!shadow&&distance<75){
+  if(!shadow&&centerDistance<75){
    if(!wcLocalRoofCap){const b=new Mesh();b.box(0,0,0,1,.20,1,[.48,.46,.43],33.5);b.box(0,.20,0,.98,.12,.98,[.31,.32,.32],33.5);wcLocalRoofCap=b.upload();}
    draw(wcLocalRoofCap,part.x,part.y+part.h-.08,part.z,part.a,white,[part.w,1,part.d]);
    if(part.h>10&&Math.min(part.w,part.d)>5&&part===parts[parts.length-1]){
@@ -1024,7 +1031,7 @@ function wcLocalDrawTile(t,eye,shadow=false){
  wcFurnitureDrawTile(t,eye,shadow);
  if(shadow){cc45Range(94,132);for(const f of t.buildings){if(!f.owned||Math.hypot(f.x-eye[0],f.z-eye[2])>145)continue;if(newCity){wcLocalMassingDraw(f,eye,true);continue;}const a=wcLocalMetadata.assets[f.id],near=Math.hypot(f.x-eye[0],f.z-eye[2])<(quality===1?42:80),m=near?wcLocalAssetCache.get('detail/'+f.id)?.mesh:wcLocalAssetCache.get('model/'+f.id)?.mesh;if(m)draw(m,f.x,0,f.z,f.a,white,[f.w/a[2],f.h/a[3],f.d/a[4]]);else draw(wcLocalClosedShell(f.id),f.x,0,f.z,f.a,white,[f.w,f.h,f.d]);}cc45Range();return;}
  cc45Range(94,132);
- for(const f of (newCity?t.buildings.slice().sort((a,b)=>Math.hypot(a.x-eye[0],a.z-eye[2])-Math.hypot(b.x-eye[0],b.z-eye[2])):t.buildings)){if(!f.owned||Math.hypot(f.x-eye[0],f.z-eye[2])>145)continue;const a=wcLocalMetadata.assets[f.id],dist=Math.hypot(f.x-eye[0],f.z-eye[2]),near=dist<(quality===1?42:80);
+ for(const f of (newCity?t.buildings.slice().sort((a,b)=>wcLocalFacadeDistance(a,eye)-wcLocalFacadeDistance(b,eye)||Math.hypot(a.x-eye[0],a.z-eye[2])-Math.hypot(b.x-eye[0],b.z-eye[2])):t.buildings)){if(!f.owned||Math.hypot(f.x-eye[0],f.z-eye[2])>145)continue;const a=wcLocalMetadata.assets[f.id],dist=Math.hypot(f.x-eye[0],f.z-eye[2]),near=dist<(quality===1?42:80);
   if(newCity){const detailed=wcLocalMassingDraw(f,eye,false);if(f.wcEntry&&dist<40){if(!wcLocalNewCityDoor){const b=new Mesh();b.v.push(...wcFacadeDoor(1.38).v);wcLocalNewCityDoor=b.upload();}const e=f.wcEntry,offset=detailed?.18:0;draw(wcLocalNewCityDoor,e.x-Math.sin(e.a)*offset,0,e.z-Math.cos(e.a)*offset,e.a,white,unit);}continue;}
   const full=near&&wcLocalMetadata.detailModels?.includes(f.id)?wcLocalAsset(f.id,true):null;
   // Never show the open, decimated triangle LOD to a nearby player. Pending/missing
