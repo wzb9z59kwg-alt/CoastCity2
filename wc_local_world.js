@@ -650,6 +650,25 @@ function wcLocalStreetLamps(t,props,near){
   }
  }return lamps;
 }
+// Source hydrants at clear sidewalk edges, independently of lamp positions.
+function wcLocalHydrants(t,props,near){
+ if(!wcLocalNewCityActive())return [];
+ const b=t.bounds,seen=[],step=36;
+ for(const r of t.roadMask){if(r.bridge||r.airport||r.w<5||r.w>25)continue;
+  const [A,B]=r.points,dx=B[0]-A[0],dz=B[1]-A[1],L=Math.hypot(dx,dz);if(L<10)continue;
+  const ux=dx/L,uz=dz/L;
+  for(const side of [-1,1]){const k=.25+.5*wcAssetHash(A[0],A[1],side+218),X=A[0]+dx*k,Z=A[1]+dz*k;
+   const x=X-uz*side*(r.w/2+.49),z=Z+ux*side*(r.w/2+.49);
+   if(x<b[0]+.5||x>=b[2]-.5||z<b[1]+.5||z>=b[3]-.5||wcAssetHash(X,Z,219)>.57||seen.some(o=>Math.hypot(o.x-x,o.z-z)<step)||seen.length>=24)continue;
+   const clear=wcLocalRoadClearance(t,x,z),region=t.grid.get(Math.floor(x/32)+','+Math.floor(z/32))||[];
+   if(clear<.35||clear>.70||!wcLocalOnLand(t,x,z)||wcLocalReserved(x,z,.3)||t.wcJunctionAt?.(x,z,r.w*.65+1.5)||near(x,z,2).some(f=>wcPointRing(x,z,f.rings[0])||f.wcEntry&&Math.hypot(f.wcEntry.x-x,f.wcEntry.z-z)<1.9)||region.some(f=>x>=f.b[0]-.36&&x<=f.b[2]+.36&&z>=f.b[1]-.36&&z<=f.b[3]+.36))continue;
+   const a=Math.atan2(ux,uz)-Math.PI/2,y=wcLocalHeight(t,x,z);
+   wcRegisterStreetFurniture(props,'hydrant',x,y,z,a);
+   wcParkCollider(t,x,z,.14,.16,a,'street-hydrant');
+   seen.push({x,y,z,a});
+  }
+ }return seen;
+}
 function wcLocalBindStreetLights(p,day){
  const values=new Float32Array(32),dark=1.-smoothstepReal(.08,.38,day);
  if(dark>.01&&p&&Number.isFinite(p.x)&&Number.isFinite(p.z)){
@@ -728,18 +747,8 @@ function wcParkCollider(t,x,z,rx,rz,a=0,tag='park'){
  if(b[2]<t.bounds[0]||b[0]>=t.bounds[2]||b[3]<t.bounds[1]||b[1]>=t.bounds[3])return;
  wcLocalGridInsert(t,{base:0,b,rings:[ring],wcPark:tag});
 }
-let wcParkBenchDecoded=null;
-function wcParkBench(m,x,z,a){
- if(!wcParkBenchDecoded){
-  const b=atob(WC_PARK_BENCH_SOURCE),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);
-  wcParkBenchDecoded=new DataView(u.buffer);
- }
- const d=wcParkBenchDecoded,cs=Math.cos(a),sn=Math.sin(a);
- for(let i=0;i<d.byteLength;i+=12){
-  const X=d.getInt16(i,true)*.001,Y=d.getInt16(i+2,true)*.001,Z=d.getInt16(i+4,true)*.001,nx=d.getInt8(i+6)/127,ny=d.getInt8(i+7)/127,nz=d.getInt8(i+8)/127;
-  m.v.push(x+cs*X+sn*Z,Y,z-sn*X+cs*Z,cs*nx+sn*nz,ny,-sn*nx+cs*nz,d.getUint8(i+9)/255,d.getUint8(i+10)/255,d.getUint8(i+11)/255,33.5);
- }
-}
+// Actual straight street-seating module scaled to the original park-seat envelope.
+function wcParkBench(m,x,z,a){wcRegisterStreetFurniture(m,'bench',x,0,z,a,.95,.76,.96);}
 function wcNewCityCentralPark(t,props){
  if(!wcLocalNewCityActive()||!t||t.bounds[2]<=WC_PARK_BOUNDS[0]||t.bounds[0]>=WC_PARK_BOUNDS[2]||t.bounds[3]<=WC_PARK_BOUNDS[1]||t.bounds[1]>=WC_PARK_BOUNDS[3])return null;
  const audit={trees:0,benches:0,lamps:0,triangles:0},start=props.v.length,stone=[.60,.58,.52];
@@ -929,7 +938,7 @@ function wcLocalBuild(t){
  if(wcLocalNewCityActive())wcLocalFrontagePaving(roads,t,near,wcLocalRoadMaskIndex(wcLocalRoadSegments(t.roadMask),5));
  wcGeoEntryGrid(t);t.grid=new Map();for(const f of t.buildings)wcLocalGridInsert(t,f);if(wcLocalNewCityActive())wcFacilityColliderGrid(t);
  const micro=wcLocalStreetDetails(t.roads.filter(r=>!r.airport),{surface:(x,z,on)=>wcLocalHeight(t,x,z),available:(x,z,on)=>x>b[0]+1&&x<b[2]-1&&z>b[1]+1&&z<b[3]-1&&wcLocalOnLand(t,x,z)&&!wcLocalReserved(x,z)&&!near(x,z,.1).some(f=>wcPointRing(x,z,f.rings[0]))&&(on?t.wcRoadAt(x,z).some(r=>wcRoadDistance(x,z,r)<r.w/2):t.wcRoadAt(x,z).some(r=>{const d=wcRoadDistance(x,z,r)-r.w/2;return d>.18&&d<1.8;}))});
- t.wcTrees=wcLocalStreetTrees(t,props,near);t.wcTrees.push(...wcLocalLandscapeTrees(t,props,near));t.wcLamps=wcLocalStreetLamps(t,props,near);
+ t.wcTrees=wcLocalStreetTrees(t,props,near);t.wcTrees.push(...wcLocalLandscapeTrees(t,props,near));t.wcLamps=wcLocalStreetLamps(t,props,near);t.wcHydrants=wcLocalHydrants(t,props,near);
  if(wcLocalNewCityActive()){wcNewCityCentralPark(t,props);wcNewLunaAddTile(t,props);wcNewCityTransferPlazas(t,props);}
  // Source-only tree/furniture data; no duplicate ellipsoid far-tree mesh.
  t.wcTreeOriginal=props.wcOriginal||[];props.wcOriginal=[];

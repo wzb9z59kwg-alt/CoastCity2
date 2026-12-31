@@ -4,11 +4,11 @@ const buf=bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength)
 let drawCalls=[],uploaded=0,last;
 const ctx={console,TextDecoder,Map,Math,Float32Array,Uint8Array,DataView,fetch:async()=>({ok:true,arrayBuffer:async()=>buf}),quality:3,white:[1,1,1],bound:null,wcHouseVertices:(_a,v)=>v,wcDrawOriginalEntrance:()=>{},gl:{ARRAY_BUFFER:1,STATIC_DRAW:2,createBuffer:()=>({}),bindBuffer:()=>{},bufferData:(_,v)=>{uploaded++;last=v;assert(v.every(Number.isFinite));}},draw:(...args)=>drawCalls.push(args)};
 vm.createContext(ctx);vm.runInContext(fs.readFileSync('wc_original_assets.js','utf8')+';wcTreeLeafBind=()=>true;',ctx);
-(async()=>{assert.equal(await ctx.wcOriginalLoad(),true);assert.equal(ctx.wcOriginalPack.meta.length,39);
+(async()=>{assert.equal(await ctx.wcOriginalLoad(),true);assert.equal(ctx.wcOriginalPack.meta.length,45);
 const t=ctx.wcOriginalPack.meta[0];ctx.wcOriginalMesh(t);assert(last.some((v,i)=>i%10===0&&v<-.5));assert(last.some((v,i)=>i%10===0&&v>.5));assert(last.some((v,i)=>i%10===9&&Math.abs(v-35.18)<.01));
 const b={};ctx.wcRegisterTree(b,1,0,2,3);ctx.wcDrawOriginal(b.wcOriginal,0,0,0);assert.equal(drawCalls.length,1);assert.equal(uploaded,1);
 ctx.wcRegisterHouse(b,20,0,22,10,9,10);ctx.wcDrawOriginal(b.wcOriginal,0,0,0);assert.equal(drawCalls.length,3);assert.equal(uploaded,2);
-assert(ctx.wcOriginalRect({rings:[[[0,0],[0,10],[10,10],[10,0]]],b:[0,0,10,10],base:0}));assert(!ctx.wcOriginalRect({rings:[[[0,0],[2,10],[10,10],[10,0]]],b:[0,0,10,10],base:0}));console.log('PASS: 39 models, quantization, shared GPU buffer, tree + house draw, rectangular footprint guard');
+assert(ctx.wcOriginalRect({rings:[[[0,0],[0,10],[10,10],[10,0]]],b:[0,0,10,10],base:0}));assert(!ctx.wcOriginalRect({rings:[[[0,0],[2,10],[10,10],[10,0]]],b:[0,0,10,10],base:0}));console.log('PASS: 45 models, quantization, shared GPU buffer, tree + house draw, rectangular footprint guard');
 })().catch(e=>{console.error(e);process.exit(1)});
 assert.equal(ctx.wcHouseStreetAngle(0,0,[{points:[[5,-5],[5,5]]}]),Math.PI/2);
 assert.equal(ctx.wcHouseStreetAngle(0,0,[{points:[[-5,-5],[5,-5]]}]),Math.PI);
