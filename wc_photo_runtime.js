@@ -1,4 +1,4 @@
-// Two existing sampler slots: v4 desktop adds four actual baked source bays.
+// Two existing sampler slots: v5 uses spare cell 15 for original CC0 sky photos.
 // Mobile v4m keeps the same 4×4 material layout at 512px per cell and uses
 // only 2048² pixels, half the size of the old 2k×4k v2 texture.
 function wcPhotoStart(s){
@@ -13,6 +13,8 @@ function wcPhotoStart(s){
  // No new sampler units. Devices with 4K max but limited touch RAM load v4m
  // first; full-quality desktop still uses original 1K source cells.
  const versions=[];
+ if(desktop&&max>=4096&&!s.noPhotoV5)versions.push('v5');
+ if(max>=2048&&!s.noPhotoV5m)versions.push('v5m');
  if(desktop&&max>=4096&&!s.noPhotoV4)versions.push('v4');
  if(max>=2048&&!s.noPhotoV4m)versions.push('v4m');
  if(desktop&&max>=4096&&!s.noPhotoV3)versions.push('v3');
@@ -23,7 +25,7 @@ function wcPhotoStart(s){
 }
 function wcPhotoUpload(s){
  if(s.photoState!=='decoded')return;
- const oldFlip=gl.UNPACK_FLIP_Y_WEBGL!==undefined?gl.getParameter(gl.UNPACK_FLIP_Y_WEBGL):false,texs=[],v=s.photoVersion,baked=v==='v4'||v==='v4m',full=v==='v4'||v==='v3',extended=v==='v2'||full,height=extended?4096:2048,width=full?4096:2048;
+ const oldFlip=gl.UNPACK_FLIP_Y_WEBGL!==undefined?gl.getParameter(gl.UNPACK_FLIP_Y_WEBGL):false,texs=[],v=s.photoVersion,sourceSky=v==='v5'||v==='v5m',baked=sourceSky||v==='v4'||v==='v4m',full=v==='v5'||v==='v4'||v==='v3',extended=v==='v2'||full,height=extended?4096:2048,width=full?4096:2048;
  try{
   if(gl.getParameter(gl.MAX_TEXTURE_SIZE)<height||s.photoImages.some(im=>im.width!==width||im.height!==height))throw Error('photo atlas limits');
   if(gl.pixelStorei)gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);
@@ -38,8 +40,8 @@ function wcPhotoUpload(s){
    if(gl.getError()!==gl.NO_ERROR)throw Error('photo atlas upload');
   }
   for(const old of s.tex)gl.deleteTexture(old);
-  s.tex=texs;s.photoState='photo';s.photoLevel=baked?5:full?4:extended?3:2;
-  if(typeof window!=='undefined')window.wcPhotoMaterialStatus=baked?(v==='v4m'?'photo-source-bakes-mobile':'photo-source-bakes-full'):full?'photo-complete-source-facades':extended?'photo-source-facades':'photo';
+  s.tex=texs;s.photoState='photo';s.photoLevel=sourceSky?6:baked?5:full?4:extended?3:2;
+  if(typeof window!=='undefined')window.wcPhotoMaterialStatus=sourceSky?(v==='v5m'?'photo-source-sky-mobile':'photo-source-sky-full'):baked?(v==='v4m'?'photo-source-bakes-mobile':'photo-source-bakes-full'):full?'photo-complete-source-facades':extended?'photo-source-facades':'photo';
  }catch(e){
   for(const t of texs)gl.deleteTexture(t);
   if(v&&v!=='v1'){s['noPhoto'+v[0].toUpperCase()+v.slice(1)]=true;s.photoState=null;}

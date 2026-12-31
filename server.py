@@ -5142,7 +5142,15 @@ varying mediump vec2 wcHumanTexUV;uniform sampler2D wcHumanTex;uniform float wcH
  vec4 wcHumanPixel=vec4(1.);if(wcHumanTexOn>.5){wcHumanPixel=texture2D(wcHumanTex,wcHumanTexUV);if(wcHumanAlpha>.5&&wcHumanPixel.a<.45)discard;}
  if(shadowPass<.5&&cc45Fade.y>0.)''')
     one('vec3 col=C,n=normalize(N);','vec3 col=C*wcHumanPixel.rgb,n=normalize(N);')
-    one('vec3 outc=mix(col,haze,clamp(fog,0.,1.));', '''if(wcHumanSkin>.5&&wcHumanTexOn>.5){
+    one('vec3 outc=mix(col,haze,clamp(fog,0.,1.));', '''if(wcHumanSkin>1.5&&wcHumanTexOn>.5){
+     // Source photographs include material colors across skin and clothes. Use neutral daylight fill
+     // without tinting individual complexions or bleaching clothing, preserve directional shadow.
+     float daylight=clamp(light,0.,1.);float lit=max(0.,dot(n,normalize(sunDirection)));
+     float vis=sunVisibility(P,n);float soft=.62+.22*lit*vis+.12*max(0.,n.y);
+     vec3 actual=C*wcHumanPixel.rgb;
+     vec3 photoLit=actual*soft*mix(vec3(.18,.22,.30),vec3(1.),smoothstep(.12,.75,daylight));
+     col=mix(col,photoLit,smoothstep(.25,.68,daylight)*(1.-interiorLight)*.68);
+    }else if(wcHumanSkin>.5&&wcHumanTexOn>.5){
      vec3 complexion=C*wcHumanPixel.rgb*vec3(1.035,.995,.975);
      float daylight=max(clamp(light,0.,1.),clamp(interiorLight*.8,0.,1.));
      float soft=.72+.28*max(0.,dot(n,normalize(sunDirection+vec3(.0,.28,.05))));
@@ -5333,6 +5341,20 @@ def _wc_photo_assets(source):
     one(b'function ivBindMaterials(){',Path(__file__).with_name('wc_photo_runtime.js').read_bytes()+b'\nfunction ivBindMaterials(){')
     one(b'if(!state.ready)return;\n for(let i=0;i<2;i++)',b'if(!state.ready)return;wcPhotoStart(state);wcPhotoUpload(state);\n for(let i=0;i<2;i++)')
     one(b'gl.uniform1i(state.b,3);gl.uniform1f(state.on,1);',b'gl.uniform1i(state.b,3);gl.uniform1f(state.on,state.photoState==="photo"?(state.photoLevel||2):1);')
+    # Daytime panorama from original Poly Haven HDRI pixels in unused atlas cell 15.
+    # Preserve the existing night/star and twilight dynamic sky, no extra sampler.
+    one(b'float nightSky=(1.-smoothstep(.24,.43,light))',b'''if(ivMaterialsOn>5.5){
+ float photoWeight=smoothstep(.22,.51,sunDirection.y)*smoothstep(.36,.58,light)*smoothstep(-.05,.07,r.y);
+ if(photoWeight>.001){
+  float u=fract((atan(r.z,r.x)-atan(sunDirection.z,sunDirection.x))/6.28318530718+.58);
+  float v=acos(clamp(r.y,-1.,1.))/3.14159265359;
+  vec2 texUV=vec2(.75,.75)+vec2(.01171875+u*.9765625,.005859375+v*.48828125)*.25;
+  vec3 daySky=texture2D(ivMaterialA,texUV).rgb,cloudSky=texture2D(ivMaterialA,texUV+vec2(0.,.125)).rgb;
+  vec3 actualSky=mix(daySky,cloudSky,smoothstep(.08,.75,wet))*mix(.78,1.,smoothstep(.40,.82,light));
+  color=mix(color,actualSky,photoWeight);
+ }
+}
+float nightSky=(1.-smoothstep(.24,.43,light))''')
     # The original rainbow palette is reserved for night. Dark glass during daylight.
     one(b'col+=C*night*lit*.95;',b'col=mix(vec3(.012,.017,.022)+col*.075,mix(vec3(.020,.028,.034),C*.94+vec3(.045),lit),night);')
     # The compact-facade material uses the same day/night window logic.
@@ -6442,8 +6464,9 @@ class Handler(BaseHTTPRequestHandler):
             p=Path(__file__).with_name(name)
             if not p.is_file():return self.respond(503,{'error':'LA-Entwicklungsdatei fehlt.'})
             return self.respond(200,p.read_bytes(),mime)
-        if path in ('/assets/wc-photo-v1/albedo.jpg','/assets/wc-photo-v1/normal-rough.jpg','/assets/wc-photo-v2/albedo.jpg','/assets/wc-photo-v2/normal-rough.jpg','/assets/wc-photo-v3/albedo.jpg','/assets/wc-photo-v3/normal-rough.jpg','/assets/wc-photo-v4/albedo.jpg','/assets/wc-photo-v4/normal-rough.jpg','/assets/wc-photo-v4m/albedo.jpg','/assets/wc-photo-v4m/normal-rough.jpg'):
+        if path in ('/assets/wc-photo-v1/albedo.jpg','/assets/wc-photo-v1/normal-rough.jpg','/assets/wc-photo-v2/albedo.jpg','/assets/wc-photo-v2/normal-rough.jpg','/assets/wc-photo-v3/albedo.jpg','/assets/wc-photo-v3/normal-rough.jpg','/assets/wc-photo-v4/albedo.jpg','/assets/wc-photo-v4/normal-rough.jpg','/assets/wc-photo-v4m/albedo.jpg','/assets/wc-photo-v4m/normal-rough.jpg','/assets/wc-photo-v5/albedo.jpg','/assets/wc-photo-v5/normal-rough.jpg','/assets/wc-photo-v5m/albedo.jpg','/assets/wc-photo-v5m/normal-rough.jpg'):
             version=path.split('/')[2].rsplit('-',1)[-1]
+            if path.endswith('/normal-rough.jpg'):version={'v5':'v4','v5m':'v4m'}.get(version,version)
             name=('wc_photo_albedo_' if path.endswith('/albedo.jpg') else 'wc_photo_normal_rough_')+version+'.jpg'
             p=Path(__file__).with_name(name)
             if not p.is_file():return self.respond(404,{'error':'Photo atlas missing'})
