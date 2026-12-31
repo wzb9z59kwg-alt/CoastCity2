@@ -24,11 +24,15 @@ function wcVehicleUpload(b){
  for(let i=0;i<b.v.length;i+=30){const m=b.v[i+9];(m>4.006&&m<4.045?glass:opaque).v.push(...b.v.slice(i,i+30));}
  const model=opaque.upload();model.cc99Vertices=raw;if(glass.v.length)model.wcGlass=glass.upload();return model;
 }
+let wcCrashGlassProgram=null,wcCrashGlassUniform=null;
+const wcCrashGlassClear=new Float32Array(4);
 function wcVehicleDrawGlass(m,x,y,z,a,t,s,tilt,character,joints,roll,face){
  const blend=gl.isEnabled(gl.BLEND),depth=gl.getParameter(gl.DEPTH_WRITEMASK);
+ if(wcCrashGlassProgram!==prog){wcCrashGlassProgram=prog;wcCrashGlassUniform=gl.getUniformLocation(prog,'wcCrashGlass');}
+ if(wcCrashGlassUniform!==null)gl.uniform4fv(wcCrashGlassUniform,m.wcMoreGlassDamage||wcCrashGlassClear);
  gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
- wcVehicleRawDraw(m.wcGlass,x,y,z,a,[1,1,1],s,tilt,character,joints,roll,face);
- gl.depthMask(depth);if(!blend)gl.disable(gl.BLEND);
+ try{wcVehicleRawDraw(m.wcGlass,x,y,z,a,[1,1,1],s,tilt,character,joints,roll,face);}
+ finally{if(wcCrashGlassUniform!==null)gl.uniform4fv(wcCrashGlassUniform,wcCrashGlassClear);gl.depthMask(depth);if(!blend)gl.disable(gl.BLEND);}
 }
 function wcDrawCarOccupant(c){
  if(c.wcDriverOut||!(c.mode==='traffic'||c===car))return;

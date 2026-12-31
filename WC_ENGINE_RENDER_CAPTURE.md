@@ -17,3 +17,9 @@ node --expose-internals wc_engine_capture.cjs /tmp/wc-audit/main.js /tmp/wc-audi
 python wc_engine_render_capture.py /tmp/wc-audit/scene /tmp/wc-audit/scene.jpg
 ```
 The raw generated capture can be tens of MB; it is deliberately not checked in. Python requires NumPy, Pillow and system Mesa libEGL/libGLESv2. The viewpoint and target are optional real map coordinates; use actual walkable positions. Test both generated shader modes with human_v3_shader_check.py. Browser and device validation are separate.
+
+For a source damage diagnostic, repeat the same capture camera with
+`WC_CRASH_PREVIEW='{"x":-127.48,"z":-15.7,"levels":[6,0,4,0],"flat":2,"burn":false}'`
+before the node command, selecting a real car nearest the specified map
+coordinates. The actual damage mesh builder and glass shader are used;
+the scene is still offline and the specified damage state is a sample.

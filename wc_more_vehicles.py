@@ -8,7 +8,7 @@ def apply(source):
         if source.count(a)!=1:raise RuntimeError('more vehicle anchor '+repr(a[:100])+': '+str(source.count(a)))
         source=source.replace(a,b,1)
     one(b'function modelForCar(o){let levels=damageLevels(o);',JS+b'\nfunction modelForCar(o){let levels=damageLevels(o);')
-    one(b'if(!levels.some(Boolean)&&!flat&&!burn)return wcRefCarModel(o)||carModels[o.kind];',b'if(!levels.some(Boolean)&&!flat&&!burn)return wcMoreVehicleModel(o)||wcRefCarModel(o)||carModels[o.kind];')
+    one(b'if(!levels.some(Boolean)&&!flat&&!burn)return wcRefCarModel(o)||carModels[o.kind];',b'const sourceModel=wcMoreVehicleModel(o);if(sourceModel)return sourceModel;if(!levels.some(Boolean)&&!flat&&!burn)return wcRefCarModel(o)||carModels[o.kind];')
     one(b'function wcRefCarFrame(){wcRefCarNear.clear();}',b'function wcRefCarFrame(){wcRefCarNear.clear();wcMoreVehicleFrame();}')
     one(b'draw(carModels[o.kind],o.x,.04,o.z,o.a,o.t)',b'draw(wcMoreVehicleModel(o)||carModels[o.kind],o.x,.04,o.z,o.a,o.t)')
     one(b"modelForCar=function(c){return c.ownedId==='coast-luxury'?wcLuxuryModel():c.ownedId==='coast-lambo'||c.ownedId==='coast-bolide'?cc12SportModel(c.ownedId):cc12PreviousCarModel(c);}",b"modelForCar=function(c){if(wcMoreSpecial[c.ownedId]){const source=wcMoreVehicleModel(c);if(source)return source;}return c.ownedId==='coast-luxury'?wcLuxuryModel():c.ownedId==='coast-lambo'||c.ownedId==='coast-bolide'?cc12SportModel(c.ownedId):cc12PreviousCarModel(c);}")
