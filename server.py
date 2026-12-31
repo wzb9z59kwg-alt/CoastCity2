@@ -4987,7 +4987,7 @@ if(geoRide){const d=geoRideDriver();if(d){Object.assign(player,geoSeatPoint(d,ge
         b'const ride=geoRideDriver(),p=car||ride||player,rad=car||ride?7.4:4.15,h=heightAt(p.x,p.z)+(car?1.23+flightHeight+geoStuntHeight:ride?1.23+(ride.alt||0):geoSwim(player)?.62:1.32+jump),a=car||ride?p.a+gameLookYaw:yaw,k=car||ride?gameLookPitch:pitch;')
     one(b'if(!car)human(player,walkPhase);}});',b'if(!car&&!geoRide)human(player,walkPhase);}});')
     one(b'drawCarDamage(c);geoY=0;}if(!car){geoY=heightAt(player.x,player.z);human(player,walkPhase);geoY=0;}',b'drawCarDamage(c);if(c===car)geoDrawRiders(c,geoOwnVehicle);geoY=0;}if(!car&&!geoRide){geoY=heightAt(player.x,player.z);human(player,walkPhase);geoY=0;}')
-    one(b'for(const o of peers.values()){if(D(o,p)>170)continue;geoY=heightAt(o.x,o.z)+(o.alt||0);if(o.car)draw(carModels[0],o.x,0,o.z,o.a,[.2,.65,.75]);else{human(o,o.phase,o.slot%5);}geoY=0;}',b"for(const o of peers.values()){if(o.seat==='passenger'||D(o,p)>170)continue;geoY=heightAt(o.x,o.z)+(o.alt||0);if(o.car){draw(carModels[0],o.x,0,o.z,o.a,[.2,.65,.75]);geoDrawOccupant(o,o,0);geoDrawRiders(o,o.vehicleId);}else{human(o,o.phase,o.slot%5);}geoY=0;}")
+    one(b'for(const o of peers.values()){if(D(o,p)>170)continue;geoY=heightAt(o.x,o.z)+(o.alt||0);if(o.car)draw(carModels[0],o.x,0,o.z,o.a,[.2,.65,.75]);else{human(o,o.phase,o.slot%5);}geoY=0;}',b"for(const o of peers.values()){if(o.seat==='passenger'||D(o,p)>170)continue;geoY=heightAt(o.x,o.z)+(o.alt||0);if(o.car){draw(wcMoreVehicleModel(o)||carModels[0],o.x,0,o.z,o.a,[.2,.65,.75]);geoDrawOccupant(o,o,0);geoDrawRiders(o,o.vehicleId);}else{human(o,o.phase,o.slot%5);}geoY=0;}")
     one(b'if(!o.car&&Math.abs(o.v)>.2)o.phase=',b"if(!o.car&&o.seat!=='passenger'&&Math.abs(o.v)>.2)o.phase=")
     one(b"flyBtn.style.display=car?.geoOwned",b"if(car&&geoOwnVehicle){const n=1+[...peers.values()].filter(o=>o.seat==='passenger'&&o.vehicleId===geoOwnVehicle).length;$g('prompt').textContent='FAHRER \xc2\xb7 '+Math.min(4,n)+'/4';}flyBtn.style.display=car?.geoOwned")
     one(b'function geoRecover(){\n const p=car||player',b"function geoRecover(){if(geoRide){notice('Erst aus dem Fahrzeug aussteigen');return false;}\n const p=car||player")
@@ -5621,7 +5621,7 @@ bool urbanPaving=(M>.5&&M<1.5)||wcScannedWalk||wcScannedJoint;''')
  // approved street. Physical slab cuts/curbs still come from geometry.
  float sourceL=dot(realAlbedo,vec3(.2126,.7152,.0722));
  vec3 neutralScan=mix(realAlbedo,vec3(sourceL),wcScannedRoad?.65:.82);
- float scaleL=wcScannedRoad?1.27:wcScannedJoint?.72:1.10;
+ float scaleL=wcScannedRoad?1.12:wcScannedJoint?.72:1.10;
  float macro= .93+.13*noise2(P.xz*.19);
  col=mix(col,clamp(neutralScan*scaleL*macro,0.,1.),fade*.97);
  wcFaceAlbedo=col;
@@ -6473,9 +6473,9 @@ class Handler(BaseHTTPRequestHandler):
             return
         if path.startswith('/assets/wc-morecar-'):
             import re
-            match=re.fullmatch(r'/assets/wc-morecar-(black|classic|luxury|sport|hyper|van)-(near|mid)-v1\.bin',path)
+            match=re.fullmatch(r'/assets/wc-morecar-(black|classic|luxury|sport|hyper|van|sedan|suv)-(near|mid|tiny)-v1\.bin',path)
             if not match:return self.respond(404,{'error':'Vehicle asset not found'})
-            p=Path(__file__).with_name('wc_morecar_'+match.group(1)+'_'+match.group(2)+'.bin.gz')
+            p=Path(__file__).with_name(('wc_reference_'+match.group(1) if match.group(1) in ('sedan','suv') and match.group(2)=='near' else 'wc_morecar_'+match.group(1)+'_'+match.group(2))+'.bin.gz')
             if not p.is_file():return self.respond(503,{'error':'Vehicle source asset missing'})
             data=p.read_bytes()
             self.send_response(200);self.send_header('Content-Type','application/octet-stream');self.send_header('Content-Encoding','gzip')
