@@ -17,7 +17,7 @@ function wcOriginalLoad(){
 var wcSourceDecoded=new Map(),wcFurnitureBatchCache=new Map(),wcFurnitureBatchBytes=0;
 function wcOriginalVertices(a){
  const old=wcSourceDecoded.get(a.name);if(old)return old;
- const {dv,start}=wcOriginalPack;let vertices=new Float32Array(a.count*10),tags=[0,35.15,35.35,/^lamp(?:_|$)/.test(a.kind)?4.08:4.12,/^(lamp|bin|hydrant|bench)/.test(a.kind)?33.76:33.7,35.18,/^lamp(?:_|$)/.test(a.kind)?5.26:5];
+ const {dv,start}=wcOriginalPack;let vertices=new Float32Array(a.count*10),tags=[0,35.15,35.35,/^lamp(?:_|$)/.test(a.kind)?5.26:4.12,/^(lamp|bin|hydrant|bench)/.test(a.kind)?33.76:33.7,35.18,/^lamp(?:_|$)/.test(a.kind)?5.26:5];
  for(let i=0;i<a.count;i++){let p=start+a.offset+i*13,q=i*10;
   for(let k=0;k<3;k++){
    vertices[q+k]=dv.getUint16(p+k*2,true)*a.span[k]/65535-(k===1?0:a.span[k]*.5);
