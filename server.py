@@ -5408,6 +5408,10 @@ from wc_vehicle_visuals import apply as _wcVehicleVisuals
 HTML=_wcVehicleVisuals(HTML)
 PEACEFUL_HTML=_wcVehicleVisuals(PEACEFUL_HTML)
 
+from wc_facade_patch import facade_patch as _wcFacadePatch
+HTML=_wcFacadePatch(HTML)
+PEACEFUL_HTML=_wcFacadePatch(PEACEFUL_HTML)
+
 _IV_REV=hashlib.sha256(HTML+b'\0'+PEACEFUL_HTML+repr(_IV_SLOTS).encode()).hexdigest()[:20]
 HTML,_IV_MAIN_MODULE=_iv_pack_live(HTML,'main')
 PEACEFUL_HTML,_IV_PEACE_MODULE=_iv_pack_live(PEACEFUL_HTML,'peace')
