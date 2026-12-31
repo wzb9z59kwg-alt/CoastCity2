@@ -9,8 +9,11 @@ const WCHumanV3=(()=>{
   const referencePolice=/^police-\d{3}$/.test(id);
   if(referencePolice){const n=Number(id.slice(-3));return n<25?'ref-p00':n%2===0?'ref-p01':'ref-p02';}
   if(!/^npc-\d{3}$/.test(id))return id;
-  const n=Number(id.slice(-3)),list=sourceReferenceIds[n<51?'f':'m'];
-  return list[(n<51?n:n-51)%list.length];
+  const n=Number(id.slice(-3)),i=n<51?n:n-51,list=sourceReferenceIds[n<51?'f':'m'];
+  // New native-rig source alternates for stable designated identities; other identities preserve their clothing/face.
+  if(n<51&&i%4<3)return ['ref-f17','ref-f18','ref-f19'][i%4];
+  if(n>=51&&i%5<4)return ['ref-m19','ref-m21','ref-m22','ref-m23'][i%5];
+  return list[i%list.length];
  }
  const sourceReferenceActive=typeof location!=='undefined';
  const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
@@ -47,7 +50,7 @@ const WCHumanV3=(()=>{
  const lodPacks=new Map(),lodCache=new Map();
  const cache=new Map(),textures=new Map(),queue=[],identity=new WeakMap(),actorStates=new WeakMap();
  let motion=null,motionPromise=null,inflight=0,serial=0,gpu=null,failed=false;
- const get=path=>fetch(BASE+path+(path==='ref-lod.whv'?'?rev=20270101-npc36':''),{cache:'force-cache'}).then(r=>{if(!r.ok)throw Error('Human V3 HTTP '+r.status);return r.arrayBuffer()});
+ const get=path=>fetch(BASE+path+(path==='ref-lod.whv'?'?rev=20270101-native-rig2':''),{cache:'force-cache'}).then(r=>{if(!r.ok)throw Error('Human V3 HTTP '+r.status);return r.arrayBuffer()});
  function init(gl,prog,A,U){
   if(gpu)return gpu;const loc=k=>gl.getUniformLocation(prog,k),attr=k=>gl.getAttribLocation(prog,k);
   gpu={gl,prog,A,U,uv:attr('wcHumanUV'),joint:attr('wcHumanJoint'),weight:attr('wcHumanWeight'),on:loc('wcHumanOn'),bones:loc('wcHumanBone[0]'),texOn:loc('wcHumanTexOn'),alpha:loc('wcHumanAlpha'),skin:loc('wcHumanSkin'),grip:loc('wcHumanGrip'),expression:loc('wcHumanExpression'),tex:loc('wcHumanTex')};
@@ -109,10 +112,40 @@ const WCHumanV3=(()=>{
   const grounded=groundClips.has(name)&&!s.dead&&!s.carPose&&!s.seated&&s.exit==null&&s.jump==null&&!s.swim&&Math.abs(tilt||0)<.01&&Math.abs(roll||0)<.01;
   return y+geo+(grounded?shoeLift(m.support,mat,size[1]*m.scale):0);
  }
+ function nativeMotion(o){
+  const n=o.meta.nativeMotion;if(!n)return null;
+  const available=o.buffer.byteLength-o.base,view=(off,num)=>{if(!Number.isInteger(off)||off<0||off%4||off+num*4>available)throw Error('Human native motion bounds');const a=new Float32Array(o.buffer,o.base+off,num);if(!a.every(Number.isFinite))throw Error('Human native motion finite');return a;};
+  const basis=view(n.basis,288),clips=new Map();if(!Array.isArray(n.clips)||n.clips.length!==2)throw Error('Human native clips');
+  for(const c of n.clips){if(!['walk','run'].includes(c.name)||!Number.isInteger(c.frames)||c.frames<2||c.frames>300||!Number.isFinite(c.duration)||c.duration<=0||clips.has(c.name))throw Error('Human native clip');clips.set(c.name,{...c,mat:view(c.offset,c.frames*288)});}
+  const r=n.retarget;if(r?.version!==2||!Array.isArray(r.legacyMap)||r.legacyMap.length!==18||r.legacyMap.some(v=>!Number.isInteger(v)||v<0||v>=18))throw Error('Human native retarget');
+  return {basis,clips,retarget:{idle:view(r.idle,288),positions:view(r.positions,54),inverse:view(r.inverse,288),legacyMap:r.legacyMap}};
+ }
+ function applyNativeBasis(mat,basis){const tmp=new Float32Array(16);for(let b=0;b<288;b+=16){for(let i=0;i<16;i++)tmp[i]=mat[b+i];for(let col=0;col<4;col++)for(let row=0;row<4;row++)mat[b+col*4+row]=tmp[row]*basis[b+col*4]+tmp[4+row]*basis[b+col*4+1]+tmp[8+row]*basis[b+col*4+2]+tmp[12+row]*basis[b+col*4+3];}}
+ // 18 native joints use the source's actual hierarchy; the old palette's 3–5
+ // are facial joints and cannot serve as torso/neck rotations.
+ const nativeOrder=[0,1,3,4,5,2,6,7,8,9,10,11,12,13,14,15,16,17],nativeParents=[-1,0,5,1,3,4,4,6,7,0,9,10,4,12,13,0,15,16];
+ const nativeOld=new Float32Array(288),nativeDelta=new Float32Array(288),nativePosed=new Float32Array(54),nativeF=new Float32Array(16);
+ function mul4(a,ao,b,bo,out,oo){for(let c=0;c<4;c++)for(let r=0;r<4;r++)out[oo+c*4+r]=a[ao+r]*b[bo+c*4]+a[ao+4+r]*b[bo+c*4+1]+a[ao+8+r]*b[bo+c*4+2]+a[ao+12+r]*b[bo+c*4+3];}
+ function ortho(m,o){
+  let x=m[o],y=m[o+1],z=m[o+2],len=Math.hypot(x,y,z)||1;x/=len;y/=len;z/=len;
+  let u=m[o+4],v=m[o+5],w=m[o+6],dot=u*x+v*y+w*z;u-=dot*x;v-=dot*y;w-=dot*z;len=Math.hypot(u,v,w)||1;u/=len;v/=len;w/=len;
+  m[o]=x;m[o+1]=y;m[o+2]=z;m[o+4]=u;m[o+5]=v;m[o+6]=w;m[o+8]=y*w-z*v;m[o+9]=z*u-x*w;m[o+10]=x*v-y*u;
+ }
+ function applyNativeRetarget(mat,r){
+  nativeOld.set(mat);
+  for(const j of nativeOrder){const o=j*16,p=j*3;mul4(nativeOld,r.legacyMap[j]*16,r.inverse,o,nativeDelta,o);ortho(nativeDelta,o);
+   const parent=nativeParents[j],origin=r.positions;if(parent<0){for(let k=0;k<3;k++)nativePosed[p+k]=nativeDelta[o+k]*origin[p]+nativeDelta[o+4+k]*origin[p+1]+nativeDelta[o+8+k]*origin[p+2]+nativeDelta[o+12+k];}
+   else{const q=parent*3,a=parent*16,x=origin[p]-origin[q],y=origin[p+1]-origin[q+1],z=origin[p+2]-origin[q+2];for(let k=0;k<3;k++)nativePosed[p+k]=nativePosed[q+k]+nativeDelta[a+k]*x+nativeDelta[a+4+k]*y+nativeDelta[a+8+k]*z;}
+   for(let k=0;k<16;k++)nativeF[k]=nativeDelta[o+k];
+   for(let k=0;k<3;k++)nativeF[12+k]=nativePosed[p+k]-nativeF[k]*origin[p]-nativeF[4+k]*origin[p+1]-nativeF[8+k]*origin[p+2];
+   nativeF[3]=nativeF[7]=nativeF[11]=0;nativeF[15]=1;
+   mul4(nativeF,0,r.idle,o,mat,o);
+  }
+ }
  function upload(o){
   const {gl}=gpu;
   if(!Array.isArray(o.meta.parts)||o.meta.parts.length>60||!o.meta.parts.length)throw Error('Human V3 parts');
-  const parts=[],supportPoints=new Map(),female=!o.meta.lod&&(o.meta.id==='lina'||/^npc-0(?:[0-4][0-9]|50)$/.test(o.meta.id)||/^police-0(?:[01][0-9]|2[0-4])$/.test(o.meta.id));
+  const native=nativeMotion(o),parts=[],supportPoints=new Map(),female=!o.meta.lod&&(o.meta.id==='lina'||/^npc-0(?:[0-4][0-9]|50)$/.test(o.meta.id)||/^police-0(?:[01][0-9]|2[0-4])$/.test(o.meta.id));
   try{for(const p of o.meta.parts){
    if(!Number.isInteger(p.vertices)||p.vertices<1||p.vertices>=65536||!Number.isInteger(p.indices)||p.indices%3||p.indices<3||p.offset<0||p.indexOffset<0||o.base+p.offset+p.vertices*32>o.buffer.byteLength||o.base+p.indexOffset+p.indices*2>o.buffer.byteLength)throw Error('Human V3 mesh bounds');
    const rawVertices=new Uint8Array(o.buffer,o.base+p.offset,p.vertices*32),vertices=female&&p.vertices===552&&parts.length===o.meta.parts.length-1?femaleEyes(rawVertices,o.meta.id):rawVertices,indices=new Uint16Array(o.buffer,o.base+p.indexOffset,p.indices);
@@ -122,7 +155,7 @@ const WCHumanV3=(()=>{
    gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,vertices,gl.STATIC_DRAW);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,i);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices,gl.STATIC_DRAW);
    parts.push({...p,b,i,skin:/^ref-[fmp]\d{2}$/.test(o.meta.id)?2:female&&parts.length===0?1:0,expression:o.meta.id==='milo'&&p.texture==='862a26e335e958b7.jpg'?[1,1.5686]:o.meta.id==='claude'&&parts.length===0?[-1,1.5601]:[0,0],tex:image(p.texture)});
   }}catch(e){for(const p of parts){gl.deleteBuffer(p.b);gl.deleteBuffer(p.i);}throw e;}
-  return {wcHumanV3:true,lod:!!o.meta.lod,name:o.meta.id,scale:o.meta.scale,clips:Object.fromEntries(clipNames.map(k=>[k,true])),gpu:{parts},support:new Float32Array([...supportPoints.values()].flat()),hand:[.25,.95,.15],last:performance.now()};
+  return {wcHumanV3:true,lod:!!o.meta.lod,name:o.meta.id,scale:o.meta.scale,clips:Object.fromEntries(clipNames.map(k=>[k,true])),gpu:{parts},support:new Float32Array([...supportPoints.values()].flat()),nativeMotion:native,hand:[.25,.95,.15],last:performance.now()};
  }
  function evict(){
   const {gl}=gpu;
@@ -181,12 +214,15 @@ const WCHumanV3=(()=>{
   const r=[j===8?.5115:-.5115,.99985,.27425],i=j*16;
   return [0,1,2].map(k=>mat[i+k]*r[0]+mat[i+4+k]*r[1]+mat[i+8+k]*r[2]+mat[i+12+k]);
  }
- function sample(name,val,loop,mat,hand,carryId=1){
+ function sample(name,val,loop,mat,hand,carryId=1,model=null){
   const carry=name.startsWith('carry'),baseName=carry?name.slice(5).toLowerCase():name;
-  const c=motion.get(baseName)||motion.get('idle');
-  const u=loop?((val/c.duration)%1+1)%1:clamp(val,0,1),f=u*(c.frames-1),i=Math.floor(f),j=Math.min(c.frames-1,i+1),t=f-i;
-  for(let k=0;k<288;k++)mat[k]=c.mat[i*288+k]*(1-t)+c.mat[j*288+k]*t;
-  for(let k=0;k<3;k++)hand[k]=c.hands[i*3+k]*(1-t)+c.hands[j*3+k]*t;
+  const c=motion.get(baseName)||motion.get('idle'),native=!carry&&model?.nativeMotion?.clips.get(baseName),clip=native||c;
+  // The game gait controls spatial distance. Normalize using existing game cadence, then evaluate the source's native full cycle.
+  const u=loop?((val/c.duration)%1+1)%1:clamp(val,0,1),f=u*(clip.frames-1),i=Math.floor(f),j=Math.min(clip.frames-1,i+1),t=f-i;
+  for(let k=0;k<288;k++)mat[k]=clip.mat[i*288+k]*(1-t)+clip.mat[j*288+k]*t;
+  const hf=u*(c.frames-1),hi=Math.floor(hf),hj=Math.min(c.frames-1,hi+1),ht=hf-hi;
+  for(let k=0;k<3;k++)hand[k]=c.hands[hi*3+k]*(1-ht)+c.hands[hj*3+k]*ht;
+  if(native)return;
   if(carry){
    const clip=motion.get('aim'),off=(clip.frames-1)*288,h=(clip.frames-1)*3;
    const bob=mat[13]-clip.mat[off+13],a=carryAngles(true);
@@ -215,12 +251,14 @@ const WCHumanV3=(()=>{
     for(let k=0;k<18;k++){mat[k*16+12]-=root;mat[k*16+14]-=z;}hand[0]-=root;hand[2]-=z;
    }
   }
+  // Preserve all existing action clips via source-rest calibration instead of generic rest skinning.
+  if(model?.nativeMotion)applyNativeRetarget(mat,model.nativeMotion.retarget);
  }
  function render(m,p,s,where){
   const g=gpu,{gl,A,U}=g,now=performance.now(),[name,value,loop]=choose(s);
-  let st=actorStates.get(p);if(!st){st={name,at:now,mat:new Float32Array(288),prev:new Float32Array(288),hand:new Float32Array(3),previousHand:new Float32Array(3)};sample(name,value,loop,st.mat,st.hand,s.carry);actorStates.set(p,st);}
+  let st=actorStates.get(p);if(!st){st={name,at:now,mat:new Float32Array(288),prev:new Float32Array(288),hand:new Float32Array(3),previousHand:new Float32Array(3)};sample(name,value,loop,st.mat,st.hand,s.carry,m);actorStates.set(p,st);}
   if(st.name!==name){st.name=name;st.at=now;st.prev.set(st.mat);st.previousHand.set(st.hand);st.sampleAt=-Infinity;}
-  if(!m.lod||now-(st.sampleAt??-Infinity)>=1000/30){sample(name,value,loop,st.mat,st.hand,s.carry);st.sampleAt=now;}
+  if(!m.lod||now-(st.sampleAt??-Infinity)>=1000/30){sample(name,value,loop,st.mat,st.hand,s.carry,m);st.sampleAt=now;}
   const w=clamp((now-st.at)/160,0,1);if(w<1&&st.prev[15]!==0){const t=w*w*(3-2*w);for(let i=0;i<288;i++)st.mat[i]=st.prev[i]*(1-t)+st.mat[i]*t;for(let i=0;i<3;i++)st.hand[i]=st.previousHand[i]*(1-t)+st.hand[i]*t;}
   m.hand=Array.from(st.hand).map(v=>v*m.scale);
   // Blend the displayed prop on the same timeline as the pose.
@@ -242,6 +280,6 @@ const WCHumanV3=(()=>{
    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,v.i);gl.drawElements(gl.TRIANGLES,v.indices,gl.UNSIGNED_SHORT,0);
   }}finally{gl.uniform1f(g.on,0);gl.uniform1f(g.texOn,0);gl.uniform1f(g.alpha,0);gl.uniform1f(g.skin,0);gl.uniform1f(g.grip,0);gl.uniform2f(g.expression,0,0);for(const k of attr)gl.disableVertexAttribArray(k);gl.enableVertexAttribArray(A.c);gl.enableVertexAttribArray(A.m);}
  }
- return {choose,decode,model,lodModel,npcId,referenceModelId,render,collectSupport,shoeLift,worldY,carryAngles,carryRotate,femaleEyes,FEMALE_EYE_CENTERS};
+ return {choose,decode,model,lodModel,npcId,referenceModelId,render,nativeMotion,applyNativeBasis,applyNativeRetarget,collectSupport,shoeLift,worldY,carryAngles,carryRotate,femaleEyes,FEMALE_EYE_CENTERS};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=WCHumanV3;
