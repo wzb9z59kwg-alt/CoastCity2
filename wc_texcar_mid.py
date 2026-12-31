@@ -14,14 +14,22 @@ def apply(source):
     one(b'function wcTexCarDecode(pack,key){\n const d=new DataView(pack.data),count=wcTexCarCounts[key],ext=count*3*15,cab=d.byteLength-ext;',b"function wcTexCarDecode(pack,key,level='near'){\n const d=new DataView(pack.data),count=(level==='mid'?wcTexCarMidCounts:wcTexCarCounts)[key],ext=count*3*15,cab=d.byteLength-ext;")
     one(b"model.wcMoreKey=key;model.wcMoreLevel='near';model.wcMoreExteriorVertices=count*3;",b"model.wcMoreKey=key;model.wcMoreLevel=level;model.wcMoreExteriorVertices=count*3;")
     one(b"return get('/assets/wc-morecar-'+key+'-'+level+'-v1.bin');",b"""if(level==='mid'&&wcTexCarMidCounts[key]){
-  const ref=wcTexCarTextures.get(key);
-  if(ref?.texture){try{const rev=typeof wcTexCarAssetRev==='undefined'?'':'?v='+wcTexCarAssetRev[key];const data=await get('/assets/wc-texcar-'+key+'-mid-v1.bin'+rev);if(ref.texture)return {data,ref};}catch(e){wcMoreFailures.set(key+'-mid',wcMoreTick+1800);console.debug('Source UV mid fallback:',e.message);}}
+  let ref=wcTexCarTextures.get(key);
+  // Closest Performance traffic may load the compact original UV mesh and
+  // its source atlas without needing the expensive 19k-triangle near mesh.
+  if(ref?.texture||(typeof quality==='number'&&(quality<2||fps<25))){
+   try{
+    ref=ref?.texture?ref:await wcTexCarAtlas(key);
+    const rev=typeof wcTexCarAssetRev==='undefined'?'':'?v='+wcTexCarAssetRev[key];
+    const data=await get('/assets/wc-texcar-'+key+'-mid-v1.bin'+rev);if(ref.texture)return {data,ref};
+   }catch(e){wcMoreFailures.set(key+'-mid',wcMoreTick+1800);console.debug('Source UV mid fallback:',e.message);}
+  }
  }
  return get('/assets/wc-morecar-'+key+'-'+level+'-v1.bin');""")
     # Upgrade legacy mid buffer when current player's near asset is ready, not from scratch for distant cars.
     one(b'function wcMorePump(){',b"""function wcTexCarQueueMid(key){
  const id=key+'-mid',v=wcMoreCache.get(id);
- if(!wcTexCarMidCounts[key]||!v||v.model.wcSourceTexture||!wcTexCarTextures.get(key)?.texture||wcMoreActive===id||wcMoreWanted.has(id)||(wcMoreFailures.get(id)||0)>wcMoreTick)return;
+ if(!wcTexCarMidCounts[key]||!v||v.model.wcSourceTexture||!(wcTexCarTextures.get(key)?.texture||(typeof quality==='number'&&(quality<2||fps<25)&&wcTexCarTextures.size<4))||wcMoreActive===id||wcMoreWanted.has(id)||(wcMoreFailures.get(id)||0)>wcMoreTick)return;
  if(wcMoreWanted.size<8)wcMoreWanted.set(id,{key,level:'mid',priority:2,frame:wcMoreTick,upgrade:true});
 }
 function wcMorePump(){""")

@@ -5,7 +5,7 @@ function wcPhotoStart(s){
  if(s.photoState)return;
  s.photoState='loading';
  const names=['albedo','normal-rough'],max=gl.getParameter(gl.MAX_TEXTURE_SIZE);
- const desktop=typeof navigator==='undefined'||!(navigator.maxTouchPoints>1)||navigator.deviceMemory>=8;
+ const desktop=(typeof quality==='undefined'||quality>=2)&&(typeof navigator==='undefined'||!(navigator.maxTouchPoints>1)||navigator.deviceMemory>=8);
  const load=version=>Promise.all(names.map(n=>new Promise((resolve,reject)=>{
   const im=new Image();im.onload=()=>resolve(im);im.onerror=()=>reject(Error(n+' atlas'));
   im.src='/assets/wc-photo-'+version+'/'+n+'.jpg';

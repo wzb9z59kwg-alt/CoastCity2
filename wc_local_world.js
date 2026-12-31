@@ -94,7 +94,7 @@ function wcTowerVariant(source,row,face,bay,seed){const k=(row*5+face*3+bay*7+Ma
 const wcMidFacadeGPU=new Map(),wcMidFacadeStats=new Map();let wcMidFacadeBytes=0,wcMidFacadeBudget=0,wcMidFacadeBuilds=0,wcMidFacadeUsed=0,wcMidFacadeLastDoorInset=false;
 function wcMidFacadeBegin(){
  const rate=typeof fps==='number'&&fps>0?fps:60,pressure=rate<23?.38:rate<35?.64:1;
- wcMidFacadeBudget=Math.round((quality>=3?16000:quality===2?7000:0)*pressure);
+ wcMidFacadeBudget=Math.round((quality>=3?16000:quality===2?7000:4400)*pressure);
  wcMidFacadeBuilds=rate<23?1:2;wcMidFacadeUsed=0;
 }
 function wcMidSource(source,alt){
@@ -188,11 +188,11 @@ function wcMidReliefCost(o,shape,mask,lo,hi,entryFace=-1,entryBay=-1,compact=fal
  return cost;
 }
 function wcMidReliefPlan(o,eye){
- if(!eye||wcMidFacadeBudget<100||quality<2||Math.min(o.w,o.d)<2.7)return null;
+ if(!eye||wcMidFacadeBudget<100||Math.min(o.w,o.d)<2.7)return null;
  const shape=wcTowerShape(o),[cols,rows,F]=shape,dx=eye[0]-o.x,dz=eye[2]-o.z,c=Math.cos(o.a||0),s=Math.sin(o.a||0),lx=c*dx-s*dz,lz=s*dx+c*dz,
  dist=Math.hypot(Math.max(0,Math.abs(lx)-o.w/2),Math.max(0,Math.abs(lz)-o.d/2)),
  vd=Math.max(0,(o.y||0)-eye[1],eye[1]-((o.y||0)+o.h));
- if(Math.hypot(dist,vd)>(quality>=3?88:65))return null;
+ if(Math.hypot(dist,vd)>(quality>=3?88:quality===2?65:46))return null;
  const fz=lz>=0?0:2,fx=lx>=0?1:3,
  // Compare viewing angle to actual side planes, not arbitrary orientations.
  wx=Math.abs(lx)/Math.max(1,o.w/2),wz=Math.abs(lz)/Math.max(1,o.d/2),
@@ -200,11 +200,11 @@ function wcMidReliefPlan(o,eye){
  dual=Math.min(wx,wz)>Math.max(wx,wz)*.34,fh=o.h/F,ey=Math.max(0,Math.min(o.h,eye[1]-(o.y||0)));
  // At medium range only the most visible vertical band gets real relief.
  // Distant upper storeys keep exact source-baked LOD.
- const maxRows=Math.min(F,quality>=3?5:3),row=Math.floor(ey/fh),[entryFace,entryBay]=o.podium&&o.wcEntry&&typeof wcFacadeEntryBay==='function'?wcFacadeEntryBay({...o,entry:o.wcEntry},o.x,o.z,cols,rows,o.w/(cols*3),o.d/(rows*3)):[-1,-1];
+ const maxRows=Math.min(F,quality>=3?5:quality===2?3:2),row=Math.floor(ey/fh),[entryFace,entryBay]=o.podium&&o.wcEntry&&typeof wcFacadeEntryBay==='function'?wcFacadeEntryBay({...o,entry:o.wcEntry},o.x,o.z,cols,rows,o.w/(cols*3),o.d/(rows*3)):[-1,-1];
  // A factory source grid is practically flat at the source's depth.
  // For distant/high-storey faces use the exact projected source bake in
  // a true physical aperture rather than costly invisible subdivisions.
- const compactFirst=quality===2||Math.hypot(dist,vd)>38||o.y>eye[1]+8||(wcTowerSource(o)==='factory'&&dist>24);
+ const compactFirst=(quality<2&&dist>7)||quality===2||Math.hypot(dist,vd)>38||o.y>eye[1]+8||(wcTowerSource(o)==='factory'&&dist>24);
  for(let count=maxRows;count>=1;count--){
   const lo=Math.max(0,Math.min(F-count,row-Math.floor(count/2))),hi=lo+count;
   for(const mask of (dual?[(1<<primary)|(1<<secondary),1<<primary]:[1<<primary]))for(const compact of (compactFirst?[true]:[false,true])){

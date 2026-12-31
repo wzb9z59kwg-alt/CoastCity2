@@ -99,7 +99,13 @@ for(let frame=0;frame<5;frame++){
  maxFrame=Math.max(maxFrame,wcMidFacadeUsed);
 }
 quality=2;wcMidFacadeBegin();assert.equal(wcMidFacadeBudget,7000);
-quality=1;wcMidFacadeBegin();assert.equal(wcMidFacadeBudget,0);assert.equal(wcMidReliefPlan(warm,[0,1.7,38]),null);
+quality=1;wcMidFacadeBegin();assert.equal(wcMidFacadeBudget,4400);
+const low=wcMidReliefPlan(warm,[0,1.7,12]);assert(low&&low.hi-low.lo<=2&&low.cost<=4400);
+assert(wcTowerLODDraw(warm,white,[0,1.7,12]));assert(wcMidFacadeUsed>0&&wcMidFacadeUsed<=4400);
+assert.equal(wcMidReliefPlan(warm,[0,1.7,100]),null);
+quality=0;wcMidFacadeBegin();assert.equal(wcMidFacadeBudget,4400);assert(wcMidReliefPlan(warm,[0,1.7,12]));
+fps=15;quality=1;wcMidFacadeBegin();assert.equal(wcMidFacadeBudget,1672);assert.equal(wcMidFacadeBuilds,1);
+fps=60;
 quality=3;fps=17;wcMidFacadeBegin();assert.equal(wcMidFacadeBudget,6080);assert.equal(wcMidFacadeBuilds,1);
 console.log('PASS',tests,'building dimensions incl 65m; actual source frame vertices',actualSourceFrames,'total extra',totalExtra,'max building extra',maxExtra,'max measured frame extra',maxFrame,'near budget unchanged, 4 source types exact projection, cached medium/fallback/mobile/door');
 `,c,{timeout:35000});
