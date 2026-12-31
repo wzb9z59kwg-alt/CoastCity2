@@ -31,9 +31,9 @@ function wcVehicleDrawGlass(m,x,y,z,a,t,s,tilt,character,joints,roll,face){
  gl.depthMask(depth);if(!blend)gl.disable(gl.BLEND);
 }
 function wcDrawCarOccupant(c){
- if(c.wcDriverOut||!(c.mode==='traffic'||c===car)||!civilianLow?.length)return;
- const p=carLightPoint(c,.40,-.03),h=c.kind?.69:.38,scale=c.kind?.72:.63,m=civilianLow[Math.abs((c.wcDriverLook??(c.wcDriverLook=Math.floor(Math.random()*civilianLow.length))))%civilianLow.length];
- draw(m,p.x,h+(c.airY||0),p.z,c.a,white,[scale,scale,scale],0,[0,0,0,-1]);
+ if(c.wcDriverOut||!(c.mode==='traffic'||c===car))return;
+ const p=carLightPoint(c,.40,-.03),h=c.kind?.69:.38,scale=c.kind?.72:.63;
+ window.wcV3DrawDriver?.(c,p.x,h+(c.airY||0),p.z,c.a,scale);
 }
 const wcBodyRest=[[0,.94,0],[0,1.34,0],[0,1.69,0],[-.22,1.38,0],[.22,1.38,0],[-.34,1.12,0],[.34,1.12,0],[-.35,.90,0],[.35,.90,0],[-.13,.91,0],[.13,.91,0],[-.14,.49,0],[.14,.49,0],[-.15,.10,.07],[.15,.10,.07]];
 const wcBodyLinks=[[0,1],[1,2],[1,3],[1,4],[3,4],[3,5],[5,7],[4,6],[6,8],[0,9],[0,10],[9,10],[9,11],[11,13],[10,12],[12,14],[1,9],[1,10],[3,0],[4,0]];
@@ -72,12 +72,7 @@ function wcTickRagdoll(p,dt,clear=null){
  if(r.age>1.3&&(r.settle>.35||r.age>5)){p.wcRagdoll=null;p.wcImpactUntil=clock+1.1;p.motion=null;p.stun=0;if(p.e)p.returning=true;}
  return true;
 }
-let wcRagdollMeshes;
-function wcDrawRagdoll(p){
- if(!wcRagdollMeshes){wcRagdollMeshes=[[.23,.34,.48],[.18,.20,.23],[.69,.49,.35],[.12,.12,.13]].map(c=>{let b=new Mesh();b.ell(0,0,0,1,1,1,c,10,6);return b.upload();});}
- const n=p.wcRagdoll.nodes;for(const [a,b,w,kind] of [[0,1,.18,0],[3,4,.12,0],[9,10,.12,1],[1,2,.083,2],[3,5,.075,0],[5,7,.060,2],[4,6,.075,0],[6,8,.060,2],[9,11,.10,1],[11,13,.075,1],[10,12,.10,1],[12,14,.075,1]]){const A=n[a],B=n[b],dx=B.x-A.x,dy=B.y-A.y,dz=B.z-A.z,L=Math.hypot(dx,dy,dz);draw(wcRagdollMeshes[kind],(A.x+B.x)/2,(A.y+B.y)/2,(A.z+B.z)/2,Math.atan2(dx,dz),white,[w,L*.55,w],Math.atan2(Math.hypot(dx,dz),dy));}
- const head=n[2];draw(wcRagdollMeshes[2],head.x,head.y,head.z,0,white,[.125,.155,.125]);for(const i of [13,14]){const q=n[i];draw(wcRagdollMeshes[3],q.x,q.y,q.z,0,white,[.09,.075,.14]);}
-}
+function wcDrawRagdoll(p){window.wcV3DrawRagdoll?.(p);}
 function wcDriverRay(c,origin,dir,max){
  if(c.mode!=='traffic'||c.wcDriverOut)return null;
  const h=c.kind?1.02:.73,o=origin.slice();o[1]-=c.airY||0;const hit=cc97Ray(o,dir,c,[.19,h-.03,-.32],[.62,h+(c.kind?.72:.58),.21]);return hit&&hit.t<max?{...hit,driver:true}:null;
