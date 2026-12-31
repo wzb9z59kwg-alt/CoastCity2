@@ -937,6 +937,14 @@ _ccCharJS=r"""
  for(let i=-2;i<=2;i++)ell([.06+i*.018,1.666,0],[.019,.051,.030],[170,67,30],1,-i*.24,8,7);
  // Friendly sculpted face, with continuous features following the curved casing.
  const faceStart=pos.length;
+ const eyeLayerRanges=[];
+ function stableEyeLayer(center,depth,render){
+  const first=pos.length;render();
+  for(let i=first;i<pos.length;i++){
+   const v=pos[i];v[2]=faceSurface(v[0],v[1])+depth+(v[2]-center)*.5;
+  }
+  eyeLayerRanges.push([first,pos.length]);
+ }
  function faceSurface(x,y){
   const h=Math.max(-.99,Math.min(.99,(y-1.18)/.45)),cx=.035*h+.025*h*h,r=.185*Math.pow(Math.sqrt(1-h*h),.47);
   return .95*Math.sqrt(Math.max(.0001,r*r-(x-cx)*(x-cx)));
@@ -960,14 +968,14 @@ _ccCharJS=r"""
  for(const sg of [-1,1]){
   const x=.044+sg*.067,y=1.504,z=faceSurface(x,y);
   // Warm skin-colored eyelid, then rounded white, iris and pupil.
-  ell([x,y,z-.004],[.061,.070,.035],[188,83,39],1,-sg*.10,14,3);
-  ell([x,y,z+.016],[.053,.060,.026],[255,245,226],1,-sg*.10,14,1);
+  stableEyeLayer(z-.004,-.007,()=>ell([x,y,z-.004],[.061,.070,.035],[188,83,39],1,-sg*.10,14,3));
+  stableEyeLayer(z+.016,.014,()=>ell([x,y,z+.016],[.053,.060,.026],[255,245,226],1,-sg*.10,14,1));
   const ix=x+.004,iy=y-.003,iz=z+.039;
-  ell([ix,iy,iz],[.031,.034,.010],[72,42,23],1,0,12,2);
-  ell([ix,iy,iz+.006],[.026,.029,.009],[146,85,32],1,0,12,6);
-  ell([ix,iy,iz+.014],[.014,.020,.006],[27,22,17],1,0,10);
-  ell([ix-.009,iy+.012,iz+.020],[.009,.010,.0035],[255,252,239],1,0,7);
-  ell([ix+.011,iy-.010,iz+.019],[.0035,.004,.002],[255,220,174],1,0,5);
+  stableEyeLayer(iz,.028,()=>ell([ix,iy,iz],[.031,.034,.010],[72,42,23],1,0,12,2));
+  stableEyeLayer(iz+.006,.035,()=>ell([ix,iy,iz+.006],[.026,.029,.009],[146,85,32],1,0,12,6));
+  stableEyeLayer(iz+.014,.043,()=>ell([ix,iy,iz+.014],[.014,.020,.006],[27,22,17],1,0,10));
+  stableEyeLayer(iz+.020,.049,()=>ell([ix-.009,iy+.012,iz+.020],[.009,.010,.0035],[255,252,239],1,0,7));
+  stableEyeLayer(iz+.019,.048,()=>ell([ix+.011,iy-.010,iz+.019],[.0035,.004,.002],[255,220,174],1,0,5));
   brow(sg);
   const cheekX=.044+sg*.105,cheekY=1.414;
   ell([cheekX,cheekY,faceSurface(cheekX,cheekY)-.012],[.035,.030,.025],[211,95,48],1,-sg*.20,11,3);
@@ -1012,7 +1020,7 @@ _ccCharJS=r"""
  ell([.044,1.366,faceSurface(.044,1.366)+.015],[.039,.010,.006],[205,78,67],1,0,12,3);
  const faceEnd=pos.length;
  // Seat the relief directly into the curved casing; preserve only shallow sculpted detail.
- for(let j=faceStart;j<faceEnd;j++){const v=pos[j],surface=faceSurface(v[0],v[1]);v[2]=surface+Math.max(-.035,Math.min(.027,(v[2]-surface)*.60-.005));}
+ for(let j=faceStart;j<faceEnd;j++){if(eyeLayerRanges.some(r=>j>=r[0]&&j<r[1]))continue;const v=pos[j],surface=faceSurface(v[0],v[1]);v[2]=surface+Math.max(-.035,Math.min(.027,(v[2]-surface)*.60-.005));}
  // Red Wurst City neckerchief with a small cream W and tied ends.
  ell([.01,1.298,0],[.202,.037,.184],[154,35,28],1,.035,14,4);
  {
