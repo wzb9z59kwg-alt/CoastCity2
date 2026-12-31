@@ -1,0 +1,678 @@
+{
+  "version": 3,
+  "actors": [
+    {
+      "id": "lina",
+      "triangles": 34662,
+      "scale": 0.9435034315048996,
+      "gender": "female",
+      "mainCharacter": true,
+      "name": "Lina"
+    },
+    {
+      "id": "npc-000",
+      "triangles": 34662,
+      "scale": 0.9435034315048996,
+      "gender": "female"
+    },
+    {
+      "id": "npc-001",
+      "triangles": 30934,
+      "scale": 0.9244396765531419,
+      "gender": "female"
+    },
+    {
+      "id": "npc-002",
+      "triangles": 30836,
+      "scale": 0.9964333493814772,
+      "gender": "female"
+    },
+    {
+      "id": "npc-003",
+      "triangles": 31320,
+      "scale": 0.9375547448071897,
+      "gender": "female"
+    },
+    {
+      "id": "npc-004",
+      "triangles": 34526,
+      "scale": 0.9358561264464955,
+      "gender": "female"
+    },
+    {
+      "id": "npc-005",
+      "triangles": 35632,
+      "scale": 0.8851110312110453,
+      "gender": "female"
+    },
+    {
+      "id": "npc-006",
+      "triangles": 26786,
+      "scale": 0.9937531147306937,
+      "gender": "female"
+    },
+    {
+      "id": "npc-007",
+      "triangles": 29276,
+      "scale": 0.9238879735139867,
+      "gender": "female"
+    },
+    {
+      "id": "npc-008",
+      "triangles": 31446,
+      "scale": 0.9056261348100423,
+      "gender": "female"
+    },
+    {
+      "id": "npc-009",
+      "triangles": 29872,
+      "scale": 0.9388332246606496,
+      "gender": "female"
+    },
+    {
+      "id": "npc-010",
+      "triangles": 28436,
+      "scale": 0.9203447695280828,
+      "gender": "female"
+    },
+    {
+      "id": "npc-011",
+      "triangles": 30058,
+      "scale": 0.9913941027002537,
+      "gender": "female"
+    },
+    {
+      "id": "npc-012",
+      "triangles": 28750,
+      "scale": 0.9655813567327454,
+      "gender": "female"
+    },
+    {
+      "id": "npc-013",
+      "triangles": 29866,
+      "scale": 0.8882926990251119,
+      "gender": "female"
+    },
+    {
+      "id": "npc-014",
+      "triangles": 33116,
+      "scale": 1.0176533672309969,
+      "gender": "female"
+    },
+    {
+      "id": "npc-015",
+      "triangles": 32676,
+      "scale": 0.9251133512049015,
+      "gender": "female"
+    },
+    {
+      "id": "npc-016",
+      "triangles": 34406,
+      "scale": 0.9488344310894444,
+      "gender": "female"
+    },
+    {
+      "id": "npc-017",
+      "triangles": 30930,
+      "scale": 0.9756062337347282,
+      "gender": "female"
+    },
+    {
+      "id": "npc-018",
+      "triangles": 29438,
+      "scale": 0.9541428366983812,
+      "gender": "female"
+    },
+    {
+      "id": "npc-019",
+      "triangles": 31108,
+      "scale": 0.9945231146640652,
+      "gender": "female"
+    },
+    {
+      "id": "npc-020",
+      "triangles": 34778,
+      "scale": 0.8865082706518207,
+      "gender": "female"
+    },
+    {
+      "id": "npc-021",
+      "triangles": 28342,
+      "scale": 0.9319359185053464,
+      "gender": "female"
+    },
+    {
+      "id": "npc-022",
+      "triangles": 27882,
+      "scale": 0.9303638335497785,
+      "gender": "female"
+    },
+    {
+      "id": "npc-023",
+      "triangles": 29532,
+      "scale": 0.9349711260113954,
+      "gender": "female"
+    },
+    {
+      "id": "npc-024",
+      "triangles": 29772,
+      "scale": 0.9072207551988706,
+      "gender": "female"
+    },
+    {
+      "id": "npc-025",
+      "triangles": 31008,
+      "scale": 0.9103675877680234,
+      "gender": "female"
+    },
+    {
+      "id": "npc-026",
+      "triangles": 28180,
+      "scale": 0.9245694735433709,
+      "gender": "female"
+    },
+    {
+      "id": "npc-027",
+      "triangles": 37450,
+      "scale": 0.891991160705131,
+      "gender": "female"
+    },
+    {
+      "id": "npc-028",
+      "triangles": 27626,
+      "scale": 0.8826348489980148,
+      "gender": "female"
+    },
+    {
+      "id": "npc-029",
+      "triangles": 29610,
+      "scale": 1.000037960145825,
+      "gender": "female"
+    },
+    {
+      "id": "npc-030",
+      "triangles": 34616,
+      "scale": 0.9745606547605559,
+      "gender": "female"
+    },
+    {
+      "id": "npc-031",
+      "triangles": 31612,
+      "scale": 0.9185700586721907,
+      "gender": "female"
+    },
+    {
+      "id": "npc-032",
+      "triangles": 35470,
+      "scale": 0.943801017494922,
+      "gender": "female"
+    },
+    {
+      "id": "npc-033",
+      "triangles": 30314,
+      "scale": 0.8874967388787187,
+      "gender": "female"
+    },
+    {
+      "id": "npc-034",
+      "triangles": 29438,
+      "scale": 0.9264129820487705,
+      "gender": "female"
+    },
+    {
+      "id": "npc-035",
+      "triangles": 32144,
+      "scale": 0.9484947944632445,
+      "gender": "female"
+    },
+    {
+      "id": "npc-036",
+      "triangles": 33116,
+      "scale": 0.9211659378141077,
+      "gender": "female"
+    },
+    {
+      "id": "npc-037",
+      "triangles": 28342,
+      "scale": 1.008086317690338,
+      "gender": "female"
+    },
+    {
+      "id": "npc-038",
+      "triangles": 26790,
+      "scale": 0.9789645298673567,
+      "gender": "female"
+    },
+    {
+      "id": "npc-039",
+      "triangles": 27854,
+      "scale": 0.9103713282437651,
+      "gender": "female"
+    },
+    {
+      "id": "npc-040",
+      "triangles": 30028,
+      "scale": 1.006499409467119,
+      "gender": "female"
+    },
+    {
+      "id": "npc-041",
+      "triangles": 29852,
+      "scale": 0.8902432095574445,
+      "gender": "female"
+    },
+    {
+      "id": "npc-042",
+      "triangles": 32514,
+      "scale": 0.9737110573719533,
+      "gender": "female"
+    },
+    {
+      "id": "npc-043",
+      "triangles": 37722,
+      "scale": 1.0138120272980926,
+      "gender": "female"
+    },
+    {
+      "id": "npc-044",
+      "triangles": 27702,
+      "scale": 0.9593120392148877,
+      "gender": "female"
+    },
+    {
+      "id": "npc-045",
+      "triangles": 30340,
+      "scale": 0.982340661959317,
+      "gender": "female"
+    },
+    {
+      "id": "npc-046",
+      "triangles": 34364,
+      "scale": 0.9831476420702508,
+      "gender": "female"
+    },
+    {
+      "id": "npc-047",
+      "triangles": 31612,
+      "scale": 0.911326633230116,
+      "gender": "female"
+    },
+    {
+      "id": "npc-048",
+      "triangles": 28180,
+      "scale": 0.9041919911400709,
+      "gender": "female"
+    },
+    {
+      "id": "npc-049",
+      "triangles": 30050,
+      "scale": 0.9878483716684814,
+      "gender": "female"
+    },
+    {
+      "id": "npc-050",
+      "triangles": 29694,
+      "scale": 0.912904905842275,
+      "gender": "female"
+    },
+    {
+      "id": "npc-051",
+      "triangles": 40790,
+      "scale": 0.9239063243709112,
+      "gender": "male"
+    },
+    {
+      "id": "npc-052",
+      "triangles": 30158,
+      "scale": 1.051247934686971,
+      "gender": "male"
+    },
+    {
+      "id": "npc-053",
+      "triangles": 28286,
+      "scale": 0.9246156525937358,
+      "gender": "male"
+    },
+    {
+      "id": "npc-054",
+      "triangles": 30616,
+      "scale": 0.983712532897834,
+      "gender": "male"
+    },
+    {
+      "id": "npc-055",
+      "triangles": 32452,
+      "scale": 1.0748311142385145,
+      "gender": "male"
+    },
+    {
+      "id": "npc-056",
+      "triangles": 30042,
+      "scale": 1.0684146398158376,
+      "gender": "male"
+    },
+    {
+      "id": "npc-057",
+      "triangles": 32116,
+      "scale": 1.0318227252739134,
+      "gender": "male"
+    },
+    {
+      "id": "npc-058",
+      "triangles": 27546,
+      "scale": 1.0408119709434938,
+      "gender": "male"
+    },
+    {
+      "id": "npc-059",
+      "triangles": 27222,
+      "scale": 1.0463397900768472,
+      "gender": "male"
+    },
+    {
+      "id": "npc-060",
+      "triangles": 30360,
+      "scale": 1.0130933113250293,
+      "gender": "male"
+    },
+    {
+      "id": "npc-061",
+      "triangles": 30096,
+      "scale": 1.0624333057405018,
+      "gender": "male"
+    },
+    {
+      "id": "npc-062",
+      "triangles": 28298,
+      "scale": 0.9523588820926386,
+      "gender": "male"
+    },
+    {
+      "id": "npc-063",
+      "triangles": 33180,
+      "scale": 0.9477228358550923,
+      "gender": "male"
+    },
+    {
+      "id": "npc-064",
+      "triangles": 27802,
+      "scale": 0.9984790955441193,
+      "gender": "male"
+    },
+    {
+      "id": "npc-065",
+      "triangles": 26542,
+      "scale": 0.9237358288481864,
+      "gender": "male"
+    },
+    {
+      "id": "npc-066",
+      "triangles": 38026,
+      "scale": 0.9544124478013992,
+      "gender": "male"
+    },
+    {
+      "id": "npc-067",
+      "triangles": 29840,
+      "scale": 0.9781604327129857,
+      "gender": "male"
+    },
+    {
+      "id": "npc-068",
+      "triangles": 28298,
+      "scale": 0.9599157648652444,
+      "gender": "male"
+    },
+    {
+      "id": "npc-069",
+      "triangles": 38718,
+      "scale": 1.068820185937284,
+      "gender": "male"
+    },
+    {
+      "id": "npc-070",
+      "triangles": 26230,
+      "scale": 0.9476848691981711,
+      "gender": "male"
+    },
+    {
+      "id": "npc-071",
+      "triangles": 26798,
+      "scale": 0.9958419907422391,
+      "gender": "male"
+    },
+    {
+      "id": "npc-072",
+      "triangles": 36962,
+      "scale": 1.0592082738048931,
+      "gender": "male"
+    },
+    {
+      "id": "npc-073",
+      "triangles": 29588,
+      "scale": 0.9423094483552082,
+      "gender": "male"
+    },
+    {
+      "id": "npc-074",
+      "triangles": 40790,
+      "scale": 1.0474611149575683,
+      "gender": "male"
+    },
+    {
+      "id": "npc-075",
+      "triangles": 38718,
+      "scale": 1.0460889679325045,
+      "gender": "male"
+    },
+    {
+      "id": "npc-076",
+      "triangles": 27294,
+      "scale": 0.9952945548281171,
+      "gender": "male"
+    },
+    {
+      "id": "npc-077",
+      "triangles": 38778,
+      "scale": 0.9559927122417015,
+      "gender": "male"
+    },
+    {
+      "id": "npc-078",
+      "triangles": 31030,
+      "scale": 0.968801051593923,
+      "gender": "male"
+    },
+    {
+      "id": "npc-079",
+      "triangles": 28524,
+      "scale": 1.0370508448269047,
+      "gender": "male"
+    },
+    {
+      "id": "npc-080",
+      "triangles": 40534,
+      "scale": 0.9296055129695728,
+      "gender": "male"
+    },
+    {
+      "id": "npc-081",
+      "triangles": 33042,
+      "scale": 1.0055785265723465,
+      "gender": "male"
+    },
+    {
+      "id": "npc-082",
+      "triangles": 26350,
+      "scale": 0.9254539884234473,
+      "gender": "male"
+    },
+    {
+      "id": "npc-083",
+      "triangles": 39842,
+      "scale": 1.0157808916433677,
+      "gender": "male"
+    },
+    {
+      "id": "npc-084",
+      "triangles": 31286,
+      "scale": 1.0015290810974897,
+      "gender": "male"
+    },
+    {
+      "id": "npc-085",
+      "triangles": 28644,
+      "scale": 0.9263050316150607,
+      "gender": "male"
+    },
+    {
+      "id": "npc-086",
+      "triangles": 33180,
+      "scale": 0.992662751762414,
+      "gender": "male"
+    },
+    {
+      "id": "npc-087",
+      "triangles": 32786,
+      "scale": 1.040857441468027,
+      "gender": "male"
+    },
+    {
+      "id": "npc-088",
+      "triangles": 26350,
+      "scale": 0.9457062607218325,
+      "gender": "male"
+    },
+    {
+      "id": "npc-089",
+      "triangles": 30360,
+      "scale": 1.013147189278242,
+      "gender": "male"
+    },
+    {
+      "id": "npc-090",
+      "triangles": 28418,
+      "scale": 0.9280474533203542,
+      "gender": "male"
+    },
+    {
+      "id": "npc-091",
+      "triangles": 28900,
+      "scale": 1.0521635649587417,
+      "gender": "male"
+    },
+    {
+      "id": "npc-092",
+      "triangles": 32116,
+      "scale": 0.9714221883770258,
+      "gender": "male"
+    },
+    {
+      "id": "npc-093",
+      "triangles": 31238,
+      "scale": 0.9951550961697785,
+      "gender": "male"
+    },
+    {
+      "id": "npc-094",
+      "triangles": 25926,
+      "scale": 0.9942117820200442,
+      "gender": "male"
+    },
+    {
+      "id": "npc-095",
+      "triangles": 30360,
+      "scale": 1.0586130084026832,
+      "gender": "male"
+    },
+    {
+      "id": "npc-096",
+      "triangles": 29482,
+      "scale": 1.0666893414312597,
+      "gender": "male"
+    },
+    {
+      "id": "npc-097",
+      "triangles": 27964,
+      "scale": 0.9767301137804485,
+      "gender": "male"
+    },
+    {
+      "id": "npc-098",
+      "triangles": 38718,
+      "scale": 0.94314092618496,
+      "gender": "male"
+    },
+    {
+      "id": "npc-099",
+      "triangles": 30174,
+      "scale": 0.9355919813227968,
+      "gender": "male"
+    },
+    {
+      "id": "npc-100",
+      "triangles": 25670,
+      "scale": 1.0064731004558582,
+      "gender": "male"
+    },
+    {
+      "id": "npc-101",
+      "triangles": 37218,
+      "scale": 1.0634440101873117,
+      "gender": "male"
+    }
+  ],
+  "animations": [
+    "action",
+    "aim",
+    "carClose",
+    "carDoor",
+    "carDriver",
+    "carEntry",
+    "carExit",
+    "carPull",
+    "carSeat",
+    "carStep",
+    "chat",
+    "climb",
+    "dance",
+    "dance_alt",
+    "dance_macarena",
+    "drawGear",
+    "entry",
+    "idle",
+    "jump",
+    "kick",
+    "land",
+    "lie",
+    "look",
+    "pet",
+    "phone",
+    "punch",
+    "push",
+    "recoil",
+    "run",
+    "seat",
+    "shoot",
+    "sip",
+    "sneak",
+    "swim",
+    "walk",
+    "wave",
+    "wipe"
+  ],
+  "textures": 53,
+  "source": "MakeHuman CC0; human motion data from mocap.cs.cmu.edu (NSF EIA-0196217); authored game animation clips.",
+  "mainCharacters": [
+    {
+      "id": "jannick",
+      "name": "Jannick",
+      "type": "original-sausage"
+    },
+    {
+      "id": "lina",
+      "name": "Lina",
+      "type": "human"
+    }
+  ]
+}
