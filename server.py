@@ -5153,6 +5153,52 @@ varying mediump vec2 wcHumanTexUV;uniform sampler2D wcHumanTex;uniform float wcH
 HTML=_wc_human_v3_patch(HTML)
 PEACEFUL_HTML=_wc_human_v3_patch(PEACEFUL_HTML)
 
+
+# Local metric world: the same streamed gameplay renderer, with the user's
+# V14 geometry instead of a remote real-world tile service.
+def _wc_large_world_patch(source):
+    start=b"const geoRequested=new URLSearchParams(location.search).get('world')==='miami';"
+    if start not in source:return source
+    a=source.index(start);b=source.index(b'setup();\n})();',a)+len(b'setup();\n})();')
+    t=source[a:b]
+    def rep(old,new):
+        nonlocal t
+        if t.count(old)!=1:raise RuntimeError('large world anchor '+repr(old[:110])+' '+str(t.count(old)))
+        t=t.replace(old,new,1)
+    rep(start,b"const wcLocalWorld=new URLSearchParams(location.search).get('world')==='wurst';const geoRequested=wcLocalWorld||new URLSearchParams(location.search).get('world')==='miami';")
+    # Existing app removed Miami discovery button. Add a real local-world entry.
+    aa=t.index(b'if(!geoRequested){');bb=t.index(b'const origin=',aa)
+    t=t[:aa]+b"""if(!geoRequested){const btn=document.createElement('button');btn.textContent='WURST CITY - GESAMTKARTE (50 x 40 km)';btn.style.gridColumn='span 2';btn.onclick=()=>location.href='/?world=wurst'+(new URLSearchParams(location.search).get('offline')==='1'?'&offline=1':'');(document.querySelector('#menu .cc13actions')||document.getElementById('menu'))?.prepend(btn);return;}\n"""+t[bb:]
+    rep(b'range=[-18000,12000,-15000,17000]',b'range=wcLocalWorld?[-25000,25000,-20000,20000]:[-18000,12000,-15000,17000]')
+    rep(b'const spawn=coord(-80.1870,25.7760)',b'const spawn=wcLocalWorld?[-1605,-7948]:coord(-80.1870,25.7760)')
+    rep(b'function tileXY(x,z,zoom){',b'function tileXY(x,z,zoom){if(wcLocalWorld){const s=zoom===14?512:4096;return [Math.floor(x/s),Math.floor(z/s)];}')
+    rep(b'function tileBounds(tx,ty,zoom){',b'function tileBounds(tx,ty,zoom){if(wcLocalWorld){const s=zoom===14?512:4096;return [tx*s,ty*s,(tx+1)*s,(ty+1)*s];}')
+    rep(b'let VectorTile,PbfReader;',b'let VectorTile,PbfReader;\n'+Path(__file__).with_name('wc_local_world.js').read_bytes()+b'\n')
+    rep(b'function waterFeature(t,x,z){',b'function waterFeature(t,x,z){if(wcLocalWorld)return !!t&&!wcLocalOnLand(t,x,z);')
+    rep(b'const heightAt=(x,z)=>0;',b'const heightAt=(x,z)=>wcLocalWorld?wcLocalHeight(need(x,z),x,z):0;')
+    rep(b'function wetAt(x,z){const tile=need(x,z);',b'function wetAt(x,z){const tile=need(x,z);if(wcLocalWorld)return !!tile&&!wcLocalOnLand(tile,x,z);')
+    rep(b'const buf=new Uint8Array(await res.arrayBuffer()),raw=new VectorTile(new PbfReader(buf)),tile=extract(raw,q.tx,q.ty,q.z,dem);if(q.z===14){build(tile);tiles.set(q.k,tile);',b'let tile;if(wcLocalWorld)tile=wcLocalTileDecode(await res.json());else{const buf=new Uint8Array(await res.arrayBuffer()),raw=new VectorTile(new PbfReader(buf));tile=extract(raw,q.tx,q.ty,q.z,dem);}if(q.z===14){if(wcLocalWorld)wcLocalBuild(tile);else build(tile);tiles.set(q.k,tile);if(wcLocalWorld)wcLocalLoadAirport(tile);')
+    rep(b'onlineButton.disabled=soloButton.disabled=false;',b'soloButton.disabled=false;onlineButton.disabled=wcLocalWorld;')
+    rep(b"stat('Miami-Daten geladen \xc2\xb7 '+tile.buildings.length+' Geb\xc3\xa4udeumrisse in der Startkachel.');",b"stat((wcLocalWorld?'Wurst City V14 geladen':'Miami-Daten geladen')+' \xc2\xb7 '+tile.buildings.length+' Geb\xc3\xa4ude in der Startkachel.');")
+    rep(b'async function setup(){try{',b"""async function setup(){try{if(wcLocalWorld){wcLocalMetadata=await (await fetchTimeout('/api/wc-world/meta')).json();triangulate=wcLocalTriangulate;spawn.splice(0,2,...wcLocalMetadata.spawn);template='/api/wc-world/tile/{z}/{x}/{y}';stream(...spawn);return;}""")
+    # Keep online states isolated until local map multiplayer is tested.
+    rep(b"onlineButton.textContent='ONLINE SPIELEN \xc2\xb7 MIAMI';soloButton.textContent='FREIES SPIEL \xc2\xb7 MIAMI';",b"onlineButton.textContent=wcLocalWorld?'ONLINE - Gesamtkarte noch nicht freigegeben':'ONLINE SPIELEN \xc2\xb7 MIAMI';soloButton.textContent=wcLocalWorld?'FREIES SPIEL \xc2\xb7 WURST CITY':'FREIES SPIEL \xc2\xb7 MIAMI';")
+    rep(b"$g('subtitle').textContent='REAL MIAMI \xc2\xb7 FLAT MAP 19.2';",b"$g('subtitle').textContent=wcLocalWorld?'WURST CITY \xc2\xb7 GESAMTKARTE 50 \xc3\x97 40 km':'REAL MIAMI \xc2\xb7 FLAT MAP 19.2';if(wcLocalWorld){attr.textContent='Originale Wurst City V14 Karte \xc2\xb7 Airport V4';attr.removeAttribute('href');status.textContent='Wurst City Kartendaten werden geladen \xe2\x80\xa6';}")
+    rep(b"classicButton.onclick=()=>location.href='/?v=14.0';",b"classicButton.onclick=()=>location.href='/?v=14.0'+(new URLSearchParams(location.search).get('offline')==='1'?'&offline=1':'');")
+    rep(b"notice('ECHTES MIAMI \xc2\xb7 Freie Erkundung');",b"notice(wcLocalWorld?'WURST CITY \xc2\xb7 Freie Erkundung':'ECHTES MIAMI \xc2\xb7 Freie Erkundung');")
+    rep(b"$g('realInfo').textContent='REAL MIAMI \xc2\xb7 '+'FLAT MAP'+' \xc2\xb7 '+",b"$g('realInfo').textContent=(wcLocalWorld?'WURST CITY \xc2\xb7 50 \xc3\x97 40 km':'REAL MIAMI \xc2\xb7 FLAT MAP')+' \xc2\xb7 '+")
+    rep(b'geoInitPlaces();geoInitRamps();',b'if(!wcLocalWorld){geoInitPlaces();geoInitRamps();}else{geoPlaces=[];geoRamps=[];}')
+    # No extra temporary city models or roads added by geo infill.
+    rep(b'for(const m of t.meshes)draw(m);}for(const a of cars)',b'if(wcLocalWorld)wcLocalDrawTile(t,center,true);else for(const m of t.meshes)draw(m);}for(const a of cars)')
+    rep(b'for(const m of t.meshes)draw(m);drawGeoLife(t,p,performance.now());',b'if(wcLocalWorld)wcLocalDrawTile(t,c.e);else for(const m of t.meshes)draw(m);drawGeoLife(t,p,performance.now());')
+    rep(b'S=t.z===14?768:1024;',b'S=wcLocalWorld?(t.z===14?512:192):(t.z===14?768:1024);')
+    rep(b"g.fillStyle='#63795c';g.fillRect(0,0,S,S);",b"g.fillStyle=wcLocalWorld?'#2c6579':'#63795c';g.fillRect(0,0,S,S);")
+    rep(b"for(const f of t.parks)fill(f.rings,'#395844');",b"if(wcLocalWorld)for(const r of t.land)fill([r],'#63795c');for(const f of t.parks)fill(f.rings,'#395844');")
+    # Keep only immediate requested pixels; world spans far more chunks than Miami.
+    return source[:a]+t+source[b:]
+HTML=_wc_large_world_patch(HTML)
+PEACEFUL_HTML=_wc_large_world_patch(PEACEFUL_HTML)
+
 _IV_REV=hashlib.sha256(HTML+b'\0'+PEACEFUL_HTML+repr(_IV_SLOTS).encode()).hexdigest()[:20]
 HTML,_IV_MAIN_MODULE=_iv_pack_live(HTML,'main')
 PEACEFUL_HTML,_IV_PEACE_MODULE=_iv_pack_live(PEACEFUL_HTML,'peace')
@@ -5839,6 +5885,10 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if not self.allowed():return
         path=self.path.split('?')[0]
+        if path.startswith('/api/wc-world/'):
+            from wc_world_data import route
+            status,body,mime=route(path)
+            return self.respond(status,body,mime)
         if os.environ.get('WC_OFFLINE')=='1' and (path.startswith('/api/miami/') or path in ('/miami','/miami/','/miami.html') or 'world=miami' in self.path.partition('?')[2]):return self.respond(503,{'error':'Geodaten brauchen Internet. Starte die lokale Classic-Welt.'})
         if path in ('/developer','/developer/'):
             return self.respond(200,_IDEA_DEVELOPER_HTML,'text/html; charset=utf-8')
