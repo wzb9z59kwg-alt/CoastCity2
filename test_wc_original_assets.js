@@ -8,6 +8,8 @@ vm.createContext(ctx);vm.runInContext(fs.readFileSync('wc_original_assets.js','u
 const t=ctx.wcOriginalPack.meta[0];ctx.wcOriginalMesh(t);assert(last.some((v,i)=>i%10===0&&v<-.5));assert(last.some((v,i)=>i%10===0&&v>.5));assert(last.some((v,i)=>i%10===9&&Math.abs(v-35.18)<.01));
 const b={};ctx.wcRegisterTree(b,1,0,2,3);ctx.wcDrawOriginal(b.wcOriginal,0,0,0);assert.equal(drawCalls.length,1);assert.equal(uploaded,1);
 ctx.wcRegisterHouse(b,20,0,22,10,9,10);ctx.wcDrawOriginal(b.wcOriginal,0,0,0);assert.equal(drawCalls.length,3);assert.equal(uploaded,2);
+const hydrant=ctx.wcOriginalPack.meta.find(m=>m.name==='fire_hydrant_hydrant');assert(hydrant);const hv=ctx.wcOriginalVertices(hydrant);
+let red=0,blue=0;for(let i=0;i<hv.length;i+=10){assert(Math.abs(hv[i+9]-33.76)<.002,'source painted metal shader');red+=hv[i+6];blue+=hv[i+8];}assert(red>blue*1.35,'original hydrant diffuse color retained');
 assert(ctx.wcOriginalRect({rings:[[[0,0],[0,10],[10,10],[10,0]]],b:[0,0,10,10],base:0}));assert(!ctx.wcOriginalRect({rings:[[[0,0],[2,10],[10,10],[10,0]]],b:[0,0,10,10],base:0}));console.log('PASS: 45 models, quantization, shared GPU buffer, tree + house draw, rectangular footprint guard');
 })().catch(e=>{console.error(e);process.exit(1)});
 assert.equal(ctx.wcHouseStreetAngle(0,0,[{points:[[5,-5],[5,5]]}]),Math.PI/2);

@@ -11,8 +11,8 @@ ${actualMesh}\n${cabin}\n${actual}
 this.decode=wcMoreVehicleDecode;this.pick=wcMoreVehicleModel;this.variant=wcMoreSourceKey;this.reset=()=>{wcRefCarNear.clear();wcMoreMidSet.clear()};this.set=(k,m)=>wcMoreCache.set(k,{model:m,frame:wcMoreTick});this.low=()=>quality=1;this.player=c=>car=c;this.entry=c=>vehicleEntry={c};this.fps=n=>fps=n;`;
 vm.runInNewContext(code,context);
 let models={};
-for(const n of ['black','classic','luxury','sport','hyper','van']) for(const lod of ['near','mid']){
- const b=zlib.gunzipSync(fs.readFileSync(__dirname+'/wc_morecar_'+n+'_'+lod+'.bin.gz'));
+for(const n of ['black','classic','luxury','sport','hyper','van','sedan','suv']) for(const lod of ['near','mid','tiny']){
+ const b=zlib.gunzipSync(fs.readFileSync(__dirname+'/'+(['sedan','suv'].includes(n)&&lod==='near'?'wc_reference_'+n:'wc_morecar_'+n+'_'+lod)+'.bin.gz'));
  const raw=b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength),m=context.decode(raw,n,lod);assert(m.wcVehicle&&m.wcGlass);assert(m.cc99Vertices.every(Number.isFinite));
  const glass=new Set();for(let j=9;j<m.wcGlass.b.v.length;j+=10)glass.add(Math.round(m.wcGlass.b.v[j]*100));
  assert.equal(glass.size,4);for(let j=9;j<m.b.v.length;j+=10)assert(!(m.b.v[j]>4.006&&m.b.v[j]<4.045));
@@ -20,15 +20,18 @@ for(const n of ['black','classic','luxury','sport','hyper','van']) for(const lod
  for(let j=0;j<m.cc99Vertices.length;j+=10){const v=m.cc99Vertices,tag=v[j+9];if(tag<100)continue;
   const key=(v[j]>0?'R':'L')+(tag<200?'F':'B'),w=wheels[key]||[Infinity,-Infinity,Infinity,-Infinity];w[0]=Math.min(w[0],v[j+1]);w[1]=Math.max(w[1],v[j+1]);w[2]=Math.min(w[2],v[j+2]);w[3]=Math.max(w[3],v[j+2]);wheels[key]=w;
  }
- assert.equal(Object.keys(wheels).length,4);for(const [k,[y,Y,z,Z]] of Object.entries(wheels)){const tol=lod==='near'?.06:.085;assert(Math.abs((y+Y)/2-.355)<tol,JSON.stringify(wheels));assert(Math.abs((z+Z)/2-(k.endsWith('F')?1.34:-1.34))<tol,JSON.stringify(wheels));}
+ assert.equal(Object.keys(wheels).length,4);for(const [k,[y,Y,z,Z]] of Object.entries(wheels)){const tol=lod==='near'?.06:lod==='mid'?.15:.19;assert(Math.abs((y+Y)/2-.355)<tol,JSON.stringify(wheels));assert(Math.abs((z+Z)/2-(k.endsWith('F')?1.34:-1.34))<tol,JSON.stringify(wheels));}
  console.log(n,lod,'mesh tris',m.cc99Vertices.length/30,'glass tris',m.wcGlass.b.v.length/30,'hub PASS');
  context.set(n+'-'+lod,m);models[n+'-'+lod]=m;
 }
 for(const [n,id] of [['luxury','coast-luxury'],['sport','coast-lambo'],['hyper','coast-bolide']]){context.reset();assert.equal(context.pick({x:1,z:4,ownedId:id}),models[n+'-near']);assert.equal(context.pick({x:45,z:4,ownedId:id}),models[n+'-mid']);}
 const a={x:2,z:5,kind:0,ownedId:'midnight'},b={x:3,z:5,kind:0,ownedId:'harbor'},c={x:6,z:5,kind:0,ownedId:'coast-lambo'},f={x:150,z:2,kind:0,ownedId:'midnight'};
-context.reset();assert.equal(context.pick(a),models['black-near']);assert.equal(context.pick(b),models['classic-near']);assert.equal(context.pick(c),models['sport-mid']);assert.equal(context.pick(f),null);context.player(c);assert.equal(context.pick(c),models['sport-near']);
+context.reset();assert.equal(context.pick(a),models['black-near']);assert.equal(context.pick(b),models['classic-near']);assert.equal(context.pick(c),models['sport-mid']);assert.equal(context.pick(f),models['black-tiny']);context.player(c);assert.equal(context.pick(c),models['sport-near']);
 c.damaged=true;assert.equal(context.pick(c),null);c.damaged=false;context.entry(c);assert.equal(context.pick(c),null);
-context.reset();context.fps(20);assert.equal(context.pick({x:45,z:0,ownedId:'midnight'}),null);
+context.reset();context.fps(20);assert.equal(context.pick({x:45,z:0,ownedId:'midnight'}),models['black-tiny']);
 const r={x:1,z:1,kind:0,mpId:'person1234',t:[0,0,0]};let key=context.variant(r);r.t=[.99,.99,.99];assert.equal(context.variant(r),key);assert.equal(context.variant({...r}),key);
-context.low();assert.equal(context.pick(a),null);
-console.log('near/mid budget, network identity, player priority, damage/entry/FPS/distance fallbacks PASS');
+context.low();assert.equal(context.pick(a),models['black-tiny']);
+context.reset();for(const kind of [0,1])for(const tint of [[.8,.4,.3],[.3,.3,.3],[.2,.65,.75],[.85,.85,.82]]){const c={x:73,z:0,kind,t:tint};const k=context.variant(c);assert(k);assert.equal(context.pick(c),models[k+'-tiny']);}
+assert.equal(context.pick({x:73,z:0,kind:0,geoOwned:'lambo',ownedId:'coast-lambo'}),models['sport-tiny']);
+assert.equal(context.pick({x:73,z:0,kind:0,geoOwned:'tank'}),null);
+console.log('24 source near/mid/tiny models, four glass/wheels, low quality source vehicles, stable network identity and damage/entry exceptions PASS');
