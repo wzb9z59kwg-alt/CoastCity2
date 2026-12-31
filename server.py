@@ -5689,6 +5689,11 @@ def _wc_furniture_production_dispose(source):
 HTML=_wc_furniture_production_dispose(HTML)
 PEACEFUL_HTML=_wc_furniture_production_dispose(PEACEFUL_HTML)
 
+# Original CC0 source UV exterior and fitted real source cabin meshes.
+from wc_texcar import apply as _wcTexCar
+HTML=_wcTexCar(HTML)
+PEACEFUL_HTML=_wcTexCar(PEACEFUL_HTML)
+
 _IV_REV=hashlib.sha256(HTML+b'\0'+PEACEFUL_HTML+repr(_IV_SLOTS).encode()).hexdigest()[:20]
 HTML,_IV_MAIN_MODULE=_iv_pack_live(HTML,'main')
 PEACEFUL_HTML,_IV_PEACE_MODULE=_iv_pack_live(PEACEFUL_HTML,'peace')
@@ -6497,6 +6502,22 @@ class Handler(BaseHTTPRequestHandler):
             if not p.is_file():return self.respond(503,{'error':'Vehicle source asset missing'})
             data=p.read_bytes()
             self.send_response(200);self.send_header('Content-Type','application/octet-stream');self.send_header('Content-Encoding','gzip')
+            self.send_header('Content-Length',str(len(data)));self.send_header('Cache-Control','private, max-age=31536000, immutable')
+            self.send_header('X-Content-Type-Options','nosniff');self.end_headers()
+            try:self.wfile.write(data)
+            except (BrokenPipeError,ConnectionResetError):pass
+            return
+        if path.startswith('/assets/wc-texcar-'):
+            import re
+            match=re.fullmatch(r'/assets/wc-texcar-(black|classic|luxury|sport|hyper|van|sedan|suv)(-near)?-v1\.(webp|bin)',path)
+            if not match or (match.group(2) is not None)!=(match.group(3)=='bin'):
+                return self.respond(404,{'error':'Original UV car asset not found'})
+            key=match.group(1);binary=match.group(3)=='bin'
+            p=Path(__file__).with_name('wc_texcar_'+key+('_near.bin.gz' if binary else '.webp'))
+            if not p.is_file():return self.respond(503,{'error':'Original UV source asset missing'})
+            data=p.read_bytes()
+            self.send_response(200);self.send_header('Content-Type','application/octet-stream' if binary else 'image/webp')
+            if binary:self.send_header('Content-Encoding','gzip')
             self.send_header('Content-Length',str(len(data)));self.send_header('Cache-Control','private, max-age=31536000, immutable')
             self.send_header('X-Content-Type-Options','nosniff');self.end_headers()
             try:self.wfile.write(data)
