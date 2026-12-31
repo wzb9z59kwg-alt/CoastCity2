@@ -93,7 +93,7 @@ const WCHumanV3=(()=>{
    if(indices.some(v=>v>=p.vertices))throw Error('Human V3 index');
    const b=gl.createBuffer(),i=gl.createBuffer();if(!b||!i)throw Error('Human V3 GPU');
    gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,vertices,gl.STATIC_DRAW);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,i);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices,gl.STATIC_DRAW);
-   parts.push({...p,b,i,skin:female&&parts.length===0?1:0,expression:o.meta.id==='milo'&&p.texture==='862a26e335e958b7.jpg'?[1,1.5686]:o.meta.id==='claude'&&parts.length===0?[-1,1.5601]:[0,0],tex:image(p.texture)});
+   parts.push({...p,b,i,skin:/^ref-[fmp]\d{2}$/.test(o.meta.id)?2:female&&parts.length===0?1:0,expression:o.meta.id==='milo'&&p.texture==='862a26e335e958b7.jpg'?[1,1.5686]:o.meta.id==='claude'&&parts.length===0?[-1,1.5601]:[0,0],tex:image(p.texture)});
   }}catch(e){for(const p of parts){gl.deleteBuffer(p.b);gl.deleteBuffer(p.i);}throw e;}
   return {wcHumanV3:true,lod:!!o.meta.lod,name:o.meta.id,scale:o.meta.scale,clips:Object.fromEntries(clipNames.map(k=>[k,true])),gpu:{parts},hand:[.25,.95,.15],last:performance.now()};
  }
