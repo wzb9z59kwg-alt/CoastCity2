@@ -39,6 +39,6 @@ class LandmarksTests(unittest.TestCase):
         q=w.world();x,z=q.landmarks['harbor']['center'];t=q.tile(14,math.floor(x/512),math.floor(z/512))
         self.assertTrue(any(inside((x,z),p) for p in t['land']))
         self.assertFalse(any(inside((x,z),p) for p in t['renderLand']))
-        self.assertEqual(sum(h[7] for group in q.houses.values() for h in group),123454)
+        self.assertEqual(sum(h[7] and not h[8] for group in q.houses.values() for h in group),123454)
 
 if __name__=='__main__':unittest.main()

@@ -1,6 +1,6 @@
 """Read-only local streamed Wurst City V14 geometry. No network tile provider."""
 from pathlib import Path
-import math, gzip, json, struct, threading, functools, re
+import math, gzip, json, struct, threading, functools, re, hashlib
 HERE=Path(__file__).resolve().parent
 TILE=512
 LIMITS=(-25000,-20000,25000,20000)
@@ -77,8 +77,13 @@ def harbor_surface_cut(land,bounds,center):
 
 class World:
     def __init__(self):
-        d=json.loads(gzip.decompress((HERE/'wc_world_v14.json.gz').read_bytes()))
-        self.assets=d['meta'];self.airport=d['airport'];self.report=d['report'];self.spawn=d['spawn']
+        source=(HERE/'wc_world_v14.json.gz').read_bytes()
+        d=json.loads(gzip.decompress(source))
+        with gzip.open(HERE/'wc_world_frontages.json.gz','rt') as f:frontages=json.load(f)
+        if frontages['report']['source_sha256']!=hashlib.sha256(source).hexdigest():raise ValueError('frontage/source map mismatch')
+        self.frontage_report=frontages['report'];self.original_count=len(d['rows'])
+        if self.frontage_report['original_buildings']!=self.original_count or self.frontage_report['added_buildings']!=len(frontages['rows']):raise ValueError('frontage row count mismatch')
+        self.assets=d['meta'];self.airport=d['airport'];self.report={**d['report'],'original_buildings':self.original_count,'buildings':self.original_count+len(frontages['rows']),'frontages':self.frontage_report};self.spawn=d['spawn']
         self.landmarks=json.loads((HERE/'wc_landmarks.json').read_text())
         self.land={14:{},11:{}};self.roads={14:{},11:{}};self.houses={}
         for poly in d['land']:
@@ -90,25 +95,29 @@ class World:
             x,Z,y,X,W,Y,w,kind=row;a=[x/100,Z/100,y/100];b=[X/100,W/100,Y/100];bounds=(min(a[0],b[0]),min(a[1],b[1]),max(a[0],b[0]),max(a[1],b[1]));r=(a,b,w/100,kind)
             for z in (14,11):
                 s=size_for(z)
-                for k in tiles_for(bounds,s):self.roads[z].setdefault(k,[]).append(r)
-        for row in d['rows']:
+                pad=w/200+2.6 if z==14 else 0
+                footprint=(bounds[0]-pad,bounds[1]-pad,bounds[2]+pad,bounds[3]+pad)
+                for k in tiles_for(footprint,s):self.roads[z].setdefault(k,[]).append(r)
+        for added,group in ((False,d['rows']),(True,frontages['rows'])):
+          for row in group:
             i,x,z,a,sx,sz=row;x/=100;z/=100;a/=100000;sx/=10000;sz/=10000
             n,kind,w,h,depth,_=self.assets[i];w*=sx;depth*=sz
             rx=(abs(math.cos(a))*w+abs(math.sin(a))*depth)/2;rz=(abs(math.sin(a))*w+abs(math.cos(a))*depth)/2
             # index footprint-overlapping tiles for collision even across a boundary.
             for k in tiles_for((x-rx,z-rz,x+rx,z+rz),TILE):
-                self.houses.setdefault(k,[]).append([i,x,z,a,round(w,4),h,round(depth,4),math.floor(x/TILE)==k[0] and math.floor(z/TILE)==k[1]])
+                self.houses.setdefault(k,[]).append([i,x,z,a,round(w,4),h,round(depth,4),math.floor(x/TILE)==k[0] and math.floor(z/TILE)==k[1],added])
     @functools.lru_cache(maxsize=64)
     def tile(self,z,x,y):
         s=size_for(z);b=[x*s,y*s,(x+1)*s,(y+1)*s]
         if b[2]<LIMITS[0]-s or b[0]>LIMITS[2]+s or b[3]<LIMITS[1]-s or b[1]>LIMITS[3]+s:raise ValueError('outside map')
         land=[p for r in self.land[z].get((x,y),[]) if len(p:=clip_poly(r,b))>=3]
-        roads=[]
+        roads=[];road_mask=[]
         for a,q,w,kind in self.roads[z].get((x,y),[]):
+            if z==14:road_mask.append([a,q,w,kind])
             line=clip_line(a,q,b)
             if line:roads.append([line[0],line[1],w,kind])
         houses=self.houses.get((x,y),[]) if z==14 else []
-        return {'tx':x,'ty':y,'z':z,'bounds':b,'land':land,'renderLand':harbor_surface_cut(land,b,self.landmarks['harbor']['center']), 'roads':roads,'houses':houses}
+        return {'tx':x,'ty':y,'z':z,'bounds':b,'land':land,'renderLand':harbor_surface_cut(land,b,self.landmarks['harbor']['center']), 'roads':roads,'roadMask':road_mask,'houses':houses}
 _lock=threading.Lock();_world=None
 def world():
     global _world

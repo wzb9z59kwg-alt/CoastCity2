@@ -53,20 +53,25 @@ function wcGrassPatch(b,X,Z,size,step,ground){
  }
  return blades;
 }
-function wcNewGrassStream(){
+function wcNewGrassStream(geo=false){
  let owner=null;const chunks=new Map(),size=4;
  const dispose=o=>{if(o?.mesh){if(typeof bound!=='undefined'&&bound===o.mesh)bound=null;gl.deleteBuffer(o.mesh.b);}};
  return {clear(){for(const o of chunks.values())dispose(o);chunks.clear();owner=null;},draw(key,x,z,ground,tier=2){
-  if(owner!==key){this.clear();owner=key;}
-  const radius=tier===1?20:28,near=10,need=[];
+  const local=geo&&typeof location!=='undefined'&&new URLSearchParams(location.search).get('world')==='wurst';
+  if(owner!==key){
+   if(local&&typeof owner==='string'&&typeof key==='string'){const old=new Set(owner.split('|')),next=new Set(key.split('|'));for(const [k,o] of chunks){const tile='14/'+Math.floor(o.i*size/512)+'/'+Math.floor(o.j*size/512);if(old.has(tile)!==next.has(tile)){dispose(o);chunks.delete(k);}}}
+   else this.clear();owner=key;
+  }
+  const radius=local?10:tier===1?20:28,near=10,need=[];
   const X=Math.floor(x/size),Z=Math.floor(z/size),R=Math.ceil(radius/size);
-  for(let i=X-R;i<=X+R;i++)for(let j=Z-R;j<=Z+R;j++){const d=Math.hypot((i+.5)*size-x,(j+.5)*size-z);if(d>radius+size*.7)continue;const k=i+','+j,old=chunks.get(k),level=d<near+(old?.level===1?2:0)?1:0;need.push({k,i,j,d,level,old});}
+  const loaded=local?new Set(key.split('|')):null;
+  for(let i=X-R;i<=X+R;i++)for(let j=Z-R;j<=Z+R;j++){if(loaded&&!loaded.has('14/'+Math.floor(i*size/512)+'/'+Math.floor(j*size/512)))continue;const d=Math.hypot((i+.5)*size-x,(j+.5)*size-z);if(d>radius+size*.7)continue;const k=i+','+j,old=chunks.get(k),level=d<near+(old?.level===1?2:0)?1:0;need.push({k,i,j,d,level,old});}
   need.sort((a,b)=>a.d-b.d);let budget=tier===1?2:4;
   for(const v of need){if(v.old?.level===v.level||budget<=0)continue;budget--;const b=new Mesh(),n=wcGrassPatch(b,v.i*size,v.j*size,size,v.level?(tier===1?.15:.085):.36,ground);dispose(v.old);chunks.set(v.k,{level:v.level,i:v.i,j:v.j,mesh:n?b.upload():null});}
   for(const [k,o] of chunks){const d=Math.hypot((o.i+.5)*size-x,(o.j+.5)*size-z);if(d>radius+9){dispose(o);chunks.delete(k);}else if(d<=radius+size*.7&&o.mesh)draw(o.mesh);}
  }};
 }
-const wcGrassClassic=wcNewGrassStream(),wcGrassGeo=wcNewGrassStream();
+const wcGrassClassic=wcNewGrassStream(),wcGrassGeo=wcNewGrassStream(true);
 function wcClassicGround(region,ground,chunks,details,street,blocks,roads,shops,reserved,hit,roadDist){
  const near=wcSpatialBuildings(blocks.filter(o=>o.w>0&&o.d>0),wcRectBounds),doors=wcSpatialBuildings(shops.filter(o=>o.door),o=>[o.door.x-1.6,o.door.z-1.6,o.door.x+1.6,o.door.z+1.6]);
  return wcGroundIndex([ground,street,...chunks.map(o=>o.m),...details.map(o=>o.m)],(x,z)=>{
@@ -122,3 +127,4 @@ function wcGeoGround(tile,meshes){
  const near=wcSpatialBuildings(tile.buildings.filter(f=>f.base<1),f=>f.b);
  return wcGroundIndex(meshes,(x,z)=>near(x,z,.25).some(f=>(wcPointRing(x,z,f.rings[0])&&!f.rings.slice(1).some(r=>wcPointRing(x,z,r)))||x>f.b[0]-.10&&x<f.b[2]+.10&&z>f.b[1]-.10&&z<f.b[3]+.10&&f.wcGapHouse));
 }
+
