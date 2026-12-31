@@ -5829,6 +5829,9 @@ def _wc_traffic_footprints(source):
 function wcGeoTick(dt,p){""",1)
 HTML=_wc_traffic_footprints(HTML)
 PEACEFUL_HTML=_wc_traffic_footprints(PEACEFUL_HTML)
+from wc_natural_traffic import apply as _wcNaturalTraffic
+HTML=_wcNaturalTraffic(HTML)
+PEACEFUL_HTML=_wcNaturalTraffic(PEACEFUL_HTML)
 
 # Original CC0 source UV exterior and fitted real source cabin meshes.
 from wc_texcar import apply as _wcTexCar
