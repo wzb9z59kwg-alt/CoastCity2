@@ -4637,6 +4637,82 @@ HTML=_wc_phase2_patch(HTML)
 PEACEFUL_HTML=_wc_phase2_patch(PEACEFUL_HTML)
 HTML=_wc_landscape_patch(HTML)
 PEACEFUL_HTML=_wc_landscape_patch(PEACEFUL_HTML)
+
+# Selected engine runtime integration, after all legacy patch anchors have been applied.
+def _wc_selected_engine(source):
+    names=('engine_world_runtime.js','engine_asset_runtime.js','engine_geometry_runtime.js',
+           'engine_physics_runtime.js','engine_mesh_query.js','engine_motion_runtime.js','engine_scene_runtime.js')
+    runtime=b'\n'.join(Path(__file__).with_name(name).read_bytes() for name in names)+b'\n'
+    anchor=b'function wcV12DecodeGLB(buffer){' if b'function wcV12DecodeGLB(buffer){' in source else b'class Mesh{'
+    if source.count(anchor)!=1: raise RuntimeError('Selected engine runtime anchor mismatch')
+    source=source.replace(anchor,runtime+anchor,1)
+
+    # Keep legacy queries for mutable prop lists; the building collider list is indexed once.
+    old=b'function cc36Nearby(list,x,z,r=1){'
+    new=b"""function cc36Nearby(list,x,z,r=1){
+ let staticList=false;try{staticList=list===blocks;}catch(_){} // region construction precedes the global blocks binding
+ if(!staticList)return wcLegacyNearby(list,x,z,r);
+ const nearby=cc36Nearby.engineIndex||(cc36Nearby.engineIndex=WCGeometry.createNearbyIndex(WCWorldRuntime.SpatialGrid,{cell:32}));
+ return nearby(list,x,z,r);
+}
+function wcLegacyNearby(list,x,z,r=1){"""
+    if source.count(old)!=1: raise RuntimeError('Selected collision query anchor mismatch')
+    source=source.replace(old,new,1)
+
+    # Preserve door, sidewalk, prop and one-way movement semantics; split long displacements.
+    old=b'function movePerson(p,dx,dz){if(ivAutoDoor(p,dx,dz))return;'
+    new=b"""function movePerson(p,dx,dz){
+ if(!Number.isFinite(dx)||!Number.isFinite(dz))return;
+ if(ivAutoDoor(p,dx,dz))return;
+ if(Math.hypot(dx,dz)<=.18){wcEngineMoveStep(p,dx,dz);return;}
+ let stopped=false;
+ WCMotion.substepWalk(p,dx,dz,(actor,x,z)=>{
+  if(stopped)return;
+  const ox=actor.x,oz=actor.z;
+  wcEngineMoveStep(actor,x,z);
+  if(actor.x===ox&&actor.z===oz)stopped=true;
+ });
+}
+function wcEngineMoveStep(p,dx,dz){"""
+    if source.count(old)!=1: raise RuntimeError('Selected movement anchor mismatch')
+    source=source.replace(old,new,1)
+
+    # Upgrade only the native GLB adapter. Original prepacked city assets use their existing path.
+    if b'function wcV12DecodeGLB(buffer){' in source:
+        a=source.index(b'function wcV12DecodeGLB(buffer){')
+        b=source.index(b'function wcV12DrawAsset(',a)
+        source=source[:a]+b"""function wcV12DecodeGLB(buffer){return WCAssets.parseGLB(buffer);}
+function wcV12Geometry(buffer){return WCAssets.decodeGeometry(buffer).geometry;}
+function wcV12DisposeMesh(mesh){if(bound===mesh)bound=null;if(mesh?.b)gl.deleteBuffer(mesh.b);}
+function wcV12UploadGLB(buffer){
+ const transaction=WCGeometry.createUploadTransaction(wcV12NativeMesh,wcV12DisposeMesh);
+ return WCScene.uploadScene(buffer,WCAssets.decodeGeometry,transaction);
+}
+const wcV12AssetPool=WCWorldRuntime.createAssetPool(
+ url=>fetch(url).then(r=>WCGeometry.boundedResponse(r)).then(wcV12UploadGLB),
+ parts=>{for(const part of parts)wcV12DisposeMesh(part.mesh);}
+);
+const wcV12AssetCache=new Map();
+function wcV12LoadAsset(url){
+ const old=wcV12AssetCache.get(url);if(old)return old.promise;
+ const lease=wcV12AssetPool.acquire(url);
+ wcV12AssetCache.set(url,lease);
+ lease.promise.catch(()=>{if(wcV12AssetCache.get(url)===lease){wcV12AssetCache.delete(url);lease.release();}});
+ return lease.promise;
+}
+function wcV12ReleaseAsset(url){
+ const lease=wcV12AssetCache.get(url);if(!lease)return false;
+ wcV12AssetCache.delete(url);lease.release();return true;
+}
+function wcV12ChunkStreamer(entries,options={}){
+ return WCWorldRuntime.createWorldStreamer(entries,wcV12AssetPool,wcV12DrawAsset,options);
+}
+"""+source[b:]
+    return source
+
+HTML=_wc_selected_engine(HTML)
+PEACEFUL_HTML=_wc_selected_engine(PEACEFUL_HTML)
+
 _IV_REV=hashlib.sha256(HTML+b'\0'+PEACEFUL_HTML+repr(_IV_SLOTS).encode()).hexdigest()[:20]
 HTML,_IV_MAIN_MODULE=_iv_pack_live(HTML,'main')
 PEACEFUL_HTML,_IV_PEACE_MODULE=_iv_pack_live(PEACEFUL_HTML,'peace')
