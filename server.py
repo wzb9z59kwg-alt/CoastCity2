@@ -5287,6 +5287,8 @@ def _wc_large_world_patch(source):
     # No extra temporary city models or roads added by geo infill.
     rep(b'for(const m of t.meshes)draw(m);}for(const a of cars)',b'if(wcLocalWorld)wcLocalDrawTile(t,center,true);else for(const m of t.meshes)draw(m);}for(const a of cars)')
     rep(b'for(const m of t.meshes)draw(m);drawGeoLife(t,p,performance.now());',b'if(wcLocalWorld)wcLocalDrawTile(t,c.e);else for(const m of t.meshes)draw(m);drawGeoLife(t,p,performance.now());')
+    rep(b'wcGrassGeo.draw(Array.from(tiles.keys()).sort().join("|"),c.e[0],c.e[2],',b'wcGrassGeo.draw(Array.from(tiles.keys()).sort().join("|"),wcLocalWorld?p.x:c.e[0],wcLocalWorld?p.z:c.e[2],')
+    rep(b'},quality);drawGeoRamps(p);',b'},quality);if(wcLocalWorld)wcLocalNightPools(p,light.level);drawGeoRamps(p);')
     rep(b'S=t.z===14?768:1024;',b'S=wcLocalWorld?(t.z===14?512:192):(t.z===14?768:1024);')
     rep(b"g.fillStyle='#63795c';g.fillRect(0,0,S,S);",b"g.fillStyle=wcLocalWorld?'#2c6579':'#63795c';g.fillRect(0,0,S,S);")
     rep(b"for(const f of t.parks)fill(f.rings,'#395844');",b"if(wcLocalWorld)for(const r of t.land)fill([r],'#63795c');for(const f of t.parks)fill(f.rings,'#395844');")

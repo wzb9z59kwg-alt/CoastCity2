@@ -130,22 +130,28 @@ def pack_index(path):
     with open(path,'rb') as f:n=struct.unpack('<I',f.read(4))[0];head=json.loads(f.read(n))
     return n+4,head
 def asset_blob(pack,key):
-    paths={'model':[HERE/'wc_world_models.pack'],'airport':sorted(HERE.glob('wc_airport_v4_*.pack')),'landmark':[HERE/'wc_landmarks.pack']}[pack]
+    paths={'model':[HERE/'wc_world_models.pack'],'detail':sorted(HERE.glob('wc_world_detail_*.pack')),'airport':sorted(HERE.glob('wc_airport_v4_*.pack')),'landmark':[HERE/'wc_landmarks.pack']}[pack]
     for p in paths:
         base,index=pack_index(p)
         if key not in index:continue
         offset,length,triangles=index[key]
         with open(p,'rb') as f:f.seek(base+offset);raw=gzip.decompress(f.read(length))
-        if len(raw)!=triangles*21:raise ValueError('asset pack corrupt')
+        if len(raw)!=triangles*(22 if pack=='detail' else 21):raise ValueError('asset pack corrupt')
         return raw
     return None
+@functools.lru_cache(maxsize=1)
+def detail_models():
+    p=HERE/'wc_world_detail.json'
+    return sorted(map(int,json.loads(p.read_text())['models'])) if p.exists() else []
 def route(path):
     # Strict paths, no arbitrary filesystem reads.
     try:
         if path=='/api/wc-world/meta':
-            w=world();return 200,{'assets':w.assets,'airport':w.airport,'spawn':w.spawn,'report':w.report,'landmarks':w.landmarks},'application/json; charset=utf-8'
+            w=world();return 200,{'assets':w.assets,'airport':w.airport,'spawn':w.spawn,'report':w.report,'landmarks':w.landmarks,'detailModels':detail_models()},'application/json; charset=utf-8'
         q=re.fullmatch(r'/api/wc-world/tile/(11|14)/(-?\d{1,3})/(-?\d{1,3})',path)
         if q:return 200,world().tile(*map(int,q.groups())),'application/json; charset=utf-8'
+        q=re.fullmatch(r'/api/wc-world/detail/(\d{1,3})',path)
+        if q:raw=asset_blob('detail',q[1]);return (200,raw,'application/octet-stream') if raw is not None else (404,{'error':'detail model'},'application/json')
         q=re.fullmatch(r'/api/wc-world/model/(\d{1,3})',path)
         if q:raw=asset_blob('model',q[1]);return (200,raw,'application/octet-stream') if raw is not None else (404,{'error':'model'},'application/json')
         q=re.fullmatch(r'/api/wc-world/airport/(-?\d{1,3})/(-?\d{1,3})',path)

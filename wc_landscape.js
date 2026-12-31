@@ -33,11 +33,14 @@ function wcGroundIndex(meshes,blocked=()=>false){
  };
 }
 function wcGrassHash(x,z,k=0){let a=(Math.imul(x|0,73856093)^Math.imul(z|0,19349663)^Math.imul(k+1,83492791))>>>0;a=Math.imul(a^(a>>>16),0x45d9f3b)>>>0;a=Math.imul(a^(a>>>16),0x45d9f3b)>>>0;return ((a^(a>>>16))>>>0)/4294967296;}
+// Seven-vertex, five-triangle blade profile measured from Theo's original
+// Wurst_City_Gras_10x10_Kompakt.glb. Each blade is independently rotated,
+// positioned and bent; never a flat grass image or painted polygon.
 function wcGrassBlade(b,x,y,z,h,w,a,lean,col){
  const dx=Math.cos(a)*w,dz=Math.sin(a)*w,lx=-Math.sin(a)*lean,lz=Math.cos(a)*lean;
- const A=[x-dx,y,z-dz],B=[x+dx,y,z+dz],C=[x+lx*.38+dx*.53,y+h*.56,z+lz*.38+dz*.53],D=[x+lx*.38-dx*.53,y+h*.56,z+lz*.38-dz*.53],E=[x+lx,y+h,z+lz],n=[[0,1,0],[0,1,0],[0,1,0]];
- // Three tapered triangles, double sided renderer; light approximates leaf translucency.
- b.tri(A,B,C,col,6.35,n);b.tri(A,C,D,col,6.35,n);b.tri(D,C,E,col.map(v=>v*1.13),6.35,n);
+ const profile=[[1,0,0],[-1,0,0],[.75,.45,.2025],[-.75,.45,.2025],[.4,.8,.64],[-.4,.8,.64],[0,1,1]];
+ const p=profile.map(([u,v,k])=>[x+dx*u+lx*k,y+h*v,z+dz*u+lz*k]),faces=[[0,1,2],[1,3,2],[2,3,4],[3,5,4],[4,5,6]],n=[[0,1,0],[0,1,0],[0,1,0]];
+ for(let i=0;i<faces.length;i++){const [u,v,k]=faces[i],shade=.79+i*.10;b.tri(p[u],p[v],p[k],col.map(c=>c*shade),6.35,n);}
 }
 function wcGrassPatch(b,X,Z,size,step,ground){
  const count=Math.round(size/step),pitch=size/count;let blades=0;
@@ -45,9 +48,9 @@ function wcGrassPatch(b,X,Z,size,step,ground){
   const ix=Math.round(X/pitch)+i,iz=Math.round(Z/pitch)+j,x=X+(i+.12+.76*wcGrassHash(ix,iz,0))*pitch,z=Z+(j+.12+.76*wcGrassHash(ix,iz,1))*pitch;
   const y=ground(x,z);if(y==null)continue;
   const decay=wcGroundDecay(x,z),q=wcGrassHash(ix,iz,2),a=wcGrassHash(ix,iz,3)*Math.PI*2;
-  const h=(.075+q*.17)*(1-.48*decay),w=(.010+.006*wcGrassHash(ix,iz,4))*(step>.24?1.8:1);
+  const h=(.075+q*.14)*(1-.31*decay),w=(.008+.006*wcGrassHash(ix,iz,4))*(step>.24?1.8:1);
   // Same world-space decay as the shader: darker, shorter and brown in wet/dead patches.
-  const col=[.23+.11*q,.43+.15*q,.105+.055*q],dead=[.205+.055*q,.155+.035*q,.065+.035*q];
+  const col=[.19+.12*q,.48+.17*q,.09+.06*q],dead=[.205+.055*q,.155+.035*q,.065+.035*q];
   const c=col.map((v,k)=>v*(1-decay)+dead[k]*decay);
   wcGrassBlade(b,x,y+.006,z,h,w,a,(.035+q*.085)*(1+decay*.5),c);blades++;
  }
@@ -66,8 +69,8 @@ function wcNewGrassStream(geo=false){
   const X=Math.floor(x/size),Z=Math.floor(z/size),R=Math.ceil(radius/size);
   const loaded=local?new Set(key.split('|')):null;
   for(let i=X-R;i<=X+R;i++)for(let j=Z-R;j<=Z+R;j++){if(loaded&&!loaded.has('14/'+Math.floor(i*size/512)+'/'+Math.floor(j*size/512)))continue;const d=Math.hypot((i+.5)*size-x,(j+.5)*size-z);if(d>radius+size*.7)continue;const k=i+','+j,old=chunks.get(k),level=d<near+(old?.level===1?2:0)?1:0;need.push({k,i,j,d,level,old});}
-  need.sort((a,b)=>a.d-b.d);let budget=tier===1?2:4;
-  for(const v of need){if(v.old?.level===v.level||budget<=0)continue;budget--;const b=new Mesh(),n=wcGrassPatch(b,v.i*size,v.j*size,size,v.level?(tier===1?.15:.085):.36,ground);dispose(v.old);chunks.set(v.k,{level:v.level,i:v.i,j:v.j,mesh:n?b.upload():null});}
+  need.sort((a,b)=>a.d-b.d);let budget=local?(tier===1?1:2):tier===1?2:4;
+  for(const v of need){if(v.old?.level===v.level||budget<=0)continue;budget--;const b=new Mesh(),n=wcGrassPatch(b,v.i*size,v.j*size,size,v.level?(local?(tier===1?.125:.085):tier===1?.15:.085):.36,ground);dispose(v.old);chunks.set(v.k,{level:v.level,i:v.i,j:v.j,mesh:n?b.upload():null});}
   for(const [k,o] of chunks){const d=Math.hypot((o.i+.5)*size-x,(o.j+.5)*size-z);if(d>radius+9){dispose(o);chunks.delete(k);}else if(d<=radius+size*.7&&o.mesh)draw(o.mesh);}
  }};
 }
