@@ -4,11 +4,11 @@ const decl=new Map(),fn=ast.body.filter(n=>n.type==='FunctionDeclaration').map(n
 for(const n of ast.body)if(n.type==='VariableDeclaration')for(const d of n.declarations)if(d.id.type==='Identifier'&&d.init)decl.set(d.id.name,src.slice(d.init.start,d.init.end));
 let geo;for(const n of ast.body)if(n.type==='ExpressionStatement'&&n.expression.type==='CallExpression'&&n.expression.callee.type==='FunctionExpression'&&src.slice(n.start,n.start+200).includes('const wcNewCity='))geo=n.expression.callee.body.body;
 assert(geo,'world IIFE missing');for(const n of geo)if(n.type==='FunctionDeclaration'&&['area','inRing','inside','bbox','flatten','poly'].includes(n.id.name))fn.push(src.slice(n.start,n.end));
-const c=vm.createContext({console,Math,performance,URLSearchParams,window:{},setTimeout(){},navigator:{},location:{search:'?world=newcity',pathname:''},document:{getElementById(){return {style:{}}}},gl:{deleteBuffer(){},createBuffer(){return {}},bindBuffer(){},bufferData(_,v){this.last=v},ARRAY_BUFFER:1,STATIC_DRAW:2}});
+const c=vm.createContext({console,Math,performance,URLSearchParams,atob,window:{},setTimeout(){},navigator:{},location:{search:'?world=newcity',pathname:''},document:{getElementById(){return {style:{}}}},gl:{deleteBuffer(){},createBuffer(){return {}},bindBuffer(){},bufferData(_,v){this.last=v},ARRAY_BUFFER:1,STATIC_DRAW:2}});
 vm.runInContext(fn.join('\n'),c);
 const meshDecl=ast.body.find(n=>n.type==='ClassDeclaration'&&n.id.name==='Mesh');assert(meshDecl);vm.runInContext(src.slice(meshDecl.start,meshDecl.end)+`
 Mesh.prototype.upload=function(){return {b:{},n:this.v.length/10,wcOriginal:this.wcOriginal,wcSurface:[]}};const white=[1,1,1],unit=[1,1,1];let triangulate,bound;`,c);
-vm.runInContext(fs.readFileSync('wc_local_world.js','utf8')+'\ntriangulate=wcLocalTriangulate;wcLocalMetadata={airport:null,landmarks:{}};',c);
+c.meta=process.argv[4]?JSON.parse(fs.readFileSync(process.argv[4],'utf8')):{airport:null,landmarks:{}};vm.runInContext(fs.readFileSync('wc_local_world.js','utf8')+'\ntriangulate=wcLocalTriangulate;wcLocalMetadata=meta;',c);
 function load(name,stack=[]){if(stack.includes(name))throw Error('cycle '+name);if(!decl.has(name))throw Error('no declaration '+name);let init=decl.get(name);if(init.length>100000||/\b(document|window|fetch|localStorage|sessionStorage|requestAnimationFrame)\b/.test(init))throw Error('unsafe initializer '+name);
  for(let i=0;i<80;i++){try{vm.runInContext('var '+name+'=('+init+');',c);return;}catch(e){let m=e.message.match(/^([\w$]+) is not defined$/);if(!m)throw e;load(m[1],[...stack,name]);}}}
 // Real generated streaming-city actor initialization, not hand-authored counts.
@@ -20,8 +20,13 @@ for(const raw of raws){c.raw=raw;for(let i=0;i<60;i++){try{
  const t=vm.runInContext('(()=>{const t=wcLocalTileDecode(raw);wcLocalBuild(t);return t;})()',c,{timeout:30000});c.t=t;
  assert.equal(t.buildings.length,raw.houses.length);assert.equal(t.wcAccessAudit.houses,raw.houses.filter(h=>h[7]).length);assert(t.meshes.length);assert.equal(t.wcAccessAudit.entrances,t.wcAccessAudit.houses);assert.equal(t.wcAccessAudit.blocked,0);
 
- assert(t.wcTrees.length>0&&t.wcLamps.length>0);
- const life=vm.runInContext('lifeFor(t)',c);
+ if(raw.houses.length)assert(t.wcTrees.length>0&&t.wcLamps.length>0);
+ const walls=new Set([...t.grid.values()].flat().filter(f=>f.wcFacilityWall));assert.equal(walls.size,(raw.facilityWalls||[]).length);
+ if(t.tx===0&&t.ty===0){assert(t.wcLuna?.solids>=90,'missing Luna Pier mesh/colliders');}
+ const parkCells=[...t.grid.values()].flat().filter(f=>f.wcPark);
+ if(t.ty===-1&&(t.tx===-1||t.tx===0))assert(parkCells.length>0,'missing Central Park geometry/colliders');
+
+ const life=raw.houses.length?vm.runInContext('lifeFor(t)',c):{people:[],traffic:[]};
  if(t.tx===-1&&t.ty===0){
   const spawn=vm.runInContext('wcLocalChooseSpawn(t,[-306.425,82.222],(x,z)=>!(t.grid.get(Math.floor(x/32)+","+Math.floor(z/32))||[]).some(f=>wcPointRing(x,z,f.rings[0])))',c);
   assert(spawn&&Math.abs(spawn.edge-1.15)<.6,'sidewalk spawn missing');

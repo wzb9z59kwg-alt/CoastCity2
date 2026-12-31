@@ -17,10 +17,11 @@ class NewCityTests(unittest.TestCase):
   w=self.world
   self.assertAlmostEqual(sum(abs(data.area(p)) for p in w.triangles),abs(data.area(w.layout['land'])))
   tiles=[w.tile(14,x,z) for x in (-1,0) for z in (-1,0)]
-  self.assertAlmostEqual(sum(abs(data.area(p)) for t in tiles for p in t['land']),abs(data.area(w.layout['land'])),places=1)
+  core=[p for t in tiles for r in w.land[14].get((t['tx'],t['ty']),[]) if len(p:=data.clip_poly(r,t['bounds']))>=3 and abs(data.area(p))>1e-5]
+  self.assertAlmostEqual(sum(abs(data.area(p)) for p in core),abs(data.area(w.layout['land'])),places=1)
   self.assertEqual(sum(sum(h[7] for h in t['houses']) for t in tiles),len(w.layout['lots']))
   self.assertTrue(all(h[0] in w.details for t in tiles for h in t['houses']))
-  self.assertTrue(all(t['renderLand']==t['land'] for t in tiles))
+  self.assertTrue(any(t['accessPlazas'] for t in tiles));self.assertTrue(all(data.area(p)!=0 for t in tiles for p in t['renderLand']))
   self.assertTrue(all(t['bounds'][0]-.001<=a[0]<=t['bounds'][2]+.001 and t['bounds'][1]-.001<=a[1]<=t['bounds'][3]+.001 for t in tiles for r in t['roads'] for a in r[:2]))
   self.assertGreater(sum(math.dist(r[0][:2],r[1][:2])>=8 for r in w.segments),300)
  def test_http_and_isolation(self):
@@ -33,10 +34,12 @@ class NewCityTests(unittest.TestCase):
   self.assertEqual(self.get('/?world=wurst')[0],302)
   self.assertEqual(self.get('/?offline=1')[0],200)
   code,payload=self.get('/api/wc-new-city/meta');self.assertEqual(code,200)
-  meta=json.loads(payload);self.assertIsNone(meta['airport']);self.assertEqual(meta['landmarks'],{});self.assertTrue(meta['report']['prototype'])
+  meta=json.loads(payload);self.assertEqual(meta['airport'][:2],[1173,2415]);self.assertEqual(meta['landmarks']['harbor']['sourceScale'],1);self.assertEqual(meta['range'],[-512,2560,-1024,4608]);self.assertTrue(meta['report']['prototype'])
   code,payload=self.get('/api/wc-new-city/tile/14/-1/0');self.assertEqual(code,200)
   tile=json.loads(payload);self.assertGreater(len(tile['houses']),50)
   i=tile['houses'][0][0];code,blob=self.get('/api/wc-new-city/detail/'+str(i));self.assertEqual(code,200);self.assertGreater(len(blob),0);self.assertEqual(len(blob)%22,0)
+  a=meta['airportTiles'][0];code,blob=self.get('/api/wc-new-city/airport/'+str(a[0])+'/'+str(a[1]));self.assertEqual(code,200);self.assertGreater(len(blob),0);self.assertEqual(len(blob)%21,0)
+  h=meta['landmarks']['harbor']['tiles'][0];self.assertEqual(self.get('/api/wc-new-city/landmark/harbor/'+str(h[0])+'/'+str(h[1]))[0],200)
   self.assertEqual(self.get('/api/wc-new-city/airport/0/0')[0],404)
   self.assertEqual(self.get('/api/wc-new-city/tile/13/0/0')[0],404)
 if __name__=='__main__':unittest.main()

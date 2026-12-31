@@ -4,6 +4,8 @@ from collections import Counter
 from pathlib import Path
 from wc_world_data import clip_poly,clip_line,tiles_for,size_for,TILE,detail_models,asset_blob
 HERE=Path(__file__).parent
+import wc_expansion_landmarks as wc_ext
+from facility_walls_backend import walls_for
 def cross(a,b,c):return (b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0])
 def area(poly):return sum(a[0]*b[1]-a[1]*b[0] for a,b in zip(poly,poly[1:]+poly[:1]))/2
 def triangulate(poly):
@@ -38,7 +40,8 @@ class NewCityWorld:
     def __init__(self):
         d=json.loads((HERE/'wc_new_city_layout.json').read_text())
         self.layout=d
-        with gzip.open(HERE/'wc_world_v14.json.gz','rt') as f:self.assets=json.load(f)['meta']
+        with gzip.open(HERE/'wc_world_v14.json.gz','rt') as f:original=json.load(f)
+        self.assets=original['meta']
         self.details=detail_models()
         source={'house':[],'tower':[],'shop':[]}
         for i in self.details:
@@ -73,22 +76,24 @@ class NewCityWorld:
                 self.houses.setdefault(k,[]).append([i,x,z,a,w,h,depth,math.floor(x/TILE)==k[0] and math.floor(z/TILE)==k[1],False])
         home=next(m for m in d['missions'] if m['type']=='home')
         self.spawn=home['access']
+        wc_ext.install(self,d,original,triangulate,HERE)
     def meta(self):
-        return {'assets':self.assets,'airport':None,'spawn':self.spawn,'landmarks':{},'detailModels':self.details,
+        return {'assets':self.assets,'airport':self.airport,'airportTiles':self.airport_tiles,'spawn':self.spawn,'landmarks':{'harbor':self.harbor},'expansion':self.expansion_meta,'range':[-512,2560,-1024,4608],'detailModels':self.details,
             'report':{'prototype':True,'buildings':len(self.layout['lots']),'roads':len(self.layout['roads']),
             'tileRoadSegments':len(self.segments),'landArea':round(abs(area(self.layout['land'])),2)},
             'reservedAreas':self.layout['reserves'],'missionLocationsPreviewOnly':self.layout['missions']}
     @functools.lru_cache(maxsize=24)
     def tile(self,z,x,y):
-        if z not in (11,14) or abs(x)>4 or abs(y)>4:raise ValueError('outside preview')
+        if z not in (11,14) or abs(x)>8 or abs(y)>12:raise ValueError('outside preview')
         s=size_for(z);b=[x*s,y*s,(x+1)*s,(y+1)*s]
         land=[p for r in self.land[z].get((x,y),[]) if len(p:=clip_poly(r,b))>=3 and abs(area(p))>1e-5]
+        land,render_land=wc_ext.tile_land(self,z,x,y,b,land)
         road_mask=[];roads=[]
         for a,q,w,kind in self.roads[z].get((x,y),[]):
             if z==14:road_mask.append([a,q,w,kind])
             line=clip_line(a,q,b)
             if line:roads.append([line[0],line[1],w,kind])
-        return {'tx':x,'ty':y,'z':z,'bounds':b,'land':land,'renderLand':land,'roads':roads,'roadMask':road_mask,'houses':self.houses.get((x,y),[]) if z==14 else []}
+        return {'tx':x,'ty':y,'z':z,'bounds':b,'land':land,'renderLand':render_land,'accessPlazas':wc_ext.plazas_for(self,b),'facilityWalls':walls_for(z,x,y),'roads':roads,'roadMask':road_mask,'houses':self.houses.get((x,y),[]) if z==14 else []}
 @functools.lru_cache(maxsize=1)
 def world():return NewCityWorld()
 def route(path):
@@ -96,6 +101,9 @@ def route(path):
         if path=='/api/wc-new-city/meta':return 200,world().meta(),'application/json; charset=utf-8'
         q=re.fullmatch(r'/api/wc-new-city/tile/(11|14)/(-?\d{1,2})/(-?\d{1,2})',path)
         if q:return 200,world().tile(*map(int,q.groups())),'application/json; charset=utf-8'
+        if path.startswith(('/api/wc-new-city/airport/','/api/wc-new-city/landmark/harbor/')):
+            raw=wc_ext.remapped_asset(path,world())
+            return (200,raw,'application/octet-stream') if raw is not None else (404,{'error':'expansion asset not found'},'application/json')
         q=re.fullmatch(r'/api/wc-new-city/(detail|model)/(\d{1,3})',path)
         if q:
             raw=asset_blob(q[1],q[2])
