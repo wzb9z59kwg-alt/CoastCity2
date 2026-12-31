@@ -5111,6 +5111,57 @@ window.ccSoftwareGraphics=wcSoftwareGraphics;
 HTML=_wc_software_profile(HTML)
 PEACEFUL_HTML=_wc_software_profile(PEACEFUL_HTML)
 
+
+# Human V3: preserve the existing renderer and authoritative game mechanics.
+def _wc_human_v3_patch(source):
+    def one(a,b):
+        nonlocal source
+        a,b=a.encode(),b.encode()
+        if source.count(a)!=1:
+            raise RuntimeError('Human V3 integration anchor: '+repr(a[:100])+' count='+str(source.count(a)))
+        source=source.replace(a,b,1)
+    one('attribute vec3 p,n,c;attribute float m;', '''attribute vec3 p,n,c;attribute float m;
+attribute vec2 wcHumanUV;attribute vec4 wcHumanJoint,wcHumanWeight;
+uniform float wcHumanOn;uniform mat4 wcHumanBone[18];
+varying mediump vec2 wcHumanTexUV;''')
+    one('void main(){localP=p;', '''void main(){localP=p;wcHumanTexUV=vec2(0.);
+if(wcHumanOn>.5){
+ vec4 w=wcHumanWeight/max(.001,dot(wcHumanWeight,vec4(1.)));
+ mat4 h=wcHumanBone[int(wcHumanJoint.x)]*w.x+wcHumanBone[int(wcHumanJoint.y)]*w.y+wcHumanBone[int(wcHumanJoint.z)]*w.z+wcHumanBone[int(wcHumanJoint.w)]*w.w;
+ vec3 q=rz(rx((h*vec4(p,1.)).xyz*scale,bend.x),bend.y);
+ vec3 nn=rz(rx(mat3(h)*n/max(abs(scale),vec3(.001)),bend.x),bend.y);
+ P=ry(q,pose.w)+pose.xyz; N=ry(nn,pose.w); C=c; M=0.;wcHumanTexUV=wcHumanUV;
+ gl_Position=vp*vec4(P,1.);return;
+}''')
+    one('let fs=`precision mediump float;', '''let fs=`precision mediump float;
+varying mediump vec2 wcHumanTexUV;uniform sampler2D wcHumanTex;uniform float wcHumanTexOn,wcHumanAlpha;''')
+    one('void main(){if(shadowPass<.5&&cc45Fade.y>0.)', '''void main(){
+ vec4 wcHumanPixel=vec4(1.);if(wcHumanTexOn>.5){wcHumanPixel=texture2D(wcHumanTex,wcHumanTexUV);if(wcHumanAlpha>.5&&wcHumanPixel.a<.45)discard;}
+ if(shadowPass<.5&&cc45Fade.y>0.)''')
+    one('vec3 col=C,n=normalize(N);','vec3 col=C*wcHumanPixel.rgb,n=normalize(N);')
+    # Embed the modules into the character scope so existing motion/vehicle/gear controls remain unchanged.
+    one('let jannick=null;',Path(__file__).with_name('wc_human_v3_runtime.js').read_text()+'\n'+Path(__file__).with_name('wc_human_v3_bridge.js').read_text()+'\nlet jannick=null;')
+    one('function modelAt(i){if(i!==3)return null;return jannick||(jannick=makeJannick());}',"function modelAt(i){if(i===0)return WCHumanV3.model('milo',gl,prog,A,U);if(i!==3)return null;return jannick||(jannick=makeJannick());}")
+    one("const names=['','','','Jannick, das Würstchen'];","const names=['Milo (Mensch)','','','Jannick, das Würstchen'];")
+    one("selection=localStorage.getItem('ccchar-choice')==='-1'?-1:3;","const saved=localStorage.getItem('ccchar-choice');selection=saved==='-1'?-1:saved==='0'?0:3;")
+    one("const choices=[null,null,null,button(names[3],()=>{selection=3;updateChoice();refresh();})];","const choices=[button(names[0],()=>{selection=0;updateChoice();modelAt(0);refresh();}),null,null,button(names[3],()=>{selection=3;updateChoice();refresh();})];const danceStyleButton=button('TANZSTIL: '+['TWIST','FREESTYLE','MACARENA'][wcHumanDanceStyle],()=>{wcHumanDanceStyle=(wcHumanDanceStyle+1)%3;cc49DanceStart=-1;danceStyleButton.textContent='TANZSTIL: '+['TWIST','FREESTYLE','MACARENA'][wcHumanDanceStyle];try{localStorage.setItem('wc-human-dance-style',String(wcHumanDanceStyle));}catch(_){}});")
+    one("status.textContent='Jannick und die Originalfiguren sind bereit. NPCs behalten ihre eigenen Originalmodelle.';","status.textContent='Jannick und Milo sind auswählbar. 102 menschliche NPC-Varianten werden in der Nähe nachgeladen.';")
+    one("if(selection!==3){notice('Tanzen ist mit Jannick verfügbar.');return;}","if(selection!==3&&selection!==0){notice('Tanzen ist mit Jannick und Milo verfügbar.');return;}")
+    one("return (performance.now()-cc49DanceStart)/1000%cc49DanceDuration+.001;","return (performance.now()-cc49DanceStart)/1000%wcHumanDanceDuration(selection,wcHumanDanceStyle)+.001;")
+    one("function renderPose(m,x,y,z,a,size,tilt,character,joints,roll,face,own,p){","function renderPose(m,x,y,z,a,size,tilt,character,joints,roll,face,own,p){if(m.wcHumanV3)return wcHumanRenderPose(m,x,y,z,a,size,tilt,character,joints,roll,face,own,p);")
+    one("function handPosition(m,gesture){","function handPosition(m,gesture){if(m.wcHumanV3)return m.hand;")
+    one("id=own?selection:peer&&p.avatar===6?3:-1,model=modelAt(id);","id=own?selection:peer&&p.avatar===6?3:peer&&p.avatar===3?0:-1;let model=modelAt(id);if(!own&&!peer&&wcHumanNearby(p))model=WCHumanV3.model(WCHumanV3.npcId(p),gl,prog,A,U);")
+    one("if(!own&&!peer){return wcOriginalNPC(p,phase,kind,tilt);}","if(!own&&!peer&&!model){return wcOriginalNPC(p,phase,kind,tilt);}")
+    one("console.warn('Character action fallback:',e);failed=true;draw=oldDraw;","console.warn('Character action fallback:',e);if(model?.wcHumanV3)model.disabled=true;else failed=true;draw=oldDraw;")
+    one("if(modelAt(selection)&&!failed)out.avatar=3+selection;out.dance=cc49DancePhase();","if((selection===0||modelAt(selection))&&!failed)out.avatar=3+selection;out.dance=cc49DancePhase();out.humanDanceStyle=wcHumanDanceStyle;")
+    one("if(d.avatar===6)o.avatar=6;o.dance=Number.isFinite(d.dance)?clamp(d.dance,0,9.901):0;","if(d.avatar===6||d.avatar===3)o.avatar=d.avatar;o.dance=Number.isFinite(d.dance)?clamp(d.dance,0,12.001):0;o.humanDanceStyle=clamp(Math.round(Number(d.humanDanceStyle)||0),0,2);")
+    one("if(d.avatar===6)p.avatar=6;p.ivAiming","if(d.avatar===6||d.avatar===3)p.avatar=d.avatar;p.wcHumanDanceStyle=clamp(Math.round(Number(d.humanDanceStyle)||0),0,2);p.ivAiming")
+    one("phase=d.dance-.001,target=now-phase*1000,local=p.cc49DanceSince==null?-100:((now-p.cc49DanceSince)/1000%cc49DanceDuration+cc49DanceDuration)%cc49DanceDuration;if(p.cc49DanceSince==null||Math.min(Math.abs(local-phase),cc49DanceDuration-Math.abs(local-phase))>.45)","phase=d.dance-.001,target=now-phase*1000,duration=wcHumanDanceDuration(d.avatar===3?0:3,p.wcHumanDanceStyle),local=p.cc49DanceSince==null?-100:((now-p.cc49DanceSince)/1000%duration+duration)%duration;if(p.cc49DanceSince==null||Math.min(Math.abs(local-phase),duration-Math.abs(local-phase))>.45)")
+    return source
+
+HTML=_wc_human_v3_patch(HTML)
+PEACEFUL_HTML=_wc_human_v3_patch(PEACEFUL_HTML)
+
 _IV_REV=hashlib.sha256(HTML+b'\0'+PEACEFUL_HTML+repr(_IV_SLOTS).encode()).hexdigest()[:20]
 HTML,_IV_MAIN_MODULE=_iv_pack_live(HTML,'main')
 PEACEFUL_HTML,_IV_PEACE_MODULE=_iv_pack_live(PEACEFUL_HTML,'peace')
@@ -5260,7 +5311,7 @@ def clean_look(d):
     return out
 def state(d):
     d=d if isinstance(d,dict) else {}
-    return dict(name=txt(d.get('name'),20),x=num(d.get('x'),-5200,5200),z=num(d.get('z'),-5200,5200),a=num(d.get('a'),-1e6,1e6)%(2*math.pi),region=int(num(d.get('region'),0,3)),visible=d.get('visible') is True,car=d.get('car') is True,kind=int(num(d.get('kind'),0,1)),color=color(d.get('color')),phase=num(d.get('phase'),-1e7,1e7),room=txt(d.get('room'),120),seat=d.get('seat') if d.get('seat') in ('driver','passenger','foot') else 'foot',carId=txt(d.get('carId'),29),seatIndex=int(num(d.get('seatIndex'),-1,3,-1)),hp=num(d.get('hp'),0,500,500),dead=d.get('dead') is True,weapon=int(num(d.get('weapon'),0,5)),meal=d.get('meal') is True,look=clean_look(d.get('look')),avatar=int(num(d.get('avatar'),0,6)),dance=num(d.get('dance'),0,9.901),ivAiming=d.get('ivAiming') is True,ivMoveSpeed=num(d.get('ivMoveSpeed'),0,15),drive=car(d.get('drive')))
+    return dict(name=txt(d.get('name'),20),x=num(d.get('x'),-5200,5200),z=num(d.get('z'),-5200,5200),a=num(d.get('a'),-1e6,1e6)%(2*math.pi),region=int(num(d.get('region'),0,3)),visible=d.get('visible') is True,car=d.get('car') is True,kind=int(num(d.get('kind'),0,1)),color=color(d.get('color')),phase=num(d.get('phase'),-1e7,1e7),room=txt(d.get('room'),120),seat=d.get('seat') if d.get('seat') in ('driver','passenger','foot') else 'foot',carId=txt(d.get('carId'),29),seatIndex=int(num(d.get('seatIndex'),-1,3,-1)),hp=num(d.get('hp'),0,500,500),dead=d.get('dead') is True,weapon=int(num(d.get('weapon'),0,5)),meal=d.get('meal') is True,look=clean_look(d.get('look')),avatar=int(num(d.get('avatar'),0,6)),dance=num(d.get('dance'),0,12.001),humanDanceStyle=int(num(d.get('humanDanceStyle'),0,2)),ivAiming=d.get('ivAiming') is True,ivMoveSpeed=num(d.get('ivMoveSpeed'),0,15),drive=car(d.get('drive')))
 def tidy(now):
     global LEADER,WORLD,NAV
     for token,p in list(PLAYERS.items()):
@@ -5843,6 +5894,33 @@ class Handler(BaseHTTPRequestHandler):
             p=Path(__file__).with_name('wc_original_assets.pack.gz')
             if not p.is_file():return self.respond(503,{'error':'Original asset pack missing'})
             return self.respond(200,gzip.decompress(p.read_bytes()),'application/octet-stream')
+        if path.startswith('/assets/human-v3/'):
+            import re
+            name=path.removeprefix('/assets/human-v3/')
+            if not re.fullmatch(r'(?:milo|motion|npc-0[0-9][0-9]|npc-10[01])\.whv|[a-f0-9]{16}\.(?:jpg|png)|manifest\.json',name):
+                return self.respond(404,{'error':'Human V3 asset not found'})
+            root=Path(__file__).with_name('human-v3')
+            compressed=name.endswith('.whv')
+            p=root/(name+'.gz' if compressed else name)
+            if p.is_file():data=p.read_bytes()
+            elif name=='milo.whv':
+                parts=[p.with_name(p.name+f'.part{i:02d}') for i in range(8)]
+                if not all(q.is_file() for q in parts):return self.respond(404,{'error':'Human V3 asset not found'})
+                data=b''.join(q.read_bytes() for q in parts)
+            else:return self.respond(404,{'error':'Human V3 asset not found'})
+            accepts='gzip' in self.headers.get('Accept-Encoding','').lower()
+            zipped=compressed and accepts
+            if compressed and not zipped:data=gzip.decompress(data)
+            mime='application/octet-stream' if compressed else 'image/jpeg' if name.endswith('.jpg') else 'image/png' if name.endswith('.png') else 'application/json'
+            self.send_response(200);self.send_header('Content-Type',mime)
+            self.send_header('Cache-Control',('private' if os.environ.get('LOBBY_PASSWORD','') else 'public')+', max-age=31536000, immutable')
+            self.send_header('Content-Length',str(len(data)));self.send_header('X-Content-Type-Options','nosniff')
+            if compressed:self.send_header('Vary','Accept-Encoding')
+            if zipped:self.send_header('Content-Encoding','gzip')
+            self.end_headers()
+            try:self.wfile.write(data)
+            except (BrokenPipeError,ConnectionResetError):pass
+            return
         if path=='/assets/characters.ccpack':
             p=Path(__file__).with_name('characters.ccpack')
             if not p.is_file():return self.respond(503,{'error':'Character pack not published yet'})
