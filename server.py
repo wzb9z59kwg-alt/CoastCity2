@@ -5594,6 +5594,39 @@ from wc_crash_particles import apply as _wcCrashParticles
 HTML=_wcCrashParticles(HTML)
 PEACEFUL_HTML=_wcCrashParticles(PEACEFUL_HTML)
 
+# Actual source car asset models, retained gameplay and distance-bounded GPU budget.
+from wc_reference_vehicles import apply as _wcRefVehicles
+HTML=_wcRefVehicles(HTML)
+PEACEFUL_HTML=_wcRefVehicles(PEACEFUL_HTML)
+
+# Near tile ordering prevents farther buildings consuming the source facade budget first.
+def _wc_reference_streets(source):
+    a=b'if(wcLocalWorld)wcLocalBindStreetLights(p,light.level);geoY=0;for(const t of tiles.values())'
+    b=b'if(wcLocalWorld)wcLocalBindStreetLights(p,light.level);geoY=0;const wcOrderedTiles=wcNewCity?[...tiles.values()].sort((a,b)=>{const d=t=>Math.hypot(Math.max(t.bounds[0]-c.e[0],0,c.e[0]-t.bounds[2]),Math.max(t.bounds[1]-c.e[2],0,c.e[2]-t.bounds[3]));return d(a)-d(b)}):tiles.values();for(const t of wcOrderedTiles)'
+    if source.count(a)!=1:raise RuntimeError('reference streets ordering anchor')
+    return source.replace(a,b,1)
+HTML=_wc_reference_streets(HTML)
+PEACEFUL_HTML=_wc_reference_streets(PEACEFUL_HTML)
+
+# Source-derived tree UV cards, alpha-tested in visible and shadow passes.
+def _wc_tree_leaf_reference(source):
+    def one(a,b):
+        nonlocal source
+        if source.count(a)!=1:raise RuntimeError('tree leaf anchor '+repr(a[:90])+': '+str(source.count(a)))
+        source=source.replace(a,b,1)
+    one(b'uniform sampler2D wcHumanTex;',b'uniform sampler2D wcHumanTex;uniform sampler2D wcTreeLeafTex;uniform float wcTreeLeafOn;')
+    one(b'vec4 wcHumanPixel=vec4(1.);',b'''vec4 wcTreeSample=vec4(1.);bool wcTreeCard=M>35.165&&M<35.205;
+ if(wcTreeCard){if(wcTreeLeafOn<.5)discard;wcTreeSample=texture2D(wcTreeLeafTex,C.rg);if(wcTreeSample.a<.32)discard;}
+ vec3 wcLeafBase=wcTreeCard?wcTreeSample.rgb:C;
+ vec4 wcHumanPixel=vec4(1.);''')
+    one(b'vec3 col=C*wcHumanPixel.rgb,n=normalize(N);',b'vec3 col=wcLeafBase*wcHumanPixel.rgb,n=normalize(N);')
+    one(b'col+=C*vec3(.24,.30,.08)*trans*light*.45;',b'col+=wcLeafBase*vec3(.24,.30,.08)*trans*light*.45;')
+    one(b'vec3 wcFaceAlbedo=C;',b'vec3 wcFaceAlbedo=wcLeafBase;')
+    one(b'col+=C*vec3(.39,.55,.18)*ivLeafBack',b'col+=wcLeafBase*vec3(.39,.55,.18)*ivLeafBack');
+    return source
+HTML=_wc_tree_leaf_reference(HTML)
+PEACEFUL_HTML=_wc_tree_leaf_reference(PEACEFUL_HTML)
+
 _IV_REV=hashlib.sha256(HTML+b'\0'+PEACEFUL_HTML+repr(_IV_SLOTS).encode()).hexdigest()[:20]
 HTML,_IV_MAIN_MODULE=_iv_pack_live(HTML,'main')
 PEACEFUL_HTML,_IV_PEACE_MODULE=_iv_pack_live(PEACEFUL_HTML,'peace')
@@ -6355,6 +6388,21 @@ class Handler(BaseHTTPRequestHandler):
             try:self.wfile.write(data)
             except (BrokenPipeError,ConnectionResetError):pass
             return
+        if path in ('/assets/wc-reference-sedan-v1.bin','/assets/wc-reference-suv-v1.bin'):
+            name='sedan' if 'sedan' in path else 'suv'
+            p=Path(__file__).with_name('wc_reference_'+name+'.bin.gz')
+            if not p.is_file():return self.respond(503,{'error':'Reference vehicle asset missing'})
+            data=p.read_bytes()
+            self.send_response(200);self.send_header('Content-Type','application/octet-stream');self.send_header('Content-Encoding','gzip')
+            self.send_header('Content-Length',str(len(data)));self.send_header('Cache-Control','private, max-age=31536000, immutable')
+            self.send_header('X-Content-Type-Options','nosniff');self.end_headers()
+            try:self.wfile.write(data)
+            except (BrokenPipeError,ConnectionResetError):pass
+            return
+        if path=='/assets/wc-tree-leaf-v1.png':
+            p=Path(__file__).with_name('wc_tree_leaf_v1.png')
+            if not p.is_file():return self.respond(503,{'error':'Leaf source texture missing'})
+            return self.respond(200,p.read_bytes(),'image/png')
         if path=='/assets/wc-original-v1.pack':
             p=Path(__file__).with_name('wc_original_assets.pack.gz')
             if not p.is_file():return self.respond(503,{'error':'Original asset pack missing'})

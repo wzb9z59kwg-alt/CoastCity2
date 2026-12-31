@@ -1,0 +1,14 @@
+{
+  "street_lamp_01": {
+    "source": "https://polyhaven.com/a/street_lamp_01",
+    "author": "Josh Dean",
+    "license": "CC0",
+    "geometry_md5": "324bc6295e3962322514ddcfc7037b23"
+  },
+  "metal_trash_can": {
+    "source": "https://polyhaven.com/a/metal_trash_can",
+    "author": "GurJas Studios",
+    "license": "CC0",
+    "geometry_md5": "fbde1679a66ea644223b97ebc8336a77"
+  }
+}

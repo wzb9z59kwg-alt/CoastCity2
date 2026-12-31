@@ -1,0 +1,14 @@
+{
+  "source": "https://polyhaven.com/a/tree_small_02",
+  "author": "Rico Cilliers",
+  "license": "CC0",
+  "geometry_download": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/tree_small_02/tree_small_02.bin",
+  "geometry_md5": "7a7019a87e6fe0d7475c0fa2e08d8962",
+  "lod_triangles": {
+    "tree_near": 15774,
+    "tree_mid": 5074,
+    "tree_far": 1489
+  },
+  "original_non_tree_assets_preserved": 27,
+  "alpha": "Original leaf albedo and alpha image combined in RGBA atlas, source-derived compound leaf UV cards, alpha-discard in visible and shadow pass."
+}

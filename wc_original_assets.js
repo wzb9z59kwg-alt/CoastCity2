@@ -13,14 +13,17 @@ function wcOriginalLoad(){
 }
 function wcOriginalMesh(a){
  if(wcOriginalGPU.has(a.name))return wcOriginalGPU.get(a.name);
- const {dv,start}=wcOriginalPack;let vertices=new Float32Array(a.count*10),tags=[0,35.15,35.35,4.12,33.7];
+ const {dv,start}=wcOriginalPack;let vertices=new Float32Array(a.count*10),tags=[0,35.15,35.35,4.12,33.7,35.18,5];
  for(let i=0;i<a.count;i++){let p=start+a.offset+i*13,q=i*10;
-  for(let k=0;k<3;k++){vertices[q+k]=dv.getUint16(p+k*2,true)*a.span[k]/65535-(k===1?0:a.span[k]*.5);vertices[q+3+k]=dv.getInt8(p+6+k)/127;const lin=dv.getUint8(p+9+k)/255;vertices[q+6+k]=lin<=.0031308?12.92*lin:1.055*Math.pow(lin,1/2.4)-.055;}
+  for(let k=0;k<3;k++){vertices[q+k]=dv.getUint16(p+k*2,true)*a.span[k]/65535-(k===1?0:a.span[k]*.5);vertices[q+3+k]=dv.getInt8(p+6+k)/127;const lin=dv.getUint8(p+9+k)/255;vertices[q+6+k]=dv.getUint8(p+12)===5?lin:lin<=.0031308?12.92*lin:1.055*Math.pow(lin,1/2.4)-.055;}
   vertices[q+9]=tags[dv.getUint8(p+12)]||0;
  }
  vertices=wcHouseVertices(a,vertices);
  const buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferData(gl.ARRAY_BUFFER,vertices,gl.STATIC_DRAW);bound=null;
  const model={b:buf,n:vertices.length/10};wcOriginalGPU.set(a.name,model);return model;
+}
+function wcRegisterStreetFurniture(b,kind,x,y,z,a=0,sy=1){
+ (b.wcOriginal||(b.wcOriginal=[])).push({kind,x,y,z,a,sy});
 }
 function wcRegisterTree(b,x,y,z,seed,height=0){
  const h=height||6.4+wcAssetHash(x,z,seed)*2.1;
@@ -86,18 +89,43 @@ function wcOriginalFallbackMesh(kind){
  if(wcOriginalFallback[kind])return wcOriginalFallback[kind];
  const b=new Mesh();
  if(kind==='tree'){b.box(0,0,0,.24,.68,.24,[.35,.25,.16]);b.ell(0,.68,0,.42,.33,.40,[.24,.39,.17],7,4);}
+ else if(kind==='lamp'){b.box(0,0,0,.24,.18,.24,[.23,.25,.25],33.7);b.box(0,.18,0,.10,2.95,.10,[.12,.14,.15],33.7);b.box(0,3.13,0,.31,.40,.31,[.12,.15,.17],4.12);b.box(0,3.52,0,.34,.10,.34,[.12,.14,.15],33.7);}
+ else if(kind==='bin'){b.ell(0,.43,0,.27,.43,.27,[.24,.26,.26],12,4,33.7);}
  else{b.box(0,0,0,1,1,1,[.71,.69,.65],33.5);for(let y of [.24,.49,.74])for(let x of [-.30,0,.30]){b.box(x,y,.502,.16,.13,.008,[.20,.31,.36],4.12);b.box(x,y,-.502,.16,.13,.008,[.20,.31,.36],4.12);b.box(.502,y,x,.008,.13,.16,[.20,.31,.36],4.12);b.box(-.502,y,x,.008,.13,.16,[.20,.31,.36],4.12);}}
  const m=b.upload();bound=null;return wcOriginalFallback[kind]=m;
 }
+// Source leaf UV is encoded directly in C.rg, tag 35.18. Other models retain original RGB convention.
+var wcTreeLeafReady=false,wcTreeLeafAsked=false,wcTreeLeafTexture=null,wcTreeLeafProgram=null,wcTreeLeafOnLoc=null,wcTreeLeafTexLoc=null;
+function wcTreeLeafBind(){
+ if(typeof Image==='undefined'||!gl.getParameter)return false;
+ const prog=gl.getParameter(gl.CURRENT_PROGRAM);
+ if(!prog)return false;
+ if(prog!==wcTreeLeafProgram){wcTreeLeafProgram=prog;wcTreeLeafOnLoc=gl.getUniformLocation(prog,'wcTreeLeafOn');wcTreeLeafTexLoc=gl.getUniformLocation(prog,'wcTreeLeafTex');}
+ if(wcTreeLeafOnLoc===null||wcTreeLeafTexLoc===null)return false;
+ if(!wcTreeLeafAsked){wcTreeLeafAsked=true;const im=new Image();
+  im.onload=()=>{const oldUnit=gl.getParameter(gl.ACTIVE_TEXTURE),oldFlip=gl.getParameter(gl.UNPACK_FLIP_Y_WEBGL);gl.activeTexture(gl.TEXTURE0+7);
+   wcTreeLeafTexture=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,wcTreeLeafTexture);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);
+   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,im);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.generateMipmap(gl.TEXTURE_2D);
+   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,oldFlip);gl.activeTexture(oldUnit);wcTreeLeafReady=true;
+  };im.onerror=()=>console.warn('Wurst City leaf source texture unavailable');im.src='/assets/wc-tree-leaf-v1.png';
+ }
+ gl.uniform1i(wcTreeLeafTexLoc,7);gl.uniform1f(wcTreeLeafOnLoc,wcTreeLeafReady?1:0);
+ if(wcTreeLeafReady){const old=gl.getParameter(gl.ACTIVE_TEXTURE);gl.activeTexture(gl.TEXTURE0+7);gl.bindTexture(gl.TEXTURE_2D,wcTreeLeafTexture);gl.activeTexture(old);}
+ return wcTreeLeafReady;
+}
 function wcDrawOriginal(list,ox,oy,oz){
- wcOriginalLoad();
+ wcOriginalLoad();const leafReady=wcTreeLeafBind();
  for(const a of list){
   const x=a.x+ox,y=a.y+oy,z=a.z+oz,dist=Math.hypot(x-wcOriginalEye[0],z-wcOriginalEye[2]);
   if(a.kind==='tree'){
    if(dist>480){draw(wcOriginalFallbackMesh('tree'),x,y,z,a.a,white,[a.h*.63,a.h,a.h*.63]);continue;}
-   const near=dist<15&&quality>=2,mid=dist<48,idx=near?0:mid?1:2,meta=wcOriginalPack?.meta[idx];
+   const rate=typeof fps==='number'&&fps>0?fps:60,near=dist<(quality>=3&&rate>=28?20:11)&&quality>=2,mid=dist<(quality===1?12:rate<25?28:43),idx=near?0:mid?1:2,meta=leafReady?wcOriginalPack?.meta[idx]:null;
    if(meta){const k=a.h/meta.span[1];draw(wcOriginalMesh(meta),x,y,z,a.a,white,[k,k,k]);}
    else draw(wcOriginalFallbackMesh('tree'),x,y,z,a.a,white,[a.h*.63,a.h,a.h*.63]);
+  }else if(a.kind==='lamp'||a.kind==='bin'){
+   const k=a.kind==='lamp'&&dist>24?'lamp_far':a.kind,meta=wcOriginalPack?.meta.find(m=>m.kind===k);
+   if(meta)draw(wcOriginalMesh(meta),x,y,z,a.a,white,[1,a.sy||1,1]);
+   else draw(wcOriginalFallbackMesh(a.kind),x,y,z,a.a,white,[1,a.sy||1,1]);
   }else{
    
    let selected=null;const swap=!a.local&&Math.abs(Math.sin(a.a))>.5,w=swap?a.d:a.w,d=swap?a.w:a.d;

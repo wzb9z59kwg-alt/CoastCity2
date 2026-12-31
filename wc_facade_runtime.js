@@ -4,10 +4,16 @@
 // C.rg is glTF top-origin UV for negative tags, C.b neutral fallback parameter.
 const wcFacadeDecoded=new Map(),wcFacadeGPU=new Map();
 let wcFacadeBudget=0,wcFacadeBuilds=0,wcFacadePass=false;
-function wcFacadeBegin(){wcFacadeBudget=quality>=3?32000:quality===2?20000:0;wcFacadeBuilds=3;wcFacadePass=true;}
+function wcFacadeBegin(){
+ // Keep the entire visible street coherent instead of just one detailed house.
+ // Actual frame pressure automatically selects mid detail before a large GPU stall.
+ const rate=typeof fps==='number'&&fps>0?fps:60,pressure=rate<23?.38:rate<35?.64:1;
+ wcFacadeBudget=Math.round((quality>=3?112000:quality===2?66000:0)*pressure);
+ wcFacadeBuilds=rate<23?2:4;wcFacadePass=true;
+}
 function wcFacadeSource(key){
  if(wcFacadeDecoded.has(key))return wcFacadeDecoded.get(key);
- const raw=atob(WC_FACADE_UV[key]),bytes=new Uint8Array(raw.length);
+ const raw=atob(WC_FACADE_UV[key]||WC_FACADE_ARCH[key]),bytes=new Uint8Array(raw.length);
  for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
  const d=new DataView(bytes.buffer),out=new Float32Array(raw.length/14*10);
  for(let i=0,j=0;i<raw.length;i+=14,j+=10){
@@ -32,7 +38,7 @@ function wcFacadeMaterial(type){return type===1?-42:type===2?-41:type===3?-43:ty
 // puckering, retaining the actual diffuse, normal and roughness textures.
 // A full rectangular backing is deliberately BEHIND the opaque source glass.
 const wcFacadeWallRect=[[-1.5,0],[1.5,0],[1.5,3],[-1.5,0],[1.5,3],[-1.5,3]];
-function wcFacadeGeometry(source,cols,rows,floors){
+function wcFacadeGeometryShallow(source,cols,rows,floors){
  const w=cols*3,d=rows*3,out=[],win=wcFacadeSource(source+'_window'),walltag=source==='factory'?-43:-41;
  for(let f=0;f<4;f++){
   const angle=f*Math.PI/2,c=Math.cos(angle),s=Math.sin(angle),n=f%2?rows:cols,half=(f%2?w:d)/2;
@@ -58,21 +64,132 @@ function wcFacadeGeometry(source,cols,rows,floors){
  }
  return new Float32Array(out);
 }
+// The approved test-district facade uses true window cavities and visible
+// stone moulding. These are geometry, not a second fake window shader.
+// Depth dimensions are metres, divided by quantized instance scale so every
+// wall stays ~0.18m inward even when a building's bay width differs.
+function wcFacadeDepthClass(s){return Math.max(.25,Math.round(s*4)*.25);}
+function wcFacadeEntryBay(a,x,z,cols,rows,sx,sz){
+ if(!a.entry||!Number.isFinite(a.entry.a))return [-1,-1];
+ const angle=a.a||0,e=a.entry,face=((Math.round((e.a-angle)/(Math.PI/2))%4)+4)%4,n=face%2?rows:cols,
+ dx=e.x-x,dz=e.z-z,rx=(Math.cos(angle)*dx-Math.sin(angle)*dz)/sx,rz=(Math.sin(angle)*dx+Math.cos(angle)*dz)/sz,
+ h=face*Math.PI/2,t=Math.cos(h)*rx-Math.sin(h)*rz;
+ return [face,Math.max(0,Math.min(n-1,Math.floor(t/3+n/2)))];
+}
+function wcFacadeDeepGeometry(source,cols,rows,floors,opt){
+ const W=cols*3,D=rows*3,out=[],walltag=source==='factory'?-43:-41,
+ full=wcFacadeSource(source+'_window'),mid=wcFacadeSource(source+'_window_mid'),
+ alt=source==='urban'?wcFacadeSource('urban_window_alt'):full,
+ cornice=wcFacadeSource(source+'_cornice'),base=wcFacadeSource(source+'_base'),
+ trim=[.34,.35,.35],stone=[.43,.44,.43],sill=[.49,.48,.45];
+ const [lo,hi,bottom,top]=source==='factory'?[-1.010,1.010,.655,2.235]:[-.950,.950,.460,2.150];
+ for(let f=0;f<4;f++){
+  const angle=f*Math.PI/2,c=Math.cos(angle),s=Math.sin(angle),n=f%2?rows:cols,half=(f%2?W:D)/2,
+  zscale=f%2?opt.depthX:opt.depthZ,depth=v=>v/zscale;
+  const wall=depth(-.18),back=depth(-.42),front=depth(-.014),ledge=depth(-.045);
+  function bay(j,r){
+   const t=(j+.5-n/2)*3,px=s*half+c*t,pz=c*half-s*t,oy=r*3;
+   const push=(p,normal,rgb,mat)=>{const [x,y,z]=p,[nx,ny,nz]=normal;out.push(px+c*x+s*z,oy+y,pz-s*x+c*z,c*nx+s*nz,ny,-s*nx+c*nz,...rgb,mat);};
+   function quad(p0,p1,p2,p3,N,mat,rgb){
+    const u=p1.map((v,k)=>v-p0[k]),v=p2.map((v,k)=>v-p0[k]),cross=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];
+    const seq=cross.reduce((d,q,k)=>d+q*N[k],0)>=0?[p0,p1,p2,p0,p2,p3]:[p0,p2,p1,p0,p3,p2];
+    for(const P of seq)push(P,N,typeof rgb==='function'?rgb(P):rgb,mat);
+   }
+   function masonry(x0,y0,x1,y1){if(x1-x0<=1e-5||y1-y0<=1e-5)return;quad([x0,y0,wall],[x1,y0,wall],[x1,y1,wall],[x0,y1,wall],[0,0,1],walltag,P=>[(P[0]+1.5)/3,1-P[1]/3,0]);}
+   function jamb(x0,x1,y0,y1){
+    quad([x0,y0,wall],[x0,y1,wall],[x0,y1,back],[x0,y0,back],[1,0,0],33.5,stone);
+    quad([x1,y0,wall],[x1,y0,back],[x1,y1,back],[x1,y1,wall],[-1,0,0],33.5,stone);
+    quad([x0,y0,wall],[x0,y0,back],[x1,y0,back],[x1,y0,wall],[0,1,0],33.5,sill);
+    quad([x0,y1,wall],[x1,y1,wall],[x1,y1,back],[x0,y1,back],[0,-1,0],33.5,stone);
+   }
+   function band(y0,y1,z0,z1,col,x0=-1.5,x1=1.5){
+    // Visible front fascia, top and lower return. Bay ends touch but don't
+    // stack coplanar faces. Geometry extends only inwards from footprint.
+    quad([x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1],[0,0,1],33.5,col);
+    quad([x0,y1,z0],[x0,y1,z1],[x1,y1,z1],[x1,y1,z0],[0,1,0],33.5,col);
+    quad([x0,y0,z0],[x1,y0,z0],[x1,y0,z1],[x0,y0,z1],[0,-1,0],33.5,col);
+    if(x0> -1.5){quad([x0,y0,z0],[x0,y0,z1],[x0,y1,z1],[x0,y1,z0],[-1,0,0],33.5,col);}
+    if(x1<1.5){quad([x1,y0,z0],[x1,y1,z0],[x1,y1,z1],[x1,y0,z1],[1,0,0],33.5,col);}
+   }
+   function kit(v,transform,col=null){
+    for(let i=0;i<v.length;i+=30){
+     const type=v[i+9],p=[transform(v[i],v[i+1],v[i+2]),transform(v[i+10],v[i+11],v[i+12]),transform(v[i+20],v[i+21],v[i+22])],
+     u=p[1].map((x,k)=>x-p[0][k]),w=p[2].map((x,k)=>x-p[0][k]),cross=[u[1]*w[2]-u[2]*w[1],u[2]*w[0]-u[0]*w[2],u[0]*w[1]-u[1]*w[0]];
+     if(Math.hypot(...cross)<1e-8)continue;
+     for(let k=0;k<3;k++){
+      const j=i+k*10,rgb=col||(type===5?glow:[v[j+6],v[j+7],0]),mat=col?33.5:wcFacadeMaterial(type);
+      // Source normals transform inversely with the effective transverse
+      // scaling; re-normalizing avoids incorrect lighting on deep profiles.
+      const nn=[v[j+3],v[j+4],v[j+5]*zscale/.85],L=Math.hypot(...nn)||1;
+      push(p[k],nn.map(x=>x/L),rgb,mat);
+     }
+    }
+   }
+   const entry=r===0&&f===opt.entryFace&&j===opt.entryBay,glow=wcFacadeWindowColors[(r*3+j*7+f)%wcFacadeWindowColors.length];
+   if(entry){
+    // Only the real registered entrance receives a source door, drawn
+    // independently at its exact coordinate. This bay has no fake window.
+    masonry(-1.5,0,1.5,3);
+   }else{
+    // Exact rectangular aperture measured from source GLTF boundary edges.
+    // Even the material behind the glass is now a structural wall, not fake panes.
+    masonry(-1.5,0,lo,3);masonry(hi,0,1.5,3);masonry(lo,0,hi,bottom);masonry(lo,top,hi,3);
+    jamb(lo,hi,bottom,top);
+    const v=opt.tier==='mid'?mid:(source==='urban'&&r>0&&(j+f+r+opt.variant)%3===1?alt:full);
+    kit(v,(x,y,z)=>[x,y,depth(-.18+.85*z)]);
+    // Source building window frames have visible lintels and sills; these
+    // subtle strips add the shadow-catching border seen in Testviertel.
+    band(bottom-.10,bottom-.045,wall,ledge,sill,lo-.12,hi+.12);
+   }
+   if(r===0&&!entry){
+    // The true source plinth mesh is only 8 triangles. Scale its height;
+    // original width stays exact. Keep main doorway path uncovered.
+    kit(base,(x,y,z)=>[x,y*.42,depth(-.18+.77*z)],trim);
+   }
+   // Source cornice and two-stage dimensional coping at every roof edge.
+   if(r===floors-1){
+    kit(cornice,(x,y,z)=>[x,2.78+y*.92,depth(-.065+.50*z)],trim);
+    band(2.93,2.98,wall,front,trim);
+    band(2.85,2.93,wall,ledge,stone);
+   }else if(r>0&&(r%3===0)){
+    band(2.96,2.995,wall,ledge,stone);
+   }
+  }
+  for(let r=0;r<floors;r++)for(let j=0;j<n;j++)bay(j,r);
+ }
+ return new Float32Array(out);
+}
+function wcFacadeGeometry(source,cols,rows,floors,opt=null){
+ return opt&&opt.deep?wcFacadeDeepGeometry(source,cols,rows,floors,opt):wcFacadeGeometryShallow(source,cols,rows,floors);
+}
+
 function wcDrawFacade(a,x,y,z,dist){
  if(!wcFacadePass||!wcFacadeBudget||dist>(quality>=3?46:32))return false;
- const [cols,rows,floors]=wcFacadeShape(a),key=[a.source,cols,rows,floors].join(':');
- const count=(2+wcFacadeSource(a.source+'_window').length/30)*(cols+rows)*2*floors;
+ const [cols,rows,floors]=wcFacadeShape(a),sx=a.w/(cols*3),sy=a.h/(floors*3),sz=a.d/(rows*3);
+ // Root new-city podium backing begins .45m inward. Protect shallow
+ // footprints and pathological scales rather than introducing clipping.
+ const deep=!!a.deep&&Math.min(a.w,a.d)>2.7;
+ const [entryFace,entryBay]=deep?wcFacadeEntryBay(a,x,z,cols,rows,sx,sz):[-1,-1],
+ opt={deep,depthX:wcFacadeDepthClass(sx),depthZ:wcFacadeDepthClass(sz),entryFace,entryBay,variant:(a.variant||0)%3,tier:'full'};
+ let faces=(cols+rows)*2*floors,count=(2+wcFacadeSource(a.source+'_window').length/30)*faces;
+ if(deep){
+  count=(26+Math.max(wcFacadeSource(a.source+'_window').length/30,wcFacadeSource(a.source+'_window_alt').length/30))*faces+(cols+rows)*2*54;
+  if(count>wcFacadeBudget||dist>27){opt.tier='mid';count=(26+wcFacadeSource(a.source+'_window_mid').length/30)*faces+(cols+rows)*2*54;}
+ }
  if(count>wcFacadeBudget)return false;
+ const key=[a.source,cols,rows,floors,deep?opt.depthX:'s',deep?opt.depthZ:0,entryFace,entryBay,opt.tier,opt.variant].join(':');
  let model=wcFacadeGPU.get(key);
  if(!model){
   if(wcFacadeBuilds<=0)return false;wcFacadeBuilds--;
-  const v=wcFacadeGeometry(a.source,cols,rows,floors),b=gl.createBuffer();if(!b)return false;
+  const v=wcFacadeGeometry(a.source,cols,rows,floors,opt);if(v.length/30>wcFacadeBudget)return false;
+  const b=gl.createBuffer();if(!b)return false;
   gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,v,gl.STATIC_DRAW);bound=null;
   model={b,n:v.length/10};wcFacadeGPU.set(key,model);
  }else{wcFacadeGPU.delete(key);wcFacadeGPU.set(key,model);}
- while(wcFacadeGPU.size>14){const [k,v]=wcFacadeGPU.entries().next().value;gl.deleteBuffer(v.b);if(bound===v)bound=null;wcFacadeGPU.delete(k);}
+ if(model.n/3>wcFacadeBudget)return false;
+ while(wcFacadeGPU.size>24){const [k,v]=wcFacadeGPU.entries().next().value;gl.deleteBuffer(v.b);if(bound===v)bound=null;wcFacadeGPU.delete(k);}
  wcFacadeBudget-=model.n/3;
- draw(model,x,y,z,a.a||0,a.col||white,[a.w/(cols*3),a.h/(floors*3),a.d/(rows*3)]);return true;
+ draw(model,x,y,z,a.a||0,a.col||white,[sx,sy,sz]);return true;
 }
 function wcFacadeDoor(width){
  const src=wcFacadeSource('urban_door'),w=Math.max(.85,Math.min(1.85,width)),v=[];
