@@ -1,0 +1,258 @@
+[
+  {
+    "key": "sedan",
+    "triangles": 3700,
+    "cabin_triangles": 1086,
+    "tags": [
+      0,
+      300,
+      401,
+      402,
+      403,
+      404,
+      10000,
+      13548,
+      20000,
+      23548
+    ],
+    "bounds_mm": [
+      [
+        -1089,
+        0,
+        -2150
+      ],
+      [
+        1080,
+        1321,
+        2149
+      ]
+    ],
+    "gzip_bytes": 65732,
+    "glass_candidates": 253,
+    "sha256": "947a346f6afe00ec40e644f79b6529e1ec772fbe0a0985f5c3e45a8fe4ac892d"
+  },
+  {
+    "key": "suv",
+    "triangles": 3700,
+    "cabin_triangles": 1025,
+    "tags": [
+      0,
+      300,
+      401,
+      402,
+      403,
+      404,
+      10000,
+      13548,
+      20000,
+      23548
+    ],
+    "bounds_mm": [
+      [
+        -1090,
+        0,
+        -2149
+      ],
+      [
+        1083,
+        1842,
+        2150
+      ]
+    ],
+    "gzip_bytes": 67949,
+    "glass_candidates": 160,
+    "sha256": "7cbd34e08ed95aa831ca47d7f586cde5020e208a1a37111e66119a822984e1a0"
+  },
+  {
+    "key": "black",
+    "triangles": 3699,
+    "cabin_triangles": 959,
+    "tags": [
+      0,
+      300,
+      401,
+      402,
+      403,
+      404,
+      10000,
+      13548,
+      20000,
+      23548
+    ],
+    "bounds_mm": [
+      [
+        -1091,
+        0,
+        -2148
+      ],
+      [
+        1076,
+        1320,
+        2151
+      ]
+    ],
+    "gzip_bytes": 67287,
+    "glass_candidates": 190,
+    "sha256": "8c8fc4f6ae13e8887accee4b66c36638a186a9fa46486a898e1f7127ccdee2f3"
+  },
+  {
+    "key": "classic",
+    "triangles": 3698,
+    "cabin_triangles": 928,
+    "tags": [
+      0,
+      300,
+      401,
+      402,
+      403,
+      404,
+      10000,
+      13548,
+      20000,
+      23548
+    ],
+    "bounds_mm": [
+      [
+        -1088,
+        0,
+        -2152
+      ],
+      [
+        1090,
+        1320,
+        2150
+      ]
+    ],
+    "gzip_bytes": 63672,
+    "glass_candidates": 114,
+    "sha256": "ace2289054eeb7b94a10bab8636233ff5cb219c65f03d38cb0ddfe606b38ed85"
+  },
+  {
+    "key": "luxury",
+    "triangles": 3699,
+    "cabin_triangles": 1113,
+    "tags": [
+      0,
+      300,
+      401,
+      402,
+      403,
+      404,
+      10000,
+      13548,
+      20000,
+      23548
+    ],
+    "bounds_mm": [
+      [
+        -1087,
+        0,
+        -2150
+      ],
+      [
+        1090,
+        1492,
+        2146
+      ]
+    ],
+    "gzip_bytes": 68537,
+    "glass_candidates": 132,
+    "sha256": "bd7c7f8cb60ce12d1f8dc8ea5de8d5d472a4604edc079aeedf913346bf74e97c"
+  },
+  {
+    "key": "sport",
+    "triangles": 3700,
+    "cabin_triangles": 1127,
+    "tags": [
+      0,
+      300,
+      401,
+      402,
+      403,
+      404,
+      10000,
+      13548,
+      20000,
+      23548
+    ],
+    "bounds_mm": [
+      [
+        -1087,
+        0,
+        -2149
+      ],
+      [
+        1083,
+        1191,
+        2150
+      ]
+    ],
+    "gzip_bytes": 69911,
+    "glass_candidates": 96,
+    "sha256": "be0d04732e316c2d98d310d0370930ea98d9ed764ef3e8d913faa4203fba2a43"
+  },
+  {
+    "key": "hyper",
+    "triangles": 3700,
+    "cabin_triangles": 1005,
+    "tags": [
+      0,
+      300,
+      401,
+      402,
+      403,
+      404,
+      10000,
+      13548,
+      20000,
+      23548
+    ],
+    "bounds_mm": [
+      [
+        -1087,
+        0,
+        -2150
+      ],
+      [
+        1083,
+        1201,
+        2151
+      ]
+    ],
+    "gzip_bytes": 70951,
+    "glass_candidates": 122,
+    "sha256": "1ea3ca61ee6559339757b7b820cd0575e0c16c799f6054668e2098d39c629342"
+  },
+  {
+    "key": "van",
+    "triangles": 3700,
+    "cabin_triangles": 1034,
+    "tags": [
+      0,
+      300,
+      401,
+      402,
+      403,
+      404,
+      10000,
+      13548,
+      20000,
+      23548
+    ],
+    "bounds_mm": [
+      [
+        -1089,
+        0,
+        -2150
+      ],
+      [
+        1085,
+        1840,
+        2150
+      ]
+    ],
+    "gzip_bytes": 65969,
+    "glass_candidates": 206,
+    "sha256": "9ee1fd1a2464e3970c488d9f5431a46eb751b6d70c5dd535e6e477035730e83b"
+  }
+]
