@@ -4767,6 +4767,59 @@ def _wc_entry_animation(html):
 
 HTML=_wc_entry_animation(HTML)
 
+# Living NPC V2: merge the low-priority behaviors into BOTH active city simulations.
+def _wc_npc_v2(source):
+    def one(a,b):
+        nonlocal source
+        if source.count(a)!=1: raise RuntimeError('NPC V2 anchor mismatch '+repr(a[:100])+': '+str(source.count(a)))
+        source=source.replace(a,b,1)
+    anchor=b'class Mesh{'
+    runtime=b'\n'.join(Path(__file__).with_name(name).read_bytes() for name in ('WurstCityLivingNPC.js','wc_npc_v2_bridge.js'))+b'\n'
+    one(anchor,runtime+anchor)
+
+    # Real game events, preserving legacy damage, panic and authority.
+    one(b'function ccShotPanic(){if(roomAt)return;cc91Shot();',b"function ccShotPanic(){if(roomAt)return;wcV2Emit('GUNSHOT',player,'jannick');cc91Shot();")
+    one(b'function rememberPlayer(p){if(!people.includes(p)||p.hp<=0)return;',b"function rememberPlayer(p){if(!people.includes(p)||p.hp<=0)return;wcV2Brain(p).remember('jannick',35,'DIRECT_HARM',clock);wcV2Emit('FIGHT',p,'jannick',p);")
+    one(b'shove(player,p);p.annoy=',b"shove(player,p);wcV2Brain(p).remember('jannick',20,'BUMP',clock);wcV2Emit('BUMP',p,'jannick',p);p.annoy=")
+    one(b"p.wcRagdoll=wcCreateRagdoll(p,c,next);p.wcImpactUntil=clock+2;",b"p.wcRagdoll=wcCreateRagdoll(p,c,next);p.wcImpactUntil=clock+2;if(p!==player&&p.civilian)wcV2Emit('CRASH',p,c===car?'jannick':null,p);")
+    one(b'if(p.brave===undefined)p.brave=Math.random()<.36;',b'if(p.brave===undefined)p.brave=p.civilian||people.includes(p)?wcV2Brain(p).personality.bravery>.65:Math.random()<.36;')
+    one(b'function witnessRecognition(p){if(!p.remembersPlayer||p.hp<=0||roomAt||p.stun)return false;',b"function witnessRecognition(p){if(!p.remembersPlayer||p.hp<=0||roomAt||p.stun)return false;const memory=wcV2Brain(p).memoryOf('jannick',clock);if(!memory||memory.grudge<7){p.remembersPlayer=false;return false;}")
+    one(b'let id=Math.abs(Math.floor((p.e?.u.i||0)*31+(p.e?.v.i||0)*17+(p.s||0)*19+(p.kind||0)*53));',b'let id=Number.isFinite(p.wcV2Seed)?p.wcV2Seed:Math.abs(Math.floor((p.e?.u.i||0)*31+(p.e?.v.i||0)*17+(p.s||0)*19+(p.kind||0)*53));')
+
+    # The classic simulation retains original routes, collision, injuries and pair dialogue.
+    one(b'if(cc91Sim()){ccScanDanger(dt);streetSocial(dt);for(let p of people){',b'if(cc91Sim()){ccScanDanger(dt);streetSocial(dt);const wcV2Frame=wcV2World(people);for(let p of people){')
+    one(b'if(!cc91Near(p,130))continue;if(p.returning&&returnToPath(p,dt))continue;',b'if(!cc91Near(p,130))continue;if(wcNpcV2.step(p,dt,wcV2Frame))continue;if(p.returning&&returnToPath(p,dt))continue;')
+    one(b'if(q&&Math.random()<.42){p.chatMate=q;',b'if(q&&wcV2CanChat(p)&&wcV2CanChat(q)&&Math.random()<.18+.36*wcV2Brain(p).personality.sociability*wcV2Brain(q).personality.sociability){p.chatMate=q;')
+
+    # The streaming city has its own pedestrian loop: update the existing actors in place.
+    old=b"people.push({a0:[a[0]+x,a[1]+z],b0:[b[0]+x,b[1]+z],x:a[0]+x,z:a[1]+z,a:dir,L,offset:n*9,phase:n,kind:n%5,civilian:true,hp:100});"
+    new=b"""const offset=n*9,cycle=(offset%(2*L))/L,routeK=cycle<1?cycle:2-cycle;
+ people.push({a0:[a[0]+x,a[1]+z],b0:[b[0]+x,b[1]+z],x:a[0]+x+(b[0]-a[0])*routeK,z:a[1]+z+(b[1]-a[1])*routeK,a:dir+(cycle>1?Math.PI:0),L,offset,phase:0,kind:n%5,civilian:true,hp:100,wcV2Seed:Math.abs(Math.floor(a[0]*17+a[1]*31+n*53))});"""
+    one(old,new)
+    old=b"ped.push(q);if(q.wcRagdoll){wcTickRagdoll(q,dt,geoClear);continue;}q.offset+=dt*1.25;const f=(q.offset%(2*q.L))/q.L,k=f<1?f:2-f;q.x=q.a0[0]+(q.b0[0]-q.a0[0])*k;q.z=q.a0[1]+(q.b0[1]-q.a0[1])*k;q.a=Math.atan2(q.b0[0]-q.a0[0],q.b0[1]-q.a0[1])+(f>1?Math.PI:0);"
+    one(old,b'ped.push(q);')
+    one(b'wcGeoPedestrians=ped;\n for(const c of active)',b"""wcGeoPedestrians=ped;
+ const wcV2Frame=wcV2GeoWorld(ped,geoClear,wetAt),wcV2Authority=cc91Sim();
+ for(const q of ped){
+  if(q.wcRagdoll){wcTickRagdoll(q,dt,geoClear);continue;}
+  if(q.dead||q.hp<=0)continue;
+  if(q.stun>0){q.stun=Math.max(0,q.stun-dt);continue;}
+  const ox=q.x,oz=q.z,identity=personProfile(q);
+  const handled=wcV2Authority&&wcNpcV2.step(q,dt,wcV2Frame);
+  if(!handled)WCLivingNPC.routeStep(q,dt,identity.pace,(x,z)=>geoClear(x,z)&&!wetAt(x,z));
+  const displacement=Math.hypot(q.x-ox,q.z-oz),speed=displacement/Math.max(.001,dt);
+  identity.walk=mix(identity.walk||0,speed>.035?clamp(.19+speed*.22,0,1):0,1-Math.exp(-dt*8));
+  if(displacement>.001)identity.phase=((identity.phase||0)+displacement*TAU/1.4)%TAU;
+  q.phase=identity.phase||0;
+ }
+ wcV2GeoCaption(ped);
+ for(const c of active)""")
+    one(b'human(q,now*.006+q.phase,q.kind);geoY=0;',b'human(q,q.phase||0,q.kind);geoY=0;')
+    return source
+
+HTML=_wc_npc_v2(HTML)
+PEACEFUL_HTML=_wc_npc_v2(PEACEFUL_HTML)
+
 _IV_REV=hashlib.sha256(HTML+b'\0'+PEACEFUL_HTML+repr(_IV_SLOTS).encode()).hexdigest()[:20]
 HTML,_IV_MAIN_MODULE=_iv_pack_live(HTML,'main')
 PEACEFUL_HTML,_IV_PEACE_MODULE=_iv_pack_live(PEACEFUL_HTML,'peace')
