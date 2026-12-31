@@ -4499,7 +4499,24 @@ def _wc_vehicle_patch(source):
     rep(b'b.quad(Q,C,G,R,[.13,.19,.24],4);doorPart(()=>b.quad(B,Q,R,F,[.13,.19,.24],4));',b'b.quad(Q,C,G,R,[.13,.19,.24],4.04);doorPart(()=>b.quad(B,Q,R,F,[.13,.19,.24],4.04));')
     rep(b'return {body:b.upload(),door:door.upload()};}const model=b.upload();model.cc99Vertices=new Float32Array(b.v);return model;',b'return {body:wcVehicleUpload(b),door:wcVehicleUpload(door)};}return wcVehicleUpload(b);')
     rep(b'if(shadowPass>.5){float d=gl_FragCoord.z;',b'if(shadowPass>.5){if(M>4.006&&M<4.045)discard;float d=gl_FragCoord.z;')
-    rep(b'if(M>39.5){vec3 r=',b'if(M>4.006&&M<4.045){float broken=abs(M-4.01)<.004?cc100Glass.x:abs(M-4.02)<.004?cc100Glass.y:abs(M-4.03)<.004?cc100Glass.z:cc100Glass.w;if(broken>.5)discard;vec3 v=normalize(eye-P),nn=normalize(N);float fr=pow(1.-abs(dot(v,nn)),3.);vec3 c=mix(vec3(.16,.27,.32),atmosphere(reflect(-v,nn)),.25+.60*fr);gl_FragColor=vec4(wcP4Output(c),.13+.34*fr);return;}if(M>39.5){vec3 r=')
+    rep(b'uniform vec4 cc100Glass;',b'uniform vec4 cc100Glass;uniform vec4 wcCrashGlass;')
+    rep(b'if(M>39.5){vec3 r=',b'''if(M>4.006&&M<4.045){float broken=abs(M-4.01)<.004?cc100Glass.x:abs(M-4.02)<.004?cc100Glass.y:abs(M-4.03)<.004?cc100Glass.z:cc100Glass.w;
+ float impact=abs(M-4.01)<.004?wcCrashGlass.x:abs(M-4.02)<.004?wcCrashGlass.y:abs(M-4.03)<.004?wcCrashGlass.z:wcCrashGlass.w;
+ if(broken>.5||impact>.90)discard;
+ vec3 v=normalize(eye-P),nn=normalize(N);float fr=pow(1.-abs(dot(v,nn)),3.);
+ vec3 c=mix(vec3(.16,.27,.32),atmosphere(reflect(-v,nn)),.25+.60*fr);float alpha=.13+.34*fr;
+ // Directional collision severity supplied by the original source car model.
+ // Hairline fracture network lives on the actual source pane, not a screen overlay.
+ if(impact>.18){
+  vec2 q=(M>4.025?localP.zy:localP.xy)-vec2(.11,1.04);
+  float r=length(q),a=atan(q.y,q.x);
+  float spokes=abs(sin(a*6.0+sin(r*24.0+a*2.7)*.34));
+  float radial=1.-smoothstep(.018,.078,spokes);
+  float rings=1.-smoothstep(.017,.052,abs(fract(r*7.2+.22*sin(a*5.))-.5));
+  float fracture=max(radial,rings*.72)*smoothstep(.14,.66,impact)*(1.-smoothstep(.32+impact*.53,.55+impact*.65,r));
+  c=mix(c,vec3(.69,.77,.80),fracture*.86);alpha=max(alpha,fracture*.83);
+ }
+ gl_FragColor=vec4(wcP4Output(c),alpha);return;}if(M>39.5){vec3 r=''')
     rep(b'function drawCarDamage(o){let d=',b'function drawCarDamage(o){wcDrawCarOccupant(o);let d=')
     rep(b'if(bound===m)bound=null;gl.deleteBuffer(m.b);}e.models=null;',b'if(bound===m||bound===m.wcGlass)bound=null;gl.deleteBuffer(m.b);if(m.wcGlass)gl.deleteBuffer(m.wcGlass.b);}e.models=null;')
     rep(b'TRAFFIC_MAX=124, TRAFFIC_NEAR=38, CC40_PARK_MAX=24, CC40_WORLD_MAX=150',b'TRAFFIC_MAX=144, TRAFFIC_NEAR=52, CC40_PARK_MAX=8, CC40_WORLD_MAX=156')

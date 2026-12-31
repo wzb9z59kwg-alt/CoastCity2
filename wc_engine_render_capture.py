@@ -77,6 +77,7 @@ def draw_static(passkey):
   buf,n=meshes[v['id']];bind_mesh(buf)
   uni('pose',*v['pose']);uni('scale',*v['scale']);uni('tint',*v['tint']);uni('cc45Fade',*v['range'])
   uni('wcVehicleTint',1 if v.get('vehicle') and not v.get('glass') else 0)
+  uni('wcCrashGlass',*(v.get('crashGlass',[0,0,0,0]) if v.get('glass') else [0,0,0,0]))
   F('glDrawArrays',None,U,I,I)(4,0,n)
  uni('cc45Fade',0,0);uni('tint',1,1,1);uni('wcVehicleTint',0)
 def draw_sky():

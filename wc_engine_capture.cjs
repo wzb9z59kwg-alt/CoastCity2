@@ -81,16 +81,21 @@ for(const key of ['black','classic','luxury','sport','hyper','van','sedan','suv'
  const v=zlib.gunzipSync(fs.readFileSync(name+'.bin.gz'));c.vehicleAssets[key+'-'+level]=v.buffer.slice(v.byteOffset,v.byteOffset+v.byteLength);
 }
 c.trafficRecords=result.traffic;
+c.crashPreview=process.env.WC_CRASH_PREVIEW?JSON.parse(process.env.WC_CRASH_PREVIEW):null;
 const carDraws=vm.runInContext(`
  (()=>{const out=[];wcOriginalEye=cam;quality=3;fps=60;
   for(const [id,v] of Object.entries(vehicleAssets)){const [k,l]=id.split('-');wcMoreCache.set(id,{model:wcMoreVehicleDecode(v,k,l),frame:0});}
   const near=new Set(),mid=new Set();
-  for(const o of trafficRecords){
+  const ordered=trafficRecords.slice().sort((a,b)=>Math.hypot(a.x-cam[0],a.z-cam[2])-Math.hypot(b.x-cam[0],b.z-cam[2]));
+  const crash=crashPreview?ordered.slice().sort((a,b)=>Math.hypot(a.x-crashPreview.x,a.z-crashPreview.z)-Math.hypot(b.x-crashPreview.x,b.z-crashPreview.z))[0]:null;
+  if(crashPreview&&(!crash||Math.hypot(crash.x-crashPreview.x,crash.z-crashPreview.z)>3))throw Error('preview source car not found at real traffic coordinates');
+  for(const o of ordered){
    const c={...o,t:o.tint},d=Math.hypot(o.x-cam[0],o.z-cam[2]),key=wcMoreSourceKey(c);
    let level='tiny';if(d<=29&&near.size<2){level='near';near.add(c);}else if(d<=65&&mid.size<4){level='mid';mid.add(c);}
-   const m=wcMoreCache.get(key+'-'+level)?.model;
+   let m=wcMoreCache.get(key+'-'+level)?.model;
    if(!m)throw Error('missing source vehicle '+key+'/'+level);
-   const v={m,pose:[o.x,o.y,o.z,o.a],tint:o.tint,scale:[1,1,1],range:[0,0],group:'actual source vehicle',vehicle:true,level};
+   if(o===crash){m=wcMoreBuildDamage(m,{levels:crashPreview.levels,flat:crashPreview.flat||0,burn:!!crashPreview.burn});}
+   const v={m,pose:[o.x,o.y,o.z,o.a],tint:o.tint,scale:[1,1,1],range:[0,0],group:'actual source vehicle',vehicle:true,level,crashGlass:m.wcMoreGlassDamage||[0,0,0,0]};
    out.push(v);if(m.wcGlass)out.push({...v,m:m.wcGlass,tint:[1,1,1],glass:true});
   }
   return out;
@@ -102,5 +107,5 @@ function replay(list){return list.map(({m,...rest})=>{
  return {id,...rest};
 });}
 const vis=replay(result.visible.concat(carDraws.filter(v=>!v.glass))),shadow=replay(result.shadow.concat(carDraws.filter(v=>!v.glass))),glass=replay(carDraws.filter(v=>v.glass));const file=process.argv[5]||'actual_capture';
-fs.writeFileSync(file+'.bin',Buffer.concat(parts));fs.writeFileSync(file+'.json',JSON.stringify({visible:vis,shadow,glass,meshes:metadata,eye:result.eye,target:c.aim,people:result.people,traffic:result.traffic}));
+fs.writeFileSync(file+'.bin',Buffer.concat(parts));fs.writeFileSync(file+'.json',JSON.stringify({visible:vis,shadow,glass,meshes:metadata,eye:result.eye,target:c.aim,people:result.people,traffic:result.traffic,crashPreview:c.crashPreview}));
 console.log('Real draw calls captured, warm visible',vis.length,'shadow',shadow.length,'unique GPU meshes',metadata.length,'triangles in distinct buffers',metadata.reduce((n,m)=>n+m.count/3,0),'actual nearby people',result.people.length,'traffic',result.traffic.length);
