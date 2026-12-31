@@ -39,7 +39,7 @@ const WCHumanV3=(()=>{
  const get=path=>fetch(BASE+path,{cache:'force-cache'}).then(r=>{if(!r.ok)throw Error('Human V3 HTTP '+r.status);return r.arrayBuffer()});
  function init(gl,prog,A,U){
   if(gpu)return gpu;const loc=k=>gl.getUniformLocation(prog,k),attr=k=>gl.getAttribLocation(prog,k);
-  gpu={gl,prog,A,U,uv:attr('wcHumanUV'),joint:attr('wcHumanJoint'),weight:attr('wcHumanWeight'),on:loc('wcHumanOn'),bones:loc('wcHumanBone[0]'),texOn:loc('wcHumanTexOn'),alpha:loc('wcHumanAlpha'),skin:loc('wcHumanSkin'),grip:loc('wcHumanGrip'),tex:loc('wcHumanTex')};
+  gpu={gl,prog,A,U,uv:attr('wcHumanUV'),joint:attr('wcHumanJoint'),weight:attr('wcHumanWeight'),on:loc('wcHumanOn'),bones:loc('wcHumanBone[0]'),texOn:loc('wcHumanTexOn'),alpha:loc('wcHumanAlpha'),skin:loc('wcHumanSkin'),grip:loc('wcHumanGrip'),expression:loc('wcHumanExpression'),tex:loc('wcHumanTex')};
   if(gpu.uv<0||gpu.joint<0||gpu.weight<0||!gpu.on||!gpu.bones||!gpu.tex)throw Error('Human V3 unavailable in renderer');
   return gpu;
  }
@@ -82,7 +82,7 @@ const WCHumanV3=(()=>{
    if(indices.some(v=>v>=p.vertices))throw Error('Human V3 index');
    const b=gl.createBuffer(),i=gl.createBuffer();if(!b||!i)throw Error('Human V3 GPU');
    gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,vertices,gl.STATIC_DRAW);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,i);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices,gl.STATIC_DRAW);
-   parts.push({...p,b,i,skin:female&&parts.length===0?1:0,tex:image(p.texture)});
+   parts.push({...p,b,i,skin:female&&parts.length===0?1:0,expression:o.meta.id==='milo'&&p.texture==='862a26e335e958b7.jpg'?[1,1.5686]:o.meta.id==='claude'&&parts.length===0?[-1,1.5601]:[0,0],tex:image(p.texture)});
   }}catch(e){for(const p of parts){gl.deleteBuffer(p.b);gl.deleteBuffer(p.i);}throw e;}
   return {wcHumanV3:true,name:o.meta.id,scale:o.meta.scale,clips:Object.fromEntries(clipNames.map(k=>[k,true])),gpu:{parts},hand:[.25,.95,.15],last:performance.now()};
  }
@@ -169,10 +169,10 @@ const WCHumanV3=(()=>{
    gl.bindBuffer(gl.ARRAY_BUFFER,v.b);
    gl.vertexAttribPointer(A.p,3,gl.FLOAT,false,32,0);gl.vertexAttribPointer(A.n,3,gl.SHORT,true,32,12);
    gl.vertexAttribPointer(g.uv,2,gl.UNSIGNED_SHORT,true,32,18);gl.vertexAttribPointer(g.joint,4,gl.UNSIGNED_BYTE,false,32,22);gl.vertexAttribPointer(g.weight,4,gl.UNSIGNED_BYTE,true,32,26);
-   gl.vertexAttrib3fv(A.c,v.color);gl.uniform1f(g.texOn,v.tex?.ready?1:0);gl.uniform1f(g.alpha,v.alpha?1:0);gl.uniform1f(g.skin,v.skin||0);
+   gl.vertexAttrib3fv(A.c,v.color);gl.uniform1f(g.texOn,v.tex?.ready?1:0);gl.uniform1f(g.alpha,v.alpha?1:0);gl.uniform1f(g.skin,v.skin||0);gl.uniform2fv(g.expression,v.expression||[0,0]);
    if(v.tex?.ready){gl.activeTexture(gl.TEXTURE0+6);gl.bindTexture(gl.TEXTURE_2D,v.tex.texture);gl.activeTexture(gl.TEXTURE0);}
    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,v.i);gl.drawElements(gl.TRIANGLES,v.indices,gl.UNSIGNED_SHORT,0);
-  }}finally{gl.uniform1f(g.on,0);gl.uniform1f(g.texOn,0);gl.uniform1f(g.alpha,0);gl.uniform1f(g.skin,0);gl.uniform1f(g.grip,0);for(const k of attr)gl.disableVertexAttribArray(k);gl.enableVertexAttribArray(A.c);gl.enableVertexAttribArray(A.m);}
+  }}finally{gl.uniform1f(g.on,0);gl.uniform1f(g.texOn,0);gl.uniform1f(g.alpha,0);gl.uniform1f(g.skin,0);gl.uniform1f(g.grip,0);gl.uniform2f(g.expression,0,0);for(const k of attr)gl.disableVertexAttribArray(k);gl.enableVertexAttribArray(A.c);gl.enableVertexAttribArray(A.m);}
  }
  return {choose,decode,model,npcId,render,carryAngles,carryRotate,femaleEyes,FEMALE_EYE_CENTERS};
 })();
