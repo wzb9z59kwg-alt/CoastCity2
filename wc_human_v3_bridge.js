@@ -2,7 +2,7 @@
 let wcHumanDanceStyle=0;
 try{wcHumanDanceStyle=Math.max(0,Math.min(2,Number(localStorage.getItem('wc-human-dance-style'))||0));}catch(_){}
 const wcHumanDanceDurations=[5.333333,7.833333,11.708333];
-function wcHumanDanceDuration(id,style=0){return id===0?wcHumanDanceDurations[style]||wcHumanDanceDurations[0]:cc49DanceDuration;}
+function wcHumanDanceDuration(id,style=0){return id===0||id===3?wcHumanDanceDurations[style]||wcHumanDanceDurations[0]:cc49DanceDuration;}
 const wcHumanEntryState=new WeakMap();
 let wcHumanNearbyAt=-Infinity,wcHumanNearbySet=new WeakSet();
 function wcHumanNearby(p){

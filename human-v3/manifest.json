@@ -2,6 +2,14 @@
   "version": 3,
   "actors": [
     {
+      "id": "milo",
+      "triangles": 346612,
+      "scale": 1,
+      "gender": "male",
+      "mainCharacter": true,
+      "name": "Jannick"
+    },
+    {
       "id": "lina",
       "triangles": 34662,
       "scale": 0.9435034315048996,
@@ -667,12 +675,14 @@
     {
       "id": "jannick",
       "name": "Jannick",
-      "type": "original-sausage"
+      "type": "human",
+      "asset": "milo"
     },
     {
       "id": "lina",
       "name": "Lina",
-      "type": "human"
+      "type": "human",
+      "asset": "lina"
     }
   ]
 }
