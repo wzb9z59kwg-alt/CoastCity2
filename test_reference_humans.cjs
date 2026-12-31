@@ -12,9 +12,9 @@ let count=0;const gl=new Proxy({getUniformLocation:()=>({}),getAttribLocation:()
 const R=require(path.join(root,'wc_human_v3_runtime.js'));
 const A={p:1,n:2,c:3,m:4},U={};const sleep=()=>new Promise(r=>setTimeout(r,20));
 (async()=>{
- const ids=new Set();
- for(let i=0;i<102;i++){const id='npc-'+String(i).padStart(3,'0'),ref=R.referenceModelId(id);assert(ref.startsWith(i<51?'ref-f':'ref-m'));ids.add(ref);assert(R.referenceModelId(id)===ref);}
- assert(ids.size===36);assert(R.referenceModelId('police-000')==='ref-p00');assert(R.referenceModelId('milo')==='milo');
+ const ids=new Set(),native=new Set(['ref-f17','ref-f18','ref-f19','ref-m19','ref-m21','ref-m22','ref-m23']);let nativeCount=0;
+ for(let i=0;i<102;i++){const id='npc-'+String(i).padStart(3,'0'),ref=R.referenceModelId(id);assert(ref.startsWith(i<51?'ref-f':'ref-m'));ids.add(ref);if(native.has(ref))nativeCount++;assert(R.referenceModelId(id)===ref);}
+ assert(ids.size===29);assert(nativeCount===80);assert(R.referenceModelId('police-000')==='ref-p00');assert(R.referenceModelId('milo')==='milo');
  for(const id of ['npc-000','npc-001','npc-002','npc-003','npc-051','npc-052','npc-053','npc-054']){
   let lo;for(let i=0;i<10&&!lo;i++){lo=R.lodModel(id,gl,{},A,U);await sleep();}
   assert(lo&&lo.lod&&lo.name===R.referenceModelId(id));assert(lo.gpu.parts.length===1);
@@ -32,5 +32,5 @@ const A={p:1,n:2,c:3,m:4},U={};const sleep=()=>new Promise(r=>setTimeout(r,20));
  drivers.window.wcV3DrawDriver(npcDriver,0,.2,0,0,1);
  assert(count===before+1);
  console.log("PASS actual driver bridge renders the loaded genuine source LOD in seated mode");assert.equal(paths.filter(p=>p==='ref-lod.whv').length,1);assert.equal(paths.filter(p=>p==='motion.whv').length,1);
- assert(paths.every(p=>!p.includes('npc-')));console.log('PASS 102 stable civilian IDs -> 36 genuine source models; 8 sampled near+far loaded, textured and drawn in actual runtime (mock GL).');
+ assert(paths.every(p=>!p.includes('npc-')));console.log('PASS 102 stable civilian IDs -> 29 mapped source appearances (80 identities on 7 native rigs, remainder on existing sources); 8 sampled near+far loaded, textured and drawn in actual runtime (mock GL).');
 })().catch(err=>{console.error(err);process.exit(1)});
