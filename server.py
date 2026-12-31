@@ -4820,6 +4820,108 @@ def _wc_npc_v2(source):
 HTML=_wc_npc_v2(HTML)
 PEACEFUL_HTML=_wc_npc_v2(PEACEFUL_HTML)
 
+# Gameplay integration: keep Classic and the geographic world on their own terrain rules.
+def _wc_next_gameplay(source):
+    def one(old,new):
+        nonlocal source
+        if source.count(old)!=1:
+            raise RuntimeError('gameplay anchor mismatch: '+repr(old[:100]))
+        source=source.replace(old,new,1)
+    one(b'function cc94Swim(p){return',b'''let wcGeoRules=null;
+function cc94Swim(p){if(wcGeoRules?.active())return wcGeoRules.swimming(p);return''')
+    one(b'function cc93Tick(now,dt){cc93Context();',b'function cc93Tick(now,dt){if(wcGeoRules?.active())return;cc93Context();')
+    one(b'function geoClear(x,z){return !collides(x,z);}',b'''function geoClear(x,z){return !collides(x,z);}
+function geoWet(x,z){return wetAt(x,z)&&!nearRoad(x,z);}
+function geoDry(x,z){return !!need(x,z)&&geoClear(x,z)&&!geoWet(x,z);}
+function geoFootprint(c,x,z,a,predicate){
+ for(const side of [-1,0,1])for(const f of [-1,0,1]){
+  const xx=x+Math.cos(a)*side*c.w*.48+Math.sin(a)*f*c.d*.48,zz=z-Math.sin(a)*side*c.w*.48+Math.cos(a)*f*c.d*.48;
+  if(!predicate(xx,zz))return false;
+ }
+ return true;
+}
+function geoShore(p,c=null){
+ const valid=(x,z,a=p.a)=>c?geoFootprint(c,x,z,a,geoDry):geoDry(x,z);
+ if(geoLastSafe&&valid(geoLastSafe.x,geoLastSafe.z,geoLastSafe.a))return {...geoLastSafe};
+ for(let r=2;r<=32;r+=2)for(let i=0;i<16;i++){
+  const a=i*Math.PI/8,x=p.x+Math.sin(a)*r,z=p.z+Math.cos(a)*r;
+  if(valid(x,z))return {x,z,a:p.a};
+ }
+ return null;
+}
+function geoRecover(){
+ const p=car||player,safe=geoShore(p,car);
+ if(!safe){notice('Kein geladenes, sicheres Ufer in Reichweite');return false;}
+ Object.assign(p,safe);if(car)car.v=0;geoFlight=false;flightTarget=flightHeight=0;jump=jv=0;resetInput();closeWheel();aim=false;
+ notice('Zur sicheren Position zur\xc3\xbcckgekehrt');return true;
+}
+function geoDisableCar(c,wet){
+ c.v=0;c.damage=100;c.mode='park';c.panelDamage=(c.panelDamage||[0,0,0,0]).map(v=>Math.max(24,v));
+ if(c===car){Object.assign(player,{x:c.x,z:c.z,a:c.a});car=null;geoFlight=false;flightTarget=flightHeight=0;resetInput();closeWheel();aim=false;
+ notice(wet?'Wasserschaden \xe2\x80\x93 schwimme ans Ufer oder nutze die Rettung':'Motorschaden \xe2\x80\x93 Fahrzeug verlassen');}
+}
+function geoSwim(p){
+ return !!p&&!roomAt&&!outdoor&&!p.dead&&(p===player?!car&&!mpDead:!!p.slot&&!p.car)&&geoWet(p.x,p.z);
+}
+wcGeoRules={active:()=>activated,swimming:geoSwim};
+function geoPeerInterpolation(o,dt){
+ const k=1-Math.exp(-Math.max(0,Math.min(.25,dt))*12);
+ o.x+=(o.tx-o.x)*k;o.z+=(o.tz-o.z)*k;o.a+=Math.atan2(Math.sin(o.ta-o.a),Math.cos(o.ta-o.a))*k;
+ if(!o.car&&Math.abs(o.v)>.2)o.phase=(o.phase+Math.abs(o.v)*dt*4.5)%TAU;
+}
+''')
+    one(b'if(flightHeight>0&&car&&(!geoCarClear(car,car.x,car.z,car.a)||wetAt(car.x,car.z))&&geoLastSafe){Object.assign(car,geoLastSafe);car.v=0;notice(\'Sicher gelandet\');}',
+        b'if(flightHeight>0&&car&&(!geoCarClear(car,car.x,car.z,car.a)||geoWet(car.x,car.z))){geoRecover();}')
+    one(b'if(car){let raw=input.brake?-1:input.gas?1:input.y,a=driveStep(car,dt,raw);',
+        b'''if(wheelOpen){input.x=input.y=0;input.fire=false;aim=false;if(car||mapOpen||phoneOpen||cc94Swim(player)||performance.now()>wheelUntil)closeWheel();}
+if(car&&(car.damage>=100||car.cc93Wreck)){geoDisableCar(car,false);return;}
+if(car){let raw=input.brake?-1:input.gas?1:input.y,a=driveStep(car,dt,raw);''')
+    one(b'if(!within(x,z)||(!need(x,z)&&flightHeight<.5)||(!geoFlight&&flightHeight<.5&&!geoCarClear(car,x,z,a))){car.v=0;break;}',
+        b'''if(!within(x,z)||(!need(x,z)&&flightHeight<.5)){car.v=0;break;}
+if(!geoFlight&&flightHeight<.5){
+ if(!geoFootprint(car,x,z,a,(xx,zz)=>within(xx,zz)&&!!need(xx,zz))){car.v=0;break;}
+ if(!geoCarClear(car,x,z,a)){damageCar(car,Math.abs(car.v));car.v=0;break;}
+ if(geoFootprint(car,x,z,a,geoWet)){car.x=x;car.z=z;car.a=a;geoDisableCar(car,true);return;}
+}''')
+    one(b'if(cars.some(o=>o!==car&&D(o,{x,z})<3.2&&boxHit(x,z,.9,o))){car.v=0;break;}',
+        b'''const other=cars.find(o=>o!==car&&D(o,{x,z})<3.2&&boxHit(x,z,.9,o));
+if(other){const impact=Math.hypot(Math.sin(a)*car.v-Math.sin(other.a)*(other.v||0),Math.cos(a)*car.v-Math.cos(other.a)*(other.v||0));damageCar(car,impact,other);damageCar(other,impact,car);car.v=0;break;}''')
+    one(b'if(!wetAt(x,z)&&geoCarClear(car,x,z,a)&&flightHeight<.5)geoLastSafe={x,z,a};',
+        b'if(flightHeight<.5&&geoFootprint(car,x,z,a,geoDry))geoLastSafe={x,z,a};')
+    one(b's=wetAt(player.x,player.z)&&!nearRoad(player.x,player.z)?2.0:5.7,px=player.x,pz=player.z;',
+        b's=geoSwim(player)?2.8:5.7,px=player.x,pz=player.z;if(s===2.8){jump=jv=0;aim=false;input.fire=false;}')
+    one(b'if(!wetAt(player.x,player.z)&&geoClear(player.x,player.z))geoLastSafe={x:player.x,z:player.z,a:player.a};',
+        b'if(geoDry(player.x,player.z))geoLastSafe={x:player.x,z:player.z,a:player.a};else if(geoSwim(player)){jump=jv=0;aim=false;input.fire=false;}')
+    one(b"cars.filter(c=>!c.geoTraffic||(c.mode==='park'&&Math.abs(c.v)<.5))",
+        b"cars.filter(c=>(c.damage||0)<100&&!c.cc93Wreck&&(!c.geoTraffic||(c.mode==='park'&&Math.abs(c.v)<.5)))")
+    one(b"geoClear(x,z)&&!wetAt(x,z)){player.x=x;",
+        b"geoDry(x,z)){player.x=x;")
+    one(b"$g('recover').addEventListener('click',()=>{if(!activated||roomAt||!geoLastSafe)return;const p=car||player;if(!geoClear(geoLastSafe.x,geoLastSafe.z))return;Object.assign(p,geoLastSafe);if(car)car.v=0;geoFlight=false;flightTarget=flightHeight=0;resetInput();notice('Zur letzten sicheren Position zur\xc3\xbcckgekehrt');});",
+        b"$g('recover').addEventListener('click',()=>{if(activated&&!roomAt)geoRecover();});")
+    one(b'heightAt(p.x,p.z)+(car?1.23+flightHeight+geoStuntHeight:1.32+jump)',
+        b'heightAt(p.x,p.z)+(car?1.23+flightHeight+geoStuntHeight:geoSwim(player)?.62:1.32+jump)')
+    one(b'for(const o of peers.values()){o.x+=(o.tx-o.x)*.18;o.z+=(o.tz-o.z)*.18;o.a=turn(o.a,o.ta,.22);',
+        b'for(const o of peers.values()){')
+    one(b'else{if(Math.abs(o.v)>.2)o.phase+=.18;human(o,o.phase,o.slot%5);}',
+        b'else{human(o,o.phase,o.slot%5);}')
+    one(b'tickNet(now);if(now>mapNext)',b'for(const o of peers.values())geoPeerInterpolation(o,dt);tickNet(now);if(now>mapNext)')
+    one(b'for(const c of active){if(c===car)continue;if(wcCoast(c,dt,geoCarClear))continue;',b'for(const c of active){if(c===car)continue;if(c.damage>=100||c.cc93Wreck){c.v=0;c.mode=\'park\';continue;}if(wcCoast(c,dt,geoCarClear))continue;')
+    one(b'v:car?.v||player.walkSpeed||0,drive:!!car',b'v:car?(car.v||0):(player.walkSpeed||0),drive:!!car')
+    one(b'if(!o||Math.hypot(o.x-x,o.z-z)>80)',b'if(!o||o.name!==q.name||Math.hypot(o.x-x,o.z-z)>80)')
+    # Account-backed geographic lobby: retry a lost join response with a private nonce.
+    one(b"let joinRole='',adminCode=''",b"let geoJoinNonce='',joinRole='',adminCode=''")
+    one(b"const d=await api('join',{account_token:accountToken});if(e!==netEpoch)return;",
+        b"""if(!geoJoinNonce)geoJoinNonce=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');const d=await api('join',{account_token:accountToken,joinNonce:geoJoinNonce});if(e!==netEpoch){api('leave',{token:d.token}).catch(()=>{});return;}""")
+    one(b'net=null;netEpoch++;netBusy=false;peers.clear();',b"net=null;geoJoinNonce='';netEpoch++;netBusy=false;netCount=0;peers.clear();")
+    one(b"if(!r.ok)throw Error(d.error||'Serverfehler');return d;",
+        b"if(!r.ok){const err=Error(d.error||'Serverfehler');err.status=r.status;throw err;}return d;")
+    one(b'if(!seen.has(k))peers.delete(k);}).catch(()=>{}).finally(()=>{if(e===netEpoch)netBusy=false;});}',
+        b"if(!seen.has(k))peers.delete(k);}).catch(err=>{if(e===netEpoch&&err.status===403){leave();notice('Online-Verbindung beendet \xe2\x80\x93 Spiel l\xc3\xa4uft offline weiter');}}).finally(()=>{if(e===netEpoch)netBusy=false;});}")
+    return source
+
+HTML=_wc_next_gameplay(HTML)
+PEACEFUL_HTML=_wc_next_gameplay(PEACEFUL_HTML)
+
 _IV_REV=hashlib.sha256(HTML+b'\0'+PEACEFUL_HTML+repr(_IV_SLOTS).encode()).hexdigest()[:20]
 HTML,_IV_MAIN_MODULE=_iv_pack_live(HTML,'main')
 PEACEFUL_HTML,_IV_PEACE_MODULE=_iv_pack_live(PEACEFUL_HTML,'peace')
@@ -5308,13 +5410,20 @@ def miami_process(action,d):
         if action=='join':
             account=coast_accounts.identity(d.get('account_token'))
             if not account:return 403,{'error':'Bitte zuerst ein Coast-Konto anmelden.'}
-            if any(r.get('account')==account for r in MIAMI_PLAYERS.values()):return 409,{'error':'Konto bereits online.'}
+            nonce=d.get('joinNonce')
+            if not isinstance(nonce,str) or len(nonce)!=32 or any(ch not in '0123456789abcdef' for ch in nonce):nonce=None
+            for token,r in MIAMI_PLAYERS.items():
+                if r.get('account')!=account:continue
+                if nonce and r.get('joinNonce') and secrets.compare_digest(r['joinNonce'],nonce):
+                    r['seen']=now
+                    return 200,{'token':token,'slot':r['slot'],'count':len(MIAMI_PLAYERS),'max':MIAMI_MAX}
+                return 409,{'error':'Konto bereits online.'}
             if len(MIAMI_PLAYERS)>=MIAMI_MAX:return 409,{'error':'Miami ist voll (30/30).'}
             slot=next(i for i in range(1,MIAMI_MAX+1) if all(r['slot']!=i for r in MIAMI_PLAYERS.values()))
             name=d.get('name','')
             name=''.join(ch for ch in name if ch.isprintable()).strip()[:20] if isinstance(name,str) else ''
             token=secrets.token_urlsafe(32)
-            MIAMI_PLAYERS[token]={'account':account,'account_token':d.get('account_token'),'slot':slot,'name':account,'alt':0,'seen':now,'last':0,'lon':-80.1301,'lat':25.7806,'heading':10,'v':0,'drive':False}
+            MIAMI_PLAYERS[token]={'account':account,'account_token':d.get('account_token'),'joinNonce':nonce,'slot':slot,'name':account,'alt':0,'seen':now,'last':0,'lon':-80.1301,'lat':25.7806,'heading':10,'v':0,'drive':False}
             return 200,{'token':token,'slot':slot,'count':len(MIAMI_PLAYERS),'max':MIAMI_MAX}
         token=d.get('token')
         r=MIAMI_PLAYERS.get(token) if isinstance(token,str) else None
