@@ -1,6 +1,6 @@
-# Wurst City V14 — Boston-inspirierte Gesamtkarte
+# Wurst City V14 — Boston-inspirierte Gesamtkarte (archiviert)
 
-Wiederhergestellter Spielstand vom 31.12.2026: der **eigene** 50 × 40 km große, von Boston inspirierte Wurst-City-Straßenplan (kein maßstabsgetreuer Boston-Import). Aufruf im Spielmenü über „WURST CITY - GESAMTKARTE (50 x 40 km)“ oder `/?world=wurst`.
+Wiederhergestellter Spielstand vom 31.12.2026: der **eigene** 50 × 40 km große, von Boston inspirierte Wurst-City-Straßenplan (kein maßstabsgetreuer Boston-Import). Auf Nutzerwunsch vom 31.12. wird diese Karte nicht mehr im Menü angeboten. Alte Links leiten auf die ursprüngliche spielbare Inselwelt um. Dateien und bisherige Arbeit bleiben als Archiv erhalten.
 
 Die unveränderte Original-Kartendatei enthält 123.454 Straßenrandgebäude, 389 verwendete Gebäudemodellvarianten, 84.226 Straßensegmente und 250 Landdreiecke. 22 falsch orientierte Gebäude wurden gedreht; 24 Fassadenorientierungen bleiben ungeklärt. Das Flughafenmodell V4 ist in 32 Streaming-Kacheln enthalten; Straßenanbindung ist im Kartendatensatz vorhanden. Der lokale Tile-Server verwendet die vorhandenen user-eigenen Modelle in vereinfachten Streaming-LOD-Paketen, nicht das vollständige Original-GLB mit unveränderten hochauflösenden Texturen.
 
