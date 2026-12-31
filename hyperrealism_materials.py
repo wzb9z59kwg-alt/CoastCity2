@@ -51,11 +51,13 @@ if(dist<95. && light>.10 && interiorLight<.5){
   // IV: fine asphalt aggregate and wet patch variation, fading before distant aliasing.
   if(M>.5&&M<1.5&&n.y>.85&&dist<32.){
    float roadDetail=1.-smoothstep(7.,32.,dist);
+   float aggregateFade=1.-smoothstep(4.,16.,dist);
    vec2 roadUV=mod(P.xz,64.);
-   float aggregate=noise2(roadUV*18.);
+   float aggregate=.5;
+   if(aggregateFade>.01)aggregate=noise2(roadUV*18.);
    float patch=noise2(roadUV*.45);
-   col*=1.+roadDetail*((aggregate-.5)*.09-(.04+.06*wet)*patch);
-   rough+=roadDetail*(aggregate-.5)*.12;
+   col*=1.+aggregateFade*(aggregate-.5)*.09-roadDetail*(.04+.06*wet)*patch;
+   rough+=aggregateFade*(aggregate-.5)*.12;
   }
   // IV: painted metal panel variation and subtle horizontal concrete weathering.
   if(M>=33.6&&M<33.8&&abs(n.y)<.65&&dist<28.){
@@ -76,8 +78,11 @@ if(dist<95. && light>.10 && interiorLight<.5){
    vec2 terrainUV=mod(P.xz,128.);
    float terrainFade=1.-smoothstep(20.,65.,dist);
    float soil=noise2(terrainUV*.42);
-   float blades=noise2(terrainUV*8.);
-   col*=1.+terrainFade*((soil-.5)*.24+(blades-.5)*.08);
+   // PIXEL #5: fade fine grass detail sooner than broad soil colour.
+   float bladeFade=1.-smoothstep(8.,30.,dist);
+   float blades=.5;
+   if(bladeFade>.01)blades=noise2(terrainUV*8.);
+   col*=1.+terrainFade*(soil-.5)*.24+bladeFade*(blades-.5)*.08;
    rough+=terrainFade*(soil-.5)*.12;
   }
   if(M>=33.4&&M<33.6&&abs(n.y)<.65){
@@ -91,7 +96,15 @@ if(dist<95. && light>.10 && interiorLight<.5){
   if(M>33.2&&M<33.8&&abs(n.y)<.65){
    vec2 worldWall=vec2(abs(n.x)>.5?P.z:P.x,P.y);
    float macroFade=1.-smoothstep(40.,65.,dist);
-   float variation=noise2(worldWall*.19);
+   // Include the perpendicular world coordinate to distinguish parallel facades.
+   float planeOffset=abs(n.x)>.5?P.x:P.z;
+   float variation=noise2(worldWall*.19+vec2(planeOffset*.071,planeOffset*.043));
+   // PIXEL #5: vary facade tint per storey, blending across floor boundaries.
+   float storey=P.y/3.;
+   float storeyIndex=floor(storey);
+   vec2 facadeSeed=floor(P.xz/12.);
+   float storeyTint=mix(noise2(facadeSeed+vec2(storeyIndex*.37,storeyIndex*.71)),noise2(facadeSeed+vec2((storeyIndex+1.)*.37,(storeyIndex+1.)*.71)),smoothstep(.85,1.,fract(storey)));
+   col*=1.+(storeyTint-.5)*.12*(1.-smoothstep(20.,50.,dist));
    float streak=noise2(worldWall*vec2(1.7,.09));
    float floorBand=1.-smoothstep(.025,.11+dist*.002,abs(fract(P.y/3.)-.5));
    col*=1.+macroFade*((variation-.5)*.22-(streak-.5)*.10-floorBand*.035);
@@ -153,7 +166,8 @@ if(M>4.1&&M<4.4){
  float seed=clamp((M-4.11)/.27,0.,1.);
  float night=1.-smoothstep(.24,.66,light);
  float threshold=.23+.59*seed;
- float occupied=smoothstep(threshold-.045,threshold+.045,night);
+ // INFINITY 12.2: stable dark apartments even at full night.
+ float occupied=smoothstep(threshold-.045,threshold+.045,night)*(1.-step(.72,seed));
  vec3 v=(eye-P)/max(.001,dist);
  float fresnel=.04+.86*pow(1.-clamp(abs(dot(v,n)),0.,1.),5.);
  float axis=abs(n.x)>.5?P.z:P.x;
@@ -163,8 +177,9 @@ if(M>4.1&&M<4.4){
  float blinds=.5+.5*cos(uv.y*63.+seed*11.);
  float fabric=mix(pleat,blinds,step(.58,seed));
  float curtain=mix(1.,.72+.28*fabric,closeDetail*step(.22,seed)*step(seed,.80));
- vec3 warm=mix(vec3(.77,.49,.25),vec3(.62,.72,.82),step(.76,seed));
- vec3 inside=warm*(.18+.82*occupied)*curtain;
+ vec3 warm=mix(vec3(.77,.49,.25),vec3(.82,.77,.66),step(.53,seed));
+ float brightness=mix(.48,1.,fract(seed*17.));
+ vec3 inside=mix(vec3(.018,.022,.028),warm*brightness*curtain,occupied);
  vec3 reflected=atmosphere(reflect(-v,n));
  vec3 glazing=mix(inside,reflected*(.68+.32*light),fresnel);
  float frameShade=1.-smoothstep(.015,.10+dist*.002,min(fract(uv.y/2.7),1.-fract(uv.y/2.7)));
@@ -199,9 +214,15 @@ def apply(html: bytes) -> bytes:
         html=html.replace(PANE_GLASS.encode(), b'glazing(f,i,side),cc50Pane(f,i,side,0)', 1)
         html=html.replace(PANE_GLASS.encode(), b'glazing(f,i,side),cc50Pane(f,i,side,1)', 1)
     window_hook = ('fs=fs.replace('+json.dumps(WINDOW_ANCHOR)+','+json.dumps(WINDOW_PASS)+');\n') if living else ''
+    material_pass = MATERIAL_PASS
+    if b'wcUrbanBRDF(' in html:
+        # Dedicated urban shading already contains GGX, weather and normal detail.
+        material_pass = material_pass.replace(
+            'if(dist<95. && light>.10 && interiorLight<.5){',
+            'if(dist<95. && light>.10 && interiorLight<.5 && !(M>.5&&M<1.5) && !(M>31.5&&M<32.5) && !(M>=33.2&&M<33.6)){', 1)
     hook = ('const cc50BaseFS=fs;\n'
             'if(new URLSearchParams(location.search).get("materials")!=="legacy"){'
-            'fs=fs.replace('+json.dumps(anchor)+','+json.dumps(anchor+'\n'+MATERIAL_PASS)+');\n'
+            'fs=fs.replace('+json.dumps(anchor)+','+json.dumps(anchor+'\n'+material_pass)+');\n'
             +window_hook+'}\n'
             'window.cc50MaterialRenderer=fs===cc50BaseFS?"legacy":"microfacet";\n')
     fallback = ('if(!gl.getShaderParameter(a,gl.COMPILE_STATUS)&&t===gl.FRAGMENT_SHADER&&fs!==cc50BaseFS){'

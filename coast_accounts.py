@@ -1,5 +1,5 @@
 """Coast City account service. All money is fictional."""
-import os, re, secrets, hashlib, hmac, sqlite3, threading, time
+import os, re, secrets, hashlib, hmac, sqlite3, threading, time, unicodedata
 from contextlib import contextmanager
 LOCK=threading.RLock()
 DB=os.environ.get('COAST_ACCOUNT_DB','/tmp/coast_accounts_v1.sqlite3')
@@ -53,11 +53,18 @@ def allow_attempt(key,limit=8,period=300):
     if n>=limit:return False
     ATTEMPTS[key]=(start,n+1)
     return True
+def valid_new_password(p):
+    return (isinstance(p,str) and 8<=len(p)<=128
+            and any(unicodedata.category(c)=='Lu' for c in p)
+            and any(unicodedata.category(c)=='Ll' for c in p)
+            and any(unicodedata.category(c)[0] in ('P','S') for c in p))
 def process(action,d,ip):
     with LOCK,db() as c:
         if action in ('register','login'):
             name=account_name(d);pw=d.get('password')
             if not name or not isinstance(pw,str) or not 8<=len(pw)<=128:return 400,{'error':'Spitzname: 3–20 Zeichen (A–Z, 0–9, _ oder -). Passwort: 8–128 Zeichen.'}
+            if action=='register' and not valid_new_password(pw):
+                return 400,{'error':'Passwort: mindestens 8 Zeichen, ein Großbuchstabe, ein Kleinbuchstabe und ein Sonderzeichen.'}
             if not allow_attempt(('auth',ip),30) or not allow_attempt(('name',name)):return 429,{'error':'Zu viele Anmeldeversuche.'}
             u=c.execute('SELECT * FROM users WHERE name=?',(name,)).fetchone()
             if action=='register':

@@ -1,0 +1,114 @@
+name: Wurst City Offline Windows Preview
+on:
+  push:
+    branches: [mega-update-jannick3]
+    paths:
+      - '.github/workflows/wurst-offline-release.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+env:
+  PYTHONUTF8: '1'
+  PYTHONDONTWRITEBYTECODE: '1'
+concurrency:
+  group: wurst-offline-${{ github.sha }}
+  cancel-in-progress: false
+jobs:
+  package:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          architecture: 'x64'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate game backend
+        shell: pwsh
+        run: |
+          $env:COAST_ACCOUNT_DB = Join-Path $env:RUNNER_TEMP 'test-accounts.sqlite3'
+          $env:CAVENTRA_IDEA_DB = Join-Path $env:RUNNER_TEMP 'test-ideas.sqlite3'
+          python tests/geo_seats_check.py
+          if ($LASTEXITCODE -ne 0) { throw 'Geographic seat validation failed' }
+          python tests/lobby_seats_check.py
+          if ($LASTEXITCODE -ne 0) { throw 'Lobby validation failed' }
+          python tests/offline_launcher_check.py
+          if ($LASTEXITCODE -ne 0) { throw 'Offline launcher validation failed' }
+          node tests/geo_seat_client_check.cjs
+          if ($LASTEXITCODE -ne 0) { throw 'Geographic client seat validation failed' }
+          node tests/gameplay_check.cjs
+          if ($LASTEXITCODE -ne 0) { throw 'Gameplay validation failed' }
+          # Includes software-graphics detection and the deferred boot regression.
+          node tests/boot_order_check.cjs
+          if ($LASTEXITCODE -ne 0) { throw 'Boot order validation failed' }
+          python -c "import server; server._release_http(); assert server._RELEASE_READY"
+          if ($LASTEXITCODE -ne 0) { throw 'Server release guard failed' }
+      - name: Bundle source and complete local Python runtime
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Force offline/stage/game, offline/stage/python | Out-Null
+          $archive = Join-Path $env:RUNNER_TEMP 'game-source.zip'
+          git archive --format=zip --output=$archive HEAD
+          if ($LASTEXITCODE -ne 0) { throw 'Game archive failed' }
+          Expand-Archive -LiteralPath $archive -DestinationPath offline/stage/game -Force
+          $runtime = (python -c "import sys; print(sys.base_prefix)").Trim()
+          Copy-Item -Path (Join-Path $runtime '*') -Destination offline/stage/python -Recurse -Force
+          Remove-Item -Recurse -Force offline/stage/python/Lib/site-packages -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Force offline/stage/python/Lib/site-packages | Out-Null
+          if ((Get-Item offline/stage/game/characters.ccpack).Length -lt 1000000) { throw 'Missing original character assets' }
+          if ((Get-Item offline/stage/game/wc_original_assets.pack.gz).Length -lt 10000) { throw 'Missing original world assets' }
+          & offline/stage/python/python.exe -c "import sqlite3,ssl,http.server; print('Bundled Python OK')"
+          if ($LASTEXITCODE -ne 0) { throw 'Bundled Python validation failed' }
+      - name: Build full unsigned offline installer
+        working-directory: offline
+        shell: pwsh
+        run: |
+          npm install --no-audit --no-fund
+          if ($LASTEXITCODE -ne 0) { throw 'Dependency installation failed' }
+          npm run build
+          if ($LASTEXITCODE -ne 0) { throw 'Installer build failed' }
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - name: Install and verify actual game
+        working-directory: offline
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $installer = Join-Path $PWD 'dist/Wurst-City-Offline-Windows-x64.exe'
+          if (!(Test-Path $installer)) { throw 'Installer missing' }
+          $hash = (Get-FileHash $installer -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  Wurst-City-Offline-Windows-x64.exe" | Set-Content -Encoding ascii dist/Wurst-City-Offline-Windows-x64.exe.sha256
+          $proc = Start-Process -FilePath $installer -ArgumentList '/S' -Wait -PassThru
+          if ($proc.ExitCode -ne 0) { throw "Installer exit code $($proc.ExitCode)" }
+          $app = Get-ChildItem -Path "$env:LOCALAPPDATA/Programs" -Recurse -Filter 'Wurst City Offline.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (!$app) { throw 'Installed executable not found' }
+          $game = Start-Process -FilePath $app.FullName -ArgumentList '--remote-debugging-port=9222','--remote-debugging-address=127.0.0.1','--use-angle=swiftshader','--enable-unsafe-swiftshader' -PassThru
+          try {
+            node smoke.cjs
+            if ($LASTEXITCODE -ne 0) { throw 'Installed game smoke test failed' }
+          } finally {
+            if (!$game.HasExited) { Stop-Process -Id $game.Id -Force -ErrorAction SilentlyContinue }
+          }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: wurst-offline-verification
+          path: |
+            offline/game-before.png
+            offline/game-after.png
+            offline/game-boot-failure.png
+            offline/dist/*.sha256
+          if-no-files-found: warn
+      - name: Publish tested GitHub preview
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "wurst-city-offline-$env:GITHUB_SHA"
+          $notes = "Windows x64 offline preview; full local Classic game, no Render dependency after installation. Geographic streaming, online multiplayer and radio require internet and are unavailable in this offline edition. Unsigned test installer. Installed Windows WebGL smoke test passed."
+          gh release create $tag --target $env:GITHUB_SHA --prerelease --title "Wurst City Offline – Windows Preview" --notes $notes offline/dist/Wurst-City-Offline-Windows-x64.exe offline/dist/Wurst-City-Offline-Windows-x64.exe.sha256
+          if ($LASTEXITCODE -ne 0) { throw 'GitHub release creation failed' }

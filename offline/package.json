@@ -1,0 +1,52 @@
+{
+  "name": "wurst-city-offline",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Original Wurst City Classic with a bundled local server",
+  "main": "main.cjs",
+  "scripts": {
+    "build": "electron-builder --win nsis --x64 --publish never"
+  },
+  "devDependencies": {
+    "electron": "^39.0.0",
+    "electron-builder": "^26.0.12",
+    "playwright-core": "^1.56.0"
+  },
+  "build": {
+    "appId": "com.wurstcity.offline",
+    "productName": "Wurst City Offline",
+    "artifactName": "Wurst-City-Offline-Windows-x64.${ext}",
+    "files": [
+      "main.cjs",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "stage/game",
+        "to": "game",
+        "filter": [
+          "**/*"
+        ]
+      },
+      {
+        "from": "stage/python",
+        "to": "python",
+        "filter": [
+          "**/*"
+        ]
+      }
+    ],
+    "win": {
+      "target": "nsis",
+      "signAndEditExecutable": false
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "allowElevation": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "runAfterFinish": false
+    }
+  }
+}

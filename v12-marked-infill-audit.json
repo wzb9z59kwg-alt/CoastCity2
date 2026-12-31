@@ -1,0 +1,20 @@
+{
+  "newRoads": 4273,
+  "newRoadKm": 807.436,
+  "newBuildings": 117175,
+  "districtRoads": {
+    "mountainSurroundings": 2836,
+    "formerMilitary": 1419
+  },
+  "buildingKinds": {
+    "house": 108084,
+    "shop": 9091
+  },
+  "originalRoadsRetained": 17721,
+  "originalBuildingsRetained": 87330,
+  "overlapIntersections": 0,
+  "newRoadOldBuildingIntersections": 0,
+  "maxNewRoadGrade": 0.10163429548745448,
+  "protectedMountainRadiusM": 1600,
+  "airportUnchanged": true
+}

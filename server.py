@@ -440,7 +440,7 @@ _geo_anchor=b'requestAnimationFrame(frame);\n</script>'
 if HTML.count(_geo_anchor)!=1:raise RuntimeError('Miami adapter anchor mismatch')
 _geo_js=Path(__file__).with_name('miami_world.js').read_bytes()
 _geo_js=_geo_js.replace(b"(document.querySelector('#menu .cc13actions')||document.getElementById('menu'))?.append(btn);",b'')
-_classic_role_js="\n(function(){\n if(new URLSearchParams(location.search).get('world')==='miami')return;\n let joining=false,tankMesh=null;\n const panel=$('onlinePanel'),roleBox=document.createElement('div');\n const btn=(p,label,fn)=>{const b=document.createElement('button');b.textContent=label;b.onclick=fn;p.append(b);return b;};\n function field(p,placeholder,type='text'){const n=document.createElement('input');n.type=type;n.placeholder=placeholder;n.style.cssText='padding:10px;width:100%;background:#10202e;color:white;border:1px solid #fff5;border-radius:8px;user-select:text;-webkit-user-select:text';p.append(n);return n;}\n const name=field(roleBox,'Dein Spielname');name.maxLength=20;name.value=cc12Name;name.autocomplete='off';roleBox.style.cssText='display:grid;gap:8px;width:95%;';\n const oldNameInput=panel.querySelector('input[aria-label=\"Spielname\"]');if(oldNameInput)oldNameInput.remove();\n const feedback=document.createElement('p');feedback.id='ivJoinFeedback';feedback.setAttribute('role','status');feedback.setAttribute('aria-live','polite');feedback.style.cssText='display:block;min-height:22px;color:#a8defa;pointer-events:none';\n const say=t=>{feedback.textContent=t;try{onlineStatus(t)}catch(_){}};\n const join=btn(roleBox,'OK',async e=>{\n  if(e){e.preventDefault();e.stopPropagation();}\n  if(joining)return;\n  const n=cc12CleanName(name.value);\n  if(n.length<2){say('Bitte einen Namen mit mindestens 2 Zeichen eingeben.');return;}\n  if(onlineSession){try{onlineGoPlay()}catch(_){}return;}\n  if(onlineBusy){say('Eine Verbindung läuft bereits.');return;}\n  joining=true;join.disabled=true;join.textContent='VERBINDE …';say('Verbinde mit Caventra City …');\n  cc12Name=n;window.ccNativeOnlineStart=performance.now();\n  try{localStorage.setItem('cc12-player-name',n)}catch(_){}\n  // Let Safari paint feedback before any synchronous world preparation.\n  await new Promise(resolve=>{let done=false;const finish=()=>{if(!done){done=true;resolve()}};setTimeout(finish,80);requestAnimationFrame(()=>requestAnimationFrame(finish));});\n  let slow=setTimeout(()=>{if(joining)say('Server antwortet noch – Verbindung läuft …')},3000);\n  try{\n   await onlineConnect(true);\n   if(onlineSession){say('Verbunden!');}\n   else{const msg=$('onlineStatus')?.textContent||'Verbindung fehlgeschlagen. Bitte erneut versuchen.';say(msg.includes('Verbinde mit')?'Keine Verbindung bestätigt. Bitte erneut versuchen.':msg);panel.style.display='flex';}\n  }catch(err){\n   console.warn('IV OK join:',err);\n   if(!onlineSession){onlineBusy=false;say('Verbindung fehlgeschlagen: '+(err?.message||'Unbekannter Fehler'));panel.style.display='flex';}\n  }finally{clearTimeout(slow);joining=false;join.disabled=false;join.textContent='OK';if(!onlineSession)window.ccNativeOnlineStart=null;}\n });\n join.id='ivJoinOK';join.type='button';join.style.cssText='position:relative;pointer-events:auto;touch-action:manipulation;min-height:44px;width:100%;';\n roleBox.append(feedback);\n name.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();join.click();}});\n alexRoles.replaceWith(roleBox);\n // Bypass only the obsolete account UI for this guest-name lobby.\n owAPI=async function(action,data){\n  if(action!=='join')return alexOnlineAPI(action,data);\n  const c=new AbortController(),timer=setTimeout(()=>c.abort(),10000);\n  try{\n   const r=await fetch('/api/iv/accelerator/join',{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',body:JSON.stringify({...data,name:cc12Name}),signal:c.signal});\n   const d=await r.json();if(!r.ok)throw Object.assign(Error(d.error||'Serverfehler'),{status:r.status});return d;\n  }finally{clearTimeout(timer);}\n };\n const previousUI=onlineUI;onlineUI=function(){previousUI();roleBox.style.display=onlineSession?'none':'grid';$('onlineCreate').hidden=true;join.disabled=joining||onlineBusy;};\n $('onlineMenu').onclick=()=>{unlock();resetInput();panel.style.display='flex';onlineUI();if(!onlineSession){name.focus();if(!window.ccOnlineWarmAt||performance.now()-window.ccOnlineWarmAt>15000){window.ccOnlineWarmAt=performance.now();(window.ccWarmOnline?.()||fetch('/health',{cache:'no-store'})).catch(()=>{});}}};\n const adminHud=btn($('hud'),'ADMIN',()=>form('menu'));\n adminHud.style.cssText='position:absolute;top:max(10px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:25;pointer-events:auto;display:none;padding:9px 20px';\n function spawnTank(at=player){if(at===player&&(roomAt||car))throw Error('Steige aus und gehe nach draußen.');for(const radius of [5,8,12,16,24])for(let i=0;i<16;i++){const a=i*TAU/16,c=makeCar(at.x+Math.sin(a)*radius,at.z+Math.cos(a)*radius,a);c.w=2.8;c.d=5.8;c.kind=1;c.t=[.25,.36,.19];c.ownedId='cc-tank';c.mpId='tank-'+regionIndex+'-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,7);if(clearCar(c,c.x,c.z,c.a)){cars.push(c);notice('Panzer bereit');return;}}throw Error('Kein freier Platz für den Panzer.');}\n const adminReceive=owReceive;owReceive=function(e){if(e.type==='adminTank'&&p2pHost){const o=onlinePeers.get(e.from);if(o&&o.region===regionIndex&&!o.room)try{spawnTank(o);}catch(_){}return;}return adminReceive(e);};\n const tankModelBase=modelForCar;modelForCar=function(c){if(c.ownedId!=='cc-tank'&&!c.mpId?.startsWith('tank-'))return tankModelBase(c);if(!tankMesh){const b=new Mesh();b.box(0,.35,0,2.7,.85,5,[.24,.32,.16]);for(const x of [-1.25,1.25])b.box(x,.05,0,.7,.85,5.2,[.12,.14,.12]);b.box(0,1.2,0,1.65,.65,2.1,[.31,.39,.2]);b.box(0,1.48,1.8,.22,.22,2.8,[.27,.34,.18]);tankMesh=b.upload();}return tankMesh;};\n function form(mode){\n  alexOpen=true;resetInput();unlock();alexPanel.style.display='flex';alexBox.replaceChildren();\n  const h=document.createElement('h2');h.textContent=mode==='menu'?'Admin':mode==='grant'?'Geld':mode==='fly'?'Flugmodus freischalten':'Panzer';alexBox.append(h);\n  const msg=document.createElement('div');msg.setAttribute('role','status');msg.style.minHeight='20px';alexBox.append(msg);\n  if(mode==='menu'){btn(alexBox,'Panzer',()=>form('tank'));btn(alexBox,'Geld',()=>form('grant'));btn(alexBox,'Flugmodus freischalten',()=>form('fly'));btn(alexBox,'Schließen',alexClose);return;}\n  const amount=mode==='grant'?field(alexBox,'Betrag in Spielgeld'):null;\n  if(amount){amount.inputMode='numeric';amount.autocomplete='off';amount.setAttribute('aria-label','Betrag in Spielgeld');}\n  const key=field(alexBox,'6-stelliger Admin-Code','text');key.inputMode='numeric';key.autocomplete='off';key.maxLength=6;key.addEventListener('input',()=>{key.value=key.value.replace(/[^0-9]/g,'').slice(0,6);});key.setAttribute('aria-label','Admin-Code');\n  let busy=false;\n  async function submit(){if(busy)return;const code=key.value.trim();if(!/^[0-9]{6}$/.test(code)){msg.textContent='Bitte sechs Ziffern eingeben.';key.focus();return;}\n   const value=amount?Number(amount.value.trim().replace(/[. ,]/g,'')):0;\n   if(amount&&(!Number.isSafeInteger(value)||value<1||value>1000000000)){msg.textContent='Betrag: 1 bis 1.000.000.000 Spiel-Dollar.';return;}\n   busy=true;confirm.disabled=true;msg.textContent='Code wird geprüft …';\n   try{const response=await fetch('/api/admin-cheat',{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',body:JSON.stringify({token:onlineSession?.token||'',cmd:mode,amount:value,code})});const d=await response.json();if(!response.ok||!d.ok)throw Error(d.error||'Serverfehler');\n    if(mode==='grant'){cash=Math.min(1e12,cash+Number(d.amount));try{hud();releaseSave();}catch(e){console.warn('Spielstand',e);}notice('+$'+Number(d.amount).toLocaleString('de-DE'));}\n    else if(mode==='fly'){if(typeof window.wcAdminFlyUnlock!=='function')throw Error('Flugmodus noch nicht geladen.');window.wcAdminFlyUnlock();}else if(d.queued){notice('Panzer wird in der Online-Welt bereitgestellt');}else spawnTank();\n    alexClose();\n   }catch(e){msg.textContent=e.message||'Verbindung fehlgeschlagen.';key.value='';key.focus();}finally{busy=false;confirm.disabled=false;}\n  }\n  const confirm=btn(alexBox,'Bestätigen',submit);btn(alexBox,'Zurück',()=>form('menu'));btn(alexBox,'Schließen',alexClose);\n  for(const inputField of [amount,key].filter(Boolean)){inputField.style.touchAction='manipulation';inputField.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter'){e.preventDefault();if(inputField===amount)key.focus();else submit();}});}\n  (amount||key).focus();\n }\n const previousHud=hud;hud=function(){previousHud();adminHud.style.display=scene==='play'&&!mpDead?'block':'none';};\n // The account screen is replaced by a simple local wallet in this edition.\n phNavigate=function(id){if(id==='bank'){phView='bank';if(phPages.bank){phPages.bank.replaceChildren();phHeading(phPages.bank,'Coast-Geld');phCard(phPages.bank,'Spielgeld','$'+Math.floor(cash).toLocaleString('de-DE'));}return cc12Ph();}return alexNav(id);};\n const prevPhone=phRender;phRender=function(){prevPhone();if(phView==='home'){const p=phPages.home;if(p)for(const b of [...p.querySelectorAll('button')])if(b.textContent==='Pay-Coast')b.remove();}};\n // Floating screen-space nameplates follow the same 3D camera as the characters.\n const labels=document.createElement('div');labels.style.cssText='position:fixed;inset:0;pointer-events:none;z-index:8;overflow:hidden';document.body.append(labels);const nodes=new Map();\n function label(o,key,name,m,r){let n=nodes.get(key);if(!n){n=document.createElement('span');n.style.cssText='position:absolute;transform:translate(-50%,-100%);background:#0009;border-radius:3px;color:white;font:600 12px system-ui;padding:2px 6px;white-space:nowrap;text-shadow:0 1px 2px #000';labels.append(n);nodes.set(key,n);}const x=o.x,y=2.12+(o===player?jump:0),z=o.z;const w=m[3]*x+m[7]*y+m[11]*z+m[15],X=(m[0]*x+m[4]*y+m[8]*z+m[12])/w,Y=(m[1]*x+m[5]*y+m[9]*z+m[13])/w;if(w<.1||Math.abs(X)>1.02||Math.abs(Y)>1.1){n.hidden=true;return;}n.hidden=false;n.textContent=name;n.style.left=(r.left+(X+1)*r.width/2)+'px';n.style.top=(r.top+(1-Y)*r.height/2)+'px';}\n const prevRender=render;render=function(){prevRender();for(const n of nodes.values())n.hidden=true;if(!onlineSession||scene!=='play'||!player||roomAt||mapOpen||phoneOpen)return;const r=cv.getBoundingClientRect(),c=camera(),m=mul(projection(cv.width/cv.height,c.fov,c.off),look(c.e,c.t));for(const o of onlinePeers.values()){if(o.visible&&o.region===regionIndex&&o.seat==='foot'&&!o.dead&&D(o,actor())<45)label(o,o.slot,o.name||'Spieler '+o.slot,m,r);}for(const [k,n] of nodes)if(k!=='self'&&!onlinePeers.has(k)){n.remove();nodes.delete(k);}};\n document.title='Coast City 10.3 · Classic';\n})();\n"
+_classic_role_js="\n(function(){\n if(new URLSearchParams(location.search).get('world')==='miami')return;\n let joining=false,tankMesh=null;\n const panel=$('onlinePanel'),roleBox=document.createElement('div');\n const btn=(p,label,fn)=>{const b=document.createElement('button');b.textContent=label;b.onclick=fn;p.append(b);return b;};\n function field(p,placeholder,type='text'){const n=document.createElement('input');n.type=type;n.placeholder=placeholder;n.style.cssText='padding:10px;width:100%;background:#10202e;color:white;border:1px solid #fff5;border-radius:8px;user-select:text;-webkit-user-select:text';p.append(n);return n;}\n const name=field(roleBox,'Dein Spielname');name.maxLength=20;name.value=cc12Name;name.autocomplete='off';roleBox.style.cssText='display:grid;gap:8px;width:95%;';\n const oldNameInput=panel.querySelector('input[aria-label=\"Spielname\"]');if(oldNameInput)oldNameInput.remove();\n name.hidden=true;\n const feedback=document.createElement('p');feedback.id='ivJoinFeedback';feedback.setAttribute('role','status');feedback.setAttribute('aria-live','polite');feedback.style.cssText='display:block;min-height:22px;color:#a8defa;pointer-events:none';\n const say=t=>{feedback.textContent=t;try{onlineStatus(t)}catch(_){}};\n const join=btn(roleBox,'ANMELDEN / REGISTRIEREN',async e=>{\n  if(e){e.preventDefault();e.stopPropagation();}\n  if(joining)return;\n  if(onlineSession){try{onlineGoPlay()}catch(_){}return;}\n  const account=await window.wcAccountPrompt();if(!account)return;\n  if(joining||onlineBusy)return;\n  const n=account.name;name.value=n;\n  if(onlineBusy){say('Eine Verbindung läuft bereits.');return;}\n  joining=true;join.disabled=true;join.textContent='VERBINDE …';say('Verbinde mit Caventra City …');\n  cc12Name=n;window.ccNativeOnlineStart=performance.now();\n  try{localStorage.setItem('cc12-player-name',n)}catch(_){}\n  // Let Safari paint feedback before any synchronous world preparation.\n  await new Promise(resolve=>{let done=false;const finish=()=>{if(!done){done=true;resolve()}};setTimeout(finish,80);requestAnimationFrame(()=>requestAnimationFrame(finish));});\n  let slow=setTimeout(()=>{if(joining)say('Server antwortet noch – Verbindung läuft …')},3000);\n  try{\n   await onlineConnect(true);\n   if(onlineSession){say('Verbunden!');}\n   else{const msg=$('onlineStatus')?.textContent||'Verbindung fehlgeschlagen. Bitte erneut versuchen.';say(msg.includes('Verbinde mit')?'Keine Verbindung bestätigt. Bitte erneut versuchen.':msg);panel.style.display='flex';}\n  }catch(err){\n   console.warn('IV OK join:',err);\n   if(!onlineSession){onlineBusy=false;say('Verbindung fehlgeschlagen: '+(err?.message||'Unbekannter Fehler'));panel.style.display='flex';}\n  }finally{clearTimeout(slow);joining=false;join.disabled=false;join.textContent='ANMELDEN / REGISTRIEREN';if(!onlineSession)window.ccNativeOnlineStart=null;}\n });\n join.id='ivJoinOK';join.type='button';join.style.cssText='position:relative;pointer-events:auto;touch-action:manipulation;min-height:44px;width:100%;';\n roleBox.append(feedback);\n name.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();join.click();}});\n alexRoles.replaceWith(roleBox);\n // Bypass only the obsolete account UI for this guest-name lobby.\n owAPI=async function(action,data){\n  if(action!=='join')return alexOnlineAPI(action,data);\n  const c=new AbortController(),timer=setTimeout(()=>c.abort(),10000);\n  try{\n   const r=await fetch('/api/iv/accelerator/join',{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',body:JSON.stringify({...data,name:cc12Name,account_token:window.wcAccountSession?.token}),signal:c.signal});\n   const d=await r.json();if(!r.ok)throw Object.assign(Error(d.error||'Serverfehler'),{status:r.status});return d;\n  }finally{clearTimeout(timer);}\n };\n const previousUI=onlineUI;onlineUI=function(){previousUI();roleBox.style.display=onlineSession?'none':'grid';$('onlineCreate').hidden=true;join.disabled=joining||onlineBusy;};\n $('onlineMenu').onclick=()=>{unlock();resetInput();panel.style.display='flex';onlineUI();if(!onlineSession){name.focus();if(!window.ccOnlineWarmAt||performance.now()-window.ccOnlineWarmAt>15000){window.ccOnlineWarmAt=performance.now();(window.ccWarmOnline?.()||fetch('/health',{cache:'no-store'})).catch(()=>{});}}};\n const adminHud=btn($('hud'),'ADMIN',()=>form('menu'));\n adminHud.style.cssText='position:absolute;top:max(10px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:25;pointer-events:auto;display:none;padding:9px 20px';\n function spawnTank(at=player){if(at===player&&(roomAt||car))throw Error('Steige aus und gehe nach draußen.');for(const radius of [5,8,12,16,24])for(let i=0;i<16;i++){const a=i*TAU/16,c=makeCar(at.x+Math.sin(a)*radius,at.z+Math.cos(a)*radius,a);c.w=2.8;c.d=5.8;c.kind=1;c.t=[.25,.36,.19];c.ownedId='cc-tank';c.mpId='tank-'+regionIndex+'-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,7);if(clearCar(c,c.x,c.z,c.a)){cars.push(c);notice('Panzer bereit');return;}}throw Error('Kein freier Platz für den Panzer.');}\n const adminReceive=owReceive;owReceive=function(e){if(e.type==='adminTank'&&p2pHost){const o=onlinePeers.get(e.from);if(o&&o.region===regionIndex&&!o.room)try{spawnTank(o);}catch(_){}return;}return adminReceive(e);};\n const tankModelBase=modelForCar;modelForCar=function(c){if(c.ownedId!=='cc-tank'&&!c.mpId?.startsWith('tank-'))return tankModelBase(c);if(!tankMesh){const b=new Mesh();b.box(0,.35,0,2.7,.85,5,[.24,.32,.16]);for(const x of [-1.25,1.25])b.box(x,.05,0,.7,.85,5.2,[.12,.14,.12]);b.box(0,1.2,0,1.65,.65,2.1,[.31,.39,.2]);b.box(0,1.48,1.8,.22,.22,2.8,[.27,.34,.18]);tankMesh=b.upload();}return tankMesh;};\n function form(mode){\n  alexOpen=true;resetInput();unlock();alexPanel.style.display='flex';alexBox.replaceChildren();\n  const h=document.createElement('h2');h.textContent=mode==='menu'?'Admin':mode==='grant'?'Geld':mode==='fly'?'Flugmodus freischalten':'Panzer';alexBox.append(h);\n  const msg=document.createElement('div');msg.setAttribute('role','status');msg.style.minHeight='20px';alexBox.append(msg);\n  if(mode==='menu'){btn(alexBox,'Panzer',()=>form('tank'));btn(alexBox,'Geld',()=>form('grant'));btn(alexBox,'Flugmodus freischalten',()=>form('fly'));btn(alexBox,'Schließen',alexClose);return;}\n  const amount=mode==='grant'?field(alexBox,'Betrag in Spielgeld'):null;\n  if(amount){amount.inputMode='numeric';amount.autocomplete='off';amount.setAttribute('aria-label','Betrag in Spielgeld');}\n  const key=field(alexBox,'6-stelliger Admin-Code','text');key.inputMode='numeric';key.autocomplete='off';key.maxLength=6;key.addEventListener('input',()=>{key.value=key.value.replace(/[^0-9]/g,'').slice(0,6);});key.setAttribute('aria-label','Admin-Code');\n  let busy=false;\n  async function submit(){if(busy)return;const code=key.value.trim();if(!/^[0-9]{6}$/.test(code)){msg.textContent='Bitte sechs Ziffern eingeben.';key.focus();return;}\n   const value=amount?Number(amount.value.trim().replace(/[. ,]/g,'')):0;\n   if(amount&&(!Number.isSafeInteger(value)||value<1||value>1000000000)){msg.textContent='Betrag: 1 bis 1.000.000.000 Spiel-Dollar.';return;}\n   busy=true;confirm.disabled=true;msg.textContent='Code wird geprüft …';\n   try{const response=await fetch('/api/admin-cheat',{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',body:JSON.stringify({token:onlineSession?.token||'',cmd:mode,amount:value,code})});const d=await response.json();if(!response.ok||!d.ok)throw Error(d.error||'Serverfehler');\n    if(mode==='grant'){cash=Math.min(1e12,cash+Number(d.amount));try{hud();releaseSave();}catch(e){console.warn('Spielstand',e);}notice('+$'+Number(d.amount).toLocaleString('de-DE'));}\n    else if(mode==='fly'){if(typeof window.wcAdminFlyUnlock!=='function')throw Error('Flugmodus noch nicht geladen.');window.wcAdminFlyUnlock();}else if(d.queued){notice('Panzer wird in der Online-Welt bereitgestellt');}else spawnTank();\n    alexClose();\n   }catch(e){msg.textContent=e.message||'Verbindung fehlgeschlagen.';key.value='';key.focus();}finally{busy=false;confirm.disabled=false;}\n  }\n  const confirm=btn(alexBox,'Bestätigen',submit);btn(alexBox,'Zurück',()=>form('menu'));btn(alexBox,'Schließen',alexClose);\n  for(const inputField of [amount,key].filter(Boolean)){inputField.style.touchAction='manipulation';inputField.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter'){e.preventDefault();if(inputField===amount)key.focus();else submit();}});}\n  (amount||key).focus();\n }\n const previousHud=hud;hud=function(){previousHud();adminHud.style.display=scene==='play'&&!mpDead?'block':'none';};\n // The account screen is replaced by a simple local wallet in this edition.\n phNavigate=function(id){if(id==='bank'){phView='bank';if(phPages.bank){phPages.bank.replaceChildren();phHeading(phPages.bank,'Coast-Geld');phCard(phPages.bank,'Spielgeld','$'+Math.floor(cash).toLocaleString('de-DE'));}return cc12Ph();}return alexNav(id);};\n const prevPhone=phRender;phRender=function(){prevPhone();if(phView==='home'){const p=phPages.home;if(p)for(const b of [...p.querySelectorAll('button')])if(b.textContent==='Pay-Coast')b.remove();}};\n // Floating screen-space nameplates follow the same 3D camera as the characters.\n const labels=document.createElement('div');labels.style.cssText='position:fixed;inset:0;pointer-events:none;z-index:8;overflow:hidden';document.body.append(labels);const nodes=new Map();\n function label(o,key,name,m,r){let n=nodes.get(key);if(!n){n=document.createElement('span');n.style.cssText='position:absolute;transform:translate(-50%,-100%);background:#0009;border-radius:3px;color:white;font:600 12px system-ui;padding:2px 6px;white-space:nowrap;text-shadow:0 1px 2px #000';labels.append(n);nodes.set(key,n);}const x=o.x,y=2.12+(o===player?jump:0),z=o.z;const w=m[3]*x+m[7]*y+m[11]*z+m[15],X=(m[0]*x+m[4]*y+m[8]*z+m[12])/w,Y=(m[1]*x+m[5]*y+m[9]*z+m[13])/w;if(w<.1||Math.abs(X)>1.02||Math.abs(Y)>1.1){n.hidden=true;return;}n.hidden=false;n.textContent=name;n.style.left=(r.left+(X+1)*r.width/2)+'px';n.style.top=(r.top+(1-Y)*r.height/2)+'px';}\n const prevRender=render;render=function(){prevRender();for(const n of nodes.values())n.hidden=true;if(!onlineSession||scene!=='play'||!player||roomAt||mapOpen||phoneOpen)return;const r=cv.getBoundingClientRect(),c=camera(),m=mul(projection(cv.width/cv.height,c.fov,c.off),look(c.e,c.t));for(const o of onlinePeers.values()){if(o.visible&&o.region===regionIndex&&o.seat==='foot'&&!o.dead&&D(o,actor())<45)label(o,o.slot,o.name||'Spieler '+o.slot,m,r);}for(const [k,n] of nodes)if(k!=='self'&&!onlinePeers.has(k)){n.remove();nodes.delete(k);}};\n document.title='Coast City 10.3 · Classic';\n})();\n"
 HTML=HTML.replace(_geo_anchor,_classic_role_js.encode('utf-8')+b'\n'+_geo_js+b'\n'+_geo_anchor,1)
 # 19.4: shared realistic character geometry, retaining skeleton and character customization.
 for _human_old,_human_new in [
@@ -518,7 +518,7 @@ for _visual_old,_visual_new in [
     ("getContext('webgl',{alpha:false,antialias:false,depth:true})", "getContext('webgl',{alpha:false,antialias:true,depth:true})"),
     ("const size=1024,tex=gl.createTexture()", "const size=1536,tex=gl.createTexture()"),
     ("vec2(float(i),float(j))/1024.", "vec2(float(i),float(j))*1.35/1536."),
-    ("float bias=.0008+.0014*(1.-max(0.,dot(n,sunDirection)));", "float bias=.00060+.0012*(1.-max(0.,dot(n,sunDirection)));"),
+    ('float bias=.00065+.0012*(1.-max(0.,dot(n,sunDirection)));', 'float bias=.00060+.0012*(1.-max(0.,dot(n,sunDirection)));'),
     ("now-shadowStamp>115||D(p,shadowCenter)>3", "now-shadowStamp>(fps<28?145:83)||D(p,shadowCenter)>2.0"),
     ("let r=58,n=1,f=200", "let r=67,n=1,f=200"),
     ("Math.round(p.x/2)*2,0,Math.round(p.z/2)*2", "Math.round(p.x*4)/4,0,Math.round(p.z*4)/4"),
@@ -527,9 +527,9 @@ for _visual_old,_visual_new in [
     ("float fog=1.-exp(-max(0.,dist-35.)/max(1.,fogFar)*.75);", "float ivFogHeight=max(0.,(P.y+eye.y)*.5);float fog=1.-exp(-max(0.,dist-28.)/max(1.,fogFar)*(.62+wet*.70)*mix(1.0,.62,smoothstep(0.,65.,ivFogHeight)));"),
     ("float shape=smoothstep(.48,.72,clouds)*smoothstep(.01,.20,r.y);", "float shape=smoothstep(.43,.69,clouds)*smoothstep(.01,.19,r.y);float cloudLight=smoothstep(.38,.8,clouds+noise2(uv*1.7+vec2(.4,.1))*.13);"),
     ("shape*(.44+.48*wet));gl_FragColor=vec4(color,1.);return;}", "shape*(.55+.43*wet));color+=vec3(.18,.15,.11)*cloudLight*shape*max(0.,dot(r,normalize(sunDirection)))*(1.-wet)*light;float nightSky=(1.-smoothstep(.24,.43,light))*(1.-smoothstep(.12,.70,wet))*smoothstep(.04,.25,r.y);if(nightSky>.001){vec2 starGrid=r.xz/max(.01,abs(r.x)+max(0.,r.y)+abs(r.z))*76.;vec2 starCell=floor(starGrid);float starId=hash2(starCell);vec2 starOffset=vec2(hash2(starCell+vec2(13.,29.)),hash2(starCell+vec2(47.,11.)))*.46+.27;float starRadius=mix(.075,.19,hash2(starCell+vec2(7.,19.)));float stars=step(.965,starId)*(1.-smoothstep(starRadius*.30,starRadius,length(fract(starGrid)-starOffset)));vec3 starColor=mix(vec3(.48,.65,1.),vec3(1.,.84,.66),hash2(starCell+vec2(31.,3.)));vec3 moonDir=normalize(vec3(-.57,.62,.49));float moonDist=length(r-moonDir);float moonDisc=1.-smoothstep(.014,.019,moonDist);float moonHalo=(1.-smoothstep(.018,.12,moonDist))*.13;float lunarDetail=noise2((r.xz-moonDir.xz)*280.);vec3 moonColor=mix(vec3(.58,.65,.76),vec3(.97,.94,.85),lunarDetail);float clearSky=1.-smoothstep(.15,.80,shape);color+=(starColor*stars*.72*(1.-moonDisc)+moonColor*moonDisc*.87+vec3(.30,.40,.65)*moonHalo)*nightSky*clearSky;}gl_FragColor=vec4(clamp(color,0.,1.),1.);return;}"),
-    ("float direct=max(0.,dot(n,sunDirection));float hemi=.34+.24*max(0.,n.y)+.08*max(0.,-n.y);col*=light*(vec3(.91,.98,1.06)*hemi+vec3(1.10,1.04,.94)*.72*direct);", "float direct=max(0.,dot(n,sunDirection));float hemi=.33+.32*max(0.,n.y)+.10*max(0.,-n.y);vec3 warm=mix(vec3(1.18,.88,.68),vec3(1.08,1.04,.96),smoothstep(.12,.70,sunDirection.y));vec3 ambient=mix(vec3(.74,.83,1.02),vec3(.88,.96,1.06),smoothstep(.18,.65,light));float ivCloudCover=0.;if(interiorLight<.5&&wet>.03){ivCloudCover=smoothstep(.35,.76,noise2(mod(P.xz,vec2(1024.))*.014+vec2(weatherTime*.017,weatherTime*.009)))*wet;}col*=light*(ambient*hemi+warm*.84*direct*(1.-wet*.40)*(1.-ivCloudCover*.32));"),
+    ('float direct=max(0.,dot(n,sunDirection));float hemi=.34+.24*max(0.,n.y)+.08*max(0.,-n.y);', 'float direct=max(0.,dot(n,sunDirection));float hemi=.33+.32*max(0.,n.y)+.10*max(0.,-n.y);vec3 warm=mix(vec3(1.18,.88,.68),vec3(1.08,1.04,.96),smoothstep(.12,.70,sunDirection.y));vec3 ambient=mix(vec3(.74,.83,1.02),vec3(.88,.96,1.06),smoothstep(.18,.65,light));float ivCloudCover=0.;if(interiorLight<.5&&wet>.03){ivCloudCover=smoothstep(.35,.76,noise2(mod(P.xz,vec2(1024.))*.014+vec2(weatherTime*.017,weatherTime*.009)))*wet;}vec3 wcLegacyLight=light*(ambient*hemi+warm*.84*direct*(1.-wet*.40)*(1.-ivCloudCover*.32));'),
     ("col=mix(col,atmosphere(rr),.10+.32*fr+wet*.13);vec3 halfV=normalize(v+sunDirection);col+=vec3(.85,.89,.95)*pow(max(0.,dot(n,halfV)),60.)*.63;", "vec3 reflection=atmosphere(rr);float band=smoothstep(-.22,.16,rr.y);vec3 groundReflection=mix(vec3(.09,.10,.12),horizon*.40,smoothstep(-.85,-.03,rr.y));reflection=mix(groundReflection,reflection,band);float coatF=.04+.96*pow(1.-clamp(abs(dot(v,n)),0.,1.),5.);float clearCoat=clamp(.14+.57*coatF+.13*wet,0.,.84);col=mix(col,reflection,clearCoat);vec3 halfV=normalize(v+sunDirection);float nh=max(0.,dot(n,halfV));float gloss=mix(78.,125.,wet);col+=vec3(.94,.96,1.)*(pow(nh,gloss)*.82+pow(nh,22.)*.14)*light;"),
-    ("float t=weatherTime;float a=P.x*.68+P.z*.29+t*1.9,b=P.z*1.25-P.x*.39-t*1.35;vec3 wn=normalize(vec3(.09*cos(a)-.045*cos(b),1.,.04*cos(a)+.11*cos(b)));", "float t=weatherTime;float a=P.x*.68+P.z*.29+t*1.9,b=P.z*1.25-P.x*.39-t*1.35,cw=P.x*2.7+P.z*1.9+t*2.2;float rippleFade=1.-smoothstep(22.,110.,length(eye-P));vec3 wn=normalize(vec3(.075*cos(a)-.060*cos(b)+.025*cos(cw)*rippleFade,1.,.035*cos(a)+.095*cos(b)+.035*sin(cw)*rippleFade));"),
+    ('float t=weatherTime;float a=P.x*.68+P.z*.29+t*1.9,b=P.z*1.25-P.x*.39-t*1.35;vec3 wn=normalize(vec3(.09*cos(a)-.045*cos(b)+.025*cos(P.x*2.7+t*2.1),1.,.04*cos(a)+.11*cos(b)+.025*cos(P.z*3.1-t*1.7)));', 'float t=weatherTime;float a=P.x*.68+P.z*.29+t*1.9,b=P.z*1.25-P.x*.39-t*1.35,cw=P.x*2.7+P.z*1.9+t*2.2;float rippleFade=1.-smoothstep(22.,110.,length(eye-P));vec3 wn=normalize(vec3(.075*cos(a)-.060*cos(b)+.025*cos(cw)*rippleFade,1.,.035*cos(a)+.095*cos(b)+.035*sin(cw)*rippleFade));'),
     ("float shore=exp(-max(0.,P.x-195.)*.13);vec3 deep=mix(vec3(.025,.16,.22),vec3(.13,.41,.38),shore);", "float shore=exp(-abs(P.x-195.)*.115);vec3 deep=mix(vec3(.018,.125,.195),vec3(.10,.43,.40),shore);float sandRipple=.5+.5*sin(P.z*1.6+P.x*.72+sin(P.x*1.3));deep+=vec3(.07,.10,.055)*sandRipple*shore*(1.-fres)*rippleFade;"),
     ("float foam=smoothstep(.83,.99,wave)*shore;", "float foam=smoothstep(.72,.96,wave+.12*sin(P.z*.78+t*.64))*shore;"),
     ("float diffuse=max(0.,dot(n,normalize(vec3(-.44,.82,-.36))));float bounce=max(0.,dot(n,vec3(.75,.35,.55)));col=C*light*(.48+.48*diffuse+.13*bounce);", "float diffuse=max(0.,dot(n,sunDirection));float bounce=max(0.,dot(n,normalize(vec3(.75,.35,.55))));col=C*light*(.44+.56*diffuse*(1.-wet*.35)+.16*bounce);"),
@@ -545,6 +545,9 @@ for _visual_old,_visual_new in [
     _visual_old,_visual_new=_visual_old.encode('utf-8'),_visual_new.encode('utf-8')
     if HTML.count(_visual_old)!=1:raise RuntimeError('24 visual patch mismatch: '+repr(_visual_old[:100]))
     HTML=HTML.replace(_visual_old,_visual_new,1)
+_wc_legacy_fallback=b'}else col*=light*(vec3(.91,.98,1.06)*hemi+vec3(1.10,1.04,.94)*.72*direct);'
+if HTML.count(_wc_legacy_fallback)!=1: raise RuntimeError('WC legacy light fallback mismatch')
+HTML=HTML.replace(_wc_legacy_fallback,b'}else col*=wcLegacyLight;',1)
 # 25: coordinated foot contact, leg IK and articulated arm locomotion.
 for _motion_old,_motion_new in [
     ("float run=smoothstep(.55,.95,character.w);float stance=mix(.63,.49,run);float stride=mix(.20,.43,run);float swing=clamp((t-stance)/(1.-stance),0.,1.);float travel=t<stance?mix(stride,-stride,t/stance):mix(-stride,stride,swing*swing*(3.-2.*swing));float lift=t<stance?0.:sin(swing*3.14159265)*sin(swing*3.14159265)*mix(.09,.24,run);float forward=travel*character.w;float down=.77-.07*character.w-lift*character.w;float d=clamp(length(vec2(forward,down)),.12,.789);knee=acos(clamp((d*d-.42*.42-.37*.37)/(2.*.42*.37),-1.,1.));hip=-atan(forward,down)-atan(.37*sin(knee),.42+.37*cos(knee));hip*=smoothstep(0.,.20,character.w);knee*=smoothstep(0.,.20,character.w);footPitch=t<stance?.17*sin(t/stance*3.14159265)*character.w:-.26*sin(swing*6.2831853)*character.w;", "float run=smoothstep(.56,.96,character.w);float move=smoothstep(.01,.38,character.w);float stance=mix(.64,.46,run);float stride=mix(.135,.30,run)*move;float swing=clamp((t-stance)/(1.-stance),0.,1.);float ease=swing*swing*(3.-2.*swing);float forward=t<stance?mix(stride,-stride,t/stance):mix(-stride,stride,ease);float lift=t<stance?0.:pow(max(0.,sin(swing*3.14159265)),1.6)*mix(.075,.19,run)*move;float rootDrop=(mix(.018,.060,run)*(.5+.5*cos(character.x*2.))+.022*run)*move;float heel=t<stance?1.-smoothstep(0.,.18,t/stance):smoothstep(.76,1.,swing);float toe=t<stance?smoothstep(.60,1.,t/stance):1.-smoothstep(0.,.30,swing);footPitch=(.29*toe-.22*heel)*move;float contactLift=t<stance?max(0.,sin(footPitch))*.10+max(0.,-sin(footPitch))*.14:0.;float down=.789-rootDrop-lift-contactLift;float d=clamp(length(vec2(forward,down)),.14,.7898);knee=acos(clamp((d*d-.42*.42-.37*.37)/(2.*.42*.37),-1.,1.));hip=-atan(forward,down)-atan(.37*sin(knee),.42+.37*cos(knee));hip*=move;knee*=move;"),
@@ -585,7 +588,7 @@ for _m30a,_m30b in [
 ]:
     _m30a,_m30b=_m30a.encode('utf-8'),_m30b.encode('utf-8')
     if HTML.count(_m30a)==1:HTML=HTML.replace(_m30a,_m30b,1)
-_cc30_js="\nfunction cc34Main(){return [[-2210,-1600],[-400,-1600],[195,-1480],[195,1500],[-320,1600],[-2210,1600],[-2350,1400],[-2350,-1400]];}\nfunction cc34Island(){return [[440,-1280],[665,-1280],[750,-1160],[750,1160],[665,1280],[440,1280],[370,1150],[370,-1150]];}\nfunction cc35Keys(){return [[[220,-485],[265,-510],[328,-460],[335,-380],[285,-350],[230,-395]],[[225,-250],[270,-275],[340,-235],[335,-165],[270,-150],[220,-190]],[[222,240],[285,210],[341,255],[340,330],[280,365],[230,320]]];}\nfunction cc34Inside(poly,x,z){let yes=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const p=poly[i],q=poly[j],a=p[0],b=p[1],c=q[0],d=q[1];if((b>z)!==(d>z)&&x<(c-a)*(z-b)/(d-b)+a)yes=!yes;}return yes;}\nfunction cc34Land(x,z){return cc34Inside(cc34Main(),x,z)||cc34Inside(cc34Island(),x,z)||cc35Keys().some(p=>cc34Inside(p,x,z))||[-745,5,755].some(v=>x>=177&&x<=425&&Math.abs(z-v)<14);}\nfunction cc34LandMesh(m){for(const [poly,col] of [[cc34Main(),[.35,.45,.29]],[cc34Island(),[.47,.56,.37]],...cc35Keys().map(p=>[p,[.48,.57,.40]])]){for(let i=1;i<poly.length-1;i++){const a=poly[0],b=poly[i],c=poly[i+1];m.tri([a[0],0,a[1]],[c[0],0,c[1]],[b[0],0,b[1]],col,33.1);}}for(const z of [-745,5,755])m.floor(177,z-14,425,z+14,.004,[.36,.38,.38],1);}\n\nfunction ccIVCountryCrown(b,x,y,z,seed){\n const angle=seed*6.28318530718,dx=Math.cos(angle),dz=Math.sin(angle);\n // Three crown silhouettes with individual color, retaining the existing four-mesh budget.\n const variant=Math.min(2,Math.floor(seed*3)),v=seed*3-variant;\n const sx=[1,.77,.94][variant],sy=[.83,1,.92][variant],sz=[.92,.78,1][variant];\n const tint=[[1,.94,.87],[.88,1,.94],[1,.99,1.10]][variant];\n const color=(rgb)=>rgb.map((c,i)=>Math.min(1,c*tint[i]*(.94+.10*v)));\n const lobe=(ox,oy,oz,rx,ry,rz,c,seg)=>{const start=b.v.length;b.ell(x+ox*sx,y+oy*sy,z+oz*sz,rx*sx,ry*sy,rz*sz,color(c),seg,4);for(let i=start+9;i<b.v.length;i+=10)b.v[i]=35.1;};\n lobe(0,-.05,0,1.35,.92,1.28,[.16,.30,.13],7);\n lobe(dx*.61,.23,dz*.61,.91,.72,.84,[.23,.40,.16],6);\n lobe(-dx*.46,.40,-dz*.46,.96,.78,.92,[.28,.45,.19],6);\n lobe(-dz*.46,-.26,dx*.46,.80,.62,.78,[.18,.34,.14],6);\n}\nfunction cc30Country(region,chunks,blocks,roadDist){\n if(region!==0)return;\n for(let x=-2260;x<740;x+=150)for(let z=-1480;z<1500;z+=150){\n  if(x>-370&&x<200&&Math.abs(z)<810)continue;\n  const b=new Mesh(),r=n=>{let v=Math.sin(x*.17+z*.23+n*8.17)*43758.5453;return v-Math.floor(v);};\n  for(let n=0;n<6;n++){let X=x+(r(n*4)-.5)*130,Z=z+(r(n*4+1)-.5)*130;if(!cc34Land(X,Z)||X>175&&X<390||Math.abs(X+1370)<85&&Math.abs(Z-30)<170||roadDist(X,Z)<5||X>-370&&X<200&&Math.abs(Z)<810||blocks.some(o=>Math.abs(X-o.x)<(o.w||0)/2+12&&Math.abs(Z-o.z)<(o.d||0)/2+12))continue;\n   if(cc46StuntReserve(X,Z,18))continue;if(n<3){const hh=2.6+r(n+31)*3;b.ell(X,hh*.48,Z,.18,hh*.50,.18,[.34,.25,.16],6,4);ccIVCountryCrown(b,X,hh,Z,r(n+71));blocks.push({x:X,z:Z,w:.36,d:.36,h:hh});}\n   else if(n===3&&roadDist(X,Z)>15&&roadDist(X,Z)<55){const w=9+r(30)*9,d=8+r(32)*7,hh=3+r(33)*3;if(cc46StuntReserve(X,Z,Math.hypot(w,d)/2+12))continue;b.box(X,0,Z,w,hh,d,[.68,.64,.53],33.5);b.box(X,hh,Z,w+.5,.25,d+.5,[.35,.27,.22]);for(let k=-1;k<=1;k++)b.box(X+k*w*.25,1.2,Z+d/2+.03,1.2,1.1,.08,[.21,.36,.43],4.2);blocks.push({x:X,z:Z,w,d,h:hh+.25});}\n   else if(roadDist(X,Z)>22){const w=10+r(37)*9;b.floor(X-w,Z-w,X+w,Z+w,.012,[.46,.49,.27],1);}\n  }if(b.v.length)chunks.push({x,z,m:b.upload()});\n }\n\n // Residential clusters use real colliders and share the regional world.\n for(let X=-2200;X<740;X+=105)for(let Z=-1480;Z<1500;Z+=105){\n  if(X>-380&&X<200&&Math.abs(Z)<850)continue;\n  const b=new Mesh();for(let j=0;j<7;j++){const v=Math.sin(X*.13+Z*.19+j*43.2)*43758.5453,u=v-Math.floor(v),x=X+(j%3-1)*25+u*10,z=Z+(Math.floor(j/3)-1)*30;\n   if(!cc34Land(x,z)||x>175&&x<390||Math.abs(x+1370)<100&&Math.abs(z-30)<190||roadDist(x,z)<11||roadDist(x,z)>65||blocks.some(o=>Math.abs(x-o.x)<(o.w||0)/2+7&&Math.abs(z-o.z)<(o.d||0)/2+7))continue;\n   const w=8+u*4,d=8+u*3,h=3+Math.floor(u*2)*2,col=[.58+u*.16,.54+u*.14,.47+u*.15];if(cc46StuntReserve(x,z,Math.hypot(w,d)/2+12))continue;b.box(x,0,z,w,h,d,col,33.5);b.box(x,h,z,w+.4,.22,d+.4,[.37,.29,.24]);b.tri([x-w/2,h+.2,z-d/2],[x+w/2,h+.2,z-d/2],[x,h+1.3,z-d/2],[.4,.31,.25]);b.quad([x-w/2,h+.2,z-d/2],[x-w/2,h+.2,z+d/2],[x,h+1.3,z+d/2],[x,h+1.3,z-d/2],[.38,.29,.23]);b.quad([x,h+1.3,z-d/2],[x,h+1.3,z+d/2],[x+w/2,h+.2,z+d/2],[x+w/2,h+.2,z-d/2],[.43,.32,.25]);for(const off of [-2,2])b.box(x+off,1.1,z+d/2+.03,1.25,1.2,.06,[.23,.37,.45],4.2);b.box(x,0,z+d/2+.05,.95,2.1,.10,[.35,.27,.20]);blocks.push({x,z,w,d,h:h+1.3,cc33House:true});\n  }if(b.v.length)chunks.push({x:X,z:Z,m:b.upload()});\n }\n const a=new Mesh(),x=-1370,z=30;a.floor(x-45,z-155,x+45,z+155,.075,[.53,.55,.53],1);a.floor(x-14,z-145,x+14,z+145,.085,[.22,.25,.27],32);a.floor(x-65,z-22,x-14,z+22,.088,[.34,.36,.38],1);for(let i=-135;i<140;i+=12)a.floor(x-.4,z+i,x+.4,z+i+5,.095,[.96,.96,.91]);for(let side of [-1,1])for(let i=-140;i<=140;i+=10)a.box(x+side*14,.10,z+i,.25,.18,.25,[.55,.8,1],5);a.box(x-38,0,z-50,7,10,7,[.60,.66,.68]);a.box(x-38,10,z-50,9,2,9,[.27,.45,.54],4.2);blocks.push({x:x-38,z:z-50,w:9,d:9,h:12});chunks.push({x,z,m:a.upload()});\n}\n\n(function(){\n if(location.pathname.startsWith('/peaceful')||new URLSearchParams(location.search).get('world')==='miami')return;\n let shots=[],model=null,epoch=-1,lastRegion=-1,readyAt=0,aimView=false,previousCar=null;\n const tank=()=>!!(car&&!mpPassenger&&!car.cc93Wreck&&(car.ownedId==='cc-tank'||String(car.mpId||'').startsWith('tank-')));\n const ready=()=>tank()&&scene==='play'&&!mpDead&&!mapOpen&&!phoneOpen&&!roomAt&&!vehicleEntry&&$('onlinePanel')?.style.display!=='flex'&&$('soundpanel')?.style.display!=='flex';\n const controls=document.createElement('div');controls.id='cc31TankControls';controls.style.cssText='position:fixed;right:max(12px,env(safe-area-inset-right));top:35%;z-index:10000;display:none;gap:8px;pointer-events:auto;touch-action:manipulation';document.body.append(controls);\n const reticle=document.createElement('div');reticle.textContent='⊕';reticle.style.cssText='display:none;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:9900;color:white;font:36px Arial;text-shadow:0 1px 5px #000;pointer-events:none';document.body.append(reticle);\n function control(label,action){const b=document.createElement('button');b.type='button';b.textContent=label;b.style.cssText='min-width:100px;min-height:48px;color:white;background:#172a38e8;border:1px solid #fff9;border-radius:12px;padding:12px;touch-action:manipulation;pointer-events:auto';controls.append(b);b.addEventListener('pointerdown',e=>{e.stopPropagation();});b.addEventListener('pointerup',e=>{e.stopPropagation();});let lastAction=-Infinity;const activate=e=>{e.preventDefault();e.stopPropagation();const now=performance.now();if(now-lastAction<250)return;lastAction=now;action();};b.addEventListener('pointerup',activate);b.addEventListener('click',activate);return b;}\n const aimButton=control('ZIELEN',()=>{if(!ready())return;aimView=!aimView;gameLookYaw=0;gameLookPitch=.18;gameLookAt=performance.now();});\n const fireButton=control('FEUER',()=>{if(!ready())return;if(!aimView){aimView=true;gameLookPitch=.18;gameLookAt=performance.now();}fire();});\n const oldCamera=camera;camera=function(){if(!ready()||!aimView)return oldCamera();const a=car.a+gameLookYaw,p=gameLookPitch,e=[car.x-Math.sin(a)*.5,2.4+(car.airY||0),car.z-Math.cos(a)*.5],f=[Math.sin(a)*Math.cos(p),-Math.sin(p),Math.cos(a)*Math.cos(p)];return {e,t:e.map((v,i)=>v+f[i]*20),fov:57,off:0};};\n function target(){const c=camera(),v=norm(sub(c.t,c.e));let d=v[1]<-.003?Math.min(500,Math.max(2,-c.e[1]/v[1])):500;return {x:c.e[0]+v[0]*d,z:c.e[2]+v[2]*d,y:0};}\n function fire(){if(!ready()||performance.now()<readyAt)return;const end=target();readyAt=performance.now()+850;const q={x:car.x,z:car.z,y:2.05+(car.airY||0),end,t:performance.now(),duration:clamp(D(car,end)*5,380,2200),region:regionIndex};shots.push(q);if(shots.length>8)shots.shift();try{soundEvent('shot');}catch(_){}}\n function projectile(){if(model)return model;const b=new Mesh();b.ell(0,0,0,.13,.13,.25,[1,.65,.16],8,5);return model=b.upload();}\n const oldFX=drawFX;drawFX=function(){oldFX();if(roomAt||scene!=='play')return;const now=performance.now();for(const q of shots){const k=clamp((now-q.t)/q.duration,0,1),x=mix(q.x,q.end.x,k),z=mix(q.z,q.end.z,k),y=mix(q.y,q.end.y,k)+Math.sin(k*Math.PI)*Math.min(5,D(q,q.end)*.03)*(1-.35*k);draw(projectile(),x,y,z,Math.atan2(q.end.x-q.x,q.end.z-q.z));}};\n const oldTick=gamePolishFrame;gamePolishFrame=function(now,dt){oldTick(now,dt);if(epoch!==onlineEpoch||lastRegion!==regionIndex){epoch=onlineEpoch;lastRegion=regionIndex;shots=[];}if(previousCar!==car){previousCar=car;aimView=false;}const show=ready();controls.style.display=show?'grid':'none';reticle.style.display=show&&aimView?'block':'none';aimButton.textContent=aimView?'ZIELEN AUS':'ZIELEN';fireButton.disabled=now<readyAt;fireButton.textContent=now<readyAt?'LÄDT':'FEUER';if(show&&aimView)gameLookAt=now;for(const q of shots){if(now-q.t<q.duration)continue;const {x,z}=q.end;cc93Blast(x,z,1.1);if(onlineSession&&cc89Ready())cc89Pending.push({id:'g'+onlineSession.slot+'-'+(++cc89Serial),g:cc89Serial,claim:true,x,z});cc94BlastImpact({x,z},true);q.done=true;}shots=shots.filter(q=>!q.done);};\n document.addEventListener('keydown',e=>{if(e.code==='KeyF'&&!e.repeat&&ready()&&aimView&&!['INPUT','TEXTAREA'].includes(e.target?.tagName)){e.preventDefault();e.stopImmediatePropagation();fire();}},true);\n document.title='Coast City 36 · World Polish';\n})();\n\n(function(){\n const canvas=$('map'),bar=$('mapbar'),pts=new Map();let start=null,moved=false,queued=false,region=-1;\n function redraw(){if(queued)return;queued=true;requestAnimationFrame(()=>{queued=false;if(mapOpen){drawMap(canvas,false);meter.textContent=Math.round(cc33Map.zoom*100)+'%';}});}\n function coords(cx,cy){const r=canvas.getBoundingClientRect();return {x:(cx-r.left)*canvas.width/r.width,y:(cy-r.top)*canvas.height/r.height};}\n function factor(){return Math.min(canvas.width,canvas.height)/(regionIndex===0?3500:1000)*cc33Map.zoom;}\n function center(){return regionIndex===0?-800:-125;}\n function zoomAt(n,px=canvas.width/2,py=canvas.height/2){const k=factor(),wx=center()+cc33Map.x+(px-canvas.width/2)/k,wz=cc33Map.z-(py-canvas.height/2)/k;cc33Map.zoom=clamp(n,1,18);const nk=factor();cc33Map.x=wx-center()-(px-canvas.width/2)/nk;cc33Map.z=wz+(py-canvas.height/2)/nk;if(cc33Map.zoom===1){cc33Map.x=0;cc33Map.z=0;}redraw();}\n bar.style.cssText+=';position:relative;z-index:2;pointer-events:auto;flex-wrap:wrap;justify-content:center;touch-action:manipulation';canvas.style.cssText+=';flex:0 1 auto;min-height:0;max-height:calc(100% - 72px);object-fit:contain';const meter=document.createElement('span');meter.textContent='100%';bar.append(meter);function btn(label,fn){const b=document.createElement('button');b.type='button';b.textContent=label;b.style.minWidth='45px';let last=-Infinity;const run=e=>{e.preventDefault();e.stopImmediatePropagation();if(performance.now()-last<200)return;last=performance.now();fn();};b.addEventListener('pointerup',run,true);b.addEventListener('click',run,true);bar.insertBefore(b,bar.firstChild);}\n btn('Übersicht',()=>{cc33Map.zoom=1;cc33Map.x=cc33Map.z=0;redraw();});btn('−',()=>zoomAt(cc33Map.zoom/1.5));btn('+',()=>zoomAt(cc33Map.zoom*1.5));\n canvas.style.touchAction='none';canvas.style.pointerEvents='auto';canvas.onclick=null;$('bigmap').style.pointerEvents='auto';\n canvas.addEventListener('wheel',e=>{e.preventDefault();const p=coords(e.clientX,e.clientY);zoomAt(cc33Map.zoom*Math.exp(-e.deltaY*.002),p.x,p.y);},{passive:false});\n canvas.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();try{canvas.setPointerCapture(e.pointerId);}catch(_){}pts.set(e.pointerId,coords(e.clientX,e.clientY));if(pts.size===1){start=pts.get(e.pointerId);moved=false;}else moved=true;});\n canvas.addEventListener('pointermove',e=>{if(!pts.has(e.pointerId))return;const before=[...pts.values()],old=pts.get(e.pointerId),p=coords(e.clientX,e.clientY);pts.set(e.pointerId,p);const after=[...pts.values()];if(after.length>=2){const d0=Math.hypot(before[0].x-before[1].x,before[0].y-before[1].y),d1=Math.hypot(after[0].x-after[1].x,after[0].y-after[1].y);if(d0>3)zoomAt(cc33Map.zoom*d1/d0,(after[0].x+after[1].x)/2,(after[0].y+after[1].y)/2);moved=true;}else{if(start&&Math.hypot(p.x-start.x,p.y-start.y)>5)moved=true;if(moved){const k=factor();cc33Map.x=clamp(cc33Map.x-(p.x-old.x)/k,-2800,2800);cc33Map.z=clamp(cc33Map.z+(p.y-old.y)/k,-2800,2800);redraw();}}});\n canvas.addEventListener('pointerup',e=>{const p=coords(e.clientX,e.clientY);pts.delete(e.pointerId);if(!moved&&pts.size===0){const k=factor();way={x:clamp(center()+cc33Map.x+(p.x-canvas.width/2)/k,regionIndex===0?-2350:-360,regionIndex===0?750:195),z:clamp(cc33Map.z-(p.y-canvas.height/2)/k,regionIndex===0?-1600:-360,regionIndex===0?1600:360)};routeKey='';updateRoute();redraw();}if(!pts.size)start=null;});\n canvas.addEventListener('pointercancel',()=>{pts.clear();start=null;moved=true;});\n let touchDist=0,touchCenter=null;canvas.addEventListener('touchstart',e=>{if(e.touches.length!==2)return;e.preventDefault();const a=coords(e.touches[0].clientX,e.touches[0].clientY),b=coords(e.touches[1].clientX,e.touches[1].clientY);touchDist=Math.hypot(a.x-b.x,a.y-b.y);touchCenter={x:(a.x+b.x)/2,y:(a.y+b.y)/2};},{passive:false});canvas.addEventListener('touchmove',e=>{if(e.touches.length!==2||!touchDist||pts.size>=2)return;e.preventDefault();const a=coords(e.touches[0].clientX,e.touches[0].clientY),b=coords(e.touches[1].clientX,e.touches[1].clientY),d=Math.hypot(a.x-b.x,a.y-b.y);zoomAt(cc33Map.zoom*d/touchDist,(a.x+b.x)/2,(a.y+b.y)/2);touchDist=d;},{passive:false});canvas.addEventListener('touchend',()=>{touchDist=0;});const prev=openMap;openMap=function(){if(region!==regionIndex){region=regionIndex;cc33Map.zoom=1;cc33Map.x=cc33Map.z=0;}return prev();};$('mini').onclick=openMap;\n document.title='Coast City 36 · World Polish';\n})();\n"
+_cc30_js="\nfunction cc34Main(){return [[-2210,-1600],[-400,-1600],[195,-1480],[195,1500],[-320,1600],[-2210,1600],[-2350,1400],[-2350,-1400]];}\nfunction cc34Island(){return [[440,-1280],[665,-1280],[750,-1160],[750,1160],[665,1280],[440,1280],[370,1150],[370,-1150]];}\nfunction cc35Keys(){return [[[220,-485],[265,-510],[328,-460],[335,-380],[285,-350],[230,-395]],[[225,-250],[270,-275],[340,-235],[335,-165],[270,-150],[220,-190]],[[222,240],[285,210],[341,255],[340,330],[280,365],[230,320]]];}\nfunction cc34Inside(poly,x,z){let yes=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const p=poly[i],q=poly[j],a=p[0],b=p[1],c=q[0],d=q[1];if((b>z)!==(d>z)&&x<(c-a)*(z-b)/(d-b)+a)yes=!yes;}return yes;}\nfunction cc34Land(x,z){return cc34Inside(cc34Main(),x,z)||cc34Inside(cc34Island(),x,z)||cc35Keys().some(p=>cc34Inside(p,x,z))||[-745,5,755].some(v=>x>=177&&x<=425&&Math.abs(z-v)<14);}\nfunction cc34LandMesh(m){for(const [poly,col] of [[cc34Main(),[.35,.45,.29]],[cc34Island(),[.47,.56,.37]],...cc35Keys().map(p=>[p,[.48,.57,.40]])]){for(let i=1;i<poly.length-1;i++){const a=poly[0],b=poly[i],c=poly[i+1];m.tri([a[0],0,a[1]],[c[0],0,c[1]],[b[0],0,b[1]],col,33.1);}}for(const z of [-745,5,755])m.floor(177,z-14,425,z+14,.004,[.36,.38,.38],1);}\n\nfunction ccIVCountryCrown(b,x,y,z,seed){\n const angle=seed*6.28318530718,dx=Math.cos(angle),dz=Math.sin(angle);\n // Three crown silhouettes with individual color, retaining the existing four-mesh budget.\n const variant=Math.min(2,Math.floor(seed*3)),v=seed*3-variant;\n const sx=[1,.77,.94][variant],sy=[.83,1,.92][variant],sz=[.92,.78,1][variant];\n const tint=[[1,.94,.87],[.88,1,.94],[1,.99,1.10]][variant];\n const color=(rgb)=>rgb.map((c,i)=>Math.min(1,c*tint[i]*(.94+.10*v)));\n const lobe=(ox,oy,oz,rx,ry,rz,c,seg)=>{const start=b.v.length;b.ell(x+ox*sx,y+oy*sy,z+oz*sz,rx*sx,ry*sy,rz*sz,color(c),seg,4);for(let i=start+9;i<b.v.length;i+=10)b.v[i]=35.1;};\n lobe(0,-.05,0,1.35,.92,1.28,[.16,.30,.13],7);\n lobe(dx*.61,.23,dz*.61,.91,.72,.84,[.23,.40,.16],6);\n lobe(-dx*.46,.40,-dz*.46,.96,.78,.92,[.28,.45,.19],6);\n lobe(-dz*.46,-.26,dx*.46,.80,.62,.78,[.18,.34,.14],6);\n}\nfunction cc30Country(region,chunks,blocks,roadDist){\n if(region!==0)return;\n for(let x=-2260;x<740;x+=150)for(let z=-1480;z<1500;z+=150){\n  if(x>-370&&x<200&&Math.abs(z)<810)continue;\n  const b=new Mesh(),r=n=>{let v=Math.sin(x*.17+z*.23+n*8.17)*43758.5453;return v-Math.floor(v);};\n  for(let n=0;n<6;n++){let X=x+(r(n*4)-.5)*130,Z=z+(r(n*4+1)-.5)*130;if(!cc34Land(X,Z)||X>175&&X<390||Math.abs(X+1370)<85&&Math.abs(Z-30)<170||roadDist(X,Z)<5||X>-370&&X<200&&Math.abs(Z)<810||blocks.some(o=>Math.abs(X-o.x)<(o.w||0)/2+12&&Math.abs(Z-o.z)<(o.d||0)/2+12))continue;\n   if(cc46StuntReserve(X,Z,18))continue;if(n<3){const hh=2.6+r(n+31)*3;b.ell(X,hh*.48,Z,.18,hh*.50,.18,[.34,.25,.16],6,4);ccIVCountryCrown(b,X,hh,Z,r(n+71));blocks.push({x:X,z:Z,w:.36,d:.36,h:hh});}\n   else if(n===4&&roadDist(X,Z)>5&&roadDist(X,Z)<12){b.box(X,0,Z,.42,.78,.42,[.18,.24,.20]);b.box(X,.78,Z,.48,.08,.48,[.12,.17,.14]);blocks.push({x:X,z:Z,w:.48,d:.48,h:.86});}\n   else if(n===3&&roadDist(X,Z)>15&&roadDist(X,Z)<55){const w=9+r(30)*9,d=8+r(32)*7,hh=3+r(33)*3;if(cc46StuntReserve(X,Z,Math.hypot(w,d)/2+12))continue;b.box(X,0,Z,w,hh,d,[.68,.64,.53],33.5);b.box(X,hh,Z,w+.5,.25,d+.5,[.35,.27,.22]);for(let k=-1;k<=1;k++)b.box(X+k*w*.25,1.2,Z+d/2+.03,1.2,1.1,.08,[.21,.36,.43],4.2);blocks.push({x:X,z:Z,w,d,h:hh+.25});}\n   else if(roadDist(X,Z)>22){const w=10+r(37)*9;b.floor(X-w,Z-w,X+w,Z+w,.012,[.46,.49,.27],1);}\n  }if(b.v.length)chunks.push({x,z,m:b.upload()});\n }\n\n // Residential clusters use real colliders and share the regional world.\n for(let X=-2200;X<740;X+=105)for(let Z=-1480;Z<1500;Z+=105){\n  if(X>-380&&X<200&&Math.abs(Z)<850)continue;\n  const b=new Mesh();for(let j=0;j<7;j++){const v=Math.sin(X*.13+Z*.19+j*43.2)*43758.5453,u=v-Math.floor(v),x=X+(j%3-1)*25+u*10,z=Z+(Math.floor(j/3)-1)*30;\n   if(!cc34Land(x,z)||x>175&&x<390||Math.abs(x+1370)<100&&Math.abs(z-30)<190||roadDist(x,z)<11||roadDist(x,z)>65||blocks.some(o=>Math.abs(x-o.x)<(o.w||0)/2+7&&Math.abs(z-o.z)<(o.d||0)/2+7))continue;\n   const w=8+u*4,d=8+u*3,h=3+Math.floor(u*2)*2,col=[.58+u*.16,.54+u*.14,.47+u*.15];if(cc46StuntReserve(x,z,Math.hypot(w,d)/2+12))continue;b.box(x,0,z,w,h,d,col,33.5);b.box(x,h,z,w+.4,.22,d+.4,[.37,.29,.24]);b.tri([x-w/2,h+.2,z-d/2],[x+w/2,h+.2,z-d/2],[x,h+1.3,z-d/2],[.4,.31,.25]);b.quad([x-w/2,h+.2,z-d/2],[x-w/2,h+.2,z+d/2],[x,h+1.3,z+d/2],[x,h+1.3,z-d/2],[.38,.29,.23]);b.quad([x,h+1.3,z-d/2],[x,h+1.3,z+d/2],[x+w/2,h+.2,z+d/2],[x+w/2,h+.2,z-d/2],[.43,.32,.25]);for(const off of [-2,2])b.box(x+off,1.1,z+d/2+.03,1.25,1.2,.06,[.23,.37,.45],4.2);b.box(x,0,z+d/2+.05,.95,2.1,.10,[.35,.27,.20]);blocks.push({x,z,w,d,h:h+1.3,cc33House:true});\n  }if(b.v.length)chunks.push({x:X,z:Z,m:b.upload()});\n }\n const a=new Mesh(),x=-1370,z=30;a.floor(x-45,z-155,x+45,z+155,.075,[.53,.55,.53],1);a.floor(x-14,z-145,x+14,z+145,.085,[.22,.25,.27],32);a.floor(x-65,z-22,x-14,z+22,.088,[.34,.36,.38],1);for(let i=-135;i<140;i+=12)a.floor(x-.4,z+i,x+.4,z+i+5,.095,[.96,.96,.91]);for(let side of [-1,1])for(let i=-140;i<=140;i+=10)a.box(x+side*14,.10,z+i,.25,.18,.25,[.55,.8,1],5);a.box(x-38,0,z-50,7,10,7,[.60,.66,.68]);a.box(x-38,10,z-50,9,2,9,[.27,.45,.54],4.2);blocks.push({x:x-38,z:z-50,w:9,d:9,h:12});chunks.push({x,z,m:a.upload()});\n}\n\n(function(){\n if(location.pathname.startsWith('/peaceful')||new URLSearchParams(location.search).get('world')==='miami')return;\n let shots=[],model=null,epoch=-1,lastRegion=-1,readyAt=0,aimView=false,previousCar=null;\n const tank=()=>!!(car&&!mpPassenger&&!car.cc93Wreck&&(car.ownedId==='cc-tank'||String(car.mpId||'').startsWith('tank-')));\n const ready=()=>tank()&&scene==='play'&&!mpDead&&!mapOpen&&!phoneOpen&&!roomAt&&!vehicleEntry&&$('onlinePanel')?.style.display!=='flex'&&$('soundpanel')?.style.display!=='flex';\n const controls=document.createElement('div');controls.id='cc31TankControls';controls.style.cssText='position:fixed;right:max(12px,env(safe-area-inset-right));top:35%;z-index:10000;display:none;gap:8px;pointer-events:auto;touch-action:manipulation';document.body.append(controls);\n const reticle=document.createElement('div');reticle.textContent='⊕';reticle.style.cssText='display:none;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:9900;color:white;font:36px Arial;text-shadow:0 1px 5px #000;pointer-events:none';document.body.append(reticle);\n function control(label,action){const b=document.createElement('button');b.type='button';b.textContent=label;b.style.cssText='min-width:100px;min-height:48px;color:white;background:#172a38e8;border:1px solid #fff9;border-radius:12px;padding:12px;touch-action:manipulation;pointer-events:auto';controls.append(b);b.addEventListener('pointerdown',e=>{e.stopPropagation();});b.addEventListener('pointerup',e=>{e.stopPropagation();});let lastAction=-Infinity;const activate=e=>{e.preventDefault();e.stopPropagation();const now=performance.now();if(now-lastAction<250)return;lastAction=now;action();};b.addEventListener('pointerup',activate);b.addEventListener('click',activate);return b;}\n const aimButton=control('ZIELEN',()=>{if(!ready())return;aimView=!aimView;gameLookYaw=0;gameLookPitch=.18;gameLookAt=performance.now();});\n const fireButton=control('FEUER',()=>{if(!ready())return;if(!aimView){aimView=true;gameLookPitch=.18;gameLookAt=performance.now();}fire();});\n const oldCamera=camera;camera=function(){if(!ready()||!aimView)return oldCamera();const a=car.a+gameLookYaw,p=gameLookPitch,e=[car.x-Math.sin(a)*.5,2.4+(car.airY||0),car.z-Math.cos(a)*.5],f=[Math.sin(a)*Math.cos(p),-Math.sin(p),Math.cos(a)*Math.cos(p)];return {e,t:e.map((v,i)=>v+f[i]*20),fov:57,off:0};};\n function target(){const c=camera(),v=norm(sub(c.t,c.e));let d=v[1]<-.003?Math.min(500,Math.max(2,-c.e[1]/v[1])):500;return {x:c.e[0]+v[0]*d,z:c.e[2]+v[2]*d,y:0};}\n function fire(){if(!ready()||performance.now()<readyAt)return;const end=target();readyAt=performance.now()+850;const q={x:car.x,z:car.z,y:2.05+(car.airY||0),end,t:performance.now(),duration:clamp(D(car,end)*5,380,2200),region:regionIndex};shots.push(q);if(shots.length>8)shots.shift();try{soundEvent('shot');}catch(_){}}\n function projectile(){if(model)return model;const b=new Mesh();b.ell(0,0,0,.13,.13,.25,[1,.65,.16],8,5);return model=b.upload();}\n const oldFX=drawFX;drawFX=function(){oldFX();if(roomAt||scene!=='play')return;const now=performance.now();for(const q of shots){const k=clamp((now-q.t)/q.duration,0,1),x=mix(q.x,q.end.x,k),z=mix(q.z,q.end.z,k),y=mix(q.y,q.end.y,k)+Math.sin(k*Math.PI)*Math.min(5,D(q,q.end)*.03)*(1-.35*k);draw(projectile(),x,y,z,Math.atan2(q.end.x-q.x,q.end.z-q.z));}};\n const oldTick=gamePolishFrame;gamePolishFrame=function(now,dt){oldTick(now,dt);if(epoch!==onlineEpoch||lastRegion!==regionIndex){epoch=onlineEpoch;lastRegion=regionIndex;shots=[];}if(previousCar!==car){previousCar=car;aimView=false;}const show=ready();controls.style.display=show?'grid':'none';reticle.style.display=show&&aimView?'block':'none';aimButton.textContent=aimView?'ZIELEN AUS':'ZIELEN';fireButton.disabled=now<readyAt;fireButton.textContent=now<readyAt?'LÄDT':'FEUER';if(show&&aimView)gameLookAt=now;for(const q of shots){if(now-q.t<q.duration)continue;const {x,z}=q.end;cc93Blast(x,z,1.1);if(onlineSession&&cc89Ready())cc89Pending.push({id:'g'+onlineSession.slot+'-'+(++cc89Serial),g:cc89Serial,claim:true,x,z});cc94BlastImpact({x,z},true);q.done=true;}shots=shots.filter(q=>!q.done);};\n document.addEventListener('keydown',e=>{if(e.code==='KeyF'&&!e.repeat&&ready()&&aimView&&!['INPUT','TEXTAREA'].includes(e.target?.tagName)){e.preventDefault();e.stopImmediatePropagation();fire();}},true);\n document.title='Coast City 36 · World Polish';\n})();\n\n(function(){\n const canvas=$('map'),bar=$('mapbar'),pts=new Map();let start=null,moved=false,queued=false,region=-1;\n function redraw(){if(queued)return;queued=true;requestAnimationFrame(()=>{queued=false;if(mapOpen){drawMap(canvas,false);meter.textContent=Math.round(cc33Map.zoom*100)+'%';}});}\n function coords(cx,cy){const r=canvas.getBoundingClientRect();return {x:(cx-r.left)*canvas.width/r.width,y:(cy-r.top)*canvas.height/r.height};}\n function factor(){return Math.min(canvas.width,canvas.height)/(regionIndex===0?3500:1000)*cc33Map.zoom;}\n function center(){return regionIndex===0?-800:-125;}\n function zoomAt(n,px=canvas.width/2,py=canvas.height/2){const k=factor(),wx=center()+cc33Map.x+(px-canvas.width/2)/k,wz=cc33Map.z-(py-canvas.height/2)/k;cc33Map.zoom=clamp(n,1,18);const nk=factor();cc33Map.x=wx-center()-(px-canvas.width/2)/nk;cc33Map.z=wz+(py-canvas.height/2)/nk;if(cc33Map.zoom===1){cc33Map.x=0;cc33Map.z=0;}redraw();}\n bar.style.cssText+=';position:relative;z-index:2;pointer-events:auto;flex-wrap:wrap;justify-content:center;touch-action:manipulation';canvas.style.cssText+=';flex:0 1 auto;min-height:0;max-height:calc(100% - 72px);object-fit:contain';const meter=document.createElement('span');meter.textContent='100%';bar.append(meter);function btn(label,fn){const b=document.createElement('button');b.type='button';b.textContent=label;b.style.minWidth='45px';let last=-Infinity;const run=e=>{e.preventDefault();e.stopImmediatePropagation();if(performance.now()-last<200)return;last=performance.now();fn();};b.addEventListener('pointerup',run,true);b.addEventListener('click',run,true);bar.insertBefore(b,bar.firstChild);}\n btn('Übersicht',()=>{cc33Map.zoom=1;cc33Map.x=cc33Map.z=0;redraw();});btn('−',()=>zoomAt(cc33Map.zoom/1.5));btn('+',()=>zoomAt(cc33Map.zoom*1.5));\n canvas.style.touchAction='none';canvas.style.pointerEvents='auto';canvas.onclick=null;$('bigmap').style.pointerEvents='auto';\n canvas.addEventListener('wheel',e=>{e.preventDefault();const p=coords(e.clientX,e.clientY);zoomAt(cc33Map.zoom*Math.exp(-e.deltaY*.002),p.x,p.y);},{passive:false});\n canvas.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();try{canvas.setPointerCapture(e.pointerId);}catch(_){}pts.set(e.pointerId,coords(e.clientX,e.clientY));if(pts.size===1){start=pts.get(e.pointerId);moved=false;}else moved=true;});\n canvas.addEventListener('pointermove',e=>{if(!pts.has(e.pointerId))return;const before=[...pts.values()],old=pts.get(e.pointerId),p=coords(e.clientX,e.clientY);pts.set(e.pointerId,p);const after=[...pts.values()];if(after.length>=2){const d0=Math.hypot(before[0].x-before[1].x,before[0].y-before[1].y),d1=Math.hypot(after[0].x-after[1].x,after[0].y-after[1].y);if(d0>3)zoomAt(cc33Map.zoom*d1/d0,(after[0].x+after[1].x)/2,(after[0].y+after[1].y)/2);moved=true;}else{if(start&&Math.hypot(p.x-start.x,p.y-start.y)>5)moved=true;if(moved){const k=factor();cc33Map.x=clamp(cc33Map.x-(p.x-old.x)/k,-2800,2800);cc33Map.z=clamp(cc33Map.z+(p.y-old.y)/k,-2800,2800);redraw();}}});\n canvas.addEventListener('pointerup',e=>{const p=coords(e.clientX,e.clientY);pts.delete(e.pointerId);if(!moved&&pts.size===0){const k=factor();way={x:clamp(center()+cc33Map.x+(p.x-canvas.width/2)/k,regionIndex===0?-2350:-360,regionIndex===0?750:195),z:clamp(cc33Map.z-(p.y-canvas.height/2)/k,regionIndex===0?-1600:-360,regionIndex===0?1600:360)};routeKey='';updateRoute();redraw();}if(!pts.size)start=null;});\n canvas.addEventListener('pointercancel',()=>{pts.clear();start=null;moved=true;});\n let touchDist=0,touchCenter=null;canvas.addEventListener('touchstart',e=>{if(e.touches.length!==2)return;e.preventDefault();const a=coords(e.touches[0].clientX,e.touches[0].clientY),b=coords(e.touches[1].clientX,e.touches[1].clientY);touchDist=Math.hypot(a.x-b.x,a.y-b.y);touchCenter={x:(a.x+b.x)/2,y:(a.y+b.y)/2};},{passive:false});canvas.addEventListener('touchmove',e=>{if(e.touches.length!==2||!touchDist||pts.size>=2)return;e.preventDefault();const a=coords(e.touches[0].clientX,e.touches[0].clientY),b=coords(e.touches[1].clientX,e.touches[1].clientY),d=Math.hypot(a.x-b.x,a.y-b.y);zoomAt(cc33Map.zoom*d/touchDist,(a.x+b.x)/2,(a.y+b.y)/2);touchDist=d;},{passive:false});canvas.addEventListener('touchend',()=>{touchDist=0;});const prev=openMap;openMap=function(){if(region!==regionIndex){region=regionIndex;cc33Map.zoom=1;cc33Map.x=cc33Map.z=0;}return prev();};$('mini').onclick=openMap;\n document.title='Coast City 36 · World Polish';\n})();\n"
 HTML=HTML.replace(_geo_anchor,_cc30_js.encode('utf-8')+b'\n'+_geo_anchor,1)
 # 32: distributed functional retail districts.
 _store_old="const forecourt=(()=>{let a=shops.find(o=>o.type==='airport');".encode('utf-8')
@@ -934,6 +937,14 @@ _ccCharJS=r"""
  for(let i=-2;i<=2;i++)ell([.06+i*.018,1.666,0],[.019,.051,.030],[170,67,30],1,-i*.24,8,7);
  // Friendly sculpted face, with continuous features following the curved casing.
  const faceStart=pos.length;
+ const eyeLayerRanges=[];
+ function stableEyeLayer(center,depth,render){
+  const first=pos.length;render();
+  for(let i=first;i<pos.length;i++){
+   const v=pos[i];v[2]=faceSurface(v[0],v[1])+depth+(v[2]-center)*.5;
+  }
+  eyeLayerRanges.push([first,pos.length]);
+ }
  function faceSurface(x,y){
   const h=Math.max(-.99,Math.min(.99,(y-1.18)/.45)),cx=.035*h+.025*h*h,r=.185*Math.pow(Math.sqrt(1-h*h),.47);
   return .95*Math.sqrt(Math.max(.0001,r*r-(x-cx)*(x-cx)));
@@ -957,14 +968,14 @@ _ccCharJS=r"""
  for(const sg of [-1,1]){
   const x=.044+sg*.067,y=1.504,z=faceSurface(x,y);
   // Warm skin-colored eyelid, then rounded white, iris and pupil.
-  ell([x,y,z-.004],[.061,.070,.035],[188,83,39],1,-sg*.10,14,3);
-  ell([x,y,z+.016],[.053,.060,.026],[255,245,226],1,-sg*.10,14,1);
+  stableEyeLayer(z-.004,-.007,()=>ell([x,y,z-.004],[.061,.070,.035],[188,83,39],1,-sg*.10,14,3));
+  stableEyeLayer(z+.016,.014,()=>ell([x,y,z+.016],[.053,.060,.026],[255,245,226],1,-sg*.10,14,1));
   const ix=x+.004,iy=y-.003,iz=z+.039;
-  ell([ix,iy,iz],[.031,.034,.010],[72,42,23],1,0,12,2);
-  ell([ix,iy,iz+.006],[.026,.029,.009],[146,85,32],1,0,12,6);
-  ell([ix,iy,iz+.014],[.014,.020,.006],[27,22,17],1,0,10);
-  ell([ix-.009,iy+.012,iz+.020],[.009,.010,.0035],[255,252,239],1,0,7);
-  ell([ix+.011,iy-.010,iz+.019],[.0035,.004,.002],[255,220,174],1,0,5);
+  stableEyeLayer(iz,.028,()=>ell([ix,iy,iz],[.031,.034,.010],[72,42,23],1,0,12,2));
+  stableEyeLayer(iz+.006,.035,()=>ell([ix,iy,iz+.006],[.026,.029,.009],[146,85,32],1,0,12,6));
+  stableEyeLayer(iz+.014,.043,()=>ell([ix,iy,iz+.014],[.014,.020,.006],[27,22,17],1,0,10));
+  stableEyeLayer(iz+.020,.049,()=>ell([ix-.009,iy+.012,iz+.020],[.009,.010,.0035],[255,252,239],1,0,7));
+  stableEyeLayer(iz+.019,.048,()=>ell([ix+.011,iy-.010,iz+.019],[.0035,.004,.002],[255,220,174],1,0,5));
   brow(sg);
   const cheekX=.044+sg*.105,cheekY=1.414;
   ell([cheekX,cheekY,faceSurface(cheekX,cheekY)-.012],[.035,.030,.025],[211,95,48],1,-sg*.20,11,3);
@@ -1009,7 +1020,7 @@ _ccCharJS=r"""
  ell([.044,1.366,faceSurface(.044,1.366)+.015],[.039,.010,.006],[205,78,67],1,0,12,3);
  const faceEnd=pos.length;
  // Seat the relief directly into the curved casing; preserve only shallow sculpted detail.
- for(let j=faceStart;j<faceEnd;j++){const v=pos[j],surface=faceSurface(v[0],v[1]);v[2]=surface+Math.max(-.035,Math.min(.027,(v[2]-surface)*.60-.005));}
+ for(let j=faceStart;j<faceEnd;j++){if(eyeLayerRanges.some(r=>j>=r[0]&&j<r[1]))continue;const v=pos[j],surface=faceSurface(v[0],v[1]);v[2]=surface+Math.max(-.035,Math.min(.027,(v[2]-surface)*.60-.005));}
  // Red Wurst City neckerchief with a small cream W and tied ends.
  ell([.01,1.298,0],[.202,.037,.184],[154,35,28],1,.035,14,4);
  {
@@ -1431,7 +1442,7 @@ _ccCharJS=r"""
  const wcNPCStyle=new WeakMap();let wcNPCSerial=0;
  function wcOriginalNPC(p,phase,kind,tilt){
   if(!p||typeof p!=='object'||(roomAt&&kind===3&&!p.civilian&&!Number.isInteger(p.slot)))return oldHuman(p,phase,kind,tilt);
-  let st=wcNPCStyle.get(p);if(!st){const id=++wcNPCSerial;const u=(k)=>((Math.imul(id+k,2654435761)>>>0)%997)/997;st={tint:[.83+.17*u(11),.83+.17*u(31),.83+.17*u(53)],width:.92+.16*u(71),height:.94+.12*u(89)};wcNPCStyle.set(p,st);}
+  let st=wcNPCStyle.get(p);if(!st){const id=++wcNPCSerial;const u=(k)=>((Math.imul(id+k,2654435761)>>>0)%997)/997;st={tint:[.72+.28*u(11),.72+.28*u(31),.72+.28*u(53)],width:.88+.24*u(71),height:.92+.16*u(89)};wcNPCStyle.set(p,st);}
   const prev=draw;let first=true;try{draw=function(mesh,x=0,y=0,z=0,a=0,t=white,size=unit,bend=0,character=[0,0,0,0],joints=[0,0,0,0],roll=0,face=[0,0,0,0]){if(first){first=false;return prev(mesh,x,y,z,a,t.map((v,i)=>v*st.tint[i]),[size[0]*st.width,size[1]*st.height,size[2]*st.width],bend,character,joints,roll,face);}return prev.apply(this,arguments);};return oldHuman(p,phase,kind,tilt);}finally{draw=prev;}
  }
  human=function(p,phase=0,kind=0,tilt=0){
@@ -1993,7 +2004,7 @@ function ccPeaceBuildHub(){
  const progress=add('progress','');progress.max=200;progress.value=ccPeaceProfile.xp%200;
  add('p',ccPeaceProfile.xp+' XP | '+ccPeaceProfile.places.length+' Orte entdeckt | '+ccPeaceProfile.photos+' Fotomotive');
  button('ZURUECK ZUM SPIEL',ccPeaceClose);
- button('HAUPTSTORY | '+(ccPeaceProfile.festival?'ABGESCHLOSSEN':(ccPeaceProfile.chapter+1)+'/6'),ccPeaceStoryPage);
+
  button('KURIERDIENST | 3 Stopps | $450 + XP',()=>ccPeaceStartJob('delivery'),!car||!!ccPeaceJob.kind||!!ccPeaceTour.points.length||!!roomAt||!!race);
  button('STADTWANDERUNG | 4 Ziele | $320 + XP',()=>ccPeaceStartJob('walk'),!!car||!!ccPeaceJob.kind||!!ccPeaceTour.points.length||!!roomAt||!!race);
  button('ROADTRIP | 4 Stationen | $600',()=>{ccPeaceClose();ccPeaceTourButton.click();},!car||!!ccPeaceJob.kind||!!race);
@@ -2101,10 +2112,9 @@ function ccPeaceStoryTick(now){
 const ccPeaceOriginalStart=$('start').onclick;
 $('start').onclick=function(){
  if(scene==='pause')return ccPeaceOriginalStart.call(this);
- init(true);notice('HAUPTSTORY: Hilf Mia, das Stadtfest am Luna Pier zu ermoeglichen');
- if(active()){ccPeaceOpen();ccPeaceStoryPage();}
+ init(true);
 };
-if(scene==='menu')$('start').textContent='HAUPTSTORY STARTEN';
+if(scene==='menu')$('start').textContent='FREIES SPIEL';
 
 
 function ccPeaceCompactTick(){
@@ -2121,13 +2131,12 @@ function ccPeaceCompactTick(){
  if(mission){
   if(ccPeaceJob.kind)mission.textContent=ccPeaceTask.textContent;
   else if(ccPeaceTour.points.length)mission.textContent=ccPeaceTourButton.textContent;
-  else if(!ccPeaceProfile.festival)mission.textContent=ccPeaceStoryBar.textContent;
-  else mission.textContent='EHRENBUERGER | LEVEL '+ccPeaceLevel();
+  else mission.textContent='FREIES SPIEL | LEVEL '+ccPeaceLevel();
  }
 }
 
 const ccPeaceBaseFrame=gamePolishFrame;
-gamePolishFrame=function(now,dt){ccPeaceBaseFrame(now,dt);ccPeaceTourTick();ccPeacePhotoTick();ccPeaceLifeTick(now);ccPeaceStoryTick(now);ccPeaceCompactTick();};
+gamePolishFrame=function(now,dt){ccPeaceBaseFrame(now,dt);ccPeaceTourTick();ccPeacePhotoTick();ccPeaceLifeTick(now);ccPeaceCompactTick();};
 """
     source=source.replace(b'requestAnimationFrame(frame);\n</script>',tour+b'\nrequestAnimationFrame(frame);\n</script>',1)
     return source.replace(b'</body>',style+script+b'</body>',1)
@@ -2185,7 +2194,7 @@ else:
 # IV cinematic atmosphere, sky depth, ocean surface and opaque-scene color grade.
 for _ivcine_a, _ivcine_b in [
     ("vec3 atmosphere(vec3 r){float h=max(0.,r.y);vec3 col=mix(horizon,zenith,smoothstep(0.,.85,h));float sun=max(0.,dot(r,normalize(sunDirection)));float sunGlow=smoothstep(.15,.55,light);col+=mix(vec3(.40,.15,.035),vec3(.19,.16,.10),smoothstep(.15,.75,sunDirection.y))*pow(sun,12.)*sunGlow;col+=vec3(.95,.83,.58)*pow(sun,650.)*sunGlow;return col;}", "vec3 ccIVGrade(vec3 c){\n c=max(c,vec3(0.));\n float l=dot(c,vec3(.2126,.7152,.0722));\n vec3 b=mix(vec3(l),c,mix(1.12,.93,clamp(wet,0.,1.)));\n float low=1.-smoothstep(.04,.55,l);\n b*=mix(vec3(1.),vec3(.88,.96,1.10),low*.65);\n float gold=(1.-smoothstep(.16,.68,sunDirection.y))*smoothstep(.32,.65,light)*(1.-wet);\n b*=mix(vec3(1.),vec3(1.12,1.035,.89),gold*smoothstep(.30,.85,l));\n b*=.93+.15*smoothstep(.03,.78,l);\n vec3 excess=max(b-vec3(.72),vec3(0.));b=min(b,vec3(.72))+excess/(1.+excess*2.8);return clamp(b,0.,1.);\n}\nvec3 atmosphere(vec3 r){\n float h=max(0.,r.y);\n vec3 col=mix(horizon,zenith,pow(clamp(h,0.,1.),.58));\n vec3 s=normalize(sunDirection);\n float align=max(0.,dot(r,s));\n float visible=smoothstep(.30,.60,light)*(1.-.78*wet);\n vec3 solar=mix(vec3(1.,.51,.18),vec3(1.,.90,.69),smoothstep(.12,.75,s.y));\n float disc=1.-smoothstep(.0045,.0095,length(r-s));float haze=exp(-max(0.,r.y)*9.);col=mix(col,horizon,haze*.22);\n float aerosol=pow(align,4.)*(1.-smoothstep(.15,.85,h));col+=solar*(.12*aerosol+.30*pow(align,10.)+.17*pow(align,90.)+1.35*disc)*visible;\n return col;\n}"),
-    ("function realDay(t,mode){let hour=realHour(t);let h=mode===1?18.1:hour;let angle=(h-6)*TAU/24,alt=Math.sin(angle),level=.23+.77*smoothstepReal(-.12,.65,alt);let clouds=mode===3?climateAt(t).cloud:mode===0?1:0;level*=1-clouds*.30;let glow=(1-smoothstepReal(.0,.54,Math.abs(alt)))*smoothstepReal(-.2,.03,alt);let daylight=smoothstepReal(-.2,.3,alt);let sun=norm([Math.cos(angle)*.76,Math.max(.08,alt),-.43]);let horizon=[mix(.16,.68,daylight)+.19*glow,mix(.20,.80,daylight)-.19*glow,mix(.34,.91,daylight)-.35*glow];let zenith=[mix(.055,.13,daylight)+.08*glow,mix(.085,.39,daylight)-.11*glow,mix(.20,.70,daylight)-.12*glow];if(clouds>.1){horizon=horizon.map((v,i)=>mix(v,[.39,.42,.48][i]*Math.max(.45,level),clouds*.65));zenith=zenith.map((v,i)=>mix(v,[.16,.19,.25][i]*Math.max(.45,level),clouds*.55));}return {hour,level,sun,horizon,zenith};}", "function realDay(t,mode){\n let hour=realHour(t),h=mode===1?18.1:hour,angle=(h-6)*TAU/24,alt=Math.sin(angle);\n let level=.23+.77*smoothstepReal(-.12,.65,alt),clouds=mode===3?climateAt(t).cloud:mode===0?1:0;\n clouds=clamp(clouds,0,1);level*=1-clouds*.30;\n let day=smoothstepReal(-.18,.38,alt),twilight=(1-smoothstepReal(.025,.55,Math.abs(alt)))*smoothstepReal(-.24,.03,alt);\n const sun=norm([Math.cos(angle)*.76,Math.max(.08,alt),-.43]);\n let horizon=[mix(.095,.58,day),mix(.135,.74,day),mix(.25,.91,day)];\n let zenith=[mix(.020,.070,day),mix(.035,.29,day),mix(.105,.63,day)];\n horizon=horizon.map((v,i)=>mix(v,[.93,.48,.23][i],twilight*.72));\n zenith=zenith.map((v,i)=>mix(v,[.22,.19,.38][i],twilight*.42));\n horizon=horizon.map((v,i)=>mix(v,[.43,.47,.54][i]*Math.max(.48,level),clouds*.72));\n zenith=zenith.map((v,i)=>mix(v,[.22,.28,.37][i]*Math.max(.48,level),clouds*.68));\n return {hour,level,sun,horizon,zenith};\n}"),
+    ('function realDay(t,mode){let hour=realHour(t);let h=mode===1?18.1:hour;let angle=(h-6)*TAU/24,alt=Math.sin(angle),level=.035+.965*smoothstepReal(-.12,.65,alt);let clouds=mode===3?climateAt(t).cloud:mode===0?1:0;level*=1-clouds*.30;let glow=(1-smoothstepReal(.0,.54,Math.abs(alt)))*smoothstepReal(-.2,.03,alt);let daylight=smoothstepReal(-.2,.3,alt);let sun=norm([Math.cos(angle)*.76,Math.max(.08,alt),-.43]);let horizon=[mix(.018,.68,daylight)+.19*glow,mix(.025,.80,daylight)-.19*glow,mix(.055,.91,daylight)-.35*glow];let zenith=[mix(.055,.13,daylight)+.08*glow,mix(.085,.39,daylight)-.11*glow,mix(.20,.70,daylight)-.12*glow];if(clouds>.1){horizon=horizon.map((v,i)=>mix(v,[.39,.42,.48][i]*Math.max(.45,level),clouds*.65));zenith=zenith.map((v,i)=>mix(v,[.16,.19,.25][i]*Math.max(.45,level),clouds*.55));}return {hour,level,sun,horizon,zenith};}', 'function realDay(t,mode){\n let hour=realHour(t),h=mode===1?18.1:hour,angle=(h-6)*TAU/24,alt=Math.sin(angle);\n let level=.035+.965*smoothstepReal(-.12,.65,alt),clouds=mode===3?climateAt(t).cloud:mode===0?1:0;\n clouds=clamp(clouds,0,1);level*=1-clouds*.30;\n let day=smoothstepReal(-.18,.38,alt),twilight=(1-smoothstepReal(.025,.55,Math.abs(alt)))*smoothstepReal(-.24,.03,alt);\n const sun=norm([Math.cos(angle)*.76,Math.max(.08,alt),-.43]);\n let horizon=[mix(.018,.58,day),mix(.025,.74,day),mix(.055,.91,day)];\n let zenith=[mix(.020,.070,day),mix(.035,.29,day),mix(.105,.63,day)];\n horizon=horizon.map((v,i)=>mix(v,[.93,.48,.23][i],twilight*.72));\n zenith=zenith.map((v,i)=>mix(v,[.22,.19,.38][i],twilight*.42));\n horizon=horizon.map((v,i)=>mix(v,[.43,.47,.54][i]*Math.max(.48,level),clouds*.72));\n zenith=zenith.map((v,i)=>mix(v,[.22,.28,.37][i]*Math.max(.48,level),clouds*.68));\n return {hour,level,sun,horizon,zenith};\n}'),
     ("gl_FragColor=vec4(clamp(color,0.,1.),1.);return;}", "gl_FragColor=vec4(ccIVGrade(color),1.);return;}"),
     ("float cloudLight=smoothstep(.38,.8,clouds+noise2(uv*1.7+vec2(.4,.1))*.13);", "float cloudLight=smoothstep(.38,.8,clouds+noise2(uv*1.7+vec2(.4,.1))*.13);float cloudRelief=clamp((clouds-noise2(uv+vec2(.21,-.14)))*.85+.48,0.,1.);"),
     ("color+=vec3(.18,.15,.11)*cloudLight*shape*max(0.,dot(r,normalize(sunDirection)))*(1.-wet)*light;", "color+=mix(vec3(-.055,-.065,-.075),vec3(.23,.18,.11),cloudRelief)*shape*light*(1.-wet*.5);color+=vec3(.18,.15,.11)*cloudLight*shape*max(0.,dot(r,normalize(sunDirection)))*(1.-wet)*light;"),
@@ -2313,7 +2322,7 @@ HTML=_iv_landscape_patch(HTML)
 PEACEFUL_HTML=_iv_landscape_patch(PEACEFUL_HTML)
 
 # IV screen finishing pipeline, optional and bounded.
-_iv_finish_pairs=[["function render(){","// IV: optional LDR screen-space finishing pass, no GPU readback.\nconst ivFinishVS='precision highp float;attribute vec2 aPos;varying mediump vec2 uv;void main(){uv=aPos*.5+.5;gl_Position=vec4(aPos,0.,1.);}';\nconst ivFinishFS='precision mediump float;varying mediump vec2 uv;uniform sampler2D image;uniform vec2 pixel;uniform float exposure,rain;float lum(vec3 c){return dot(c,vec3(.2126,.7152,.0722));}vec3 bright(vec3 c){return c*smoothstep(.70,.96,lum(c));}void main(){vec3 c=texture2D(image,uv).rgb;vec3 n=texture2D(image,uv+vec2(0.,pixel.y)).rgb,s=texture2D(image,uv-vec2(0.,pixel.y)).rgb,e=texture2D(image,uv+vec2(pixel.x,0.)).rgb,w=texture2D(image,uv-vec2(pixel.x,0.)).rgb;float hi=max(lum(c),max(max(lum(n),lum(s)),max(lum(e),lum(w)))),lo=min(lum(c),min(min(lum(n),lum(s)),min(lum(e),lum(w))));float edge=smoothstep(.055,.20,hi-lo);float h=abs(lum(e)-lum(w)),v=abs(lum(n)-lum(s));vec3 aa=h>v?(e+w)*.5:(n+s)*.5;c=mix(c,aa,edge*.28);vec3 bloom=vec3(0.);for(int i=0;i<4;i++){float a=float(i)*1.5707963+.7853982;bloom+=bright(texture2D(image,uv+vec2(cos(a),sin(a))*pixel*(5.+rain*4.)).rgb);}c+=bloom*(.035+.035*rain);c*=exposure;c=c/(1.+max(vec3(0.),c-vec3(.80))*.9);c=mix(c,c*vec3(.95,.99,1.05),rain*.18);gl_FragColor=vec4(clamp(c,0.,1.),1.);}';\nfunction ivFinishExposure(previous,target,dt){\n if(!Number.isFinite(previous))previous=1;\n target=Number.isFinite(target)?Math.max(.92,Math.min(1.12,target)):1;\n dt=Number.isFinite(dt)?Math.max(0,Math.min(.10,dt)):0;\n return previous+(target-previous)*(1-Math.exp(-dt*2.4));\n}\nfunction ivFinishFrame(now){\n const st=ivFinishFrame.state||(ivFinishFrame.state={failed:false,exposure:1,at:now,w:0,h:0,paused:false,recoverAt:0,disabled:new URLSearchParams(location.search).get('post')==='off'});\n if(st.failed||st.disabled||quality<2||cv.width<2||cv.height<2){st.at=now;return;}\n if(!Number.isFinite(fps)||fps<33){st.paused=true;st.recoverAt=0;st.at=now;return;}\n if(st.paused){if(fps<42){st.recoverAt=0;st.at=now;return;}if(!st.recoverAt)st.recoverAt=now;if(now-st.recoverAt<2000){st.at=now;return;}st.paused=false;st.recoverAt=0;}\n const w=cv.width,h=cv.height;\n if(w*h>4200000)return;\n const dt=(now-st.at)/1000;st.at=now;\n const day=realDay(worldClock(),rainMode).level,wet=roomAt?0:Math.max(0,Math.min(1,currentClimate().wet||0));\n st.exposure=ivFinishExposure(st.exposure,roomAt?1:1.04+(1-day)*.065-wet*.035,dt);\n let changed=false;\n try{\n  if(!st.program){\n   const compile=(type,source,fragment)=>{const a=gl.createShader(type);if(!a)throw Error('post shader');gl.shaderSource(a,cc44ShaderSource(source,fragment,cc44Backend.modern,!!(preciseFragments&&preciseFragments.precision>0)));gl.compileShader(a);if(!gl.getShaderParameter(a,gl.COMPILE_STATUS)){const msg=gl.getShaderInfoLog(a);gl.deleteShader(a);throw Error(msg);}return a;};\n   let vs=null,fs=null;\n   try{vs=compile(gl.VERTEX_SHADER,ivFinishVS,false);fs=compile(gl.FRAGMENT_SHADER,ivFinishFS,true);st.program=gl.createProgram();if(!st.program)throw Error('post program');gl.attachShader(st.program,vs);gl.attachShader(st.program,fs);gl.linkProgram(st.program);if(!gl.getProgramParameter(st.program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(st.program));}finally{if(vs)gl.deleteShader(vs);if(fs)gl.deleteShader(fs);}\n   st.pos=gl.getAttribLocation(st.program,'aPos');if(st.pos<0)throw Error('post position');\n   st.u=['image','pixel','exposure','rain'].map(k=>gl.getUniformLocation(st.program,k));\n   st.b=gl.createBuffer();st.tex=gl.createTexture();if(!st.b||!st.tex)throw Error('post buffers');\n   gl.bindBuffer(gl.ARRAY_BUFFER,st.b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);bound=null;\n   gl.activeTexture(gl.TEXTURE0+5);gl.bindTexture(gl.TEXTURE_2D,st.tex);\n   for(const k of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,k,gl.CLAMP_TO_EDGE);\n   for(const k of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,k,gl.LINEAR);\n  }\n  gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.activeTexture(gl.TEXTURE0+5);gl.bindTexture(gl.TEXTURE_2D,st.tex);\n  if(st.w!==w||st.h!==h){gl.copyTexImage2D(gl.TEXTURE_2D,0,gl.RGBA,0,0,w,h,0);if(gl.getError()!==gl.NO_ERROR)throw Error('post allocation');st.w=w;st.h=h;}else gl.copyTexSubImage2D(gl.TEXTURE_2D,0,0,0,0,0,w,h);\n  changed=true;gl.useProgram(st.program);gl.viewport(0,0,w,h);gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);gl.depthMask(false);\n  for(const k of ['p','n','c','m'])if(A[k]>=0)gl.disableVertexAttribArray(A[k]);\n  gl.bindBuffer(gl.ARRAY_BUFFER,st.b);gl.enableVertexAttribArray(st.pos);gl.vertexAttribPointer(st.pos,2,gl.FLOAT,false,0,0);\n  gl.uniform1i(st.u[0],5);gl.uniform2f(st.u[1],1/w,1/h);gl.uniform1f(st.u[2],st.exposure);gl.uniform1f(st.u[3],wet);\n  gl.drawArrays(gl.TRIANGLES,0,3);\n }catch(e){st.failed=true;console.warn('IV post fallback',e);if(st.program)gl.deleteProgram(st.program);if(st.tex)gl.deleteTexture(st.tex);if(st.b)gl.deleteBuffer(st.b);}\n finally{if(changed){gl.disableVertexAttribArray(st.pos);gl.useProgram(prog);for(const k of ['p','n','c','m'])if(A[k]>=0)gl.enableVertexAttribArray(A[k]);gl.depthMask(true);gl.enable(gl.DEPTH_TEST);gl.disable(gl.BLEND);}gl.activeTexture(gl.TEXTURE0);bound=null;}\n}\nfunction render(){"],["if(!mapOpen){render();try{ivLensStep(now);}catch(_){}window.cc36LastRender=now;}","if(!mapOpen){render();ivFinishFrame(now);try{ivLensStep(now);}catch(_){}window.cc36LastRender=now;}"]]
+_iv_finish_pairs=[["function render(){","// IV: optional LDR screen-space finishing pass, no GPU readback.\nconst ivFinishVS='precision highp float;attribute vec2 aPos;varying mediump vec2 uv;void main(){uv=aPos*.5+.5;gl_Position=vec4(aPos,0.,1.);}';\nconst ivFinishFS='precision mediump float;varying mediump vec2 uv;uniform sampler2D image;uniform vec2 pixel;uniform float exposure,rain;\\nfloat lum(vec3 c){return dot(c,vec3(.2126,.7152,.0722));}\\nvec3 bright(vec3 c){float l=lum(c);float knee=smoothstep(.70,.96,l);return c*knee*max(.0,l-.58);}\\nvoid main(){\\n vec3 c=texture2D(image,uv).rgb;\\n vec3 n=texture2D(image,uv+vec2(0.,pixel.y)).rgb,s=texture2D(image,uv-vec2(0.,pixel.y)).rgb,e=texture2D(image,uv+vec2(pixel.x,0.)).rgb,w=texture2D(image,uv-vec2(pixel.x,0.)).rgb;\\n float lc=lum(c),ln=lum(n),ls=lum(s),le=lum(e),lw=lum(w);\\n float hi=max(lc,max(max(ln,ls),max(le,lw))),lo=min(lc,min(min(ln,ls),min(le,lw))),range=hi-lo;\\n float edge=smoothstep(.045,.19,range);\\n // Walk along the luminance edge, not across the silhouette.\\n vec2 gradient=vec2(le-lw,ln-ls);\\n vec2 tangent=vec2(-gradient.y,gradient.x)/max(.001,length(gradient));\\n vec2 offset=tangent*pixel*.85;\\n vec3 aa=(texture2D(image,uv+offset).rgb+texture2D(image,uv-offset).rgb)*.5;\\n float al=lum(aa);\\n if(al>=lo-.015&&al<=hi+.015)c=mix(c,aa,edge*.48);\\n // Restrained local-contrast recovery away from strong edges.\\n vec3 local=(n+s+e+w)*.25;\\n c=clamp(c+(c-local)*(.10*(1.-edge)),min(min(n,s),min(e,w))-.025,max(max(n,s),max(e,w))+.025);\\n // Soft-knee wide bloom with small, fixed sample budget.\\n vec3 bloom=vec3(0.);\\n for(int i=0;i<4;i++){float a=float(i)*1.5707963+.7853982;bloom+=bright(texture2D(image,uv+vec2(cos(a),sin(a))*pixel*(5.+rain*4.)).rgb);}\\n c+=bloom*(.065+.055*rain);\\n c*=exposure;\\n c=c/(1.+max(vec3(0.),c-vec3(.80))*.9);\\n c=mix(c,c*vec3(.95,.99,1.05),rain*.18);\\n gl_FragColor=vec4(clamp(c,0.,1.),1.);\\n}';\nfunction ivFinishExposure(previous,target,dt){\n if(!Number.isFinite(previous))previous=1;\n target=Number.isFinite(target)?Math.max(.92,Math.min(1.12,target)):1;\n dt=Number.isFinite(dt)?Math.max(0,Math.min(.10,dt)):0;\n return previous+(target-previous)*(1-Math.exp(-dt*2.4));\n}\nfunction ivFinishFrame(now){\n const st=ivFinishFrame.state||(ivFinishFrame.state={failed:false,exposure:1,at:now,w:0,h:0,paused:false,recoverAt:0,disabled:new URLSearchParams(location.search).get('post')==='off'});\n if(st.failed||st.disabled||quality<2||cv.width<2||cv.height<2){st.at=now;return;}\n if(!Number.isFinite(fps)||fps<33){st.paused=true;st.recoverAt=0;st.at=now;return;}\n if(st.paused){if(fps<42){st.recoverAt=0;st.at=now;return;}if(!st.recoverAt)st.recoverAt=now;if(now-st.recoverAt<2000){st.at=now;return;}st.paused=false;st.recoverAt=0;}\n const w=cv.width,h=cv.height;\n if(w*h>4200000)return;\n const dt=(now-st.at)/1000;st.at=now;\n const day=realDay(worldClock(),rainMode).level,wet=roomAt?0:Math.max(0,Math.min(1,currentClimate().wet||0));\n st.exposure=ivFinishExposure(st.exposure,roomAt?1:1.04+(1-day)*.065-wet*.035,dt);\n let changed=false;\n try{\n  if(!st.program){\n   const compile=(type,source,fragment)=>{const a=gl.createShader(type);if(!a)throw Error('post shader');gl.shaderSource(a,cc44ShaderSource(source,fragment,cc44Backend.modern,!!(preciseFragments&&preciseFragments.precision>0)));gl.compileShader(a);if(!gl.getShaderParameter(a,gl.COMPILE_STATUS)){const msg=gl.getShaderInfoLog(a);gl.deleteShader(a);throw Error(msg);}return a;};\n   let vs=null,fs=null;\n   try{vs=compile(gl.VERTEX_SHADER,ivFinishVS,false);fs=compile(gl.FRAGMENT_SHADER,ivFinishFS,true);st.program=gl.createProgram();if(!st.program)throw Error('post program');gl.attachShader(st.program,vs);gl.attachShader(st.program,fs);gl.linkProgram(st.program);if(!gl.getProgramParameter(st.program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(st.program));}finally{if(vs)gl.deleteShader(vs);if(fs)gl.deleteShader(fs);}\n   st.pos=gl.getAttribLocation(st.program,'aPos');if(st.pos<0)throw Error('post position');\n   st.u=['image','pixel','exposure','rain'].map(k=>gl.getUniformLocation(st.program,k));\n   st.b=gl.createBuffer();st.tex=gl.createTexture();if(!st.b||!st.tex)throw Error('post buffers');\n   gl.bindBuffer(gl.ARRAY_BUFFER,st.b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);bound=null;\n   gl.activeTexture(gl.TEXTURE0+5);gl.bindTexture(gl.TEXTURE_2D,st.tex);\n   for(const k of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,k,gl.CLAMP_TO_EDGE);\n   for(const k of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,k,gl.LINEAR);\n  }\n  gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.activeTexture(gl.TEXTURE0+5);gl.bindTexture(gl.TEXTURE_2D,st.tex);\n  if(st.w!==w||st.h!==h){gl.copyTexImage2D(gl.TEXTURE_2D,0,gl.RGBA,0,0,w,h,0);if(gl.getError()!==gl.NO_ERROR)throw Error('post allocation');st.w=w;st.h=h;}else gl.copyTexSubImage2D(gl.TEXTURE_2D,0,0,0,0,0,w,h);\n  changed=true;gl.useProgram(st.program);gl.viewport(0,0,w,h);gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);gl.depthMask(false);\n  for(const k of ['p','n','c','m'])if(A[k]>=0)gl.disableVertexAttribArray(A[k]);\n  gl.bindBuffer(gl.ARRAY_BUFFER,st.b);gl.enableVertexAttribArray(st.pos);gl.vertexAttribPointer(st.pos,2,gl.FLOAT,false,0,0);\n  gl.uniform1i(st.u[0],5);gl.uniform2f(st.u[1],1/w,1/h);gl.uniform1f(st.u[2],st.exposure);gl.uniform1f(st.u[3],wet);\n  gl.drawArrays(gl.TRIANGLES,0,3);\n }catch(e){st.failed=true;console.warn('IV post fallback',e);if(st.program)gl.deleteProgram(st.program);if(st.tex)gl.deleteTexture(st.tex);if(st.b)gl.deleteBuffer(st.b);}\n finally{if(changed){gl.disableVertexAttribArray(st.pos);gl.useProgram(prog);for(const k of ['p','n','c','m'])if(A[k]>=0)gl.enableVertexAttribArray(A[k]);gl.depthMask(true);gl.enable(gl.DEPTH_TEST);gl.disable(gl.BLEND);}gl.activeTexture(gl.TEXTURE0);bound=null;}\n}\nfunction render(){"],["if(!mapOpen){render();try{ivLensStep(now);}catch(_){}window.cc36LastRender=now;}","if(!mapOpen){render();ivFinishFrame(now);try{ivLensStep(now);}catch(_){}window.cc36LastRender=now;}"]]
 def _iv_finish_patch(source):
     if not all(source.count(a.encode('utf-8'))==1 for a,b in _iv_finish_pairs):
         print('IV finishing patch skipped: incompatible anchors',flush=True)
@@ -2409,6 +2418,9 @@ PEACEFUL_HTML=_iv_paving_detail(PEACEFUL_HTML)
 # IV glazing: existing facade material, no extra textures or draw calls.
 def _iv_facade_glazing(source):
     anchor="col=mix(interior,refl,.25+.43*glassF);col*=.75+.25*w.y;".encode('utf-8')
+    modern=b'col=wcSRGB(mix(wcLinear(interior)*vec3(.83,.94,.96),wcLinear(refl),glassF));'
+    if source.count(modern)==1:
+        return source.replace(modern,b'float wcPaneSky=smoothstep(-.18,.24,rr.y);vec3 wcPaneEnv=mix(horizon*.24,refl,wcPaneSky);col=wcSRGB(mix(wcLinear(interior)*vec3(.83,.94,.96),wcLinear(wcPaneEnv),glassF));',1)
     if source.count(anchor)!=1: raise RuntimeError('IV facade glazing anchor mismatch')
     return source.replace(anchor,"// IV facade glazing: dark lower city reflection, bright upper sky and occupied rooms at dusk.\nfloat ivPaneF=.04+.96*pow(1.-clamp(abs(dot(v,n)),0.,1.),5.);\nfloat ivPaneSky=smoothstep(-.18,.24,rr.y);\nvec3 ivPaneEnv=mix(horizon*.24,refl,ivPaneSky);\nfloat ivPaneNight=1.-smoothstep(.30,.72,light);\nfloat ivPaneOccupied=step(.74,room);\nfloat ivPaneNear=1.-smoothstep(22.,85.,length(eye-P));\nfloat ivPaneBlind=smoothstep(.43,.48,w.y)*step(.36,room)*step(room,.74);\nvec3 ivPaneInside=mix(interior*.58,vec3(.34,.24,.13),ivPaneOccupied*ivPaneNight);\nivPaneInside*=1.-ivPaneBlind*.34*ivPaneNear;\ncol=mix(ivPaneInside,ivPaneEnv,.18+.72*ivPaneF);\ncol+=vec3(.22,.13,.045)*ivPaneOccupied*ivPaneNight*(1.-ivPaneF)*(.65+.35*w.y);\ncol*=.78+.22*w.y;".encode('utf-8'),1)
 HTML=_iv_facade_glazing(HTML)
@@ -3494,6 +3506,16 @@ def _iv_metro(source):
     return source
 HTML=_iv_metro(HTML)
 PEACEFUL_HTML=_iv_metro(PEACEFUL_HTML)
+# Keep the raw controller implementation authoritative when both generations exist.
+def _wc_single_pad(source):
+    duplicate=b'ccPadTick(dt);gamePolishFrame(now,dt);wcPadTick(dt);'
+    if source.count(b'function wcPadTick(dt){')==1:
+        if source.count(duplicate)!=1: raise RuntimeError('WC controller tick anchor mismatch')
+        source=source.replace(duplicate,b'gamePolishFrame(now,dt);wcPadTick(dt);',1)
+    return source
+HTML=_wc_single_pad(HTML)
+PEACEFUL_HTML=_wc_single_pad(PEACEFUL_HTML)
+
 # The HUD, incident counter and save loader share the same six-level scale.
 _IV_METER=r"""
 function ivWantedLevel(n){return Math.max(0,Math.min(6,Math.floor(Number(n)||0)))}
@@ -3942,11 +3964,12 @@ HTML=HTML.replace(b'cash=Math.max(0,d.cash);',b'cash=d.cash;',1)
 if b'</body>' not in HTML:raise RuntimeError('IV app checkpoint insertion point missing')
 HTML=HTML.replace(b'</body>',_CAVENTRA_SAVE_JS.encode()+b'</body>',1)
 
-_FAST_ONLINE_EARLY="<script>\n(()=>{let fast=null;\nwindow.ccPrepareOnline=function(name,nonce,clicked){\n if(fast&&!fast.finished)return fast;\n name=Array.from(String(name||'').normalize('NFC').replace(/[^\\p{L}\\p{N}_-]/gu,'')).slice(0,20).join('');\n if(name.length<2)throw Error('Bitte mindestens 2 Zeichen eingeben.');\n nonce=nonce||Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');\n const start=performance.now(),ctl=new AbortController();let result=null,adopted=false,closed=false;\n const leave=()=>{if(!adopted&&result?.token)navigator.sendBeacon('/api/leave',new Blob([JSON.stringify({token:result.token})],{type:'application/json'}))};\n const timer=setTimeout(()=>ctl.abort(),10000);\n const promise=fetch('/api/iv/accelerator/join',{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',body:JSON.stringify({name,joinNonce:nonce}),signal:ctl.signal}).then(async r=>{const d=await r.json();if(!r.ok)return {error:d.error||'Serverfehler',status:r.status};if(typeof d.token!=='string'||!Number.isInteger(d.slot)||!Number.isInteger(d.leader))return {error:'Ungültige Serverantwort',status:502};result=d;if(closed)leave();return {data:d,ms:Math.round(performance.now()-start)}}).catch(()=>({network:true})).finally(()=>clearTimeout(timer));\n const obj={name,nonce,promise,start,clicked:clicked||Date.now(),finished:false,running:false,adopt(){adopted=true},cancel(){closed=true;leave();ctl.abort();this.finished=true}};\n fast=window.ccFastOnline=obj;\n window.addEventListener('pagehide',()=>{closed=true;leave();if(!adopted)ctl.abort()},{once:true});\n return obj;\n};\nif(new URLSearchParams(location.search).get('online')==='1'){try{const t=JSON.parse(sessionStorage.getItem('cc-fast-online-v1')||'null');sessionStorage.removeItem('cc-fast-online-v1');if(t&&/^[a-f0-9]{32}$/.test(t.nonce)&&Math.abs(Date.now()-t.at)<45000)window.ccPrepareOnline(t.name,t.nonce,t.at)}catch(_){}}\n})();\n</script>".encode('utf-8')
+_FAST_ONLINE_EARLY="<script>\n(()=>{let fast=null;\nwindow.ccPrepareOnline=function(name,nonce,clicked){\n if(fast&&!fast.finished)return fast;\n name=Array.from(String(name||'').normalize('NFC').replace(/[^\\p{L}\\p{N}_-]/gu,'')).slice(0,20).join('');\n if(!window.wcAccountSession?.token)throw Error('Bitte zuerst anmelden.');\n name=window.wcAccountSession.name;\n nonce=nonce||Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');\n const start=performance.now(),ctl=new AbortController();let result=null,adopted=false,closed=false;\n const leave=()=>{if(!adopted&&result?.token)navigator.sendBeacon('/api/leave',new Blob([JSON.stringify({token:result.token})],{type:'application/json'}))};\n const timer=setTimeout(()=>ctl.abort(),10000);\n const promise=fetch('/api/iv/accelerator/join',{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',body:JSON.stringify({name,joinNonce:nonce,account_token:window.wcAccountSession.token}),signal:ctl.signal}).then(async r=>{const d=await r.json();if(!r.ok)return {error:d.error||'Serverfehler',status:r.status};if(typeof d.token!=='string'||!Number.isInteger(d.slot)||!Number.isInteger(d.leader))return {error:'Ungültige Serverantwort',status:502};result=d;if(closed)leave();return {data:d,ms:Math.round(performance.now()-start)}}).catch(()=>({network:true})).finally(()=>clearTimeout(timer));\n const obj={name,nonce,promise,start,clicked:clicked||Date.now(),finished:false,running:false,adopt(){adopted=true},cancel(){closed=true;leave();ctl.abort();this.finished=true}};\n fast=window.ccFastOnline=obj;\n window.addEventListener('pagehide',()=>{closed=true;leave();if(!adopted)ctl.abort()},{once:true});\n return obj;\n};\nif(new URLSearchParams(location.search).get('online')==='1'){try{const t=JSON.parse(sessionStorage.getItem('cc-fast-online-v1')||'null');sessionStorage.removeItem('cc-fast-online-v1');if(t&&typeof t.accountToken==='string'&&/^[a-f0-9]{32}$/.test(t.nonce)&&Math.abs(Date.now()-t.at)<45000){window.wcAccountSession={name:t.name,token:t.accountToken};window.ccPrepareOnline(t.name,t.nonce,t.at)}}catch(_){}}\n})();\n</script>".encode('utf-8')
 _FAST_ONLINE_LATE="<script>\n(()=>{window.ccRunPreparedOnline=async function(){\nconst fast=window.ccFastOnline;if(!fast||fast.running||fast.finished)return;fast.running=true;\ntry{\n if(typeof onlineConnect!=='function'||typeof owAPI!=='function'||typeof cc12Name==='undefined'||!window.ccReady)throw Error('Spielcode nicht vollständig geladen.');\n cc12Name=fast.name;try{localStorage.setItem('cc12-player-name',fast.name)}catch(_){}\n const original=owAPI;let claimed=false,networkMs=null;\n owAPI=async function(action,data){if(action!=='join'||claimed)return original.apply(this,arguments);claimed=true;const pre=await fast.promise;if(pre.data&&performance.now()-fast.start<45000){networkMs=pre.ms;fast.adopt();return pre.data}if(pre.error)throw Object.assign(Error(pre.error),{status:pre.status});const t=performance.now();const d=await original.call(this,action,{...data,joinNonce:fast.nonce});networkMs=Math.round(performance.now()-t);return d};\n window.ccNativeOnlineStart=fast.start;\n try{await onlineConnect(true)}finally{owAPI=original}\n if(onlineSession){fast.adopt();console.info('Caventra accelerator: HTTP handshake',networkMs,'ms');}\n else{fast.cancel();window.ccNativeOnlineStart=null;const panel=document.getElementById('onlinePanel');if(panel)panel.style.display='flex';const input=panel?.querySelector('input');if(input)input.value=fast.name}\n }catch(e){fast.cancel();window.ccNativeOnlineStart=null;console.warn('Fast Online:',e);const panel=document.getElementById('onlinePanel');if(panel)panel.style.display='flex'}\n finally{fast.finished=true;}\n};\nif(window.ccFastOnline){if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>window.ccRunPreparedOnline(),{once:true});else setTimeout(()=>window.ccRunPreparedOnline(),0);}\n})();\n</script>".encode('utf-8')
 if b'<style>' not in HTML or b'</body>' not in HTML:raise RuntimeError('Fast Online insertion point missing')
 _NATIVE_ONLINE_TIMING="<script>\n(()=>{let timer=null;function check(){try{const start=window.ccNativeOnlineStart;if(!Number.isFinite(start))return;if(!onlineSession||scene!=='play'||document.hidden||!active())return;window.ccNativeOnlineStart=null;const ms=Math.round(performance.now()-start);window.ccLastOnlineReadyMs=ms;console.info('Caventra IV online ready',ms,'ms');if(typeof notice==='function')notice('Online bereit · '+(ms/1000).toFixed(2)+' s')}catch(e){console.warn('Online timing:',e)}}document.addEventListener('visibilitychange',check);timer=setInterval(check,200);})();\n</script>".encode('utf-8')
-HTML=HTML.replace(b'<style>',_FAST_ONLINE_EARLY+b'<style>',1).replace(b'</body>',_FAST_ONLINE_LATE+_NATIVE_ONLINE_TIMING+b'</body>',1)
+_WC_ACCOUNT_UI=b'<script>'+Path(__file__).with_name('wurst_account_ui.js').read_bytes()+b'</script>'
+HTML=HTML.replace(b'<style>',_WC_ACCOUNT_UI+_FAST_ONLINE_EARLY+b'<style>',1).replace(b'</body>',_FAST_ONLINE_LATE+_NATIVE_ONLINE_TIMING+b'</body>',1)
 
 # Instrument world construction separately from downloading and joining.
 # Preserve the original synchronous world generation and its return value.
@@ -3970,7 +3993,10 @@ for _join_src_name in ('HTML','PEACEFUL_HTML'):
 # Start lobby preflight immediately and reuse the fully initialized free world
 # only for the first unsaved multiplayer start. Other modes keep normal init.
 _IV_ONLINE_BACKGROUND="<script>\n(()=>{if(new URLSearchParams(location.search).get('dot')==='1'||location.pathname.startsWith('/dot'))return;\nconst started=performance.now();let current=null,last=0;\nwindow.ccOnlineBackground={started,phase:'connecting',ready:false};\nwindow.ccWarmOnline=function(force=false){\n if(current)return current;\n if(!force&&last&&performance.now()-last<20000)return Promise.resolve(window.ccOnlineBackground);\n const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),8000);\n current=fetch('/api/iv/accelerator',{cache:'no-store',signal:ctl.signal}).then(async r=>{\n  const d=await r.json();if(!r.ok||!d.ok)throw Error('Server nicht erreichbar');\n  const w=window.ccOnlineBackground;Object.assign(w,{phase:'prepared',ready:true,serverMs:Math.round(performance.now()-started),revision:d.revision,hasSpace:d.hasSpace});\n  last=performance.now();\n  // Warm the actual multiplayer update module in parallel, without executing it twice.\n  if(/^[a-f0-9]{20}$/.test(d.revision)&&!w.preloaded){w.preloaded=true;const link=document.createElement('link');link.rel='modulepreload';link.href='/iv-live/main-'+d.revision+'.mjs';document.head.append(link);}\n  return w;\n }).catch(()=>{Object.assign(window.ccOnlineBackground,{phase:'retry',ready:false});return window.ccOnlineBackground}).finally(()=>{clearTimeout(timer);current=null});\n return current;\n};\nwindow.ccWarmOnline();\ndocument.addEventListener('visibilitychange',()=>{if(!document.hidden)window.ccWarmOnline()});\n})();\n</script>".encode('utf-8')
-HTML=HTML.replace(b'<style>',_IV_ONLINE_BACKGROUND+b'<style>',1)
+# Insert before the actual account script, not the first <style> token
+# (which can occur inside the account overlay's JavaScript string).
+if HTML.count(_WC_ACCOUNT_UI)!=1: raise RuntimeError('WC background bootstrap anchor mismatch')
+HTML=HTML.replace(_WC_ACCOUNT_UI,_IV_ONLINE_BACKGROUND+_WC_ACCOUNT_UI,1)
 def _iv_reuse_boot_world(source):
     pairs=[["function init(isFree=false){","function init(isFree=false){window.ccInitialWorldReady=false;"],["init(true);render();ccChatSetup();","init(true);window.ccInitialWorldReady=true;render();ccChatSetup();"],["else{releaseStarted=true;releaseFreeButton();finishSleep();exit();releaseDaily();}","else{releaseStarted=true;if(window.ccInitialWorldReady&&regionIndex===0&&roomAt===home&&free){window.ccInitialWorldReady=false;sleep={t:8.5,guest:null,start:{...player},oldClock:-220};scene='sleep';}else{window.ccInitialWorldReady=false;releaseFreeButton();}finishSleep();exit();releaseDaily();}"]]
     if not all(source.count(a.encode())==1 for a,b in pairs):
@@ -4072,10 +4098,20 @@ _iv_new_step=b"""function pedestrianStep(p,dt){
  if(clock>id.stopAt){
   id.restUntil=clock+(near?3.5:1.7)+(id.id%5)*.5;
   id.stopAt=id.restUntil+(near?8:18)+id.id%19;
-  if(near&&!p.stun&&!p.dead&&!p.motion&&!(p.gesture?.until>clock)&&!(p.chatUntil>clock)&&!(p.panicUntil>clock)){
-   const turn=Math.floor(clock/10+id.id)%4;
-   if(turn===0||turn===1)p.gesture={type:'phone',until:id.restUntil};
-   else if(turn===2){const q=people.find(q=>q!==p&&!q.dead&&!q.stun&&D(q,p)<3);if(q)p.gesture={type:'wave',until:clock+1.5,face:{x:q.x,z:q.z}};}
+  if(near&&!p.cc91Remote&&!p.stun&&!p.dead&&!p.motion&&!(p.gesture?.until>clock)&&!(p.chatUntil>clock)&&!(p.panicUntil>clock)){
+   // Four stable personalities: phone enthusiast, social, observer, mixed.
+   // Change activities only at existing scheduled rests, never while walking.
+   const profile=id.id%4,cycle=id.novaRestCycle??(Math.floor(id.id/4)%4);
+   const activity=['pplp','wlwp','lllp','plwl'][profile][cycle];
+   id.novaRestCycle=(cycle+1)%4;
+   if(activity==='p'){
+    const duration=(id.restUntil-clock)*(profile===0?.85:.60);
+    p.gesture={type:'phone',until:clock+duration};
+   }else if(activity==='w'){
+    const q=people.find(q=>q!==p&&!q.dead&&!q.stun&&!q.motion&&q.hp>0&&!(q.panicUntil>clock)&&!(q.chatUntil>clock)&&Number.isFinite(q.x)&&Number.isFinite(q.z)&&D(q,p)<3);
+    if(q)p.gesture={type:'wave',until:Math.min(id.restUntil,clock+1.5),face:{x:q.x,z:q.z}};
+   }
+   // No explicit gesture means the original idle/look animation is retained.
   }
   p.phase=0;return true;
  }
@@ -4297,7 +4333,733 @@ def _wc_upper_floors(source):
     if end<0: raise RuntimeError('Wurst floors script anchor missing')
     return source[:end]+b'<script>\n'+_WC_UPPER_FLOORS.encode('utf-8')+b'\n</script>\n'+source[end:]
 HTML=_wc_upper_floors(HTML)
+# V12 native geometry adapter: shares the existing renderer, no Three.js dependency.
+_wc_v12_anchor=b'class Mesh{'
+if HTML.count(_wc_v12_anchor)==1:
+    HTML=HTML.replace(_wc_v12_anchor,"function wcV12DecodeGLB(buffer){const d=new DataView(buffer);if(d.byteLength<20||d.getUint32(0,true)!==0x46546c67||d.getUint32(4,true)!==2||d.getUint32(8,true)!==d.byteLength)throw Error('Invalid GLB');let doc,bin;for(let p=12;p<d.byteLength;){if(p+8>d.byteLength)throw Error('Chunk header');const n=d.getUint32(p,true),t=d.getUint32(p+4,true);p+=8;if(p+n>d.byteLength)throw Error('Chunk length');if(t===0x4e4f534a)doc=JSON.parse(new TextDecoder().decode(new Uint8Array(buffer,p,n)));if(t===0x004e4942)bin=buffer.slice(p,p+n);p+=n;}if(!doc||!bin)throw Error('Missing GLB chunks');return {doc,bin};}function wcV12Geometry(buffer){const {doc,bin}=wcV12DecodeGLB(buffer),dv=new DataView(bin);function read(id){const a=doc.accessors[id],v=doc.bufferViews[a.bufferView],n={SCALAR:1,VEC2:2,VEC3:3,VEC4:4}[a.type],size={5121:1,5123:2,5125:4,5126:4}[a.componentType];if(!n||!size||a.sparse||v.buffer!==0)throw Error('Unsupported accessor');const stride=v.byteStride||n*size,base=(v.byteOffset||0)+(a.byteOffset||0),out=[];for(let i=0;i<a.count;i++)for(let j=0;j<n;j++){const p=base+i*stride+j*size;if(p+size>(v.byteOffset||0)+v.byteLength)throw Error('Accessor bounds');out.push(a.componentType===5126?dv.getFloat32(p,true):a.componentType===5125?dv.getUint32(p,true):a.componentType===5123?dv.getUint16(p,true):dv.getUint8(p));}return out;}return (doc.meshes||[]).map(mesh=>{const p=[],n=[],c=[];for(const q of mesh.primitives){if((q.mode??4)!==4)throw Error('Unsupported primitive');const pos=read(q.attributes.POSITION),nor=q.attributes.NORMAL==null?null:read(q.attributes.NORMAL),idx=q.indices==null?Array.from({length:pos.length/3},(_,i)=>i):read(q.indices),col=doc.materials?.[q.material]?.pbrMetallicRoughness?.baseColorFactor||[1,1,1,1];if(idx.length%3)throw Error('Triangle count');for(let k=0;k<idx.length;k+=3){const ids=idx.slice(k,k+3);if(ids.some(i=>!Number.isInteger(i)||i<0||i*3+2>=pos.length||(nor&&i*3+2>=nor.length)))throw Error('Index bounds');const [a,b,d]=ids.map(i=>pos.slice(i*3,i*3+3)),u=b.map((v,j)=>v-a[j]),v=d.map((v,j)=>v-a[j]),cross=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],len=Math.hypot(...cross)||1;for(const i of ids){p.push(...pos.slice(i*3,i*3+3));n.push(...(nor?nor.slice(i*3,i*3+3):cross.map(x=>x/len)));c.push(...col.slice(0,3));}}}return {positions:p,normals:n,colors:c};});}function wcV12UploadGLB(buffer){const {doc}=wcV12DecodeGLB(buffer),geo=wcV12Geometry(buffer),out=[],identity=[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1];const mul=(a,b)=>Array.from({length:16},(_,i)=>{const row=i%4,col=i>>2;return [0,1,2,3].reduce((v,k)=>v+a[k*4+row]*b[col*4+k],0);});function local(node){if(node.matrix)return node.matrix;const [x,y,z,w]=node.rotation||[0,0,0,1], [a,b,c]=node.scale||[1,1,1],t=node.translation||[0,0,0];return [(1-2*y*y-2*z*z)*a,2*(x*y+z*w)*a,2*(x*z-y*w)*a,0,2*(x*y-z*w)*b,(1-2*x*x-2*z*z)*b,2*(y*z+x*w)*b,0,2*(x*z+y*w)*c,2*(y*z-x*w)*c,(1-2*x*x-2*y*y)*c,0,...t,1];}function walk(i,parent,seen){if(seen.has(i))throw Error('Node cycle');const node=doc.nodes[i],m=mul(parent,local(node)),next=new Set(seen).add(i);if(node.mesh!=null){const g=geo[node.mesh],p=[],n=[];const a=m.slice(0,3),b=m.slice(4,7),c=m.slice(8,11),cross=(u,v)=>[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],A=cross(b,c),B=cross(c,a),C=cross(a,b),det=a.reduce((v,x,j)=>v+x*A[j],0);if(Math.abs(det)<1e-12)throw Error('Singular transform');for(let k=0;k<g.positions.length;k+=3){const [x,y,z]=g.positions.slice(k,k+3),[u,v,w]=g.normals.slice(k,k+3);p.push(...[0,1,2].map(j=>a[j]*x+b[j]*y+c[j]*z+m[12+j]));const q=[0,1,2].map(j=>(A[j]*u+B[j]*v+C[j]*w)/det),l=Math.hypot(...q)||1;n.push(...q.map(x=>x/l));}const colors=g.colors.slice();if(det<0)for(let k=0;k<p.length;k+=9)for(const arr of [p,n,colors])for(let j=0;j<3;j++){const v=arr[k+3+j];arr[k+3+j]=arr[k+6+j];arr[k+6+j]=v;}out.push({name:node.name||String(i),mesh:wcV12NativeMesh(p,n,colors)});}for(const child of node.children||[])walk(child,m,next);}for(const i of doc.scenes[doc.scene||0].nodes||[])walk(i,identity,new Set());return out;}const wcV12AssetCache=new Map();function wcV12LoadAsset(url){if(wcV12AssetCache.has(url))return wcV12AssetCache.get(url);const job=fetch(url).then(r=>{if(!r.ok)throw Error('GLB HTTP '+r.status);return r.arrayBuffer();}).then(wcV12UploadGLB).catch(e=>{wcV12AssetCache.delete(url);throw e;});wcV12AssetCache.set(url,job);return job;}function wcV12ReleaseAsset(url){const job=wcV12AssetCache.get(url);if(!job)return false;wcV12AssetCache.delete(url);job.then(parts=>{for(const part of parts)if(part.mesh.b)gl.deleteBuffer(part.mesh.b);}).catch(()=>{});return true;}function wcV12ChunkStreamer(entries,{radius=180,retain=240,maxPending=2}={}){const active=new Map(),assets=new Map();let pending=0;const rows=entries.map((e,i)=>({...e,key:i}));return {update(x,z){for(const [id,v] of active){if(Math.hypot(v.x-x,v.z-z)>retain)active.delete(id);}const usedUrls=new Set(Array.from(active.values(),e=>e.url));for(const [url,a] of assets){if(!usedUrls.has(url)&&a.parts){assets.delete(url);wcV12ReleaseAsset(url);}}const near=rows.filter(e=>Math.hypot(e.x-x,e.z-z)<=radius).sort((a,b)=>Math.hypot(a.x-x,a.z-z)-Math.hypot(b.x-x,b.z-z));for(const e of near){if(assets.has(e.url)){active.set(e.key,e);continue;}if(pending>=maxPending)continue;active.set(e.key,e);const a={parts:null};assets.set(e.url,a);pending++;wcV12LoadAsset(e.url).then(parts=>{a.parts=parts;}).catch(()=>{assets.delete(e.url);for(const [id,v] of active)if(v.url===e.url)active.delete(id);}).finally(()=>pending--);}},render(){for(const e of active.values()){const a=assets.get(e.url);if(a&&a.parts)wcV12DrawAsset(a.parts,e.x,e.y||0,e.z,e.yaw||0,e.scale||1);}}};}function wcV12DrawAsset(parts,x,y,z,yaw=0,scale=1){for(const part of parts)draw(part.mesh,x,y,z,yaw,white,[scale,scale,scale]);}function wcV12NativeMesh(positions,normals,colors){if(positions.length%9||normals.length!==positions.length||colors.length!==positions.length)throw Error('Invalid V12 mesh');const b=new Mesh();for(let i=0;i<positions.length;i+=3){for(let j=0;j<3;j++)if(!Number.isFinite(positions[i+j])||!Number.isFinite(normals[i+j])||!Number.isFinite(colors[i+j]))throw Error('Invalid vertex');b.v.push(positions[i],positions[i+1],positions[i+2],normals[i],normals[i+1],normals[i+2],colors[i],colors[i+1],colors[i+2],0);}return b.upload();}".encode('utf-8')+b'\n'+_wc_v12_anchor,1)
+
 PEACEFUL_HTML=_wc_upper_floors(PEACEFUL_HTML)
+# Explicit opaque-water tag for the offscreen scene. Outside capture output is unchanged.
+def _wc_p3_materials(source):
+    pairs=[
+        (b'vec3 ccIVGrade(vec3 c){',b'uniform float wcP3Capture;\nvec3 ccIVGrade(vec3 c){'),
+        (b'gl_FragColor=vec4(ccIVGrade(outc),1.);',b'gl_FragColor=vec4(ccIVGrade(outc),(wcP3Capture>.5&&M>6.5&&M<7.5)?.25:1.);'),
+        (b'if(M>9.5&&M<10.){vec2 tile=P.xz*vec2(4.,3.);tile.x+=.5*mod(floor(tile.y),2.);vec2 f=fract(tile);float edge=min(min(f.x,1.-f.x),min(f.y,1.-f.y));float grain=fract(dot(floor(tile),vec2(.618,.377)));col=C*(.84+.24*grain)*light;col*=mix(.48,1.,smoothstep(.025,.075,edge));}',b'if(M>9.5&&M<10.){vec2 tile=P.xz/vec2(.48,.62);tile.x+=.5*mod(floor(tile.y),2.);vec2 f=fract(tile);float edge=min(min(f.x,1.-f.x),min(f.y,1.-f.y));float dTile=length(eye-P),fade=1.-smoothstep(8.,42.,dTile),grain=hash2(floor(tile));float joint=1.-smoothstep(.012,.034+dTile*.001,edge);float grit=noise2(mod(P.xz,64.)*19.);float stain=noise2(P.xz*.72)*noise2(P.xz*2.3);float crack=1.-smoothstep(.009,.025+dTile*.0007,abs(f.x-.43-.09*sin(f.y*8.+grain*6.)));col=C*(.90+.18*grain)*light;col*=1.-fade*(joint*.34+stain*.13+crack*.21*step(.91,grain));col*=1.+(grit-.5)*.11*fade;col*=1.-wet*.14;}'),
+    ]
+    for old,new in pairs:
+        if source.count(old)!=1: raise RuntimeError('Photo material anchor changed: '+repr(old[:100]))
+        source=source.replace(old,new,1)
+    exposure=b'st.exposure=ivFinishExposure(st.exposure,roomAt?1:1.04+(1-day)*.065-wet*.035,dt);'
+    if source.count(exposure)==1:
+        source=source.replace(exposure,b'st.exposure=ivFinishExposure(st.exposure,(wcP2Begin.state?.valid&&wcP2Begin.state?.exposureValid&&!wcP2Begin.state?.p3Off)?1:(roomAt?1:1.04+(1-day)*.065-wet*.035),dt);',1)
+    return source
+
+HTML=_wc_p3_materials(HTML)
+PEACEFUL_HTML=_wc_p3_materials(PEACEFUL_HTML)
+# Photo-referenced architecture, applied before the render pipeline is packed.
+def _wc_photo_architecture(source):
+    js=Path(__file__).with_name('photorealism_architecture.js').read_bytes()
+    anchor=b'function cc77Architecture(b,o,col){'
+    pairs=[
+        (anchor,js+b'\n'+anchor),
+        (b"if(h>5.3){for(let y=3.0;y<h-1.6;y+=3.0){for(let side of [-1,1]){let bx=x+side*w*.26;if(Math.abs(bx-x)<1.9)continue;b.box(bx,y,z+d*.5+.30,w*.25,.15,.57,stone);b.box(bx,y+.15,z+d*.5+.55,w*.25,.48,.06,metal);}}}",b"wcP3ClassicBalconies(b,o,col);"),
+        (b"if(o.type==='explore'&&o.style==='hotel'){for(let y=3.1;y<h-1;y+=3){b.box(x,y,z+d/2+.24,w*.62,.12,.53,pale);b.box(x,y+.12,z+d/2+.46,w*.62,.42,.055,[.34,.40,.44],4);}}",b"if(o.type==='explore'&&o.style==='hotel')wcP3ClassicBalconies(b,o,col);"),
+        (b'for(const f of tile.buildings){const x=(f.b[0]+f.b[2])/2,z=(f.b[1]+f.b[3])/2,y=H(x,z)+f.base',b'const facadeBudget={left:180000};for(const f of tile.buildings){const x=(f.b[0]+f.b[2])/2,z=(f.b[1]+f.b[3])/2,y=H(x,z)+f.base'),
+        (b'col,f.h>20?33.7:33.5);}}poly(buildingsMesh',b'col,f.h>20?33.7:33.5);if(ring===f.rings[0]&&facadeBudget.left>100)wcP3Wall(buildingsMesh,a,q,y,top,col,facadeBudget,f.h>=8&&f.h<=24&&f.base<.5&&f.b[2]-f.b[0]<35&&f.b[3]-f.b[1]<35&&Math.sin(x*.17+z*.31)>.05&&wcP3GeoBalconyClear(tile.buildings,f,a,q));}}poly(buildingsMesh'),
+    ]
+    for old,new in pairs:
+        if source.count(old)!=1: raise RuntimeError('Photo architecture anchor changed: '+repr(old[:100]))
+        source=source.replace(old,new,1)
+    return source
+
+HTML=_wc_photo_architecture(HTML)
+PEACEFUL_HTML=_wc_photo_architecture(PEACEFUL_HTML)
+# Phase 4: photo-reference close-up materials and geometry, plus an optional
+# extended-range forward output when the renderer has a complete FP16 target.
+def _wc_p4_patch(source):
+    shaders=Path(__file__).with_name('photorealism_phase4.glsl').read_bytes()
+    # Functions are inserted after wcSRGB, atmosphere and noise helpers are declared.
+    marker=b'// World-space mortar and brick relief, with distance-filtered microdetail.'
+    paint_start=b'if(M>2.5&&M<3.5){vec3 v=normalize(eye-P);float fr=pow(1.-abs(dot(v,n)),3.);'
+    paint_end=b'if(M>3.5&&M<4.5){float broken=0.;'
+    classic_start=b'if(Math.sin(X*.38+Z*.19)>-.15){b.ell(X,1.75,Z,'
+    classic_end=b'continue;}b.ell(X,2.48,Z,'
+    if any(source.count(a)!=1 for a in (marker,paint_start,paint_end,classic_start,classic_end)):
+        raise RuntimeError('Phase 4 material or classic tree anchor changed')
+    source=source.replace(marker,shaders+b'\n'+marker,1)
+    a=source.index(paint_start);b=source.index(paint_end,a)
+    source=source[:a]+b'if(M>2.5&&M<3.5){col=wcP4Paint(C*tint,n,normalize(eye-P),localP,wet);}'+source[b:]
+    a=source.index(classic_start);b=source.index(classic_end,a)+len(b'continue;}')
+    source=source[:a]+b'if(Math.sin(X*.38+Z*.19)>-.15){wcP4Tree(b,X,0,Z,X*.173+Z*.397);continue;}'+source[b:]
+    vegetation=Path(__file__).with_name('photorealism_vegetation.js').read_bytes()
+    pairs=[
+        (b'function wcP3Wall(b,a,q,base,top,col,budget,balconies,windows=true){',vegetation+b'\nfunction wcP3Wall(b,a,q,base,top,col,budget,balconies,windows=true){'),
+        (b'details.box(x,y,z,.28,4.6,.28,[.42,.30,.19]);',b'if(count<160&&Math.sin(x*.21-z*.12)>.15){const cx=a[0]+dx*d/L-dz/L*(road.w/2-.28),cz=a[1]+dz*d/L+dx/L*(road.w/2-.28);wcP4Drain(details,cx,.038,cz,dx/L,dz/L);}if(count<75&&Math.sin(x*.31+z*.17)>.12){wcP4Tree(details,x,y,z,x*.133+z*.367);count++;continue;}details.box(x,y,z,.28,4.6,.28,[.42,.30,.19]);'),
+        (b'b.ell(side*.92,.355,z,.205,.355,.355,rubber,16,8);ccIVRim',b'b.ell(side*.92,.355,z,.205,.355,.355,rubber,16,8);for(let tire=wheelStart+9;tire<b.v.length;tire+=10)b.v[tire]=35.48;ccIVRim'),
+        (b'col=mix(C*.38+vec3(.015,.025,.04),atmosphere(reflect(-v,n)),.25+.67*fr);',b'if(M>4.005&&M<4.045){float lower=smoothstep(.72,1.18,localP.y);float seat=1.-smoothstep(.10,.24,abs(abs(localP.x)-.44));float dash=1.-smoothstep(.8,1.28,abs(localP.z));vec3 cabin=mix(vec3(.055,.058,.060),vec3(.14,.139,.125),seat*.42+dash*.18);vec3 reflectEnv=atmosphere(reflect(-v,n));float f=.04+.96*pow(1.-clamp(abs(dot(v,n)),0.,1.),5.);col=mix(cabin*(.55+.45*lower),reflectEnv,.12+.78*f);col*=1.-.025*noise2(localP.xz*45.);}else col=mix(C*.38+vec3(.015,.025,.04),atmosphere(reflect(-v,n)),.25+.67*fr);'),
+        (b'// IV day 2: broad asphalt resurfacing and rain-darkened aggregate.',b"// Phase 4: photo-scale plaster microtexture and restrained runoff.\nif(M>=33.4&&M<33.6&&abs(n.y)<.65&&dist<36.){vec2 wall=vec2(dot(P.xz,normalize(vec2(-n.z,n.x))),P.y);float closeFade=1.-smoothstep(6.,36.,dist);float grain=noise2(mod(wall,64.)*18.);float broad=noise2(wall*vec2(.55,.28));float runoff=smoothstep(.72,.93,noise2(wall*vec2(4.5,.18)));float splash=(1.-smoothstep(.15,1.1,P.y))*noise2(wall*2.7);col*=1.+closeFade*((grain-.5)*.095+(broad-.5)*.075-runoff*.055-splash*.06); }\n// IV day 2: broad asphalt resurfacing and rain-darkened aggregate."),
+        (b'if(M>35.5&&M<39.5){',b'if(M>35.05&&M<35.25){float trans=max(0.,dot(-n,sunDirection));float detail=1.-smoothstep(8.,40.,dist);col*=.91+.13*noise2(P.xz*3.+P.y);col+=C*vec3(.24,.30,.08)*trans*light*.45;col*=1.+(noise2(P.xz*22.)-.5)*.09*detail;}if(M>35.25&&M<35.44){float bark=noise2(vec2(P.x+P.z,P.y)*vec2(18.,2.2));col*=.83+.28*bark;}if(M>35.44&&M<35.50){float wheelZ=localP.z<0.?-1.34:1.34;float angle=atan(localP.y-.355,localP.z-wheelZ);float tread=1.-smoothstep(.06,.17,abs(fract(angle*12.+abs(localP.x)*21.)-.5));float df=1.-smoothstep(4.,15.,dist);col*=1.-.34*tread*df*(1.-abs(n.x));col+=vec3(.012)*df*noise2(localP.yz*140.);}if(M>35.5&&M<39.5){'),
+        (b'gl_FragColor=vec4(ccIVGrade(color),1.);return;',b'gl_FragColor=vec4(wcP4HDR>.5?wcP4Linear(color):ccIVGrade(color),1.);return;'),
+        (b'gl_FragColor=vec4(1.,.79,.49,a*.48',b'gl_FragColor=vec4(wcP4Output(vec3(1.,.79,.49)),a*.48'),
+        (b'gl_FragColor=vec4(tint,alpha);return;',b'gl_FragColor=vec4(wcP4Output(tint),alpha);return;'),
+        (b'gl_FragColor=vec4(.085,.105,.14,a);return;',b'gl_FragColor=vec4(wcP4Output(vec3(.085,.105,.14)),a);return;'),
+        (b'gl_FragColor=vec4(.055,.065,.08,a*.46);return;',b'gl_FragColor=vec4(wcP4Output(vec3(.055,.065,.08)),a*.46);return;'),
+        (b'vec3 outc=mix(col,haze,clamp(fog,0.,.94));vec3 film=',b'vec3 outc=mix(col,haze,clamp(fog,0.,.94));if(wcP4HDR<.5){vec3 film='),
+        (b')-.5)/255.;if(eye.y<-.15&&interiorLight<.5)',b')-.5)/255.;}if(eye.y<-.15&&interiorLight<.5)'),
+        (b'gl_FragColor=vec4(ccIVGrade(outc),(wcP3Capture',b'gl_FragColor=vec4(wcP4HDR>.5?wcP4Linear(outc):ccIVGrade(outc),(wcP3Capture'),
+        # Avoid double application of the old CC50 paint specular.
+        (b'&& !(M>.5&&M<1.5) && !(M>31.5&&M<32.5)',b'&& !(M>.5&&M<1.5) && !(M>2.5&&M<3.5) && !(M>31.5&&M<32.5)'),
+    ]
+    for old,new in pairs:
+        if source.count(old)!=1: raise RuntimeError('Phase 4 anchor changed: '+repr(old[:100])+': '+str(source.count(old)))
+        source=source.replace(old,new,1)
+    return source
+
+HTML=_wc_p4_patch(HTML)
+PEACEFUL_HTML=_wc_p4_patch(PEACEFUL_HTML)
+# Original uploaded model integration (shared GPU buffers + per-placement LOD).
+def _wc_original_patch(source):
+    js=Path(__file__).with_name('wc_original_assets.js').read_bytes()+b'\n'+Path(__file__).with_name('wc_house_access.js').read_bytes()
+    pairs=[
+        (b'class Mesh{',js+b'\nclass Mesh{'),
+        (b'return {b,n:this.v.length/10}}}',b'return {b,n:this.v.length/10,wcOriginal:this.wcOriginal}}}'),
+        (b'gl.drawArrays(gl.TRIANGLES,0,m.n)}',b'gl.drawArrays(gl.TRIANGLES,0,m.n);if(m.wcOriginal)wcDrawOriginal(m.wcOriginal,x,y,z)}'),
+        (b'function prepareShadows(c,inside){',b'function prepareShadows(c,inside){wcOriginalEye=c.e;'),
+        (b'const c=camera(),p=car||player,light=realDay(worldClock(),rainMode),',b'const c=camera();wcOriginalEye=c.e;const p=car||player,light=realDay(worldClock(),rainMode),'),
+        (b'm.box(x,0,z,.34,h,.34,[.34,.25,.16],35.3);\n    ccIVForestCrown(m,x,z,h,q);',b'wcRegisterTree(m,x,0,z,q,h);'),
+        (b'b.box(o.x,0,o.z,o.w,o.h,o.d,col,realFacadeMaterial(o));',b"if(o.type==='explore'&&(o.style==='apartment'||o.style==='studio')){const placement=wcRegisterHouse(b,o.x,0,o.z,o.w,o.h,o.d,wcHouseStreetAngle(o.x,o.z,roads,o.w,o.d));if(placement){o.wcOriginalPlacement=placement;return;}}b.box(o.x,0,o.z,o.w,o.h,o.d,col,realFacadeMaterial(o));"),
+        (b'if(b.v.length)chunks.push({x:x+20,z:z+20,m:b.upload()})',b'if(b.v.length||b.wcOriginal?.length)chunks.push({x:x+20,z:z+20,m:b.upload()})'),
+        (b'if(mesh.v.length)tile.meshes.push(mesh.upload())',b'if(mesh.v.length||mesh.wcOriginal?.length)tile.meshes.push(mesh.upload())'),
+        (b'const facadeBudget={left:180000};for(const f of tile.buildings)',b'const wcTileStreetSegments=wcRoadSegments(tile.roads),facadeBudget={left:180000};for(const f of tile.buildings)'),
+        (b'score:(a===0?0:3)+Math.abs(offset)*.2+Math.min(roadDist(p.x,p.z),30)*.025',b'score:o.wcOriginalPlacement?Math.max(0,roadDist(p.x,p.z))*.35+(Math.cos(a-o.wcOriginalPlacement.a)>.9?0:6)+Math.abs(offset)*.25:(a===0?0:3)+Math.abs(offset)*.2+Math.min(roadDist(p.x,p.z),30)*.025'),
+        (b'o.door=e.p;let side=',b'o.door=e.p;if(o.wcOriginalPlacement)o.wcOriginalPlacement.a=e.a;let side='),
+        (b'const ring=f.rings[0];for(let i=0;i<ring.length;i++){const a=ring[i],b=ring[(i+1)%ring.length],dx=b[0]-a[0],dz=b[1]-a[1],L=Math.hypot(dx,dz);if(L<2)continue;',b'const ring=f.rings[0];if(f.wcFacade){const l=f.wcFacade,dx=Math.cos(l.a)*l.w,dz=-Math.sin(l.a)*l.w,d=Math.hypot(player.x-l.fx,player.z-l.fz);if(d<dist){dist=d;best={f,x:l.fx,z:l.fz,dx,dz,L:l.w};}continue;}for(let i=0;i<ring.length;i++){const a=ring[i],b=ring[(i+1)%ring.length],dx=b[0]-a[0],dz=b[1]-a[1],L=Math.hypot(dx,dz);if(L<2)continue;'),
+        (b'let door=null;for(const side of [-1,1]){const X=x-dz/L*side*1.1,Z=z+dx/L*side*1.1;',b'let door=null;for(const side of (best.f.wcFacade?[1]:[-1,1])){const X=x-dz/L*side*1.1,Z=z+dx/L*side*1.1;'),
+        (b'let col=f.h>20?[.52,.62,.65]:[.78,.74,.66];for(const ring of f.rings)',b'let col=f.h>20?[.52,.62,.65]:[[.78,.74,.66],[.69,.67,.61],[.83,.77,.71],[.63,.69,.70],[.77,.68,.55]][Math.floor(wcAssetHash(x,z)*5)];const lot=wcHouseLot(f,wcTileStreetSegments,tile.buildings);if(lot&&wcRegisterHouse(buildingsMesh,lot.x,y,lot.z,lot.w,top-y,lot.d,lot.a,true)){f.wcFacade=lot;continue;}for(const ring of f.rings)'),
+    ]
+    for old,new in pairs:
+        if source.count(old)!=1: raise RuntimeError('Original assets anchor changed: '+repr(old[:110])+': '+str(source.count(old)))
+        source=source.replace(old,new,1)
+    start=b"if(Math.sin(X*.38+Z*.19)>-.15){wcP4Tree(b,X,0,Z,X*.173+Z*.397);continue;}"
+    end=b'if(b.v.length||b.wcOriginal?.length)chunks.push'
+    a=source.index(start);z=source.index(end,a)
+    source=source[:a]+b'wcRegisterTree(b,X,0,Z,X*.173+Z*.397);}'+source[z:]
+    start=b'if(count<75&&Math.sin(x*.31+z*.17)>.12){wcP4Tree(details'
+    end=b'count++;}}}\nfor(const mesh of [ground'
+    a=source.index(start);z=source.index(end,a)
+    source=source[:a]+b'wcRegisterTree(details,x,y,z,x*.133+z*.367);'+source[z:]
+    # Existing gameplay buildings retain their entrances and collision boxes.
+    return source
+HTML=_wc_original_patch(HTML)
+PEACEFUL_HTML=_wc_original_patch(PEACEFUL_HTML)
+
+
+
+# Correct every original house mesh and consistently bind exterior entries to interior rooms.
+def _wc_house_access_patch(source):
+    def rep(old,new):
+        nonlocal source
+        if source.count(old)!=1: raise RuntimeError('House access anchor '+repr(old[:100])+': '+str(source.count(old)))
+        source=source.replace(old,new,1)
+    def span(start,end,new):
+        nonlocal source
+        a=source.index(start);z=source.index(end,a)
+        source=source[:a]+new+b'\n'+source[z:]
+    rep(b'const entryMesh=new Mesh();',b'const entryMesh=new Mesh(),wcEntryRoadAt=wcRoadLocal(wcRoadSegments(roads));')
+    rep(b'for(let o of extraBuildings){let candidates=[];',b'for(let o of extraBuildings){let candidates=[],wcEntryRoads=wcEntryRoadAt(o.x,o.z);')
+    rep(b'score:o.wcOriginalPlacement?Math.max(0,roadDist(p.x,p.z))*.35+(Math.cos(a-o.wcOriginalPlacement.a)>.9?0:6)+Math.abs(offset)*.25:(a===0?0:3)+Math.abs(offset)*.2+Math.min(roadDist(p.x,p.z),30)*.025',b'score:Math.min(550,wcFacadeRoadScore(x,z,dx,dz,wcEntryRoads))+Math.abs(offset)*.27+(o.wcOriginalPlacement?1-Math.cos(a-o.wcOriginalPlacement.a):0)')
+    span(b'o.door=e.p;if(o.wcOriginalPlacement)o.wcOriginalPlacement.a=e.a;',b'\n}\nchunks.push({x:0,z:0,m:entryMesh.upload()',b'o.door=e.p;o.wcEntry=e;if(o.wcOriginalPlacement){const m=o.wcOriginalPlacement;m.a=e.a;m.wcEntry={offset:(e.x-o.x)*Math.cos(e.a)-(e.z-o.z)*Math.sin(e.a)};}else wcEmitEntrance(entryMesh,e);')
+    # Do not place flat legacy facade meshes over the actual uploaded house geometry.
+    rep(b"for(let o of [...buildings,...shops]){if(o.x>174||o.type==='park'||!o.h)continue;",b"for(let o of [...buildings,...shops]){if(o.wcOriginalPlacement||o.x>174||o.type==='park'||!o.h)continue;")
+    rep(b"for(let o of [...buildings,...shops]){if(o.x>173||!o.h||o.type==='airport'||o.type==='park')continue;",b"for(let o of [...buildings,...shops]){if(o.wcOriginalPlacement||o.x>173||!o.h||o.type==='airport'||o.type==='park')continue;")
+    rep(b'cc93County(region,chunks,blocks,roadDist);cc37Suburbs',b'const wcBeforeLate=new Set(blocks);cc93County(region,chunks,blocks,roadDist);cc37Suburbs')
+    rep(b'const cityShadows=shadeMesh.upload();return {realWorld,lifeContent,',b'const wcLateAccess=wcAttachLateHomes(blocks.filter(o=>!wcBeforeLate.has(o)),extraBuildings,blocks,chunks,roads,(x,z)=>region!==0||cc34Land(x,z),boxHit);const wcHouseAudit={region,early:extraBuildings.length-wcLateAccess.entrances,late:wcLateAccess,all:extraBuildings.length,missing:extraBuildings.filter(o=>!o.door).length};const cityShadows=shadeMesh.upload();return {wcHouseAudit,realWorld,lifeContent,')
+    rep(b"function ensureExploreRoom(o){if(o.type!=='explore')return;let variant=",b"function ensureExploreRoom(o){if(o.type!=='explore')return;if(!o.landmark&&!o.lifeType&&(o.style==='apartment'||o.style==='studio')){const v=wcHomeVariant(o),key='wcDetailedHome:'+v;if(!interiorCache.has(key))interiorCache.set(key,wcDetailedHome(v));o.room=interiorCache.get(key);o.wcDetailedHome=true;return;}let variant=")
+    rep(b"function worldEnter(s){if(s.ivBase||s.type==='bakery')",b"function worldEnter(s){if(s.wcDetailedHome||s.ivBase||s.type==='bakery')")
+    # Late residences used to have purely decorative south-side doors; remove them so only the linked entrance remains.
+    rep(b"b.box(x,0,z+d/2+.04,.85,2.1,.09,[.35,.27,.20]);blocks.push({x,z,w,d,h:h+roof,cc33House:true,cc37Suburb:true});",b"blocks.push({x,z,w,d,h:h+roof,cc33House:true,cc37Suburb:true});")
+    span(b'// Detailed closed entrance: facade-recessed frame, threshold, glazing and handle.',b'// Roof profile remains within the original building envelope.',b'// The road-facing working entry is installed after all neighbouring houses.')
+    span(b'const dh=Math.min(2.12,body-.12);',b'\n}\n// Spatial broad phase',b'// Working entrance attached by the complete-map pass.')
+    # Pre-compute a stable entry for every ground-level streamed building, using actual ring geometry.
+    rep(b'const wcTileStreetSegments=wcRoadSegments(tile.roads),facadeBudget={left:180000};for(const f of tile.buildings)',b'const wcTileStreetSegments=wcRoadSegments(tile.roads),wcTileRoadAt=wcRoadLocal(wcTileStreetSegments),wcTileNear=wcSpatialBuildings(tile.buildings,f=>f.b),facadeBudget={left:180000};tile.wcAccessAudit={houses:0,entrances:0,blocked:0};for(const f of tile.buildings)')
+    rep(b'const lot=wcHouseLot(f,wcTileStreetSegments,tile.buildings);if(lot&&wcRegisterHouse(buildingsMesh,lot.x,y,lot.z,lot.w,top-y,lot.d,lot.a,true)){f.wcFacade=lot;continue;}for(const ring of f.rings)',b'const localRoads=wcTileRoadAt(x,z),entry=wcGeoAccess(f,wcTileNear,localRoads,(X,Z)=>waterFeature(tile,X,Z));f.wcEntry=entry;if(f.base<=1&&f.h>=2.6){tile.wcAccessAudit.houses++;if(entry)tile.wcAccessAudit.entrances++;else tile.wcAccessAudit.blocked++;}const lot=entry?wcHouseLot(f,localRoads,wcTileNear(x,z,Math.max(f.b[2]-f.b[0],f.b[3]-f.b[1])),entry):null;const placement=lot&&wcRegisterHouse(buildingsMesh,lot.x,y,lot.z,lot.w,top-y,lot.d,lot.a,true);if(placement){placement.wcEntry={offset:entry.offset};f.wcFacade=lot;continue;}for(const rawRing of f.rings)')
+    rep(b'for(const rawRing of f.rings){for(let i=0;i<ring.length;i++)',b'for(const rawRing of f.rings){const ring=wcOrientedRing(rawRing,rawRing===f.rings[0]);for(let i=0;i<ring.length;i++)')
+    rep(b'if(ring===f.rings[0]&&facadeBudget.left>100)wcP3Wall(buildingsMesh,a,q,y,top,col,facadeBudget,',b'if(rawRing===f.rings[0]&&facadeBudget.left>900)wcP3Wall(buildingsMesh,a,q,y,top,col,facadeBudget,')
+    rep(b'&&wcP3GeoBalconyClear(tile.buildings,f,a,q));}}poly(buildingsMesh,f.rings,top,[.64,.65,.61],33.85);}',b'&&wcP3GeoBalconyClear(tile.buildings,f,a,q));else if(rawRing===f.rings[0])wcBasicFacade(buildingsMesh,a,q,y,top,wcAssetHash(x,z,i),entry);}}poly(buildingsMesh,f.rings,top,[.64,.65,.61],33.85);if(entry)wcEmitEntrance(buildingsMesh,entry,y,entry.width);}')
+    rep(b'const details=new Mesh();let count=0;for(const road of tile.roads)',b'wcGeoEntryGrid(tile);const details=new Mesh();let count=0;for(const road of tile.roads)')
+    span(b'function geoNearby(){',b'function geoInitRamps()',Path(__file__).with_name('wc_geo_entry.js').read_bytes())
+    return source
+HTML=_wc_house_access_patch(HTML)
+PEACEFUL_HTML=_wc_house_access_patch(PEACEFUL_HTML)
+
+# Vehicle interiors, transparent glazing and joint-constrained collision motion.
+def _wc_vehicle_patch(source):
+    def rep(old,new):
+        nonlocal source
+        if source.count(old)!=1: raise RuntimeError('Vehicle anchor '+repr(old[:100])+': '+str(source.count(old)))
+        source=source.replace(old,new,1)
+    def span(start,end,new):
+        nonlocal source
+        a=source.index(start);z=source.index(end,a)
+        source=source[:a]+new+b'\n'+source[z:]
+    js=Path(__file__).with_name('wc_vehicle_physics.js').read_bytes()
+    rep(b'class Mesh{',js+b'\nclass Mesh{')
+    rep(b'if(m.wcOriginal)wcDrawOriginal(m.wcOriginal,x,y,z)}',b'if(m.wcOriginal)wcDrawOriginal(m.wcOriginal,x,y,z);if(m.wcGlass)wcVehicleDrawGlass(m,x,y,z,a,t,s,tilt,character,joints,roll,face)}\nconst wcVehicleRawDraw=draw;')
+    rep(b'for(let j=0;j<8;j++){let k=(j+1)%8,A=sec[i][j]',b'for(let j=0;j<8;j++){if(j===4&&i>=3&&i<=5)continue;let k=(j+1)%8,A=sec[i][j]')
+    rep(b'b.tri(sec[7][0],sec[7][j],sec[7][j+1],paint,3);',b'b.tri(sec[9][0],sec[9][j],sec[9][j+1],paint,3);')
+    rep(b'b.quad(E,F,G,I,paint,3);',b'b.quad(E,F,G,I,paint,3);b.quad([-.83,h,-1.60],[.83,h,-1.60],[.83,h,rear],[-.83,h,rear],paint,3);b.quad([-.83,h,.97],[.83,h,.97],[.82,h-.015,1.25],[-.82,h-.015,1.25],paint,3);wcCabinDetail(b,suv,h,H,rear);')
+    rep(b'b.quad(Q,C,G,R,[.13,.19,.24],4);doorPart(()=>b.quad(B,Q,R,F,[.13,.19,.24],4));',b'b.quad(Q,C,G,R,[.13,.19,.24],4.04);doorPart(()=>b.quad(B,Q,R,F,[.13,.19,.24],4.04));')
+    rep(b'return {body:b.upload(),door:door.upload()};}const model=b.upload();model.cc99Vertices=new Float32Array(b.v);return model;',b'return {body:wcVehicleUpload(b),door:wcVehicleUpload(door)};}return wcVehicleUpload(b);')
+    rep(b'if(shadowPass>.5){float d=gl_FragCoord.z;',b'if(shadowPass>.5){if(M>4.006&&M<4.045)discard;float d=gl_FragCoord.z;')
+    rep(b'if(M>39.5){vec3 r=',b'if(M>4.006&&M<4.045){float broken=abs(M-4.01)<.004?cc100Glass.x:abs(M-4.02)<.004?cc100Glass.y:abs(M-4.03)<.004?cc100Glass.z:cc100Glass.w;if(broken>.5)discard;vec3 v=normalize(eye-P),nn=normalize(N);float fr=pow(1.-abs(dot(v,nn)),3.);vec3 c=mix(vec3(.16,.27,.32),atmosphere(reflect(-v,nn)),.25+.60*fr);gl_FragColor=vec4(wcP4Output(c),.13+.34*fr);return;}if(M>39.5){vec3 r=')
+    rep(b'function drawCarDamage(o){let d=',b'function drawCarDamage(o){wcDrawCarOccupant(o);let d=')
+    rep(b'if(bound===m)bound=null;gl.deleteBuffer(m.b);}e.models=null;',b'if(bound===m||bound===m.wcGlass)bound=null;gl.deleteBuffer(m.b);if(m.wcGlass)gl.deleteBuffer(m.wcGlass.b);}e.models=null;')
+    rep(b'TRAFFIC_MAX=124, TRAFFIC_NEAR=38, CC40_PARK_MAX=24, CC40_WORLD_MAX=150',b'TRAFFIC_MAX=144, TRAFFIC_NEAR=52, CC40_PARK_MAX=8, CC40_WORLD_MAX=156')
+    rep(b'function placeTraffic(c,e,s){release(c);',b'function placeTraffic(c,e,s){c.wcDriverOut=false;release(c);')
+    rep(b'function traffic(dt){\n  refreshTraffic(dt);',b'function traffic(dt){\n  refreshTraffic(dt);for(const c of cars)wcCoast(c,dt,(c,x,z,a)=>clearCar(c,x,z,a));')
+    span(b'function contactNPC(p,c,next){',b'function returnToPath',b'function contactNPC(p,c,next){return wcVehicleImpact(p,c,next);}')
+    rep(b'function tickNPC(p,dt){\n let m=',b'function tickNPC(p,dt){if(p.wcRagdoll)return wcTickRagdoll(p,dt,clearWalk);\n let m=')
+    rep(b'function human(p,phase=0,kind=0,tilt=0){',b'function human(p,phase=0,kind=0,tilt=0){if(p.wcRagdoll){wcDrawRagdoll(p);return;}')
+    rep(b'let hit=[...people,...guards].find(p=>'+(b'p.hp>0&&!p.dead&&' if b'let hit=[...people,...guards].find(p=>p.hp>0' in source else b'')+b'boxHit(p.x,p.z,.4,{...car,x,z,a}));if(hit){contactNPC(hit,car,{...car,x,z,a});break}',b'for(const p of [...people,...guards])if(wcCanImpact(p)&&boxHit(p.x,p.z,.4,{...car,x,z,a}))contactNPC(p,car,{...car,x,z,a});')
+    rep(b'glass=material>4.006&&material<4.045?Math.round((material-4)*100)-1:-1;best=t;',b'glass=material>4.006&&material<4.045?Math.round((material-4)*100)-1:-1;if(glass>=0&&((c.cc100Glass||0)&(1<<glass)))continue;best=t;')
+    rep(b'if(D(c,player)>60||c.cc93Wreck||!cc97Ray(cam.e,dir,c,[-1.3,-.1,-2.4],[1.3,2.1,2.4]))continue;',b'const localEye=[cam.e[0],cam.e[1]-(c.wcGround||0),cam.e[2]];if(D(c,player)>60||c.cc93Wreck||!cc97Ray(localEye,dir,c,[-1.3,-.1,-2.4],[1.3,2.1,2.4]))continue;')
+    rep(b'const hit=cc99MeshRay(c,cam.e,dir,dist);if(hit){best={c,hit};dist=hit.t;}',b'let hit=cc99MeshRay(c,localEye,dir,dist);const occupant=cc97Peace()?null:wcDriverRay(c,localEye,dir,hit?hit.t:dist);if(occupant)hit=occupant;if(hit){best={c,hit};dist=hit.t;}')
+    rep(b'cc97HitLocal(c,h);c.panelDamage=',b'if(h.driver){if(cc97Own(c))wcDriverHit(c);cc97PublishHit(c,null,h);return;}cc97HitLocal(c,h);c.panelDamage=')
+    rep(b'glass:hit.glass??-1});',b'glass:hit.glass??-1,driver:hit.driver===true});')
+    rep(b'cc100HitOld(c,hit);const m=',b'if(hit.driver){if(c.mode===\'traffic\'&&!cc97Peace())wcDriverHit(c);return;}cc100HitOld(c,hit);const m=')
+    rep(b'function geoFindCar(){return cars.filter(c=>!c.geoTraffic)',b'function geoFindCar(){return cars.filter(c=>!c.geoTraffic||(c.mode===\'park\'&&Math.abs(c.v)<.5))')
+    rep(b'else if(wcClimbStep(dt)){input.fire=false;}',b'else if(wcPlayerImpact(dt,onlinePeers.values())){input.fire=false;}else if(wcClimbStep(dt)){input.fire=false;}')
+    rep(b"if(c.mode!=='traffic')continue;\n    if(!c.crossing&&D(c,roomAt?roomAt.door:actor())>220)continue;",b"if(c.mode!=='traffic')continue;\n    if(!c.crossing&&D(c,roomAt?roomAt.door:actor())>220)continue;for(const p of [...people,...guards])if(wcCanImpact(p)&&D(p,c)<3&&boxHit(p.x,p.z,.35,c))wcVehicleImpact(p,c,c);")
+    rep(b'if(bound===old)bound=null;gl.deleteBuffer(old.b);',b'if(bound===old||bound===old.wcGlass)bound=null;gl.deleteBuffer(old.b);if(old.wcGlass)gl.deleteBuffer(old.wcGlass.b);')
+    geo=Path(__file__).with_name('wc_geo_traffic.js').read_bytes()
+    span(b'function lifeFor(t){',b'physics=function(dt){if(!activated',geo)
+    rep(b'physics=function(dt){if(!activated||roomAt)return oldPhysics(dt);clock+=dt;',b'physics=function(dt){if(!activated||roomAt)return oldPhysics(dt);clock+=dt;wcGeoTick(dt,car||player);')
+    rep(b'car.x=x;car.z=z;car.a=a;if(!wetAt(x,z)&&geoCarClear',b'if(flightHeight<.5){for(const q of wcGeoPedestrians)if(wcCanImpact(q)&&boxHit(q.x,q.z,.4,{...car,x,z,a}))wcVehicleImpact(q,car,{...car,x,z,a});if(cars.some(o=>o!==car&&D(o,{x,z})<3.2&&boxHit(x,z,.9,o))){car.v=0;break;}}car.x=x;car.z=z;car.a=a;if(!wetAt(x,z)&&geoCarClear')
+    rep(b'else {const L=Math.max(1,Math.hypot(input.x,input.y)),dx=',b'else if(wcPlayerImpact(dt,peers.values(),geoClear)){input.fire=false;}else {const L=Math.max(1,Math.hypot(input.x,input.y)),dx=')
+    return source
+HTML=_wc_vehicle_patch(HTML)
+PEACEFUL_HTML=_wc_vehicle_patch(PEACEFUL_HTML)
+
+# Natural land, dense streamed grass, urban gap infill and world-space sun shadows.
+def _wc_landscape_patch(source):
+    def rep(old,new):
+        nonlocal source
+        if source.count(old)!=1: raise RuntimeError('Landscape anchor '+repr(old[:110])+': '+str(source.count(old)))
+        source=source.replace(old,new,1)
+    def span(start,end,new):
+        nonlocal source
+        a=source.index(start);z=source.index(end,a)
+        source=source[:a]+new+b'\n'+source[z:]
+    js=Path(__file__).with_name('wc_landscape.js').read_bytes()
+    rep(b'class Mesh{',js+b'\nclass Mesh{')
+    rep(b'return {b,n:this.v.length/10,wcOriginal:this.wcOriginal}',b'return {b,n:this.v.length/10,wcOriginal:this.wcOriginal,wcSurface:wcSurfaceTriangles(this.v)}')
+    # Mark grass on the actual terrain (sand and paved ground remain unchanged).
+    rep(b'm.tri(pt(a),pt(c),pt(b),col,33.1);else m.tri(pt(a),pt(b),pt(c),col,33.1)',b'm.tri(pt(a),pt(c),pt(b),col,6);else m.tri(pt(a),pt(b),pt(c),col,6)')
+    rep(b'[.31,.41,.35]][region],33.1)',b'[.31,.41,.35]][region],6)')
+    rep(b'const colors=[[.61,.64,.50],[.62,.65,.51],[.60,.63,.49]];',b'const colors=[[.35,.47,.25],[.38,.49,.27],[.34,.46,.25]];')
+    rep(b'colors[(i+j)%3],33.1);',b'colors[(i+j)%3],6);')
+    # Remove the old fixed city-centre-only grass patch grids, including misplaced blades.
+    span(b'for(let X=-360;X<176;X+=32)for(let Z=-360;Z<360;Z+=32){',b'const street=new Mesh(),placed=[];',b'// Grass is streamed around the camera everywhere using the completed world geometry.')
+    rep(b'const wcLateAccess=wcAttachLateHomes(',b'const wcDoorReserve=wcSpatialBuildings([...extraBuildings,...shops].filter(o=>o.door),o=>[o.door.x-2,o.door.z-2,o.door.x+2,o.door.z+2]);const wcTreeReserve=wcSpatialBuildings(usableProps.filter(o=>o.kind==="tree"),o=>[o.x-1,o.z-1,o.x+1,o.z+1]);const wcGapCount=wcClassicInfill(region,roads,blocks,chunks,roadDist,(x,z,r)=>wcTreeReserve(x,z,r).some(o=>Math.hypot(x-o.x,z-o.z)<r+.7)||airportReserved(x,z,r)||parkReserved(x,z,r)||beachReserved(x,z,r)||wcDoorReserve(x,z,r).some(o=>Math.abs(x-o.door.x)<r+2&&Math.abs(z-o.door.z)<r+2));const wcLateAccess=wcAttachLateHomes(')
+    rep(b'const cityShadows=shadeMesh.upload();return {wcHouseAudit,',b'const cityShadows=shadeMesh.upload(),wcGround=wcClassicGround(region,ground,chunks,detailChunks,streetMesh,blocks,roads,[...shops,...extraBuildings],(x,z)=>airportReserved(x,z,.1)||beachReserved(x,z,.1),boxHit,roadDist);return {wcGround,wcGapCount,wcHouseAudit,')
+    rep(b'}draw(ground);cc84DrawPark();',b'}draw(ground);wcGrassClassic.draw(regionWorld,c.e[0],c.e[2],regionWorld.wcGround,quality);cc84DrawPark();')
+    rep(b'let old=regionWorld,next=',b'wcGrassClassic.clear();let old=regionWorld,next=')
+    # Streamed tiles use the same gap rules, exact building/water masks, and a per-tile ground sampler.
+    rep(b'function build(tile){const b=tile.bounds,',b'function build(tile){tile.wcGapCount=wcGeoInfill(tile);const b=tile.bounds,')
+    rep(b'if(mesh.v.length||mesh.wcOriginal?.length)tile.meshes.push(mesh.upload());bound=null;',b'if(mesh.v.length||mesh.wcOriginal?.length)tile.meshes.push(mesh.upload());tile.wcGround=wcGeoGround(tile,tile.meshes);bound=null;')
+    # Grass colouring shares a world-space decay field for distant ground and actual individual blades.
+    span(b'if(M>5.5&&M<6.5){float grassDetail=',b'if(M>6.5&&M<7.5)',br'''if(M>5.5&&M<6.5){float decay=clamp((.5+.24*sin(P.x*.117+sin(P.z*.097)*2.)+.18*cos(P.z*.173-P.x*.061)+.08*sin((P.x+P.z)*.59)-.29)/.39,0.,1.);float nearGrass=1.-smoothstep(8.,75.,length(eye-P));float tuft=noise2(P.xz*4.2);float fine=noise2(P.xz*vec2(23.,31.));vec3 live=mix(vec3(.21,.36,.115),vec3(.39,.52,.21),tuft);vec3 dead=mix(vec3(.125,.105,.047),vec3(.30,.23,.095),tuft);if(M<6.25){col=mix(live,dead,decay)*(.82+.31*mix(.5,fine,nearGrass))*light;}else{col=C*tint*(.81+.22*tuft)*light;}col*=.93+.09*max(0.,dot(n,sunDirection));}''')
+    rep(b'if(m>35.05&&m<35.25){float a=',b'if(m>6.25&&m<6.5){float a=localP.y*.2+dot(mod(P.xz,vec2(128.)),vec2(.31,.27))+ivWindTime*2.7;float amp=clamp(localP.y,0.,.26)*.23*ivWindStrength;P.x+=sin(a)*amp;P.z+=cos(a*.83)*amp*.55;}if(m>35.05&&m<35.25){float a=')
+    rep(b'col*=mix(vec3(.50,.62,.75),vec3(1.),vis);if(interiorLight>.5)',b'col*=mix(vec3(.50,.62,.75),vec3(1.),vis);if(M>5.5&&M<6.5)col*=mix(vec3(.91,.87,.70),vec3(1.),vis);if(interiorLight>.5)')
+    # Keep sun shadows active on supported devices at low FPS; lower refresh frequency instead of disabling.
+    rep(b'if(blocked||!supported||quality===1||!Number.isFinite(fps)||!Number.isFinite(scale))return false;\n return previous?fps>=30&&scale>=.59:fps>=37&&scale>=.67;',b'if(blocked||!supported||!Number.isFinite(fps)||!Number.isFinite(scale))return false;\n return true;')
+    rep(b'elapsed>(fps<45?230:115)||movement>4.5',b'elapsed>(fps<24?360:fps<38?200:100)||movement>2.8')
+    rep(b'function prepareShadows(c,inside){',b'function prepareShadows(c,inside,world=null){')
+    rep(b'let p=sleepExterior()?home:actor(),now=performance.now(),g=shadowGPU;',b'let p=world?world.p:sleepExterior()?home:actor(),now=performance.now(),g=shadowGPU,worldKey=world?world.key:regionIndex;')
+    rep(b'shadowRegion!==regionIndex,ccIVWasShadowReady,fps)',b'shadowRegion!==worldKey,ccIVWasShadowReady,fps)')
+    rep(b'shadowRegion=regionIndex;shadowStamp=now;',b'shadowRegion=worldKey;shadowStamp=now;')
+    rep(b'let r=67,n=1,f=200,ortho=',b'let r=quality===3?64:53,n=1,f=235,ortho=')
+    rep(b'try{for(let o of chunks)if(!o.farScenery',b'try{if(world){world.casters(center);}else{for(let o of chunks)if(!o.farScenery')
+    rep(b'drawStreetProps(p,65);}finally{gl.bindFramebuffer',b'drawStreetProps(p,65);}}finally{gl.bindFramebuffer')
+    rep(b'for(let o of chunks)if(!o.farScenery&&!o.allEntries&&Math.hypot(o.x-center[0],o.z-center[2])<115)',b'for(let o of chunks)if(!o.farScenery&&!o.allEntries&&Math.hypot(o.x-center[0],o.z-center[2])<135)')
+    # Avoid detaching shadow from wall/ground contact; broaden the soft penumbra only with blocker distance.
+    rep(b'mix(.018,.055,1.-clamp(dot(n,sunDirection),0.,1.))',b'mix(.018,.045,1.-clamp(dot(n,sunDirection),0.,1.))')
+    rep(b'float bias=.00038+.00115*(1.-incidence);float texel=max(.0004,ccIVShadowTexel);',b'''float bias=.00025+.00065*(1.-incidence);float texel=max(.0004,ccIVShadowTexel);
+    vec3 rowX=vec3(shadowVP[0].x,shadowVP[1].x,shadowVP[2].x),rowY=vec3(shadowVP[0].y,shadowVP[1].y,shadowVP[2].y),rowZ=vec3(shadowVP[0].z,shadowVP[1].z,shadowVP[2].z);
+    vec3 plane=vec3(dot(rowX,n)/max(dot(rowX,rowX),1.e-8),dot(rowY,n)/max(dot(rowY,rowY),1.e-8),dot(rowZ,n)/max(dot(rowZ,rowZ),1.e-8));
+    vec2 grad=abs(plane.z)>.001?clamp(-plane.xy/plane.z,vec2(-2.),vec2(2.)):vec2(0.);''')
+    rep(b'float d=shadowDepth(texture2D(shadowTex,uv.xy+vec2(float(bx),float(by))*texel*2.));float blocked=1.-step(uv.z-bias,d);blocker+=d*blocked;',b' vec2 off=vec2(float(bx),float(by))*texel*2.;float d=shadowDepth(texture2D(shadowTex,uv.xy+off));float blocked=1.-step(uv.z+dot(grad,off)-bias,d);blocker+=(d-dot(grad,off))*blocked;')
+    rep(b'float radius=mix(.85,3.1,smoothstep(.001,.036,separation)*step(.5,blockerCount));',b'float radius=mix(.75,3.2,smoothstep(.001,.043,separation)*step(.5,blockerCount));')
+    rep(b'float d=shadowDepth(texture2D(shadowTex,uv.xy+vec2(float(i),float(j))*radius*texel));float weight=(2.-abs(float(i)))*(2.-abs(float(j)));sum+=weight*step(uv.z-bias,d);',b'vec2 off=vec2(float(i),float(j))*radius*texel;float d=shadowDepth(texture2D(shadowTex,uv.xy+off));float weight=(2.-abs(float(i)))*(2.-abs(float(j)));sum+=weight*step(uv.z+dot(grad,off)-bias,d);')
+    # Geo mode previously unconditionally disabled the shadow map. Reuse the same real shadow pass.
+    rep(b'SUN=light.sun;const wcP2Frame=wcP2Begin(c,w,h,false);',b'''SUN=light.sun;ivBindLandscapeWind();geoY=0;const wcGeoShadow=prepareShadows(c,false,{p,key:'geo:'+tiles.size,casters(center){for(const t of tiles.values()){const b=t.bounds;if(center[0]<b[0]-180||center[0]>b[2]+180||center[2]<b[1]-180||center[2]>b[3]+180)continue;for(const m of t.meshes)draw(m);}for(const a of cars)if(D(a,p)<75)drawCarDamage(a);if(!car)human(player,walkPhase);}});const wcP2Frame=wcP2Begin(c,w,h,false);''')
+    rep(b'gl.uniform1f(U.shadowPass,0);gl.uniform1f(U.shadowOn,0);cinematicSky(c,w,h,false);',b'gl.uniform1f(U.shadowPass,0);gl.uniform1f(U.shadowOn,wcGeoShadow?1:0);cinematicSky(c,w,h,false);')
+    rep(b'drawGeoLife(t,p,performance.now());}drawGeoRamps(p);',b'drawGeoLife(t,p,performance.now());}wcGrassGeo.draw(Array.from(tiles.keys()).sort().join("|"),c.e[0],c.e[2],(x,z)=>{const t=need(x,z);return t?.wcGround?t.wcGround(x,z):null;},quality);drawGeoRamps(p);')
+    return source
+
+
+# Phase 2: capture after auxiliary shadows/probes, resolve after all geometry
+# wrappers. Patch both the original and the streamed geo renderer.
+def _wc_phase2_patch(source):
+    start=b'function render(){'
+    end=b'\nfunction syncCrosshair(){'
+    capture=b"let realShadows=prepareShadows(c,inside||scene==='airbrief'||scene==='boarding');"
+    projection=b'gl.uniformMatrix4fv(U.vp,false,mul(projection(w/h,c.fov,c.off),look(c.e,c.t)));'
+    if source.count(start)!=1 or source.count(end)!=1:
+        raise RuntimeError('Phase 2 render anchors changed')
+    a=source.index(start); b=source.index(end,a)
+    body=source[a:b]
+    if body.count(capture)!=1 or body.count(projection)!=1:
+        raise RuntimeError('Phase 2 render capture anchors changed')
+    body=body.replace(capture,capture+b'const wcP2Frame=wcP2Begin(c,w,h,inside);',1)
+    vp=b'gl.uniformMatrix4fv(U.vp,false,wcP2Frame?wcP2Frame.vp:mul(projection(w/h,c.fov,c.off),look(c.e,c.t)));'
+    body=body.replace(projection,vp,1)
+    source=source[:a]+body+source[b:]
+    geo=b'SUN=light.sun;gl.viewport(0,0,w,h);'
+    if source.count(geo)!=1 or not source[source.index(geo):].startswith(geo):
+        raise RuntimeError('Phase 2 geo capture anchor changed')
+    a=source.index(geo); b=source.index(b'geoY=0;}};',a)+len(b'geoY=0;}};')
+    body=source[a:b]
+    if body.count(projection)!=1:
+        raise RuntimeError('Phase 2 geo projection anchor changed')
+    body=body.replace(geo,b'SUN=light.sun;const wcP2Frame=wcP2Begin(c,w,h,false);gl.viewport(0,0,w,h);',1).replace(projection,vp,1)
+    source=source[:a]+body+source[b:]
+    # Do not place declarations inside the hot-reloadable Phase 1 function slot.
+    slot=b'const ivFinishVS=' if b'const ivFinishVS=' in source else start
+    a=source.index(slot)
+    shader=Path(__file__).with_name('photorealism_phase2.js').read_bytes()+b'\n'+Path(__file__).with_name('photorealism_phase3.js').read_bytes()
+    source=source[:a]+shader+b'\n'+source[a:]
+    end=source.rfind(b'</body>')
+    if end<0: raise RuntimeError('Phase 2 install anchor missing')
+    return source[:end]+b'<script>\nwcP2Install();\n</script>\n'+source[end:]
+
+HTML=_wc_phase2_patch(HTML)
+PEACEFUL_HTML=_wc_phase2_patch(PEACEFUL_HTML)
+HTML=_wc_landscape_patch(HTML)
+PEACEFUL_HTML=_wc_landscape_patch(PEACEFUL_HTML)
+
+# Selected engine runtime integration, after all legacy patch anchors have been applied.
+def _wc_selected_engine(source):
+    names=('engine_world_runtime.js','engine_asset_runtime.js','engine_geometry_runtime.js',
+           'engine_physics_runtime.js','engine_mesh_query.js','engine_motion_runtime.js','engine_scene_runtime.js')
+    runtime=b'\n'.join(Path(__file__).with_name(name).read_bytes() for name in names)+b'\n'
+    anchor=b'function wcV12DecodeGLB(buffer){' if b'function wcV12DecodeGLB(buffer){' in source else b'class Mesh{'
+    if source.count(anchor)!=1: raise RuntimeError('Selected engine runtime anchor mismatch')
+    source=source.replace(anchor,runtime+anchor,1)
+
+    # Keep legacy queries for mutable prop lists; the building collider list is indexed once.
+    old=b'function cc36Nearby(list,x,z,r=1){'
+    new=b"""function cc36Nearby(list,x,z,r=1){
+ let staticList=false;try{staticList=list===blocks;}catch(_){} // region construction precedes the global blocks binding
+ if(!staticList)return wcLegacyNearby(list,x,z,r);
+ const nearby=cc36Nearby.engineIndex||(cc36Nearby.engineIndex=WCGeometry.createNearbyIndex(WCWorldRuntime.SpatialGrid,{cell:32}));
+ return nearby(list,x,z,r);
+}
+function wcLegacyNearby(list,x,z,r=1){"""
+    if source.count(old)!=1: raise RuntimeError('Selected collision query anchor mismatch')
+    source=source.replace(old,new,1)
+
+    # Preserve door, sidewalk, prop and one-way movement semantics; split long displacements.
+    old=b'function movePerson(p,dx,dz){if(ivAutoDoor(p,dx,dz))return;'
+    new=b"""function movePerson(p,dx,dz){
+ if(!Number.isFinite(dx)||!Number.isFinite(dz))return;
+ if(ivAutoDoor(p,dx,dz))return;
+ if(Math.hypot(dx,dz)<=.18){wcEngineMoveStep(p,dx,dz);return;}
+ let stopped=false;
+ WCMotion.substepWalk(p,dx,dz,(actor,x,z)=>{
+  if(stopped)return;
+  const ox=actor.x,oz=actor.z;
+  wcEngineMoveStep(actor,x,z);
+  if(actor.x===ox&&actor.z===oz)stopped=true;
+ });
+}
+function wcEngineMoveStep(p,dx,dz){"""
+    if source.count(old)!=1: raise RuntimeError('Selected movement anchor mismatch')
+    source=source.replace(old,new,1)
+
+    # Upgrade only the native GLB adapter. Original prepacked city assets use their existing path.
+    if b'function wcV12DecodeGLB(buffer){' in source:
+        a=source.index(b'function wcV12DecodeGLB(buffer){')
+        b=source.index(b'function wcV12DrawAsset(',a)
+        source=source[:a]+b"""function wcV12DecodeGLB(buffer){return WCAssets.parseGLB(buffer);}
+function wcV12Geometry(buffer){return WCAssets.decodeGeometry(buffer).geometry;}
+function wcV12DisposeMesh(mesh){if(bound===mesh)bound=null;if(mesh?.b)gl.deleteBuffer(mesh.b);}
+function wcV12UploadGLB(buffer){
+ const transaction=WCGeometry.createUploadTransaction(wcV12NativeMesh,wcV12DisposeMesh);
+ return WCScene.uploadScene(buffer,WCAssets.decodeGeometry,transaction);
+}
+const wcV12AssetPool=WCWorldRuntime.createAssetPool(
+ url=>fetch(url).then(r=>WCGeometry.boundedResponse(r)).then(wcV12UploadGLB),
+ parts=>{for(const part of parts)wcV12DisposeMesh(part.mesh);}
+);
+const wcV12AssetCache=new Map();
+function wcV12LoadAsset(url){
+ const old=wcV12AssetCache.get(url);if(old)return old.promise;
+ const lease=wcV12AssetPool.acquire(url);
+ wcV12AssetCache.set(url,lease);
+ lease.promise.catch(()=>{if(wcV12AssetCache.get(url)===lease){wcV12AssetCache.delete(url);lease.release();}});
+ return lease.promise;
+}
+function wcV12ReleaseAsset(url){
+ const lease=wcV12AssetCache.get(url);if(!lease)return false;
+ wcV12AssetCache.delete(url);lease.release();return true;
+}
+function wcV12ChunkStreamer(entries,options={}){
+ return WCWorldRuntime.createWorldStreamer(entries,wcV12AssetPool,wcV12DrawAsset,options);
+}
+"""+source[b:]
+    return source
+
+HTML=_wc_selected_engine(HTML)
+PEACEFUL_HTML=_wc_selected_engine(PEACEFUL_HTML)
+
+
+# Vehicle-entry branch fix: only the local simulation in the normal game mode.
+_WC_ENTRY_RIG="// Arm repair: reuse the ORIGINAL mesh, shoulder/elbow/wrist/hand joint hierarchy\n// and vertex bone IDs. No approximate position-based vertex stretching.\nfunction studioArmAngles(clip,phase,mode,amount,elapsed){\n const result={},q=phase*Math.PI*2,t=elapsed;\n for(const sg of [1,-1]){\n   const sh=sg===1?2:5,el=sh+1,hand=sh+2,wr=sg===1?14:15;\n   const set=(a,b,c,d)=>{result[sh]=a;result[el]=b;result[wr]=c||[0,0,0];result[hand]=d||[0,0,0];};\n   const rest=()=>set([0,-sg*5,-sg*(63+2*Math.sin(t*2+sg))],[0,-sg*7,sg*7],[0,0,sg*3]);\n   rest();\n   if(mode==='stand'){\n     if(!['idle','walk','run'].includes(clip))return null; // original baked action clips remain intact\n     if(clip==='walk'||clip==='run'){\n       const swing=Math.sin(q)*sg,amp=clip==='walk'?26:48;\n       set([0,-sg*swing*amp,-sg*(61+5*Math.cos(q))],\n           [0,-sg*(15+24*Math.max(0,swing)),sg*(10+7*Math.cos(q))],\n           [0,sg*8*swing,sg*4]);\n     }\n   }else if(mode==='ambientWave'){\n     if(sg===1){\n       set([0,-12,-12],[0,-6,104+13*Math.sin(t*7)],\n           [0,8*Math.sin(t*7),26*Math.sin(t*7)],[0,0,5*Math.sin(t*7)]);\n     }\n   }else if(mode==='ambientPhone'){\n     if(sg===1){\n       set([0,-8,-4],[0,-5,146+3*Math.sin(t*2.7)],\n           [0,-13,-5]);\n     }else{\n       const h=Math.sin(t*3);\n       set([0,8,-sg*56],[0,sg*-(12+10*h),sg*(12+10*h)]);\n     }\n   }else if(mode==='ambientChat'){\n     const h=Math.sin(t*3.6+sg*.7),beat=Math.sin(t*5.2+sg*1.7);\n     set([0,-sg*(34+12*h),-sg*(35+13*beat)],\n         [0,-sg*(12+9*beat),sg*(66+24*h)],\n         [0,sg*12*h,sg*15*beat]);\n   }else if(mode==='wipe'){\n     if(sg===1){\n       const wipe=Math.sin(t*5.8);\n       set([0,-24-8*wipe,6+7*wipe],[0,-18,130+12*wipe],[0,11*wipe,-15]);\n     }\n   }else if(mode==='ambientLook'){\n     if(sg===1)set([0,-27,-25],[0,-18,106+12*Math.sin(t*2)],[0,0,-12]);\n   }else if(mode==='swim'){\n     const f=t*5+(sg===1?0:Math.PI);\n     set([0,-sg*(65*Math.cos(f)),sg*(16+63*Math.sin(f))],\n         [0,-sg*18,sg*(24+28*Math.max(0,Math.sin(f)))],[0,sg*8,0]);\n   }else if(mode==='carDoor'||mode==='carClose'){\n     if(sg===1)set([0,-72,-8],[0,-12,16],[0,0,5]);\n   }else if(mode==='carPull'){\n     set([0,-sg*(72-26*amount),-sg*(12+10*amount)],[0,-sg*12,sg*(18+42*amount)]);\n   }else if(mode==='carStep'){\n     set([0,-sg*(35+20*amount),-sg*(48-12*amount)],[0,-sg*15,sg*42]);\n   }else if(mode==='carSeat'||mode==='carDriver'){\n     set([0,-sg*67,-sg*15],[0,-sg*10,sg*40]);\n   }else if(mode==='seat'||mode==='entry'){\n     const a=mode==='seat'?1:amount;\n     set([0,-sg*(5+48*a),-sg*(63-23*a)],[0,-sg*(7+22*a),sg*(7+65*a)]);\n   }else if(mode==='action'){\n     set([0,-sg*(20+25*amount),-sg*(55-32*amount)],[0,-sg*22,sg*(45+38*amount)]);\n   }else if(mode==='land'){\n     set([0,-sg*(10+40*amount),-sg*(63-22*amount)],[0,-sg*20,sg*(7+40*amount)]);\n   }else return null; // jump and lying retain their original baked / whole-body motion\n }\n return result;\n}\nfunction applyArmPose(m,v,clip,phase,mode,amount,elapsed){\n const angles=studioArmAngles(clip,phase,mode,amount,elapsed);\n if(!angles||!m.originalJoints)return;\n const bones=m.originalJoints,read=i=>[v[i*10],v[i*10+1],v[i*10+2]],\n anchor=read(m.anchorStart),restAnchor=m.rest[m.anchorStart];\n const axes=[1,2,3].map(i=>norm(sub(read(m.anchorStart+i),anchor)));\n // Matrix columns: direction; exact affine hierarchy from the game rig.\n const mul=(a,b)=>[a[0][0]*b[0]+a[1][0]*b[1]+a[2][0]*b[2],a[0][1]*b[0]+a[1][1]*b[1]+a[2][1]*b[2],a[0][2]*b[0]+a[1][2]*b[1]+a[2][2]*b[2]];\n const rot=(v,r)=>{let [x,y,z]=v,[a,b,c]=r.map(k=>k*Math.PI/180),co=Math.cos(a),si=Math.sin(a);[y,z]=[y*co-z*si,y*si+z*co];co=Math.cos(b);si=Math.sin(b);[x,z]=[x*co+z*si,-x*si+z*co];co=Math.cos(c);si=Math.sin(c);return [x*co-y*si,x*si+y*co,z];};\n const matrices={},origins={};\n for(const chain of [[2,3,14,4],[5,6,15,7]]){\n   for(let i=0;i<chain.length;i++){\n     const j=chain[i],parent=chain[i-1],r=angles[j]||[0,0,0],\n       parentAxes=i?matrices[parent]:axes,\n       parentPos=i?origins[parent]:anchor,\n       parentRest=i?bones[parent].o:restAnchor;\n     const local=[[1,0,0],[0,1,0],[0,0,1]].map(a=>rot(a,r));\n     matrices[j]=local.map(a=>mul(parentAxes,a));\n     const d=mul(parentAxes,sub(bones[j].o,parentRest));\n     origins[j]=parentPos.map((a,k)=>a+d[k]);\n   }\n }\n // The entire bread segment, its end cap and wrist move together; normals rotate too.\n // Only the original arm-bone vertices are touched; face and body remain game-original.\n if(!m.armVertices){m.armVertices=[];for(let i=0;i<m.n;i++)if([2,3,4,5,6,7,14,15].includes(m.bones[i]))m.armVertices.push(i);}\n for(const i of m.armVertices){\n   const b=m.bones[i],mat=matrices[b],org=origins[b],rr=m.rest[i],joint=bones[b].o,k=i*10,\n     px=rr[0]-joint[0],py=rr[1]-joint[1],pz=rr[2]-joint[2],n=m.restNormals[i];\n   for(let a=0;a<3;a++){\n      v[k+a]=org[a]+mat[0][a]*px+mat[1][a]*py+mat[2][a]*pz;\n      v[k+3+a]=mat[0][a]*n[0]+mat[1][a]*n[1]+mat[2][a]*n[2];\n   }\n }\n m.armOrigins=origins; // also useful for positioning a hand prop and verifying poses\n}\n\nfunction applyCarLegs(m,v,mode,amount){\n if(!['carStep','carSeat','carClose','carDriver'].includes(mode))return;\n const sit=mode==='carStep'?clamp((amount-.45)/.55,0,1):1,\n step=mode==='carStep'?Math.sin(clamp(amount,0,1)*PI):0;\n const bones=m.originalJoints, matrices={},origins={};\n const rx=a=>[[1,0,0],[0,Math.cos(a),Math.sin(a)],[0,-Math.sin(a),Math.cos(a)]];\n const mul=(a,b)=>a[0].map((_,k)=>a[0][k]*b[0]+a[1][k]*b[1]+a[2][k]*b[2]);\n for(const [side,chain] of [[1,[8,9,16,10]],[-1,[11,12,17,13]]]){\n   const lift=side===1?step:step*.35;\n   const angles=[-1.47*sit-.85*lift,1.40*sit+1.25*lift,-.06*sit,-.07*lift];\n   for(let j=0;j<chain.length;j++){\n     let id=chain[j],prev=chain[j-1],r=rx(angles[j]),p=bones[id].o;\n     if(!j){matrices[id]=r;origins[id]=p.slice();}\n     else{matrices[id]=r.map(col=>mul(matrices[prev],col));let q=mul(matrices[prev],sub(p,bones[prev].o));origins[id]=q.map((v,k)=>v+origins[prev][k]);}\n   }\n }\n for(let i=0;i<m.n;i++){const id=m.bones[i],mat=matrices[id];if(!mat)continue;const xyz=mul(mat,sub(m.rest[i],bones[id].o)),n=mul(mat,m.restNormals[i]),k=i*10;\n    for(let d=0;d<3;d++){v[k+d]=origins[id][d]+xyz[d];v[k+d+3]=n[d];}\n }\n}\n"
+_WC_ENTRY_RUNTIME="function beginVehicleEntry(c){\n if(vehicleEntry||car||roomAt||!['traffic','park'].includes(c.mode))return false;\n if(Math.abs(c.v||0)>3.2){notice('Warte, bis das Auto langsamer wird');return false;}\n const occupied=c.mode==='traffic',stand=carLightPoint(c,1.60,.05),route=entryRoute(c,stand);\n if(!route){notice('Geh zur linken Fahrertür');return false;}\n const pullStand=carLightPoint(c,2.16,.05);\n const escape=occupied?[carLightPoint(c,2.7,-1.02),carLightPoint(c,2.45,1.15),carLightPoint(c,2.15,-1.7)].find(p=>clearWalk(p.x,p.z)&&entryPathClear(stand,p)):null;\n if(occupied&&(!escape||!clearWalk(pullStand.x,pullStand.z)||!entryPathClear(stand,pullStand))){notice('Nicht genug Platz neben der Fahrertür');return false;}\n const pts=[{x:player.x,z:player.z},...route],seat=carLightPoint(c,.43,.20);\n let distance=0;for(let i=1;i<pts.length;i++)distance+=D(pts[i-1],pts[i]);\n let driver=null;if(occupied){let edge=c.e||edges[0];if(!edge)return false;\n driver={...seat,a:c.a,e:edge,s:clamp(c.s||edge.L/2,3,edge.L-3),dir:1,kind:Math.floor(rnd(0,6)),phase:0,stun:0,hp:NPC_HP,maxHP:NPC_HP,civilian:true};}\n let models=carMesh(!!c.kind,damageLevels(c),true);\n vehicleEntry={c,driver,stand,pullStand,escape,seat,pts,distance,walkTime:Math.max(.12,distance/3.5),t:0,open:0,models,pPose:'walk',pAction:0,pY:0,dSit:1,dY:-.25,dWalk:0};\n release(c);c.crossing=null;c.next=null;c.mode='entry';c.v=0;aim=false;jump=jv=0;resetInput();closeWheel();notice('Zur Fahrertür gehen');return true;\n}\nfunction tickVehicleEntry(dt){\n const e=vehicleEntry;if(!e)return;const c=e.c;if(!cars.includes(c)||roomAt){cancelVehicleEntry();return;}\n clock+=dt;e.t+=dt;const t=e.t-e.walkTime,sm=x=>{x=clamp(x,0,1);return x*x*(3-2*x);},at=(p,a,b,k)=>{p.x=mix(a.x,b.x,k);p.z=mix(a.z,b.z,k);};\n const facing=angle(e.stand,c);\n if(t<0){let d=e.distance*clamp(e.t/e.walkTime,0,1);e.pPose='walk';e.pY=0;for(let i=1;i<e.pts.length;i++){let a=e.pts[i-1],b=e.pts[i],l=D(a,b);if(d<=l||i===e.pts.length-1){at(player,a,b,clamp(d/Math.max(.001,l),0,1));if(l>.01)player.a=angle(a,b);break;}d-=l;}return;}\n const occupied=!!e.driver,openEnd=.90,pullEnd=occupied?2.45:openEnd,seatEnd=pullEnd+2.10,closeEnd=seatEnd+.65;\n if(t<openEnd){\n  at(player,e.stand,e.stand,0);player.a=turn(player.a,facing,dt*12);e.pPose='carDoor';e.pAction=sm(t/.25);\n  e.open=sm((t-.22)/.68);\n  if(t>.22&&!e.doorSound){e.doorSound=true;soundEvent('door');}\n }else if(occupied&&t<pullEnd){\n  const u=sm((t-openEnd)/(pullEnd-openEnd));e.open=1;e.pPose='carPull';e.pAction=u;at(player,e.stand,e.pullStand,u);player.a=facing;\n  const k=sm((t-openEnd-.12)/1.14);at(e.driver,e.seat,e.stand,k);e.dSit=1-k;e.dY=-.25*(1-k);e.driver.a=c.a-Math.PI/2;\n  if(!e.pullNotice){e.pullNotice=true;notice('Fahrer aussteigen lassen');}\n }else if(t<seatEnd){\n  e.open=1;const a=occupied?e.pullStand:e.stand,u=sm((t-pullEnd)/2.10),walk=sm(u/.30),step=sm((u-.30)/.70);\n  if(occupied){const k=sm((t-pullEnd)/1.30);at(e.driver,e.stand,e.escape,k);e.driver.a=angle(e.stand,e.escape);e.dY=0;e.dSit=0;e.dWalk=k<.99?1:0;e.driver.phase+=dt*8;}\n  if(u<.30){at(player,a,e.stand,walk);e.pPose='walk';e.pAction=0;player.a=facing;}\n  else{at(player,e.stand,e.seat,step);e.pPose='carStep';e.pAction=step;player.a=turn(player.a,c.a,dt*8*sm((u-.38)/.40));}\n  e.pY=-.25*sm((u-.65)/.35);\n  if(!e.enterNotice){e.enterNotice=true;notice('Einsteigen');}\n }else{\n  at(player,e.seat,e.seat,0);player.a=c.a;e.pY=-.25;e.pPose='carClose';e.pAction=1;e.open=1-sm((t-seatEnd)/.65);\n  if(occupied){at(e.driver,e.escape,e.escape,0);e.dSit=0;e.dY=0;e.dWalk=0;}\n  if(t>=closeEnd){\n   if(occupied){const driver=e.driver;driver.a=angle(c,driver);driver.driverUntil=clock+5;driver.driverSource={x:c.x,z:c.z};driver.returning=true;driver.formerDriver=true;people.push(driver);\n    if(people.filter(p=>p.formerDriver).length>18){let far=people.filter(p=>p.formerDriver&&D(p,player)>70).sort((a,b)=>D(b,player)-D(a,player))[0];if(far)people.splice(people.indexOf(far),1);}}\n   freeEntryMeshes(e);vehicleEntry=null;finishVehicleEntry(c);notice('Eingestiegen');\n  }\n }\n}\n"
+"""Wurst City: local, fail-closed eye/vehicle entry animation patches.
+No network, persistence, economy, NPC health or multiplayer authority changes.
+"""
+
+def _wc_entry_one(s,a,b):
+    if s.count(a)!=1:
+        raise ValueError(f'entry patch requires exactly one anchor: {a[:90]!r}, found {s.count(a)}')
+    return s.replace(a,b,1)
+
+def _wc_entry_span(s,start,end,new):
+    if s.count(start)!=1: raise ValueError(f'entry patch start missing/ambiguous: {start}')
+    lo=s.index(start);hi=s.index(end,lo)
+    return s[:lo]+new+s[hi:]
+
+def _wc_entry_animation(html):
+    s=html.decode('utf-8')
+    # Eyes were already fixed on the current development branch.
+    lo=s.index('function makeJannick(){');hi=s.index('let jannick=null;',lo)
+    rig=s[lo:hi]
+    rig=_wc_entry_one(rig,'wcLiving:true,faceStart,faceEnd,anchorStart','wcLiving:true,faceStart,faceEnd,anchorStart,rest:pos,restNormals:nor,originalJoints:joints')
+    rig+=_WC_ENTRY_RIG+'\n'
+    s=s[:lo]+rig+s[hi:]
+    # This applies to locally controlled parked cars and simulated traffic NPCs only.
+    s=_wc_entry_one(s,"if(c){if(c.mode==='traffic'){beginVehicleEntry(c);return;}finishVehicleEntry(c);}", "if(c){if(['traffic','park'].includes(c.mode)){beginVehicleEntry(c);return;}finishVehicleEntry(c);}")
+    runtime=_WC_ENTRY_RUNTIME+'\n'
+    s=_wc_entry_span(s,'function beginVehicleEntry(c)','function driverReact(p,dt)',runtime)
+    s=_wc_entry_span(s,'if(vehicleEntry&&(p===player||p===vehicleEntry.driver)){','\n let armed=p===player?', '''if(vehicleEntry&&(p===player||p===vehicleEntry.driver)){
+ let e=vehicleEntry;
+ if(p===player){
+   if(e.pPose==='walk'){draw(model,p.x,0,p.z,p.a,white,bodyScale,0,[e.t*12,0,0,.65],[0,0,0,0],0,face);}
+   else{let k=e.pAction||0;draw(model,p.x,e.pY||0,p.z,p.a,white,bodyScale,0,[0,0,0,2],[0,0,1.05,.75*k],0,face);}
+ }else if(e.dWalk){draw(model,p.x,0,p.z,p.a,white,bodyScale,0,[p.phase||0,0,0,.65],[0,0,0,0],0,face);}
+ else{let k=e.dSit||0;draw(model,p.x,e.dY||0,p.z,p.a,white,bodyScale,0,[0,0,0,k>.05?2:0],[.65*k,.95*k,.55,.42],0,face);}
+ return;}
+''')
+    s=_wc_entry_one(s,"if(vehicleEntry?.driver&&!people.includes(vehicleEntry.driver)&&vehicleEntry.t>=vehicleEntry.walkTime+.25)","if(vehicleEntry?.driver&&!people.includes(vehicleEntry.driver))")
+    old="else if(own&&vehicleEntry){if(vehicleEntry.t<vehicleEntry.walkTime){clip='walk';phase=vehicleEntry.t*1.6;}else{poseMode='entry';action=clamp((vehicleEntry.t-vehicleEntry.walkTime)/1.5,0,1);}}"
+    # The game’s imported mesh needs these poses before the generic character modes.
+    s=_wc_entry_one(s,old,"")
+    first="if(mode< -2.5){poseMode='lie';action=face?.[0]||0;}"
+    new="""if(own&&vehicleEntry){const e=vehicleEntry;if(e.pPose==='walk'){clip='walk';phase=e.t*1.6;}else{clip='idle';phase=0;poseMode=e.pPose;action=e.pAction||0;}}
+  else if(mode< -2.5){poseMode='lie';action=face?.[0]||0;}"""
+    s=_wc_entry_one(s,first,new)
+    # Cache must include animation time, as arm and leg geometry is articulated live.
+    s=_wc_entry_one(s,"+(m.wcLiving?':'+wobble.join(','):'');","+(m.wcLiving?':'+wobble.join(','):'')+(poseMode.startsWith('car')?':'+Math.round(clock*30):'');")
+    s=_wc_entry_one(s,"gl.bufferSubData(gl.ARRAY_BUFFER,0,v);m.frame=k;","if(m.wcLiving&&poseMode.startsWith('car')){applyArmPose(m,v,clip,phase,poseMode,action,clock);applyCarLegs(m,v,poseMode,action);}gl.bufferSubData(gl.ARRAY_BUFFER,0,v);m.frame=k;")
+    return s.encode('utf-8')
+
+HTML=_wc_entry_animation(HTML)
+
+# Living NPC V2: merge the low-priority behaviors into BOTH active city simulations.
+def _wc_npc_v2(source):
+    def one(a,b):
+        nonlocal source
+        if source.count(a)!=1: raise RuntimeError('NPC V2 anchor mismatch '+repr(a[:100])+': '+str(source.count(a)))
+        source=source.replace(a,b,1)
+    anchor=b'class Mesh{'
+    runtime=b'\n'.join(Path(__file__).with_name(name).read_bytes() for name in ('WurstCityLivingNPC.js','wc_npc_v2_bridge.js'))+b'\n'
+    one(anchor,runtime+anchor)
+
+    # Real game events, preserving legacy damage, panic and authority.
+    one(b'function ccShotPanic(){if(roomAt)return;cc91Shot();',b"function ccShotPanic(){if(roomAt)return;wcV2Emit('GUNSHOT',player,'jannick');cc91Shot();")
+    one(b'function rememberPlayer(p){if(!people.includes(p)||p.hp<=0)return;',b"function rememberPlayer(p){if(!people.includes(p)||p.hp<=0)return;wcV2Brain(p).remember('jannick',35,'DIRECT_HARM',clock);wcV2Emit('FIGHT',p,'jannick',p);")
+    one(b'shove(player,p);p.annoy=',b"shove(player,p);wcV2Brain(p).remember('jannick',20,'BUMP',clock);wcV2Emit('BUMP',p,'jannick',p);p.annoy=")
+    one(b"p.wcRagdoll=wcCreateRagdoll(p,c,next);p.wcImpactUntil=clock+2;",b"p.wcRagdoll=wcCreateRagdoll(p,c,next);p.wcImpactUntil=clock+2;if(p!==player&&p.civilian)wcV2Emit('CRASH',p,c===car?'jannick':null,p);")
+    one(b'if(p.brave===undefined)p.brave=Math.random()<.36;',b'if(p.brave===undefined)p.brave=p.civilian||people.includes(p)?wcV2Brain(p).personality.bravery>.65:Math.random()<.36;')
+    one(b'function witnessRecognition(p){if(!p.remembersPlayer||p.hp<=0||roomAt||p.stun)return false;',b"function witnessRecognition(p){if(!p.remembersPlayer||p.hp<=0||roomAt||p.stun)return false;const memory=wcV2Brain(p).memoryOf('jannick',clock);if(!memory||memory.grudge<7){p.remembersPlayer=false;return false;}")
+    one(b'let id=Math.abs(Math.floor((p.e?.u.i||0)*31+(p.e?.v.i||0)*17+(p.s||0)*19+(p.kind||0)*53));',b'let id=Number.isFinite(p.wcV2Seed)?p.wcV2Seed:Math.abs(Math.floor((p.e?.u.i||0)*31+(p.e?.v.i||0)*17+(p.s||0)*19+(p.kind||0)*53));')
+
+    # The classic simulation retains original routes, collision, injuries and pair dialogue.
+    one(b'if(cc91Sim()){ccScanDanger(dt);streetSocial(dt);for(let p of people){',b'if(cc91Sim()){ccScanDanger(dt);streetSocial(dt);const wcV2Frame=wcV2World(people);for(let p of people){')
+    one(b'if(!cc91Near(p,130))continue;if(p.returning&&returnToPath(p,dt))continue;',b'if(!cc91Near(p,130))continue;if(wcNpcV2.step(p,dt,wcV2Frame))continue;if(p.returning&&returnToPath(p,dt))continue;')
+    one(b'if(q&&Math.random()<.42){p.chatMate=q;',b'if(q&&wcV2CanChat(p)&&wcV2CanChat(q)&&Math.random()<.18+.36*wcV2Brain(p).personality.sociability*wcV2Brain(q).personality.sociability){p.chatMate=q;')
+
+    # The streaming city has its own pedestrian loop: update the existing actors in place.
+    old=b"people.push({a0:[a[0]+x,a[1]+z],b0:[b[0]+x,b[1]+z],x:a[0]+x,z:a[1]+z,a:dir,L,offset:n*9,phase:n,kind:n%5,civilian:true,hp:100});"
+    new=b"""const offset=n*9,cycle=(offset%(2*L))/L,routeK=cycle<1?cycle:2-cycle;
+ people.push({a0:[a[0]+x,a[1]+z],b0:[b[0]+x,b[1]+z],x:a[0]+x+(b[0]-a[0])*routeK,z:a[1]+z+(b[1]-a[1])*routeK,a:dir+(cycle>1?Math.PI:0),L,offset,phase:0,kind:n%5,civilian:true,hp:100,wcV2Seed:Math.abs(Math.floor(a[0]*17+a[1]*31+n*53))});"""
+    one(old,new)
+    old=b"ped.push(q);if(q.wcRagdoll){wcTickRagdoll(q,dt,geoClear);continue;}q.offset+=dt*1.25;const f=(q.offset%(2*q.L))/q.L,k=f<1?f:2-f;q.x=q.a0[0]+(q.b0[0]-q.a0[0])*k;q.z=q.a0[1]+(q.b0[1]-q.a0[1])*k;q.a=Math.atan2(q.b0[0]-q.a0[0],q.b0[1]-q.a0[1])+(f>1?Math.PI:0);"
+    one(old,b'ped.push(q);')
+    one(b'wcGeoPedestrians=ped;\n for(const c of active)',b"""wcGeoPedestrians=ped;
+ const wcV2Frame=wcV2GeoWorld(ped,geoClear,wetAt),wcV2Authority=cc91Sim();
+ for(const q of ped){
+  if(q.wcRagdoll){wcTickRagdoll(q,dt,geoClear);continue;}
+  if(q.dead||q.hp<=0)continue;
+  if(q.stun>0){q.stun=Math.max(0,q.stun-dt);continue;}
+  const ox=q.x,oz=q.z,identity=personProfile(q);
+  const handled=wcV2Authority&&wcNpcV2.step(q,dt,wcV2Frame);
+  if(!handled)WCLivingNPC.routeStep(q,dt,identity.pace,(x,z)=>geoClear(x,z)&&!wetAt(x,z));
+  const displacement=Math.hypot(q.x-ox,q.z-oz),speed=displacement/Math.max(.001,dt);
+  identity.walk=mix(identity.walk||0,speed>.035?clamp(.19+speed*.22,0,1):0,1-Math.exp(-dt*8));
+  if(displacement>.001)identity.phase=((identity.phase||0)+displacement*TAU/1.4)%TAU;
+  q.phase=identity.phase||0;
+ }
+ wcV2GeoCaption(ped);
+ for(const c of active)""")
+    one(b'human(q,now*.006+q.phase,q.kind);geoY=0;',b'human(q,q.phase||0,q.kind);geoY=0;')
+    return source
+
+HTML=_wc_npc_v2(HTML)
+PEACEFUL_HTML=_wc_npc_v2(PEACEFUL_HTML)
+
+# Gameplay integration: keep Classic and the geographic world on their own terrain rules.
+def _wc_next_gameplay(source):
+    def one(old,new):
+        nonlocal source
+        if source.count(old)!=1:
+            raise RuntimeError('gameplay anchor mismatch: '+repr(old[:100]))
+        source=source.replace(old,new,1)
+    one(b'function cc94Swim(p){return',b'''var wcGeoRules=null;
+function cc94Swim(p){if(wcGeoRules?.active())return wcGeoRules.swimming(p);return''')
+    one(b'function cc93Tick(now,dt){cc93Context();',b'function cc93Tick(now,dt){if(wcGeoRules?.active())return;cc93Context();')
+    one(b'function geoClear(x,z){return !collides(x,z);}',b'''function geoClear(x,z){return !collides(x,z);}
+function geoWet(x,z){return wetAt(x,z)&&!nearRoad(x,z);}
+function geoDry(x,z){return !!need(x,z)&&geoClear(x,z)&&!geoWet(x,z);}
+function geoFootprint(c,x,z,a,predicate){
+ for(const side of [-1,0,1])for(const f of [-1,0,1]){
+  const xx=x+Math.cos(a)*side*c.w*.48+Math.sin(a)*f*c.d*.48,zz=z-Math.sin(a)*side*c.w*.48+Math.cos(a)*f*c.d*.48;
+  if(!predicate(xx,zz))return false;
+ }
+ return true;
+}
+function geoShore(p,c=null){
+ const valid=(x,z,a=p.a)=>c?geoFootprint(c,x,z,a,geoDry):geoDry(x,z);
+ if(geoLastSafe&&valid(geoLastSafe.x,geoLastSafe.z,geoLastSafe.a))return {...geoLastSafe};
+ for(let r=2;r<=32;r+=2)for(let i=0;i<16;i++){
+  const a=i*Math.PI/8,x=p.x+Math.sin(a)*r,z=p.z+Math.cos(a)*r;
+  if(valid(x,z))return {x,z,a:p.a};
+ }
+ return null;
+}
+function geoRecover(){
+ const p=car||player,safe=geoShore(p,car);
+ if(!safe){notice('Kein geladenes, sicheres Ufer in Reichweite');return false;}
+ Object.assign(p,safe);if(car)car.v=0;geoFlight=false;flightTarget=flightHeight=0;jump=jv=0;resetInput();closeWheel();aim=false;
+ notice('Zur sicheren Position zur\xc3\xbcckgekehrt');return true;
+}
+function geoDisableCar(c,wet){
+ c.v=0;c.damage=100;c.mode='park';c.panelDamage=(c.panelDamage||[0,0,0,0]).map(v=>Math.max(24,v));
+ if(c===car){Object.assign(player,{x:c.x,z:c.z,a:c.a});car=null;geoFlight=false;flightTarget=flightHeight=0;resetInput();closeWheel();aim=false;
+ notice(wet?'Wasserschaden \xe2\x80\x93 schwimme ans Ufer oder nutze die Rettung':'Motorschaden \xe2\x80\x93 Fahrzeug verlassen');}
+}
+function geoSwim(p){
+ return !!p&&!roomAt&&!outdoor&&!p.dead&&(p===player?!car&&!mpDead:!!p.slot&&!p.car)&&geoWet(p.x,p.z);
+}
+wcGeoRules={active:()=>activated,swimming:geoSwim};
+function geoPeerInterpolation(o,dt){
+ const k=1-Math.exp(-Math.max(0,Math.min(.25,dt))*12);
+ o.x+=(o.tx-o.x)*k;o.z+=(o.tz-o.z)*k;o.a+=Math.atan2(Math.sin(o.ta-o.a),Math.cos(o.ta-o.a))*k;
+ if(!o.car&&Math.abs(o.v)>.2)o.phase=(o.phase+Math.abs(o.v)*dt*4.5)%TAU;
+}
+''')
+    one(b'if(flightHeight>0&&car&&(!geoCarClear(car,car.x,car.z,car.a)||wetAt(car.x,car.z))&&geoLastSafe){Object.assign(car,geoLastSafe);car.v=0;notice(\'Sicher gelandet\');}',
+        b'if(flightHeight>0&&car&&(!geoCarClear(car,car.x,car.z,car.a)||geoWet(car.x,car.z))){geoRecover();}')
+    one(b'if(car){let raw=input.brake?-1:input.gas?1:input.y,a=driveStep(car,dt,raw);',
+        b'''if(wheelOpen){input.x=input.y=0;input.fire=false;aim=false;if(car||mapOpen||phoneOpen||cc94Swim(player)||performance.now()>wheelUntil)closeWheel();}
+if(car&&(car.damage>=100||car.cc93Wreck)){geoDisableCar(car,false);return;}
+if(car){let raw=input.brake?-1:input.gas?1:input.y,a=driveStep(car,dt,raw);''')
+    one(b'if(!within(x,z)||(!need(x,z)&&flightHeight<.5)||(!geoFlight&&flightHeight<.5&&!geoCarClear(car,x,z,a))){car.v=0;break;}',
+        b'''if(!within(x,z)||(!need(x,z)&&flightHeight<.5)){car.v=0;break;}
+if(!geoFlight&&flightHeight<.5){
+ if(!geoFootprint(car,x,z,a,(xx,zz)=>within(xx,zz)&&!!need(xx,zz))){car.v=0;break;}
+ if(!geoCarClear(car,x,z,a)){damageCar(car,Math.abs(car.v));car.v=0;break;}
+ if(geoFootprint(car,x,z,a,geoWet)){car.x=x;car.z=z;car.a=a;geoDisableCar(car,true);return;}
+}''')
+    one(b'if(cars.some(o=>o!==car&&D(o,{x,z})<3.2&&boxHit(x,z,.9,o))){car.v=0;break;}',
+        b'''const other=cars.find(o=>o!==car&&D(o,{x,z})<3.2&&boxHit(x,z,.9,o));
+if(other){const impact=Math.hypot(Math.sin(a)*car.v-Math.sin(other.a)*(other.v||0),Math.cos(a)*car.v-Math.cos(other.a)*(other.v||0));damageCar(car,impact,other);damageCar(other,impact,car);car.v=0;break;}''')
+    one(b'if(!wetAt(x,z)&&geoCarClear(car,x,z,a)&&flightHeight<.5)geoLastSafe={x,z,a};',
+        b'if(flightHeight<.5&&geoFootprint(car,x,z,a,geoDry))geoLastSafe={x,z,a};')
+    one(b's=wetAt(player.x,player.z)&&!nearRoad(player.x,player.z)?2.0:5.7,px=player.x,pz=player.z;',
+        b's=geoSwim(player)?2.8:5.7,px=player.x,pz=player.z;if(s===2.8){jump=jv=0;aim=false;input.fire=false;}')
+    one(b'if(!wetAt(player.x,player.z)&&geoClear(player.x,player.z))geoLastSafe={x:player.x,z:player.z,a:player.a};',
+        b'if(geoDry(player.x,player.z))geoLastSafe={x:player.x,z:player.z,a:player.a};else if(geoSwim(player)){jump=jv=0;aim=false;input.fire=false;}')
+    one(b"cars.filter(c=>!c.geoTraffic||(c.mode==='park'&&Math.abs(c.v)<.5))",
+        b"cars.filter(c=>(c.damage||0)<100&&!c.cc93Wreck&&(!c.geoTraffic||(c.mode==='park'&&Math.abs(c.v)<.5)))")
+    one(b"geoClear(x,z)&&!wetAt(x,z)){player.x=x;",
+        b"geoDry(x,z)){player.x=x;")
+    one(b"$g('recover').addEventListener('click',()=>{if(!activated||roomAt||!geoLastSafe)return;const p=car||player;if(!geoClear(geoLastSafe.x,geoLastSafe.z))return;Object.assign(p,geoLastSafe);if(car)car.v=0;geoFlight=false;flightTarget=flightHeight=0;resetInput();notice('Zur letzten sicheren Position zur\xc3\xbcckgekehrt');});",
+        b"$g('recover').addEventListener('click',()=>{if(activated&&!roomAt)geoRecover();});")
+    one(b'heightAt(p.x,p.z)+(car?1.23+flightHeight+geoStuntHeight:1.32+jump)',
+        b'heightAt(p.x,p.z)+(car?1.23+flightHeight+geoStuntHeight:geoSwim(player)?.62:1.32+jump)')
+    one(b'for(const o of peers.values()){o.x+=(o.tx-o.x)*.18;o.z+=(o.tz-o.z)*.18;o.a=turn(o.a,o.ta,.22);',
+        b'for(const o of peers.values()){')
+    one(b'else{if(Math.abs(o.v)>.2)o.phase+=.18;human(o,o.phase,o.slot%5);}',
+        b'else{human(o,o.phase,o.slot%5);}')
+    one(b'tickNet(now);if(now>mapNext)',b'for(const o of peers.values())geoPeerInterpolation(o,dt);tickNet(now);if(now>mapNext)')
+    one(b'for(const c of active){if(c===car)continue;if(wcCoast(c,dt,geoCarClear))continue;',b'for(const c of active){if(c===car)continue;if(c.damage>=100||c.cc93Wreck){c.v=0;c.mode=\'park\';continue;}if(wcCoast(c,dt,geoCarClear))continue;')
+    one(b'v:car?.v||player.walkSpeed||0,drive:!!car',b'v:car?(car.v||0):(player.walkSpeed||0),drive:!!car')
+    one(b'if(!o||Math.hypot(o.x-x,o.z-z)>80)',b'if(!o||o.name!==q.name||Math.hypot(o.x-x,o.z-z)>80)')
+    # Account-backed geographic lobby: retry a lost join response with a private nonce.
+    one(b"let joinRole='',adminCode=''",b"let geoJoinNonce='',joinRole='',adminCode=''")
+    one(b"const d=await api('join',{account_token:accountToken});if(e!==netEpoch)return;",
+        b"""if(!geoJoinNonce)geoJoinNonce=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');const d=await api('join',{account_token:accountToken,joinNonce:geoJoinNonce});if(e!==netEpoch){api('leave',{token:d.token}).catch(()=>{});return;}""")
+    one(b'net=null;netEpoch++;netBusy=false;peers.clear();',b"net=null;geoJoinNonce='';netEpoch++;netBusy=false;netCount=0;peers.clear();")
+    one(b"if(!r.ok)throw Error(d.error||'Serverfehler');return d;",
+        b"if(!r.ok){const err=Error(d.error||'Serverfehler');err.status=r.status;throw err;}return d;")
+    one(b'if(!seen.has(k))peers.delete(k);}).catch(()=>{}).finally(()=>{if(e===netEpoch)netBusy=false;});}',
+        b"if(!seen.has(k))peers.delete(k);}).catch(err=>{if(e===netEpoch&&err.status===403){leave();notice('Online-Verbindung beendet \xe2\x80\x93 Spiel l\xc3\xa4uft offline weiter');}}).finally(()=>{if(e===netEpoch)netBusy=false;});}")
+    return source
+
+HTML=_wc_next_gameplay(HTML)
+PEACEFUL_HTML=_wc_next_gameplay(PEACEFUL_HTML)
+
+def _wc_geo_seats(source):
+    def one(old,new):
+        nonlocal source
+        if source.count(old)!=1:
+            raise RuntimeError('geo seat anchor mismatch: '+repr(old[:100]))
+        source=source.replace(old,new,1)
+    one(b'function geoPeerInterpolation(o,dt){',b'''let geoRide=null,geoOwnVehicle='',geoSeatBusy=false,geoSeatRevision=0;
+function geoRideDriver(){return geoRide?[...peers.values()].find(o=>o.car&&o.vehicleId===geoRide.vehicleId)||null:null;}
+function geoSeatPoint(c,i){return carLightPoint(c,i===0||i===2?-.40:.40,i<=1?.36:-.69);}
+function geoSafeExit(c,i){
+ const side=i===1||i===3?1:-1;
+ for(const k of [side,-side]){const x=c.x+Math.cos(c.a)*2.1*k,z=c.z-Math.sin(c.a)*2.1*k;if(geoDry(x,z))return {x,z,a:c.a};}
+ return null;
+}
+function geoDropRide(safe=null){
+ if(!geoRide)return;
+ const d=geoRideDriver()||player;
+ const at=safe||geoSafeExit(d,geoRide.seatIndex)||geoShore(player);
+ if(at)Object.assign(player,at);
+ geoRide=null;player.walkSpeed=0;resetInput();closeWheel();aim=false;
+}
+function geoAcceptSeat(row){
+ geoOwnVehicle=row?.seat==='driver'?row.vehicleId:'';
+ if(row?.seat==='passenger'&&Number.isInteger(row.seatIndex)&&row.seatIndex>=1&&row.seatIndex<=3&&row.vehicleId){
+  geoRide={vehicleId:row.vehicleId,seatIndex:row.seatIndex};
+  const [x,z]=coord(row.lon,row.lat);Object.assign(player,{x,z,a:row.heading*Math.PI/180,walkSpeed:0});
+  car=null;resetInput();closeWheel();aim=false;
+ }else if(geoRide){geoDropRide();notice('Fahrt beendet');}
+}
+function geoNearbyDriver(){if(!net||geoRide||car)return null;return [...peers.values()].filter(o=>o.car&&o.vehicleId&&Math.abs(o.v)<3&&(o.alt||0)<.5&&D(o,player)<7).sort((a,b)=>D(a,player)-D(b,player))[0]||null;}
+async function geoBoard(d){
+ if(!net||geoSeatBusy||geoRide||car)return;
+ const e=netEpoch,t=net;geoSeatBusy=true;geoSeatRevision++;
+ try{const row=await api('seat',{token:t,op:'board',vehicleId:d.vehicleId});
+  if(e!==netEpoch)return;
+  geoAcceptSeat(row.self);notice('Mitfahren: Platz '+(row.self.seatIndex+1)+'/4');
+ }catch(err){if(e===netEpoch)notice(err.message);}
+ finally{if(e===netEpoch)geoSeatBusy=false;}
+}
+async function geoLeaveSeat(){
+ if(!net||!geoRide||geoSeatBusy)return;const d=geoRideDriver();
+ if(d&&(Math.abs(d.v)>2||(d.alt||0)>.5)){notice('Warte, bis das Fahrzeug steht');return;}
+ const safe=geoSafeExit(d||player,geoRide.seatIndex);if(!safe){notice('Kein freier Platz zum Aussteigen');return;}
+ const e=netEpoch,t=net;geoSeatBusy=true;geoSeatRevision++;
+ try{await api('seat',{token:t,op:'leave',vehicleId:geoRide.vehicleId});if(e===netEpoch)geoDropRide(safe);}
+ catch(err){if(e===netEpoch)notice(err.message);}
+ finally{if(e===netEpoch)geoSeatBusy=false;}
+}
+function geoDrawOccupant(c,row,i,local=false){
+ const p=geoSeatPoint(c,i),model=local?(window.ccMyModel||characterHigh[expansion?.avatar||0]):(window.ccPeerModel?.(row,true)||characterHigh[1+(row.slot||0)%5]),scale=.70;
+ draw(model,p.x,.36,p.z,c.a,white,[scale,scale,scale],0,[0,0,0,-1],[.12,.25,.12,.25]);
+}
+function geoDrawRiders(c,id){
+ if(!id)return;
+ for(const row of peers.values())if(row.seat==='passenger'&&row.vehicleId===id)geoDrawOccupant(c,row,row.seatIndex);
+ if(geoRide?.vehicleId===id)geoDrawOccupant(c,player,geoRide.seatIndex,true);
+}
+function geoPeerInterpolation(o,dt){''')
+    one(b'!p.car)&&geoWet(p.x,p.z);',b"!p.car&&p.seat!=='passenger')&&geoWet(p.x,p.z);")
+    one(b'p===player?!car&&!mpDead:',b'p===player?!car&&!geoRide&&!mpDead:')
+    one(b'net=null;geoJoinNonce=',b"geoDropRide();geoOwnVehicle='';geoSeatBusy=false;geoSeatRevision++;net=null;geoJoinNonce=")
+    one(b'if(!net||netBusy||now-netAt<110)return;',b'if(!net||netBusy||geoSeatBusy||now-netAt<110)return;')
+    one(b'const e=netEpoch,p=roomAt?roomAt.door:car||player,[lon,lat]=ll(p.x,p.z);',b'const e=netEpoch,seatRevision=geoSeatRevision,p=roomAt?roomAt.door:car||player,[lon,lat]=ll(p.x,p.z);')
+    one(b'if(e!==netEpoch)return;netCount=d.count;const seen=new Set();',b'if(e!==netEpoch||geoSeatBusy||seatRevision!==geoSeatRevision)return;netCount=d.count;const seen=new Set();')
+    one(b'Object.assign(o,{tx:x,tz:z,ta:a,car:q.drive,name:q.name,v:q.v,alt:q.alt||0});',b"Object.assign(o,{tx:x,tz:z,ta:a,car:q.drive,name:q.name,v:q.v,alt:q.alt||0,seat:q.seat||'foot',vehicleId:q.vehicleId||'',seatIndex:q.seatIndex??-1});")
+    one(b'if(!seen.has(k))peers.delete(k);}).catch(err=>',b'if(!seen.has(k))peers.delete(k);geoAcceptSeat(d.self);}).catch(err=>')
+    one(b'if(!activated||roomAt)return oldActionGeo();if(!active())return;if(car){',b'if(!activated||roomAt)return oldActionGeo();if(!active()||geoSeatBusy)return;if(geoRide){geoLeaveSeat();return;}if(car){')
+    one(b"let near=geoFindCar();if(!near){notice('Gehe zu einem Auto oder Geb",b"const driver=geoNearbyDriver();if(driver){geoBoard(driver);return;}let near=geoFindCar();if(!near){notice('Gehe zu einem Auto oder Geb")
+    one(b'wcGeoTick(dt,car||player);tickFX(dt);',b'''wcGeoTick(dt,car||player);tickFX(dt);
+if(geoRide){const d=geoRideDriver();if(d){Object.assign(player,geoSeatPoint(d,geoRide.seatIndex),{a:d.a,walkSpeed:0});yaw=d.a;}input.fire=false;aim=false;closeWheel();jump=jv=0;return;}
+''')
+    one(b"const near=!car&&geoNearby();$g('act').textContent=car?'AUS':near?'BETRETEN':'EIN';",b"const near=!car&&!geoRide&&geoNearby(),driver=geoNearbyDriver();$g('act').textContent=car||geoRide?'AUS':near?'BETRETEN':'EIN';")
+    one(b"$g('prompt').textContent=near?near.label+",b"$g('prompt').textContent=geoRide?'MITFAHREN \xc2\xb7 PLATZ '+(geoRide.seatIndex+1)+'/4':driver?'Mitfahren \xc2\xb7 EIN':near?near.label+")
+    one(b'const p=car||player,rad=car?7.4:4.15,h=heightAt(p.x,p.z)+(car?1.23+flightHeight+geoStuntHeight:geoSwim(player)?.62:1.32+jump),a=car?car.a+gameLookYaw:yaw,k=car?gameLookPitch:pitch;',
+        b'const ride=geoRideDriver(),p=car||ride||player,rad=car||ride?7.4:4.15,h=heightAt(p.x,p.z)+(car?1.23+flightHeight+geoStuntHeight:ride?1.23+(ride.alt||0):geoSwim(player)?.62:1.32+jump),a=car||ride?p.a+gameLookYaw:yaw,k=car||ride?gameLookPitch:pitch;')
+    one(b'if(!car)human(player,walkPhase);}});',b'if(!car&&!geoRide)human(player,walkPhase);}});')
+    one(b'drawCarDamage(c);geoY=0;}if(!car){geoY=heightAt(player.x,player.z);human(player,walkPhase);geoY=0;}',b'drawCarDamage(c);if(c===car)geoDrawRiders(c,geoOwnVehicle);geoY=0;}if(!car&&!geoRide){geoY=heightAt(player.x,player.z);human(player,walkPhase);geoY=0;}')
+    one(b'for(const o of peers.values()){if(D(o,p)>170)continue;geoY=heightAt(o.x,o.z)+(o.alt||0);if(o.car)draw(carModels[0],o.x,0,o.z,o.a,[.2,.65,.75]);else{human(o,o.phase,o.slot%5);}geoY=0;}',b"for(const o of peers.values()){if(o.seat==='passenger'||D(o,p)>170)continue;geoY=heightAt(o.x,o.z)+(o.alt||0);if(o.car){draw(carModels[0],o.x,0,o.z,o.a,[.2,.65,.75]);geoDrawOccupant(o,o,0);geoDrawRiders(o,o.vehicleId);}else{human(o,o.phase,o.slot%5);}geoY=0;}")
+    one(b'if(!o.car&&Math.abs(o.v)>.2)o.phase=',b"if(!o.car&&o.seat!=='passenger'&&Math.abs(o.v)>.2)o.phase=")
+    one(b"flyBtn.style.display=car?.geoOwned",b"if(car&&geoOwnVehicle){const n=1+[...peers.values()].filter(o=>o.seat==='passenger'&&o.vehicleId===geoOwnVehicle).length;$g('prompt').textContent='FAHRER \xc2\xb7 '+Math.min(4,n)+'/4';}flyBtn.style.display=car?.geoOwned")
+    one(b'function geoRecover(){\n const p=car||player',b"function geoRecover(){if(geoRide){notice('Erst aus dem Fahrzeug aussteigen');return false;}\n const p=car||player")
+    one(b'if(!geoRequested){const btn=document.createElement',b"if(!geoRequested){if(wcOfflineMode){const online=document.getElementById('onlineMenu');if(online){online.disabled=true;online.textContent='ONLINE \xc2\xb7 INTERNET ERFORDERLICH';}const radio=document.getElementById('radio');if(radio){radio.disabled=true;radio.title='Radio-Streaming ist offline nicht verf\xc3\xbcgbar';}return;}const btn=document.createElement")
+    one(b'function ccIVMusicUpdate(gesture=false){',b"const wcOfflineMode=new URLSearchParams(location.search).get('offline')==='1';function ccIVMusicUpdate(gesture=false){if(wcOfflineMode){return;}")
+    one(b'function radioStep(d){if(!car)return;',b'function radioStep(d){if(wcOfflineMode||!car)return;')
+    return source
+
+HTML=_wc_geo_seats(HTML)
+PEACEFUL_HTML=_wc_geo_seats(PEACEFUL_HTML)
+
+# Finish boot only once all classic, controller and geographic modules have
+# evaluated. Hoisted functions can depend on later const/let declarations.
+# Do not signal ready before the first real render and menu setup succeed.
+def _wc_finalize_boot(source):
+    start=b'init(true);'
+    ready=b"window.ccSignal('ready');$('bootmsg').style.display='none';"
+    title="document.title=dot3D?'Wurst City · DOT 48':'Wurst City – OneWorld 48';".encode()
+    end=b"releaseMenu();let last=performance.now()"
+    tail=b'requestAnimationFrame(frame);\n</script>'
+    marker=b'render();ccChatSetup();ivInstall(ivBaseFeatures,ivRevision);dotSetup();window.ccReady=true;'
+    assert source.count(marker)==1 and source.count(end)==1 and source.count(tail)==1
+    i=source.rfind(start,0,source.index(marker))
+    j=source.index(end,i)+len(b'releaseMenu();')
+    boot=source[i:j]
+    assert boot.count(title)==1 and boot.count(ready)==1 and boot.count(b'window.ccReady=true;')==1
+    boot=boot.replace(title,b'',1).replace(ready,b'',1).replace(b'window.ccReady=true;',b'',1)
+    definition=title+b'function wcFinishBoot(){'+boot+b"last=performance.now();window.ccReady=true;"+ready+b'}\n'
+    source=source[:i]+definition+source[j:]
+    return source.replace(tail,b'wcFinishBoot();\n'+tail,1)
+
+HTML=_wc_finalize_boot(HTML)
+PEACEFUL_HTML=_wc_finalize_boot(PEACEFUL_HTML)
+
+# Software WebGL has very different costs from a dedicated GPU. On the offline
+# desktop default to the existing PERFORMANCE preset when SwiftShader or another
+# software backend is detected; the user may still select another quality.
+def _wc_software_profile(source):
+    def one(a,b):
+        nonlocal source
+        if source.count(a)!=1: raise RuntimeError('Software graphics anchor mismatch: '+repr(a))
+        source=source.replace(a,b,1)
+    backend=b"window.ccGraphicsBackend=cc44Backend.modern?'WebGL 2':'WebGL 1';"
+    detector=b"""function wcDetectSoftwareGraphics(context,offline){
+ if(!offline)return false;
+ try{const debug=context.getExtension('WEBGL_debug_renderer_info'),renderer=String(context.getParameter(debug?debug.UNMASKED_RENDERER_WEBGL:context.RENDERER)||'');return /swiftshader|llvmpipe|softpipe|software rasterizer|microsoft basic render/i.test(renderer);}catch(_){return false;}
+}
+const wcSoftwareGraphics=wcDetectSoftwareGraphics(gl,new URLSearchParams(location.search).get('offline')==='1');
+window.ccSoftwareGraphics=wcSoftwareGraphics;
+"""
+    one(backend,backend+detector)
+    one(b'scale=1,quality=2,fps=60',b'scale=wcSoftwareGraphics?.55:1,quality=wcSoftwareGraphics?1:2,fps=60')
+    one(b'if(blocked||!supported||!Number.isFinite(fps)||!Number.isFinite(scale))return false;',b'if(blocked||!supported||!Number.isFinite(fps)||!Number.isFinite(scale)||wcSoftwareGraphics&&quality===1)return false;')
+    one(b'function cc37DrawDistance(){const now=performance.now(),tier=',b'function cc37DrawDistance(){if(wcSoftwareGraphics&&quality===1)return 95+Math.min(20,Math.abs(car?.v||0)*.20);const now=performance.now(),tier=')
+    one(b'function wcFinishBoot(){init(true);',"function wcFinishBoot(){if(wcSoftwareGraphics){$('quality').textContent='GRAFIK: PERFORMANCE · '.concat(window.ccGraphicsBackend);}init(true);".encode())
+    return source
+
+HTML=_wc_software_profile(HTML)
+PEACEFUL_HTML=_wc_software_profile(PEACEFUL_HTML)
+
 _IV_REV=hashlib.sha256(HTML+b'\0'+PEACEFUL_HTML+repr(_IV_SLOTS).encode()).hexdigest()[:20]
 HTML,_IV_MAIN_MODULE=_iv_pack_live(HTML,'main')
 PEACEFUL_HTML,_IV_PEACE_MODULE=_iv_pack_live(PEACEFUL_HTML,'peace')
@@ -4361,7 +5123,8 @@ _CAVENTRA_APP_HEAD=b"""<link rel="manifest" href="/app.webmanifest"><link rel="a
 if b'</head>' in HTML:
     HTML=HTML.replace(b'</head>',_CAVENTRA_APP_HEAD+b'</head>',1)
 elif b'<style>' in HTML:
-    HTML=HTML.replace(b'<style>',_CAVENTRA_APP_HEAD+b'<style>',1)
+    if HTML.count(_WC_ACCOUNT_UI)!=1: raise RuntimeError('WC app head anchor mismatch')
+    HTML=HTML.replace(_WC_ACCOUNT_UI,_CAVENTRA_APP_HEAD+_WC_ACCOUNT_UI,1)
 
 
 # IV: collision-safe building exits for both gameplay variants.
@@ -4410,7 +5173,7 @@ def _iv_split_start(source):
     if n!=1:raise RuntimeError('IV startup menu anchor missing')
     anchor=b'<button id="bootretry"'
     if source.count(anchor)!=1:raise RuntimeError('IV retry anchor missing')
-    source=source.replace(anchor,"<style>#bootmsg{gap:12px!important;background:radial-gradient(ellipse at 70% 0,#29465b,#0c1521 70%)!important}#bootmsg h2{font-size:clamp(25px,6vw,48px)!important;letter-spacing:.07em;margin:0 12px!important;text-align:center}#ccQuickMenu,#ccQuickJoin{width:min(360px,85vw);display:grid;gap:10px}#ccQuickMenu button,#ccQuickJoin button,#ccQuickName{border:1px solid #6b879b;border-radius:12px;background:#1f3448;color:#f4f9ff;padding:14px;font:800 16px system-ui;min-height:48px;touch-action:manipulation}#ccQuickMenu button:first-child,#ccQuickJoin button[type=submit]{background:#75dfc5;color:#09221e}#ccQuickMenu button:disabled,#ccQuickJoin button:disabled{opacity:.55}#bootdetail:empty{display:none!important}#ccQuickJoin[hidden],#ccQuickMenu[hidden],#ccQuickContinue[hidden]{display:none!important}#ccQuickName{user-select:text;-webkit-user-select:text;width:100%;box-sizing:border-box}</style><div id=\"ccQuickMenu\"><button type=\"button\" data-target=\"onlineMenu\">ONLINE</button><button type=\"button\" data-target=\"releaseContinue\" id=\"ccQuickContinue\" hidden>SPIELSTAND LADEN</button><button type=\"button\" data-target=\"start\">STORY STARTEN</button><button type=\"button\" data-target=\"free\">FREIES SPIEL</button></div><form id=\"ccQuickJoin\" hidden><label for=\"ccQuickName\">Dein Spielname</label><input id=\"ccQuickName\" required minlength=\"2\" maxlength=\"20\" autocomplete=\"off\"><button type=\"submit\">OK</button><button type=\"button\" id=\"ccQuickBack\">Zurück</button></form><script>\n(()=>{let selected=null,submitted=false;const box=document.getElementById('ccQuickMenu'),detail=document.getElementById('bootdetail'),form=document.getElementById('ccQuickJoin'),name=document.getElementById('ccQuickName');if(!box||!detail||!form)return;\ntry{const saved=localStorage.getItem('coast-city-save-v1')||localStorage.getItem('coast-city-save-v1-backup');document.getElementById('ccQuickContinue').hidden=!saved;name.value=localStorage.getItem('cc12-player-name')||''}catch(_){}\nconst warm=()=>window.ccWarmOnline?.()||fetch('/api/iv/accelerator',{cache:'no-store'}).catch(()=>{});\nwarm();\nbox.addEventListener('click',e=>{const b=e.target.closest('button[data-target]');if(!b)return;selected=b.dataset.target;if(selected==='onlineMenu'){box.hidden=true;form.hidden=false;name.focus();warm();return}for(const btn of box.querySelectorAll('button'))btn.disabled=true;detail.textContent='Ausgewählt: '+b.textContent+' …';});\ndocument.getElementById('ccQuickBack').onclick=()=>{selected=null;box.hidden=false;form.hidden=true;detail.textContent='';};\nform.onsubmit=e=>{e.preventDefault();if(submitted)return;try{const fast=window.ccPrepareOnline(name.value);submitted=true;for(const btn of form.querySelectorAll('button'))btn.disabled=true;name.disabled=true;detail.textContent='Verbinde mit Caventra City …';fast.promise.then(r=>{if(r.data)detail.textContent='Server verbunden · Spiel wird vorbereitet';else if(r.error){detail.textContent=r.error;fast.cancel();submitted=false;name.disabled=false;for(const btn of form.querySelectorAll('button'))btn.disabled=false;}});if(window.ccReady&&window.ccRunPreparedOnline)window.ccRunPreparedOnline();}catch(err){detail.textContent=err.message}};\ndocument.addEventListener('DOMContentLoaded',()=>{if(!window.ccReady){for(const btn of box.querySelectorAll('button'))btn.disabled=false;return}if(submitted){window.ccRunPreparedOnline?.();return}const target=selected&&document.getElementById(selected);if(target){if(selected==='onlineMenu'){target.click();const input=document.querySelector('#onlinePanel input:not([hidden])');if(input&&name.value)input.value=name.value;return}if(target.hidden&&selected==='releaseContinue')return;setTimeout(()=>target.click(),0)}},{once:true});\n})();\n</script>".encode('utf-8')+anchor,1)
+    source=source.replace(anchor,"<style>#bootmsg{gap:12px!important;background:radial-gradient(ellipse at 70% 0,#29465b,#0c1521 70%)!important}#bootmsg h2{font-size:clamp(25px,6vw,48px)!important;letter-spacing:.07em;margin:0 12px!important;text-align:center}#ccQuickMenu,#ccQuickJoin{width:min(360px,85vw);display:grid;gap:10px}#ccQuickMenu button,#ccQuickJoin button,#ccQuickName{border:1px solid #6b879b;border-radius:12px;background:#1f3448;color:#f4f9ff;padding:14px;font:800 16px system-ui;min-height:48px;touch-action:manipulation}#ccQuickMenu button:first-child,#ccQuickJoin button[type=submit]{background:#75dfc5;color:#09221e}#ccQuickMenu button:disabled,#ccQuickJoin button:disabled{opacity:.55}#bootdetail:empty{display:none!important}#ccQuickJoin[hidden],#ccQuickMenu[hidden],#ccQuickContinue[hidden]{display:none!important}#ccQuickName{user-select:text;-webkit-user-select:text;width:100%;box-sizing:border-box}</style><div id=\"ccQuickMenu\"><button type=\"button\" data-target=\"onlineMenu\">ONLINE</button><button type=\"button\" data-target=\"releaseContinue\" id=\"ccQuickContinue\" hidden>SPIELSTAND LADEN</button><button type=\"button\" data-target=\"free\">FREIES SPIEL</button></div><form id=\"ccQuickJoin\" hidden><label for=\"ccQuickName\">Dein Spielname</label><input id=\"ccQuickName\" required minlength=\"2\" maxlength=\"20\" autocomplete=\"off\"><button type=\"submit\">OK</button><button type=\"button\" id=\"ccQuickBack\">Zurück</button></form><script>\n(()=>{let selected=null,submitted=false;const box=document.getElementById('ccQuickMenu'),detail=document.getElementById('bootdetail'),form=document.getElementById('ccQuickJoin'),name=document.getElementById('ccQuickName');if(!box||!detail||!form)return;\ntry{const saved=localStorage.getItem('coast-city-save-v1')||localStorage.getItem('coast-city-save-v1-backup');document.getElementById('ccQuickContinue').hidden=!saved;name.value=localStorage.getItem('cc12-player-name')||''}catch(_){}\nconst warm=()=>window.ccWarmOnline?.()||fetch('/api/iv/accelerator',{cache:'no-store'}).catch(()=>{});\nwarm();\nbox.addEventListener('click',e=>{const b=e.target.closest('button[data-target]');if(!b)return;selected=b.dataset.target;if(selected==='onlineMenu'){selected=null;box.hidden=true;warm();window.wcAccountPrompt().then(account=>{if(!account){box.hidden=false;return}selected='onlineMenu';name.value=account.name;form.hidden=false;form.requestSubmit()});return}for(const btn of box.querySelectorAll('button'))btn.disabled=true;detail.textContent='Ausgewählt: '+b.textContent+' …';});\ndocument.getElementById('ccQuickBack').onclick=()=>{selected=null;box.hidden=false;form.hidden=true;detail.textContent='';};\nform.onsubmit=e=>{e.preventDefault();if(submitted)return;try{const fast=window.ccPrepareOnline(name.value);submitted=true;for(const btn of form.querySelectorAll('button'))btn.disabled=true;name.disabled=true;detail.textContent='Verbinde mit Caventra City …';fast.promise.then(r=>{if(r.data)detail.textContent='Server verbunden · Spiel wird vorbereitet';else if(r.error){detail.textContent=r.error;fast.cancel();submitted=false;if(r.status===403){window.wcAccountSession=null;form.hidden=true;box.hidden=false;selected=null}name.disabled=false;for(const btn of form.querySelectorAll('button'))btn.disabled=false;}});if(window.ccReady&&window.ccRunPreparedOnline)window.ccRunPreparedOnline();}catch(err){detail.textContent=err.message}};\ndocument.addEventListener('DOMContentLoaded',()=>{if(!window.ccReady){for(const btn of box.querySelectorAll('button'))btn.disabled=false;return}if(submitted){window.ccRunPreparedOnline?.();return}const target=selected&&document.getElementById(selected);if(target){if(selected==='onlineMenu'){target.click();const input=document.querySelector('#onlinePanel input:not([hidden])');if(input&&name.value)input.value=name.value;return}if(target.hidden&&selected==='releaseContinue')return;setTimeout(()=>target.click(),0)}},{once:true});\n})();\n</script>".encode('utf-8')+anchor,1)
     return source,paths
 START_HTML,_IV_ENGINE_PATHS=_iv_split_start(HTML)
 START_GZIP=gzip.compress(START_HTML,compresslevel=6,mtime=0)
@@ -4496,7 +5259,7 @@ def sync_damage(token,p,region,d,now):
             if old or len(objects)>=5000:continue
             cid=txt(item.get('carId'),29);prop=int(num(item.get('prop'),-1,100000,-1))
             if not cid and prop<0:continue
-            row.update(carId=cid,prop=prop,u=num(item.get('u'),-3,3),v=num(item.get('v'),-3,3),y=num(item.get('y'),-1,4),tire=int(num(item.get('tire'),-1,3,-1)),glass=int(num(item.get('glass'),-1,3,-1)))
+            row.update(carId=cid,prop=prop,u=num(item.get('u'),-3,3),v=num(item.get('v'),-3,3),y=num(item.get('y'),-1,4),tire=int(num(item.get('tire'),-1,3,-1)),glass=int(num(item.get('glass'),-1,3,-1)),driver=item.get('driver') is True)
             world['rev']+=1;row.update(rev=world['rev'],token=token);objects[key]=row
         elif kind=='g' and claim:
             hitkey=(token,gen)
@@ -4594,9 +5357,8 @@ def process(action,d):
         tidy(now)
         if action in ('join','dot/join','dot3d/join'):
             agent=action!='join'; legacy=action=='dot/join'
-            name=d.get('name','')
-            account=''.join(c for c in name if (c.isalnum() or c in '_-'))[:20] if isinstance(name,str) and not agent else None
-            if not agent and (not account or len(account)<2):return 400,{'error':'Bitte einen Spielnamen eingeben.'}
+            account=coast_accounts.identity(d.get('account_token')) if not agent else None
+            if not agent and not account:return 403,{'error':'Bitte zuerst mit deinem Wurst-City-Konto anmelden.'}
             # IV: recover a lost join response only with the original secret nonce.
             join_nonce=d.get('joinNonce') if not agent else None
             if not isinstance(join_nonce,str) or len(join_nonce)!=32 or any(c not in '0123456789abcdef' for c in join_nonce):join_nonce=None
@@ -4636,6 +5398,10 @@ def process(action,d):
         token=d.get('token');p=PLAYERS.get(token) if isinstance(token,str) else None
         if p is None:return 403,{'error':'Sitzung beendet. Erneut Online spielen drücken.'}
         if action=='leave':del PLAYERS[token];tidy(now);return 200,{'ok':True}
+        if not p.get('agent') and now-p.get('accountChecked',0)>=30:
+            if coast_accounts.identity(p.get('account_token'))!=p.get('account'):
+                del PLAYERS[token];tidy(now);return 403,{'error':'Konto nicht mehr angemeldet.'}
+            p['accountChecked']=now
         if action=='dot/step':
             if not p.get('legacy'):return 403,{'error':'Nur Dot-Client'}
             if now-p['last']<.18:return 429,{'error':'Bitte langsamer.'}
@@ -4774,37 +5540,102 @@ def miami_number(v,lo,hi,default=0):
         return max(lo,min(hi,n)) if math.isfinite(n) else default
     except (TypeError,ValueError,OverflowError):
         return default
+def _miami_driver(vehicle_id):
+    return next((r for r in MIAMI_PLAYERS.values() if r['seat']=='driver' and r['vehicleId']==vehicle_id),None) if vehicle_id else None
+
+def _miami_detach(r):
+    r.update(seat='foot',seatIndex=-1,vehicleId='',drive=False,alt=0,v=0)
+
+def _miami_sync_riders():
+    for r in MIAMI_PLAYERS.values():
+        if r['seat']!='passenger':continue
+        driver=_miami_driver(r['vehicleId'])
+        if driver is None:
+            _miami_detach(r)
+        else:
+            r.update({k:driver[k] for k in ('lon','lat','heading','v','alt')})
+
+def _miami_public(r):
+    return {k:r[k] for k in ('slot','name','lon','lat','heading','v','drive','alt','seat','seatIndex','vehicleId')}
+
+def _miami_request_seat(r,d,now):
+    if d.get('op')=='leave':
+        if r['seat']=='passenger':
+            if d.get('vehicleId')!=r['vehicleId']:return 409,{'error':'Sitzplatz nicht mehr aktuell.'}
+            driver=_miami_driver(r['vehicleId'])
+            if driver and (abs(driver['v'])>2 or driver['alt']>.5):return 409,{'error':'Warte, bis das Fahrzeug steht.'}
+            _miami_detach(r)
+        r['seen']=now
+        return 200,{'self':_miami_public(r)}
+    if d.get('op')!='board':return 400,{'error':'Ungültige Sitzplatzanfrage.'}
+    vehicle_id=d.get('vehicleId')
+    if not isinstance(vehicle_id,str) or len(vehicle_id)!=24:return 400,{'error':'Ungültiges Fahrzeug.'}
+    if r['seat']=='passenger' and r['vehicleId']==vehicle_id:
+        r['seen']=now
+        return 200,{'self':_miami_public(r)}
+    if r['seat']!='foot':return 409,{'error':'Du musst neben dem Auto stehen.'}
+    driver=_miami_driver(vehicle_id)
+    if driver is None:return 409,{'error':'Fahrer nicht verfügbar.'}
+    dx=(r['lon']-driver['lon'])*111320*math.cos(math.radians(25.780))
+    dz=(r['lat']-driver['lat'])*111320
+    if math.hypot(dx,dz)>9 or abs(driver['v'])>3 or driver['alt']>.5:
+        return 409,{'error':'Das Auto muss in deiner Nähe stehen.'}
+    taken={p['seatIndex'] for p in MIAMI_PLAYERS.values() if p['vehicleId']==vehicle_id}
+    idx=next((i for i in (1,2,3) if i not in taken),None)
+    if idx is None:return 409,{'error':'Auto voll (4/4).'}
+    r.update(seat='passenger',seatIndex=idx,vehicleId=vehicle_id,drive=False,seen=now)
+    _miami_sync_riders()
+    return 200,{'self':_miami_public(r)}
+
 def miami_process(action,d):
     now=time.monotonic()
     with MIAMI_LOCK:
         for k,r in list(MIAMI_PLAYERS.items()):
             if now-r['seen']>MIAMI_TTL:del MIAMI_PLAYERS[k]
+        _miami_sync_riders()
         if action=='join':
             account=coast_accounts.identity(d.get('account_token'))
             if not account:return 403,{'error':'Bitte zuerst ein Coast-Konto anmelden.'}
-            if any(r.get('account')==account for r in MIAMI_PLAYERS.values()):return 409,{'error':'Konto bereits online.'}
+            nonce=d.get('joinNonce')
+            if not isinstance(nonce,str) or len(nonce)!=32 or any(ch not in '0123456789abcdef' for ch in nonce):nonce=None
+            for token,r in MIAMI_PLAYERS.items():
+                if r.get('account')!=account:continue
+                if nonce and r.get('joinNonce') and secrets.compare_digest(r['joinNonce'],nonce):
+                    r['seen']=now
+                    return 200,{'token':token,'slot':r['slot'],'count':len(MIAMI_PLAYERS),'max':MIAMI_MAX}
+                return 409,{'error':'Konto bereits online.'}
             if len(MIAMI_PLAYERS)>=MIAMI_MAX:return 409,{'error':'Miami ist voll (30/30).'}
             slot=next(i for i in range(1,MIAMI_MAX+1) if all(r['slot']!=i for r in MIAMI_PLAYERS.values()))
             name=d.get('name','')
             name=''.join(ch for ch in name if ch.isprintable()).strip()[:20] if isinstance(name,str) else ''
             token=secrets.token_urlsafe(32)
-            MIAMI_PLAYERS[token]={'account':account,'account_token':d.get('account_token'),'slot':slot,'name':account,'alt':0,'seen':now,'last':0,'lon':-80.1301,'lat':25.7806,'heading':10,'v':0,'drive':False}
+            MIAMI_PLAYERS[token]={'account':account,'account_token':d.get('account_token'),'joinNonce':nonce,'slot':slot,'name':account,'alt':0,'seen':now,'last':0,'lon':-80.1301,'lat':25.7806,'heading':10,'v':0,'drive':False,'seat':'foot','vehicleId':'','seatIndex':-1}
             return 200,{'token':token,'slot':slot,'count':len(MIAMI_PLAYERS),'max':MIAMI_MAX}
         token=d.get('token')
         r=MIAMI_PLAYERS.get(token) if isinstance(token,str) else None
         if not r:return 403,{'error':'Verbindung beendet. Bitte erneut online starten.'}
         if action!='leave' and not coast_accounts.identity(r.get('account_token')):
             MIAMI_PLAYERS.pop(token,None)
+            _miami_sync_riders()
             return 403,{'error':'Konto gesperrt oder Sitzung beendet.'}
         if action=='leave':
             del MIAMI_PLAYERS[token]
+            _miami_sync_riders()
             return 200,{'ok':True}
+        if action=='seat':return _miami_request_seat(r,d,now)
         if action!='state':return 404,{'error':'Unbekannte Aktion'}
         if now-r['last']<.06:return 429,{'error':'Zu viele Anfragen'}
         r['seen']=r['last']=now
-        r.update(lon=miami_number(d.get('lon'),-80.42,-79.96,r['lon']),lat=miami_number(d.get('lat'),25.58,26.06,r['lat']),heading=miami_number(d.get('heading'),0,360,r['heading']),v=miami_number(d.get('v'),-10,40,0),drive=d.get('drive') is True,alt=miami_number(d.get('alt'),0,250,0))
-        peers=[{k:q[k] for k in ('slot','name','lon','lat','heading','v','drive','alt')} for t,q in MIAMI_PLAYERS.items() if t!=token]
-        return 200,{'peers':peers,'count':len(MIAMI_PLAYERS),'max':MIAMI_MAX}
+        if r['seat']!='passenger':
+            driving=d.get('drive') is True
+            if driving and r['seat']!='driver':
+                r.update(seat='driver',seatIndex=0,vehicleId=secrets.token_hex(12))
+            elif not driving and r['seat']=='driver':
+                _miami_detach(r)
+            r.update(lon=miami_number(d.get('lon'),-80.42,-79.96,r['lon']),lat=miami_number(d.get('lat'),25.58,26.06,r['lat']),heading=miami_number(d.get('heading'),0,360,r['heading']),v=miami_number(d.get('v'),-10,40,0),drive=driving,alt=miami_number(d.get('alt'),0,250,0) if driving else 0)
+        _miami_sync_riders()
+        peers=[_miami_public(q) for t,q in MIAMI_PLAYERS.items() if t!=token]
+        return 200,{'self':_miami_public(r),'peers':peers,'count':len(MIAMI_PLAYERS),'max':MIAMI_MAX}
 
 
 # County GIS building data. Fixed provider, bounded tiles, short-lived server cache.
@@ -4911,6 +5742,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if not self.allowed():return
         path=self.path.split('?')[0]
+        if os.environ.get('WC_OFFLINE')=='1' and (path.startswith('/api/miami/') or path in ('/miami','/miami/','/miami.html') or 'world=miami' in self.path.partition('?')[2]):return self.respond(503,{'error':'Geodaten brauchen Internet. Starte die lokale Classic-Welt.'})
         if path in ('/developer','/developer/'):
             return self.respond(200,_IDEA_DEVELOPER_HTML,'text/html; charset=utf-8')
         if os.environ.get('CAVENTRA_DEVELOPER_ONLY')=='1' and path not in ('/health','/api/iv/ideas/review'):
@@ -4956,6 +5788,10 @@ class Handler(BaseHTTPRequestHandler):
             p=Path(__file__).with_name(name)
             if not p.is_file():return self.respond(503,{'error':'LA-Entwicklungsdatei fehlt.'})
             return self.respond(200,p.read_bytes(),mime)
+        if path=='/assets/wc-original-v1.pack':
+            p=Path(__file__).with_name('wc_original_assets.pack.gz')
+            if not p.is_file():return self.respond(503,{'error':'Original asset pack missing'})
+            return self.respond(200,gzip.decompress(p.read_bytes()),'application/octet-stream')
         if path=='/assets/characters.ccpack':
             p=Path(__file__).with_name('characters.ccpack')
             if not p.is_file():return self.respond(503,{'error':'Character pack not published yet'})
@@ -4970,16 +5806,17 @@ class Handler(BaseHTTPRequestHandler):
         if path in ('/miami','/miami/','/miami.html'):return self.respond(200,Path(__file__).with_name('miami.html').read_bytes(),'text/html; charset=utf-8')
         if path=='/robots.txt':return self.respond(200,"User-agent: *\nAllow: /\nDisallow: /api/\nSitemap: https://caventra-coast-iv.onrender.com/sitemap.xml\n".encode('utf-8'),'text/plain; charset=utf-8')
         if path=='/sitemap.xml':return self.respond(200,"<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\"><url><loc>https://caventra-coast-iv.onrender.com/</loc></url><url><loc>https://caventra-coast-iv.onrender.com/spielinfo</loc></url></urlset>\n".encode('utf-8'),'application/xml; charset=utf-8')
-        if path in ('/spielinfo','/spielinfo/'):return self.respond(200,"<!doctype html>\n<html lang=\"de\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>Caventra City – Deine Stadt. Deine Regeln.</title><meta name=\"description\" content=\"Willkommen in Caventra City, einem Open-World-Spiel, in dem du selbst entscheidest, wie du deine Geschichte schreibst.\"><meta name=\"robots\" content=\"index,follow,max-snippet:-1\"><link rel=\"canonical\" href=\"https://caventra-coast-iv.onrender.com/spielinfo\"><meta property=\"og:type\" content=\"website\"><meta property=\"og:title\" content=\"Caventra City – Deine Stadt. Deine Regeln.\"><meta property=\"og:description\" content=\"Willkommen in Caventra City, einem Open-World-Spiel, in dem du selbst entscheidest, wie du deine Geschichte schreibst.\"><meta property=\"og:url\" content=\"https://caventra-coast-iv.onrender.com/spielinfo\"><meta property=\"og:site_name\" content=\"Caventra City\"><meta name=\"twitter:card\" content=\"summary\"><meta name=\"author\" content=\"Theo Zorbas\">\n<style>\n*{box-sizing:border-box}body{margin:0;background:#101b27;color:#edf4fa;font:16px/1.65 system-ui,sans-serif}main{max-width:800px;margin:auto;padding:36px 22px 60px}header{border-bottom:1px solid #53677a;padding-bottom:24px}h1{font-size:clamp(34px,7vw,64px);line-height:1.1;margin:8px 0 16px}h2{font-size:23px;margin-top:30px}a{color:#a8defa}.play{display:inline-block;background:#a5e6ca;color:#10271f;border-radius:10px;padding:12px 20px;text-decoration:none;font-weight:700}small,footer{color:#aabfce}footer{margin-top:32px;border-top:1px solid #53677a;padding-top:16px}li{margin:6px 0}\nh1{overflow-wrap:anywhere;text-wrap:balance}li::marker,strong{color:#a5e6ca}</style>\n<script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"VideoGame\",\"name\":\"Caventra City\",\"alternateName\":\"Coast City OneWorld\",\"url\":\"https://caventra-coast-iv.onrender.com/\",\"description\":\"Willkommen in Caventra City, einem Open-World-Spiel, in dem du selbst entscheidest, wie du deine Geschichte schreibst.\",\"genre\":[\"Open World\",\"Action\",\"Driving\"],\"gamePlatform\":\"Web browser\",\"inLanguage\":\"de\",\"isAccessibleForFree\":true,\"applicationCategory\":\"GameApplication\",\"operatingSystem\":\"Web browser\",\"offers\":{\"@type\":\"Offer\",\"price\":\"0\",\"priceCurrency\":\"EUR\",\"url\":\"https://caventra-coast-iv.onrender.com/\"},\"creator\":{\"@type\":\"Person\",\"name\":\"Theo Zorbas\"}}</script>\n</head><body><main><header><h1>Caventra City – Deine Stadt. Deine Regeln.</h1><p>Willkommen in Caventra City, einem Open-World-Spiel, in dem du selbst entscheidest, wie du deine Geschichte schreibst.</p></header>\n<section><h2>Über das Spiel</h2>\n<p>Caventra City ist ein 3D-Open-World-Actionspiel, das eine frei erkundbare Spielwelt mit actionreichen Missionen, Fahrzeugen und realistischen Elementen verbindet. Als Spieler kannst du dich frei durch die Stadt bewegen, verschiedene Aktivitäten ausführen, Geld verdienen und deinen eigenen Weg bestimmen.</p>\n<p>Erkunde eine riesige, lebendige Spielwelt mit modernen Städten, beeindruckenden Landschaften, Flughäfen, Geschäften und zahlreichen Fahrzeugen. Erlebe spannende Missionen, rasante Verfolgungsjagden und entdecke versteckte Orte.</p></section>\n<section><h2>Spielfunktionen</h2><ul>\n<li><strong>Open World:</strong> Eine frei erkundbare und abwechslungsreiche 3D-Spielwelt.</li>\n<li><strong>Story-Modus:</strong> Erlebe spannende Geschichten und abwechslungsreiche Missionen.</li>\n<li><strong>Online-Modus:</strong> Erkunde die Spielwelt gemeinsam mit deinen Freunden.</li>\n<li><strong>Fahrzeuge:</strong> Fahre und kaufe verschiedene Fahrzeuge.</li>\n<li><strong>Wirtschaftssystem:</strong> Verdiene Geld und nutze es für deine persönlichen Ziele.</li>\n<li><strong>Action:</strong> Erlebe spannende Herausforderungen und Verfolgungsjagden.</li>\n<li><strong>Spielerische Freiheit:</strong> Entscheide selbst, was du wann und wo machen möchtest.</li>\n</ul></section>\n<section><h2>Entwicklung und Zukunft</h2>\n<p>Caventra City steht für Freiheit, Action, Realismus und ein einzigartiges Spielerlebnis. Das Spiel wird kontinuierlich weiterentwickelt, um die Grafik, die Spielphysik, die Spielmechaniken und die Spielwelt immer weiter zu verbessern.</p>\n<p>Ziel ist es, eine immersive und abwechslungsreiche Spielwelt zu erschaffen, in der jeder Spieler sein eigenes Abenteuer erleben kann.</p></section>\n<footer><p>Entwickelt von Theo Zorbas.</p>\n<p>Eine Stadt. Unzählige Möglichkeiten. Deine Geschichte beginnt hier.</p>\n<p><strong>WELCOME TO Caventra City.</strong></p><a class=\"play\" href=\"/\">Zur Spielseite</a></footer></main></body></html>".encode('utf-8'),'text/html; charset=utf-8')
+        if path in ('/spielinfo','/spielinfo/'):return self.respond(200,"<!doctype html>\n<html lang=\"de\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>Caventra City – Deine Stadt. Deine Regeln.</title><meta name=\"description\" content=\"Willkommen in Caventra City, einem Open-World-Spiel, in dem du selbst entscheidest, wie du deine Geschichte schreibst.\"><meta name=\"robots\" content=\"index,follow,max-snippet:-1\"><link rel=\"canonical\" href=\"https://caventra-coast-iv.onrender.com/spielinfo\"><meta property=\"og:type\" content=\"website\"><meta property=\"og:title\" content=\"Caventra City – Deine Stadt. Deine Regeln.\"><meta property=\"og:description\" content=\"Willkommen in Caventra City, einem Open-World-Spiel, in dem du selbst entscheidest, wie du deine Geschichte schreibst.\"><meta property=\"og:url\" content=\"https://caventra-coast-iv.onrender.com/spielinfo\"><meta property=\"og:site_name\" content=\"Caventra City\"><meta name=\"twitter:card\" content=\"summary\"><meta name=\"author\" content=\"Theo Zorbas\">\n<style>\n*{box-sizing:border-box}body{margin:0;background:#101b27;color:#edf4fa;font:16px/1.65 system-ui,sans-serif}main{max-width:800px;margin:auto;padding:36px 22px 60px}header{border-bottom:1px solid #53677a;padding-bottom:24px}h1{font-size:clamp(34px,7vw,64px);line-height:1.1;margin:8px 0 16px}h2{font-size:23px;margin-top:30px}a{color:#a8defa}.play{display:inline-block;background:#a5e6ca;color:#10271f;border-radius:10px;padding:12px 20px;text-decoration:none;font-weight:700}small,footer{color:#aabfce}footer{margin-top:32px;border-top:1px solid #53677a;padding-top:16px}li{margin:6px 0}\nh1{overflow-wrap:anywhere;text-wrap:balance}li::marker,strong{color:#a5e6ca}</style>\n<script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"VideoGame\",\"name\":\"Caventra City\",\"alternateName\":\"Coast City OneWorld\",\"url\":\"https://caventra-coast-iv.onrender.com/\",\"description\":\"Willkommen in Caventra City, einem Open-World-Spiel, in dem du selbst entscheidest, wie du deine Geschichte schreibst.\",\"genre\":[\"Open World\",\"Action\",\"Driving\"],\"gamePlatform\":\"Web browser\",\"inLanguage\":\"de\",\"isAccessibleForFree\":true,\"applicationCategory\":\"GameApplication\",\"operatingSystem\":\"Web browser\",\"offers\":{\"@type\":\"Offer\",\"price\":\"0\",\"priceCurrency\":\"EUR\",\"url\":\"https://caventra-coast-iv.onrender.com/\"},\"creator\":{\"@type\":\"Person\",\"name\":\"Theo Zorbas\"}}</script>\n</head><body><main><header><h1>Caventra City – Deine Stadt. Deine Regeln.</h1><p>Willkommen in Caventra City, einem Open-World-Spiel, in dem du selbst entscheidest, wie du deine Geschichte schreibst.</p></header>\n<section><h2>Über das Spiel</h2>\n<p>Caventra City ist ein 3D-Open-World-Actionspiel, das eine frei erkundbare Spielwelt mit actionreichen Missionen, Fahrzeugen und realistischen Elementen verbindet. Als Spieler kannst du dich frei durch die Stadt bewegen, verschiedene Aktivitäten ausführen, Geld verdienen und deinen eigenen Weg bestimmen.</p>\n<p>Erkunde eine riesige, lebendige Spielwelt mit modernen Städten, beeindruckenden Landschaften, Flughäfen, Geschäften und zahlreichen Fahrzeugen. Erlebe spannende Missionen, rasante Verfolgungsjagden und entdecke versteckte Orte.</p></section>\n<section><h2>Spielfunktionen</h2><ul>\n<li><strong>Open World:</strong> Eine frei erkundbare und abwechslungsreiche 3D-Spielwelt.</li>\n<li><strong>Online-Modus:</strong> Erkunde die Spielwelt gemeinsam mit deinen Freunden.</li>\n<li><strong>Fahrzeuge:</strong> Fahre und kaufe verschiedene Fahrzeuge.</li>\n<li><strong>Wirtschaftssystem:</strong> Verdiene Geld und nutze es für deine persönlichen Ziele.</li>\n<li><strong>Action:</strong> Erlebe spannende Herausforderungen und Verfolgungsjagden.</li>\n<li><strong>Spielerische Freiheit:</strong> Entscheide selbst, was du wann und wo machen möchtest.</li>\n</ul></section>\n<section><h2>Entwicklung und Zukunft</h2>\n<p>Caventra City steht für Freiheit, Action, Realismus und ein einzigartiges Spielerlebnis. Das Spiel wird kontinuierlich weiterentwickelt, um die Grafik, die Spielphysik, die Spielmechaniken und die Spielwelt immer weiter zu verbessern.</p>\n<p>Ziel ist es, eine immersive und abwechslungsreiche Spielwelt zu erschaffen, in der jeder Spieler sein eigenes Abenteuer erleben kann.</p></section>\n<footer><p>Entwickelt von Theo Zorbas.</p>\n<p>Eine Stadt. Unzählige Möglichkeiten. Deine Geschichte beginnt hier.</p>\n<p><strong>WELCOME TO Caventra City.</strong></p><a class=\"play\" href=\"/\">Zur Spielseite</a></footer></main></body></html>".encode('utf-8'),'text/html; charset=utf-8')
         if path in ('/peaceful','/peaceful/'):self.game_html(peaceful=True)
         elif path in ('/','/index.html','/dot','/dot/'):
             query=self.path.partition('?')[2]
-            self.game_html(fast=path in ('/','/index.html') and 'legacy=1' not in query and 'dot=1' not in query)
+            self.game_html(fast=os.environ.get('WC_OFFLINE')!='1' and path in ('/','/index.html') and 'legacy=1' not in query and 'dot=1' not in query)
         elif self.path.split('?')[0] in ('/dot-map','/dot-map/'):self.respond(200,DOT_HTML,'text/html; charset=utf-8')
         elif path=='/health':self.respond(200,{'ok':True,'version':'caventra-coast-iv-dev','maxPlayers':MAX_PLAYERS,'htmlBytes':len(HTML),'gzipBytes':len(HTML_GZIP)})
         else:self.respond(404,{'error':'Nicht gefunden.'})
     def do_POST(self):
         if not self.allowed():return
+        if os.environ.get('WC_OFFLINE')=='1' and self.path.startswith('/api/miami/'):return self.respond(503,{'error':'Geografischer Online-Modus ist offline nicht verfuegbar.'})
         if os.environ.get('CAVENTRA_DEVELOPER_ONLY')=='1' and self.path not in ('/api/iv/ideas','/api/iv/ideas/decision'):
             self.close_connection=True
             return self.respond(404,{'error':'Nur Ideen-API in dieser Vorschau.'})
@@ -5022,7 +5859,7 @@ class Handler(BaseHTTPRequestHandler):
             except (ValueError,OSError):return self.respond(400,{'error':'Ungültige Anfrage.'})
             status,body=coast_accounts.process(self.path.rsplit('/',1)[1],d,self.client_address[0])
             return self.respond(status,body)
-        if self.path in ('/api/miami/join','/api/miami/state','/api/miami/leave'):
+        if self.path in ('/api/miami/join','/api/miami/state','/api/miami/seat','/api/miami/leave'):
             try:
                 n=int(self.headers.get('Content-Length','0'));self.connection.settimeout(8)
                 if not 0<n<=4096:raise ValueError()
@@ -5047,7 +5884,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.respond(400,{'error':'Ungültige Anfrage.'})
         status,body=process('join' if self.path=='/api/iv/accelerator/join' else self.path[5:],d);self.respond(status,body)
     def log_message(self,*args):pass
-CAVENTRA_ONLINE_PAGE="<!doctype html><html lang=\"de\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Caventra City · Online Express</title><style>:root{color-scheme:dark;--a:#76e2c2}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 80% 0,#223f59,transparent 55%),#0a111c;color:#edf5ff;font:16px/1.6 system-ui,sans-serif}main{max-width:720px;margin:auto;padding:28px 20px 60px}nav{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}a{color:var(--a)}h1{font-size:clamp(42px,8vw,78px);line-height:1;letter-spacing:-.05em;margin:24px 0 16px}.hero{padding:42px 0 20px}.tag{color:var(--a);font-size:12px;font-weight:800;letter-spacing:.15em}p,small{color:#a9bad0}.panel{background:#142134;border:1px solid #344760;border-radius:20px;padding:24px;margin-top:12px}input,button{font:inherit;border-radius:10px;padding:14px;width:100%;margin:8px 0}input{background:#091320;color:#fff;border:1px solid #617089}button{background:var(--a);color:#08241f;font-weight:800;border:0;cursor:pointer}button:disabled{opacity:.55}.metric{font-size:32px;font-weight:800;line-height:1.2}.small{font-size:13px}</style></head><body><main><nav><strong>CAVENTRA CITY / IV</strong><a href=\"/launch\">Fast Launch</a></nav><section class=\"hero\"><span class=\"tag\">ONLINE EXPRESS · ZIEL 2 SEKUNDEN</span><h1>Direkt online.</h1><p>Die Verbindung zum Multiplayer beginnt, sobald die ersten Spieldateien ankommen. Der Weltaufbau läuft gleichzeitig. Der Kameraflug läuft während des Verbindungsaufbaus und endet bei erfolgreichem Beitritt.</p></section><section class=\"panel\"><div class=\"metric\" id=\"ping\">Server wird geprüft …</div><small id=\"detail\">HTTP-Antwortzeit, nicht die gesamte Ladezeit</small><form id=\"form\"><label for=\"name\">Dein Spielname</label><input id=\"name\" required minlength=\"2\" maxlength=\"20\" autocomplete=\"off\" placeholder=\"Spitzname\"><button id=\"go\">Online beitreten ⚡</button><p id=\"status\" role=\"status\"></p></form><a href=\"/\">Normaler Spielstart</a></section><section class=\"panel\"><strong>Warum es schneller sein kann</strong><p>Kein zweiter Namensdialog, keine absichtliche Wartezeit, kein zusätzlicher fest vorgegebener Online-Kameraflug. Der Server bestätigt den Beitritt wirklich, bevor das Spiel online angezeigt wird. Zwei Sekunden sind das Ziel, nicht eine Garantie; Server-Kaltstart, Netzwerk und Gerät können länger brauchen.</p></section></main><script>\nconst $=id=>document.getElementById(id);\ntry{$('name').value=localStorage.getItem('cc12-player-name')||''}catch(_){}\nconst t=performance.now(),ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),12000);\nfetch('/health',{cache:'no-store',signal:ctl.signal}).then(async r=>{const d=await r.json();if(!r.ok||!d.ok)throw Error();$('ping').textContent=Math.round(performance.now()-t)+' ms';$('detail').textContent='Server erreichbar · HTTP-Messung, kein Spiel-Ping'}).catch(()=>{$('ping').textContent='Server antwortet nicht';$('detail').textContent='Ein Kaltstart oder Verbindungsfehler kann länger dauern.'}).finally(()=>clearTimeout(timer));\n$('form').onsubmit=e=>{e.preventDefault();const name=Array.from($('name').value.normalize('NFC').replace(/[^\\p{L}\\p{N}_-]/gu,'')).slice(0,20).join('');if(name.length<2){$('status').textContent='Bitte mindestens zwei Buchstaben oder Zahlen eingeben.';return}try{const bytes=crypto.getRandomValues(new Uint8Array(16)),nonce=Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');sessionStorage.setItem('cc-fast-online-v1',JSON.stringify({name,nonce,at:Date.now()}));$('go').disabled=true;$('status').textContent='Verbindung und Spiel werden gestartet …';location.assign('/?online=1')}catch(_){$('status').textContent='Schnellbeitritt nicht verfügbar. Bitte normalen Spielstart verwenden.'}};\n</script></body></html>".encode('utf-8')
+CAVENTRA_ONLINE_PAGE="<!doctype html><html lang=\"de\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Caventra City · Online Express</title><style>:root{color-scheme:dark;--a:#76e2c2}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 80% 0,#223f59,transparent 55%),#0a111c;color:#edf5ff;font:16px/1.6 system-ui,sans-serif}main{max-width:720px;margin:auto;padding:28px 20px 60px}nav{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}a{color:var(--a)}h1{font-size:clamp(42px,8vw,78px);line-height:1;letter-spacing:-.05em;margin:24px 0 16px}.hero{padding:42px 0 20px}.tag{color:var(--a);font-size:12px;font-weight:800;letter-spacing:.15em}p,small{color:#a9bad0}.panel{background:#142134;border:1px solid #344760;border-radius:20px;padding:24px;margin-top:12px}input,button{font:inherit;border-radius:10px;padding:14px;width:100%;margin:8px 0}input{background:#091320;color:#fff;border:1px solid #617089}button{background:var(--a);color:#08241f;font-weight:800;border:0;cursor:pointer}button:disabled{opacity:.55}.metric{font-size:32px;font-weight:800;line-height:1.2}.small{font-size:13px}</style></head><body><main><nav><strong>CAVENTRA CITY / IV</strong><a href=\"/launch\">Fast Launch</a></nav><section class=\"hero\"><span class=\"tag\">ONLINE EXPRESS · ZIEL 2 SEKUNDEN</span><h1>Direkt online.</h1><p>Die Verbindung zum Multiplayer beginnt, sobald die ersten Spieldateien ankommen. Der Weltaufbau läuft gleichzeitig. Der Kameraflug läuft während des Verbindungsaufbaus und endet bei erfolgreichem Beitritt.</p></section><section class=\"panel\"><div class=\"metric\" id=\"ping\">Server wird geprüft …</div><small id=\"detail\">HTTP-Antwortzeit, nicht die gesamte Ladezeit</small><form id=\"form\"><label for=\"name\">Dein Spielname</label><input id=\"name\" required minlength=\"2\" maxlength=\"20\" autocomplete=\"off\" placeholder=\"Spitzname\"><button id=\"go\">Online beitreten ⚡</button><p id=\"status\" role=\"status\"></p></form><a href=\"/\">Normaler Spielstart</a></section><section class=\"panel\"><strong>Warum es schneller sein kann</strong><p>Kein zweiter Namensdialog, keine absichtliche Wartezeit, kein zusätzlicher fest vorgegebener Online-Kameraflug. Der Server bestätigt den Beitritt wirklich, bevor das Spiel online angezeigt wird. Zwei Sekunden sind das Ziel, nicht eine Garantie; Server-Kaltstart, Netzwerk und Gerät können länger brauchen.</p></section></main><script>\nconst $=id=>document.getElementById(id);\ntry{$('name').value=localStorage.getItem('cc12-player-name')||''}catch(_){}\nconst t=performance.now(),ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),12000);\nfetch('/health',{cache:'no-store',signal:ctl.signal}).then(async r=>{const d=await r.json();if(!r.ok||!d.ok)throw Error();$('ping').textContent=Math.round(performance.now()-t)+' ms';$('detail').textContent='Server erreichbar · HTTP-Messung, kein Spiel-Ping'}).catch(()=>{$('ping').textContent='Server antwortet nicht';$('detail').textContent='Ein Kaltstart oder Verbindungsfehler kann länger dauern.'}).finally(()=>clearTimeout(timer));\n$('form').onsubmit=async e=>{e.preventDefault();const account=await window.wcAccountPrompt();if(!account)return;const name=account.name;try{const bytes=crypto.getRandomValues(new Uint8Array(16)),nonce=Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');sessionStorage.setItem('cc-fast-online-v1',JSON.stringify({name,nonce,accountToken:account.token,at:Date.now()}));$('go').disabled=true;$('status').textContent='Verbindung und Spiel werden gestartet …';location.assign('/?online=1')}catch(_){$('status').textContent='Schnellbeitritt nicht verfügbar. Bitte normalen Spielstart verwenden.'}};\n</script></body></html>".encode('utf-8')
+CAVENTRA_ONLINE_PAGE=CAVENTRA_ONLINE_PAGE.replace(b'</body>',_WC_ACCOUNT_UI+b'</body>',1)
 CAVENTRA_LAUNCH_PAGE="<!doctype html><html lang=\"de\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta name=\"theme-color\" content=\"#101924\"><title>Caventra City · Fast Launch</title><style>\n:root{color-scheme:dark;--a:#76e2c2;--muted:#a9bad0}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 75% 0,#223d58,transparent 55%),#0b121d;color:#eef6ff;font:16px/1.5 system-ui,sans-serif}main{max-width:780px;margin:auto;padding:28px 20px 56px}nav{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}a{color:var(--a)}h1{font-size:clamp(42px,8vw,82px);letter-spacing:-.05em;line-height:1;margin:20px 0}p,small{color:var(--muted)}.hero{padding:42px 0 25px}.tag{color:var(--a);font-size:12px;font-weight:800;letter-spacing:.15em}.panel{padding:23px;background:#142134;border:1px solid #344760;border-radius:20px;margin-top:12px}.status{font-size:24px;font-weight:800;overflow-wrap:anywhere}progress{width:100%;height:13px;accent-color:var(--a);margin:18px 0}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:15px;margin-top:18px}.metric{font-size:25px;font-weight:800;overflow-wrap:anywhere}.actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:20px;align-items:center}.play,button{display:inline-block;background:var(--a);color:#08241f;padding:14px 20px;border-radius:12px;text-decoration:none;font:inherit;font-weight:800;border:0;cursor:pointer}button{background:#283c56;color:#fff}button:disabled{opacity:.5}.note{font-size:13px}.ready{color:var(--a)}footer{margin-top:24px;font-size:13px;color:var(--muted)}\n</style></head><body><main><nav><strong>CAVENTRA CITY / IV</strong><a href=\"/testlab\">Test Lab</a></nav><section class=\"hero\"><span class=\"tag\">FAST LAUNCH</span><h1>Weniger warten.<br>Mehr spielen.</h1><p>Die Startzentrale bereitet die aktuelle Spielversion vor und speichert wiederverwendbare Dateien auf diesem Gerät. Sie startet keine Online-Sitzung, bevor du auf Spielen drückst.</p></section><section class=\"panel\"><div id=\"status\" class=\"status\" role=\"status\">Vorbereitung beginnt …</div><progress id=\"progress\" max=\"3\" value=\"0\" aria-label=\"Vorbereitung\"></progress><p id=\"detail\">Service Worker wird eingerichtet.</p><div class=\"grid\"><div><small>Spieldatei</small><div class=\"metric\" id=\"shell\">—</div></div><div><small>Live-Modul</small><div class=\"metric\" id=\"module\">—</div></div><div><small>Vorbereitung</small><div class=\"metric\" id=\"time\">—</div></div></div><div class=\"actions\"><a class=\"play\" id=\"play\" href=\"/?app=1\">Spielen</a><button id=\"retry\">Neu prüfen</button></div><p class=\"note\" id=\"size\">Du kannst jederzeit direkt starten. Erstmaliges Vorladen benötigt Internet.</p></section><section class=\"panel\"><strong>Was wird schneller?</strong><p>Bei einem erneuten Start kann die bereits heruntergeladene Startdatei direkt aus dem Browser-Cache kommen. Die aktuelle Version wird bei der Vorbereitung abgeglichen. Der erste Download, Grafikaufbau und Online-Verbindung benötigen weiterhin Zeit.</p><p>Spielstände werden von dieser Seite weder verändert noch gelöscht. Safari kann zwischengespeicherte Dateien bei Speicherknappheit entfernen.</p></section><footer>Die angezeigte Zeit misst die Vorbereitung, nicht die tatsächliche Ladezeit bis zum Spiel.</footer></main><script>\nconst $=id=>document.getElementById(id);let busy=false;\nconst timeout=(promise,ms)=>new Promise((resolve,reject)=>{const t=setTimeout(()=>reject(Error('Zeitüberschreitung')),ms);promise.then(v=>{clearTimeout(t);resolve(v)},e=>{clearTimeout(t);reject(e)})});\nfunction activeWorker(reg){return new Promise((resolve,reject)=>{const start=Date.now();const tick=()=>{const w=reg.active;if(w&&w.state==='activated'&&new URL(w.scriptURL).searchParams.get('v')==='8'&&navigator.serviceWorker.controller?.scriptURL===w.scriptURL){resolve(w);return}if(Date.now()-start>12000){reject(Error('Browser-Cache noch nicht bereit'));return}setTimeout(tick,120)};tick()})}\nfunction ask(w){return new Promise((resolve,reject)=>{const channel=new MessageChannel(),timer=setTimeout(()=>{channel.port1.close();reject(Error('Vorbereitung dauert länger als erwartet'))},45000);channel.port1.onmessage=e=>{clearTimeout(timer);channel.port1.close();e.data?.ok?resolve(e.data):reject(Error(e.data?.error||'Vorbereitung fehlgeschlagen'))};try{w.postMessage({type:'CC_PREPARE'},[channel.port2])}catch(e){clearTimeout(timer);channel.port1.close();reject(e)}})}\nasync function run(){if(busy)return;busy=true;$('retry').disabled=true;$('status').className='status';$('status').textContent='Spiel wird vorbereitet …';$('progress').value=0;$('detail').textContent='Browser-Cache wird verbunden.';for(const k of ['shell','module','time'])$(k).textContent='—';try{if(!('serviceWorker'in navigator)||!('caches'in window))throw Error('Dieser Browser unterstützt den Schnellstart-Cache nicht.');const reg=await timeout(navigator.serviceWorker.register('/app-sw.js?v=8'),15000);const worker=await activeWorker(reg);$('progress').value=1;$('detail').textContent='Aktuelle Revision und Dateien werden geprüft.';const d=await ask(worker);$('progress').value=3;$('status').textContent='Bereit zum Start';$('status').className='status ready';$('detail').textContent='Revision '+d.revision+' · '+(d.reused?'Startdatei war bereits vorhanden.':'Startdatei wurde gespeichert.');$('shell').textContent=d.reused?'Wiederverwendet':'Vorgeladen';$('module').textContent=d.moduleReady?(d.moduleReused?'Wiederverwendet':'Vorgeladen'):'Lädt im Spiel';$('time').textContent=(d.ms/1000).toFixed(2)+' s';$('size').textContent='Komprimierte Startdatei: '+(d.bytes/1048576).toFixed(2)+' MiB. Spielstart und Weltaufbau sind separate Schritte.'}catch(e){$('status').textContent='Direkter Start möglich';$('detail').textContent=e.message+' – du kannst trotzdem auf Spielen drücken.';$('progress').value=0}finally{busy=false;$('retry').disabled=false}}\n$('retry').onclick=run;run();\n</script></body></html>".encode('utf-8')
 CAVENTRA_RELEASE_PAGE="<!doctype html><html lang=\"de\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta name=\"robots\" content=\"noindex,nofollow\"><title>Caventra City · Release Control</title><style>\n:root{color-scheme:dark;--bg:#0b111c;--panel:#142033;--line:#30415b;--green:#76e2c2;--muted:#a9bad0}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 90% 0,#223751,transparent 50%),var(--bg);color:#eff5ff;font:15px/1.55 system-ui,sans-serif}main{max-width:1000px;margin:auto;padding:26px 18px 56px}nav{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap}a{color:var(--green)}h1{font-size:clamp(34px,6vw,64px);line-height:1.04;margin:16px 0}h2{font-size:21px;margin:0 0 12px}.hero{padding:38px 0 22px}.eyebrow{font-size:12px;letter-spacing:.15em;font-weight:800;color:var(--green)}p,small{color:var(--muted)}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px}.panel{padding:20px;background:var(--panel);border:1px solid var(--line);border-radius:16px;min-width:0}.big{font-size:clamp(23px,4vw,36px);font-weight:800;overflow-wrap:anywhere;line-height:1.2}.wide{margin-top:14px}.row{display:flex;gap:12px;justify-content:space-between;align-items:center;padding:11px 0;border-bottom:1px solid var(--line)}.row:last-child{border-bottom:0}.label{font-weight:700}.tag{border:1px solid var(--line);border-radius:99px;padding:4px 10px;white-space:nowrap;font-size:12px}.ok{color:var(--green)}.bad{color:#ffb6a8}.warn{color:#ffe2a0}button{background:var(--green);color:#09221e;border:0;border-radius:10px;padding:11px 15px;font:inherit;font-weight:750;cursor:pointer}button:disabled{opacity:.5}.actions{display:flex;gap:12px;align-items:center;flex-wrap:wrap}footer{margin-top:22px;font-size:13px;color:var(--muted)}.flow{display:flex;gap:9px;flex-wrap:wrap;margin:15px 0}.flow span{padding:8px 11px;background:#1e3048;border-radius:8px;font-size:13px}\n</style></head><body><main><nav><strong>CAVENTRA CITY / IV</strong><div><a href=\"/\">Spiel</a> · <a href=\"/testlab\">Test Lab</a> · <a href=\"/developer\">Developer Center</a></div></nav><section class=\"hero\"><span class=\"eyebrow\">RELEASE ENGINEERING</span><h1>Release Control</h1><p>Ein technisches Sicherheitsnetz für neue Versionen. Kritische Fehler blockieren den Serverstart, statt als fehlerhafte neue Version freigegeben zu werden.</p><div class=\"flow\"><span>1 · Code prüfen</span><span>2 · Lokalen Server testen</span><span>3 · Start freigeben</span></div><div class=\"actions\"><button id=\"refresh\">Aktualisieren</button><small id=\"updated\" role=\"status\">Lade Prüfbericht …</small></div></section><div class=\"grid\" aria-live=\"polite\"><section class=\"panel\"><h2>Freigabe</h2><div class=\"big\" id=\"status\">—</div><small>Letzter erfolgreicher Serverstart</small></section><section class=\"panel\"><h2>Build</h2><div class=\"big\" id=\"rev\">—</div><small id=\"commit\"></small></section><section class=\"panel\"><h2>Prüfungen</h2><div class=\"big\" id=\"count\">—</div><small id=\"warn\"></small></section></div><section class=\"panel wide\"><h2>Automatische Freigabeprüfungen</h2><p>Die Ergebnisse kommen direkt vom laufenden Server, nicht aus einer manuell gepflegten Liste.</p><div id=\"checks\"></div></section><section class=\"panel wide\"><h2>Was diese Freigabe nicht beweist</h2><p>Grafikqualität, echtes Multiplayer-Spiel mit mehreren Geräten, Steuerung, Spielstand und Missionen müssen weiterhin im Spiel getestet werden. Diese Seite zeigt nur den gerade laufenden Build, nicht den Verlauf gescheiterter Render-Deployments. Ein abgelehnter Build kann hier nicht selbst erscheinen.</p><a href=\"/testlab\">Manuelle Spieltests öffnen</a></section><footer>Keine Zugangsdaten, keine Spielerdaten, keine Änderungen per öffentlichem Dashboard.</footer></main><script>\nconst $=id=>document.getElementById(id);function put(id,v){$(id).textContent=v}\nasync function load(){$('refresh').disabled=true;const c=new AbortController(),t=setTimeout(()=>c.abort(),10000);try{const r=await fetch('/api/iv/release',{cache:'no-store',signal:c.signal});if(!r.ok)throw Error('HTTP '+r.status);const d=await r.json();if(!Array.isArray(d.checks))throw Error('Prüfbericht fehlt');put('status',d.ready?'Freigegeben':'Nicht freigegeben');$('status').className='big '+(d.ready?'ok':'bad');put('rev',d.revision||'—');put('commit',d.commit?'Commit '+d.commit:'Commit-ID nicht verfügbar');put('count',d.checks.filter(x=>x.status==='pass').length+' / '+d.checks.length);put('warn',d.checks.filter(x=>x.status==='warning').length+' Hinweise');put('updated','Serverprüfung: '+new Date(d.checkedAt*1000).toLocaleString('de-DE'));const root=$('checks');root.replaceChildren();for(const x of d.checks){const row=document.createElement('div');row.className='row';const left=document.createElement('div'),name=document.createElement('div'),detail=document.createElement('small'),tag=document.createElement('span');name.className='label';name.textContent=x.name;detail.textContent=x.detail;left.append(name,detail);tag.className='tag '+(x.status==='pass'?'ok':x.status==='warning'?'warn':'bad');tag.textContent=x.status==='pass'?'Bestanden':x.status==='warning'?'Hinweis':'Fehler';row.append(left,tag);root.append(row)}}catch(e){put('updated','Prüfbericht nicht erreichbar.');put('status','Unbekannt');$('status').className='big';put('rev','—');put('count','—');put('commit','');put('warn','');$('checks').replaceChildren()}finally{clearTimeout(t);$('refresh').disabled=false}}$('refresh').onclick=load;load();\n</script></body></html>".encode('utf-8')
 
@@ -5109,8 +5947,13 @@ def _release_http():
         timings=[]
         for _ in range(3):
             token=None
+            qa_name='qa_'+secrets.token_hex(5)
+            qa_token=None
             try:
-                payload=json.dumps({'name':'QA_'+secrets.token_hex(5),'joinNonce':secrets.token_hex(16)}).encode()
+                status,qa=coast_accounts.process('register',{'name':qa_name,'password':'QA_test!123'},'qa:'+qa_name)
+                if status!=200:return False
+                qa_token=qa['account_token']
+                payload=json.dumps({'name':qa_name,'account_token':qa_token,'joinNonce':secrets.token_hex(16)}).encode()
                 t=time.perf_counter()
                 st,h,b=request('/api/iv/accelerator/join',method='POST',headers={'Content-Type':'application/json'},body=payload)
                 timings.append(round((time.perf_counter()-t)*1000,2))
@@ -5123,6 +5966,10 @@ def _release_http():
                 if token:
                     st,h,b=request('/api/leave',method='POST',headers={'Content-Type':'application/json'},body=json.dumps({'token':token}).encode())
                     if st!=200:raise RuntimeError('QA session cleanup failed')
+                if qa_token:
+                    with coast_accounts.LOCK,coast_accounts.db() as c:
+                        coast_accounts.SESSIONS.pop(qa_token,None)
+                        c.execute('DELETE FROM users WHERE name=?',(qa_name,))
         _ONLINE_JOIN_BENCHMARK.update({'samplesMs':timings,'maxMs':max(timings),'targetMs':2000,'scope':'loopback HTTP join only; no rendering or internet'})
         print('Caventra IV join benchmark: '+json.dumps(_ONLINE_JOIN_BENCHMARK),flush=True)
         return True
