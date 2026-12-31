@@ -8,7 +8,7 @@ class CarryTests(unittest.TestCase):
   js=r"""
 const assert=require('assert'), fs=require('fs'), zlib=require('zlib'),vm=require('vm');
 let code=fs.readFileSync('wc_human_v3_runtime.js','utf8');
-code=code.replace('return {choose,decode,model,npcId,render,carryAngles,carryRotate};',
+code=code.replace('return {choose,decode,model,npcId,render,carryAngles,carryRotate,femaleEyes,FEMALE_EYE_CENTERS};',
 'return {choose,decode,carryAngles,carryRotate,sample,loadForTest(o){motion=new Map(o.meta.clips.map(c=>[c.name,{...c,mat:new Float32Array(o.buffer,o.base+c.offset,c.frames*18*16),hands:new Float32Array(o.buffer,o.base+c.hand,c.frames*3)}]));}};');
 const box={module:{exports:{}},TextDecoder,console,Uint8Array,Float32Array,DataView};vm.runInNewContext(code,box);
 const a=box.module.exports;
@@ -61,6 +61,26 @@ console.log('Actual Jannick mesh: carry, aim, both palms and gait checked.');
 '''
   with tempfile.NamedTemporaryFile(suffix='.cjs') as f:
    f.write((start+stubs+bake+clip+draw+checks).encode());f.flush();subprocess.run(['node',f.name],cwd=ROOT,check=True)
+ def test_female_eye_atlas(self):
+  js=r'''
+const a=require('./wc_human_v3_runtime.js'),fs=require('fs'),z=require('zlib'),assert=require('assert');
+const ids=['lina',...Array.from({length:51},(_,i)=>'npc-'+String(i).padStart(3,'0')),...Array.from({length:25},(_,i)=>'police-'+String(i).padStart(3,'0'))];
+for(const id of ids){
+ const b=z.gunzipSync(fs.readFileSync('human-v3/'+id+'.whv.gz')),o=a.decode(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength)),p=o.meta.parts.at(-1);
+ assert.equal(p.vertices,552,id);const old=new Uint8Array(o.buffer,o.base+p.offset,p.vertices*32),v=a.femaleEyes(old,id),dv=new DataView(v.buffer),oldDV=new DataView(old.buffer,old.byteOffset,old.byteLength);
+ assert.equal(v.byteLength,old.byteLength);
+ for(let i=0;i<v.length;i++)if(i%32<18||i%32>=22)assert.equal(v[i],old[i],id);
+ for(const side of [-1,1]){
+  let best=-1,front=-Infinity;
+  for(let i=0;i<v.length;i+=32){if(dv.getFloat32(i,true)*side<=0)continue;const zz=dv.getFloat32(i+8,true);if(zz>front){front=zz;best=i;}}
+  const target=side<0?[.706,.294]:[.293,.706];assert(best>=0);
+  const center=a.FEMALE_EYE_CENTERS[id][side<0?0:1];assert(center&&center.every(Number.isFinite),id);
+  for(let k=0;k<2;k++){const shift=target[k]-center[k],expected=Math.max(0,Math.min(1,oldDV.getUint16(best+18+2*k,true)/65535+shift));assert(Math.abs(dv.getUint16(best+18+2*k,true)/65535-expected)<.00003,id);}
+ }
+}
+console.log('77 female eyes corrected with original mesh and eye color preserved.');
+'''
+  subprocess.run(['node','-e',js],cwd=ROOT,check=True)
  def test_generated_scripts(self):
   for src in [server.HTML,server.PEACEFUL_HTML]:
    text=src.decode()

@@ -5,7 +5,7 @@ const WCHumanV3=(()=>{
  const clipNames=['idle','walk','run','dance','dance_alt','dance_macarena','aim','shoot','recoil','drawGear','carDoor','carPull','carStep','carSeat','carClose','carEntry','carExit','carDriver','seat','jump','land','lie','swim','climb','sneak','phone','wave','chat','look','sip','pet','punch','kick','push','wipe','action','entry'];
  const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
  // Art-only prop and arm rotation, in the same coordinates as the existing renderer.
- function carryAngles(human){return [human?.58:.54,human?.62:-.72];}
+ function carryAngles(human){return [human?.36:.54,human?.91:-.72];}
  function carryRotate(v,a){const [x,y,z]=v,[p,r]=a,c=Math.cos(p),s=Math.sin(p),u=Math.cos(r),w=Math.sin(r),Y=c*y-s*z,Z=s*y+c*z;return [u*x+w*Z,Y,-w*x+u*Z];}
  function choose(s){
   if(s.dead||s.mode==='lie')return ['lie',clamp(s.fall||1,0,1),false];
@@ -39,7 +39,7 @@ const WCHumanV3=(()=>{
  const get=path=>fetch(BASE+path,{cache:'force-cache'}).then(r=>{if(!r.ok)throw Error('Human V3 HTTP '+r.status);return r.arrayBuffer()});
  function init(gl,prog,A,U){
   if(gpu)return gpu;const loc=k=>gl.getUniformLocation(prog,k),attr=k=>gl.getAttribLocation(prog,k);
-  gpu={gl,prog,A,U,uv:attr('wcHumanUV'),joint:attr('wcHumanJoint'),weight:attr('wcHumanWeight'),on:loc('wcHumanOn'),bones:loc('wcHumanBone[0]'),texOn:loc('wcHumanTexOn'),alpha:loc('wcHumanAlpha'),tex:loc('wcHumanTex')};
+  gpu={gl,prog,A,U,uv:attr('wcHumanUV'),joint:attr('wcHumanJoint'),weight:attr('wcHumanWeight'),on:loc('wcHumanOn'),bones:loc('wcHumanBone[0]'),texOn:loc('wcHumanTexOn'),alpha:loc('wcHumanAlpha'),skin:loc('wcHumanSkin'),grip:loc('wcHumanGrip'),tex:loc('wcHumanTex')};
   if(gpu.uv<0||gpu.joint<0||gpu.weight<0||!gpu.on||!gpu.bones||!gpu.tex)throw Error('Human V3 unavailable in renderer');
   return gpu;
  }
@@ -56,17 +56,33 @@ const WCHumanV3=(()=>{
   const el=new Image();el.onload=()=>{try{const {gl}=gpu;t.texture=gl.createTexture();gl.activeTexture(gl.TEXTURE0+6);gl.bindTexture(gl.TEXTURE_2D,t.texture);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,el);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);gl.activeTexture(gl.TEXTURE0);t.ready=true;}catch(e){t.error=e;}};el.onerror=()=>{t.error=Error('texture not loaded');};el.src=BASE+path;
   return t;
  }
+ // The original female eye atlas has its irises displaced from the forward-facing
+ // sphere surface. Recenter the UVs on both eyes; preserve the mesh and iris color.
+ const FEMALE_EYE_CENTERS={"lina":[[0.68918,0.12984],[0.30825,0.53159]],"npc-000":[[0.68918,0.12984],[0.30825,0.53159]],"npc-001":[[0.70441,0.09874],[0.29284,0.50163]],"npc-002":[[0.63694,0.24664],[0.36156,0.64727]],"npc-003":[[0.68439,0.12221],[0.31294,0.52411]],"npc-004":[[0.70307,0.1035],[0.2942,0.50616]],"npc-005":[[0.67654,0.23889],[0.32192,0.63988]],"npc-006":[[0.68442,0.24298],[0.31409,0.64403]],"npc-007":[[0.69154,0.12449],[0.30586,0.52625]],"npc-008":[[0.68221,0.25834],[0.31643,0.65936]],"npc-009":[[0.71755,0.11177],[0.2799,0.51433]],"npc-010":[[0.70373,0.10308],[0.29355,0.50575]],"npc-011":[[0.66191,0.08716],[0.33473,0.49044]],"npc-012":[[0.68336,0.12681],[0.31402,0.52852]],"npc-013":[[0.70254,0.10673],[0.29476,0.50924]],"npc-014":[[0.67646,0.23951],[0.31808,0.64109]],"npc-015":[[0.71023,0.11253],[0.28719,0.51493]],"npc-016":[[0.70815,0.12586],[0.28933,0.52775]],"npc-017":[[0.69012,0.25934],[0.30854,0.66042]],"npc-018":[[0.69073,0.12778],[0.30669,0.52957]],"npc-019":[[0.70369,0.10301],[0.29358,0.50568]],"npc-020":[[0.67067,0.08014],[0.32596,0.48384]],"npc-021":[[0.71696,0.11532],[0.28051,0.5177]],"npc-022":[[0.70243,0.1083],[0.29487,0.51069]],"npc-023":[[0.66194,0.12988],[0.33534,0.53158]],"npc-024":[[0.66715,0.18116],[0.33076,0.58224]],"npc-025":[[0.71751,0.11337],[0.27994,0.51571]],"npc-026":[[0.67975,0.21079],[0.31846,0.61186]],"npc-027":[[0.71467,0.11867],[0.2828,0.52092]],"npc-028":[[0.72639,0.09996],[0.27108,0.50303]],"npc-029":[[0.62435,0.23464],[0.37401,0.6352]],"npc-030":[[0.68241,0.13192],[0.31502,0.53356]],"npc-031":[[0.74213,0.10033],[0.2555,0.50363]],"npc-032":[[0.68347,0.24784],[0.31509,0.64888]],"npc-033":[[0.67163,0.15747],[0.32601,0.55888]],"npc-034":[[0.70477,0.17045],[0.2931,0.57188]],"npc-035":[[0.681,0.26638],[0.31772,0.66738]],"npc-036":[[0.7251,0.11262],[0.27241,0.51523]],"npc-037":[[0.70376,0.10295],[0.29351,0.50563]],"npc-038":[[0.7198,0.09524],[0.27758,0.49848]],"npc-039":[[0.69107,0.1265],[0.30634,0.52829]],"npc-040":[[0.70285,0.10824],[0.29445,0.51065]],"npc-041":[[0.65697,0.11254],[0.34004,0.51464]],"npc-042":[[0.67656,0.24146],[0.32193,0.64244]],"npc-043":[[0.67908,0.15675],[0.31851,0.55822]],"npc-044":[[0.68309,0.2509],[0.31548,0.65193]],"npc-045":[[0.68171,0.13362],[0.31573,0.53523]],"npc-046":[[0.73621,0.09452],[0.26134,0.49797]],"npc-047":[[0.616,0.2304],[0.3823,0.63091]],"npc-048":[[0.7089,0.11623],[0.28853,0.51849]],"npc-049":[[0.7278,0.09861],[0.26968,0.5018]],"npc-050":[[0.68441,0.23994],[0.31407,0.641]],"police-000":[[0.68918,0.12984],[0.30825,0.53159]],"police-001":[[0.68439,0.12221],[0.31294,0.52411]],"police-002":[[0.68442,0.24298],[0.31409,0.64403]],"police-003":[[0.69154,0.12449],[0.30586,0.52625]],"police-004":[[0.71755,0.11177],[0.2799,0.51433]],"police-005":[[0.70373,0.10308],[0.29355,0.50575]],"police-006":[[0.68336,0.12681],[0.31402,0.52852]],"police-007":[[0.70254,0.10673],[0.29476,0.50924]],"police-008":[[0.70815,0.12586],[0.28933,0.52775]],"police-009":[[0.70369,0.10301],[0.29358,0.50568]],"police-010":[[0.70243,0.1083],[0.29487,0.51069]],"police-011":[[0.66194,0.12988],[0.33534,0.53158]],"police-012":[[0.71751,0.11337],[0.27994,0.51571]],"police-013":[[0.67975,0.21079],[0.31846,0.61186]],"police-014":[[0.72639,0.09996],[0.27108,0.50303]],"police-015":[[0.62435,0.23464],[0.37401,0.6352]],"police-016":[[0.68347,0.24784],[0.31509,0.64888]],"police-017":[[0.681,0.26638],[0.31772,0.66738]],"police-018":[[0.7198,0.09524],[0.27758,0.49848]],"police-019":[[0.69107,0.1265],[0.30634,0.52829]],"police-020":[[0.65697,0.11254],[0.34004,0.51464]],"police-021":[[0.67656,0.24146],[0.32193,0.64244]],"police-022":[[0.68309,0.2509],[0.31548,0.65193]],"police-023":[[0.68171,0.13362],[0.31573,0.53523]],"police-024":[[0.7089,0.11623],[0.28853,0.51849]]};
+ function femaleEyes(src,id){
+  const copy=new Uint8Array(src),dv=new DataView(copy.buffer);
+  for(const side of [-1,1]){
+   let front=-Infinity,back=Infinity,best=-1;
+   for(let i=0;i<copy.length;i+=32){if(dv.getFloat32(i,true)*side<=0)continue;const z=dv.getFloat32(i+8,true);if(z>front){front=z;best=i;}back=Math.min(back,z);}
+   if(best<0||front-back<.001)continue;
+   const target=side<0?[.706,.294]:[.293,.706],center=FEMALE_EYE_CENTERS[id]?.[side<0?0:1]||[dv.getUint16(best+18,true)/65535,dv.getUint16(best+20,true)/65535],du=target[0]-center[0],dv0=target[1]-center[1];
+   for(let i=0;i<copy.length;i+=32){if(dv.getFloat32(i,true)*side<=0)continue;const w=clamp((dv.getFloat32(i+8,true)-back)/(front-back)*1.8,0,1);const t=w*w*(3-2*w);
+    dv.setUint16(i+18,Math.round(clamp(dv.getUint16(i+18,true)/65535+du*t,0,1)*65535),true);
+    dv.setUint16(i+20,Math.round(clamp(dv.getUint16(i+20,true)/65535+dv0*t,0,1)*65535),true);
+   }
+  }return copy;
+ }
  function upload(o){
   const {gl}=gpu;
   if(!Array.isArray(o.meta.parts)||o.meta.parts.length>60||!o.meta.parts.length)throw Error('Human V3 parts');
-  const parts=[];
+  const parts=[],female=o.meta.id==='lina'||/^npc-0(?:[0-4][0-9]|50)$/.test(o.meta.id)||/^police-0(?:[01][0-9]|2[0-4])$/.test(o.meta.id);
   try{for(const p of o.meta.parts){
    if(!Number.isInteger(p.vertices)||p.vertices<1||p.vertices>=65536||!Number.isInteger(p.indices)||p.indices%3||p.indices<3||p.offset<0||p.indexOffset<0||o.base+p.offset+p.vertices*32>o.buffer.byteLength||o.base+p.indexOffset+p.indices*2>o.buffer.byteLength)throw Error('Human V3 mesh bounds');
-   const vertices=new Uint8Array(o.buffer,o.base+p.offset,p.vertices*32),indices=new Uint16Array(o.buffer,o.base+p.indexOffset,p.indices);
+   const rawVertices=new Uint8Array(o.buffer,o.base+p.offset,p.vertices*32),vertices=female&&p.vertices===552&&parts.length===o.meta.parts.length-1?femaleEyes(rawVertices,o.meta.id):rawVertices,indices=new Uint16Array(o.buffer,o.base+p.indexOffset,p.indices);
    if(indices.some(v=>v>=p.vertices))throw Error('Human V3 index');
    const b=gl.createBuffer(),i=gl.createBuffer();if(!b||!i)throw Error('Human V3 GPU');
    gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,vertices,gl.STATIC_DRAW);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,i);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices,gl.STATIC_DRAW);
-   parts.push({...p,b,i,tex:image(p.texture)});
+   parts.push({...p,b,i,skin:female&&parts.length===0?1:0,tex:image(p.texture)});
   }}catch(e){for(const p of parts){gl.deleteBuffer(p.b);gl.deleteBuffer(p.i);}throw e;}
   return {wcHumanV3:true,name:o.meta.id,scale:o.meta.scale,clips:Object.fromEntries(clipNames.map(k=>[k,true])),gpu:{parts},hand:[.25,.95,.15],last:performance.now()};
  }
@@ -93,6 +109,10 @@ const WCHumanV3=(()=>{
    identity.set(p,'npc-'+String(h%102).padStart(3,'0'));
   }return identity.get(p);
  }
+ function palmCenter(mat,j){
+  const r=[j===8?.5115:-.5115,.99985,.27425],i=j*16;
+  return [0,1,2].map(k=>mat[i+k]*r[0]+mat[i+4+k]*r[1]+mat[i+8+k]*r[2]+mat[i+12+k]);
+ }
  function sample(name,val,loop,mat,hand,carryId=1){
   const carry=name.startsWith('carry'),baseName=carry?name.slice(5).toLowerCase():name;
   const c=motion.get(baseName)||motion.get('idle');
@@ -111,14 +131,15 @@ const WCHumanV3=(()=>{
      for(let i=0;i<3;i++)mat[j0+k*4+i]=q[i]+(k===3?post[i]:0);
     }
    }
-   const q=carryRotate([clip.hands[h]-shift[0],clip.hands[h+1]-shift[1],clip.hands[h+2]-shift[2]],a);
-   for(let i=0;i<3;i++)hand[i]=q[i]+post[i];
-   // Align the second palm to the game prop in the carry pose; keep shoulders in place.
-   const rest=[.48824748,1.0815438,.20683002],i8=8*16;
-   const support=[0,1,2].map(k=>mat[i8+k]*rest[0]+mat[i8+4+k]*rest[1]+mat[i8+8+k]*rest[2]+mat[i8+12+k]);
-   const forward=carryRotate([0,0,1],a),spacing=[0,.09,.16,.21][carryId]||.09;
-   const delta=hand.map((v,k)=>v+forward[k]*spacing+(k===1?.035:0)-support[k]);
-   for(const [j,w] of [[6,.10],[7,.50],[8,1]])for(let k=0;k<3;k++)mat[j*16+12+k]+=delta[k]*w;
+  }
+  // Cosmetic grip: keep the prop centered on the actual palm mesh, not the wrist joint.
+  // This changes only drawing and skinning; all game input and hit logic stays unchanged.
+  if(carryId&&(carry||name==='aim'||name==='shoot'||name==='recoil')){
+   const a=carry?carryAngles(true):[0,0],primary=palmCenter(mat,14),support=palmCenter(mat,8);
+   for(let k=0;k<3;k++)hand[k]=primary[k];
+   const offset=carryRotate([.025,.012,[0,.06,.12,.17][carryId]||.06],a);
+   const delta=primary.map((v,k)=>v+offset[k]-support[k]);
+   for(const [j,w] of [[6,.08],[7,.48],[8,1]])for(let k=0;k<3;k++)mat[j*16+12+k]+=delta[k]*w;
   }
   // No double translation for stages where the existing vehicle path moves the actor.
   if(name.startsWith('car')&&name!=='carDriver'){
@@ -138,21 +159,21 @@ const WCHumanV3=(()=>{
   const target=name.startsWith('carry')?1:0;
   if(st.carryTarget!==target){st.carryFrom=st.carryMix??target;st.carryTarget=target;st.carryAt=now;}
   const ct=clamp((now-st.carryAt)/160,0,1);st.carryMix=st.carryFrom+(target-st.carryFrom)*ct*ct*(3-2*ct);
-  m.carryMix=st.carryMix;
+  m.carryMix=st.carryMix;m.grip=!!s.carry&&(name.startsWith('carry')||name==='aim'||name==='shoot'||name==='recoil')?1:0;
   const [x,y,z,a,size,tilt,roll]=where;
   gl.uniform4f(U.pose,x,y,z,a);gl.uniform3fv(U.scale,size.map(v=>v*m.scale));gl.uniform3f(U.tint,1,1,1);gl.uniform2f(U.bend,tilt||0,roll||0);gl.uniform4f(U.character,0,0,0,0);gl.uniform4f(U.joints,0,0,0,0);gl.uniform4f(U.face,0,0,0,0);
-  gl.uniform1f(g.on,1);gl.uniformMatrix4fv(g.bones,false,st.mat);gl.uniform1i(g.tex,6);
+  gl.uniform1f(g.on,1);gl.uniform1f(g.grip,m.grip);gl.uniformMatrix4fv(g.bones,false,st.mat);gl.uniform1i(g.tex,6);
   const attr=[g.uv,g.joint,g.weight];for(const k of attr)gl.enableVertexAttribArray(k);
   gl.disableVertexAttribArray(A.c);gl.disableVertexAttribArray(A.m);gl.vertexAttrib1f(A.m,0);
   try{for(const v of m.gpu.parts){
    gl.bindBuffer(gl.ARRAY_BUFFER,v.b);
    gl.vertexAttribPointer(A.p,3,gl.FLOAT,false,32,0);gl.vertexAttribPointer(A.n,3,gl.SHORT,true,32,12);
    gl.vertexAttribPointer(g.uv,2,gl.UNSIGNED_SHORT,true,32,18);gl.vertexAttribPointer(g.joint,4,gl.UNSIGNED_BYTE,false,32,22);gl.vertexAttribPointer(g.weight,4,gl.UNSIGNED_BYTE,true,32,26);
-   gl.vertexAttrib3fv(A.c,v.color);gl.uniform1f(g.texOn,v.tex?.ready?1:0);gl.uniform1f(g.alpha,v.alpha?1:0);
+   gl.vertexAttrib3fv(A.c,v.color);gl.uniform1f(g.texOn,v.tex?.ready?1:0);gl.uniform1f(g.alpha,v.alpha?1:0);gl.uniform1f(g.skin,v.skin||0);
    if(v.tex?.ready){gl.activeTexture(gl.TEXTURE0+6);gl.bindTexture(gl.TEXTURE_2D,v.tex.texture);gl.activeTexture(gl.TEXTURE0);}
    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,v.i);gl.drawElements(gl.TRIANGLES,v.indices,gl.UNSIGNED_SHORT,0);
-  }}finally{gl.uniform1f(g.on,0);gl.uniform1f(g.texOn,0);gl.uniform1f(g.alpha,0);for(const k of attr)gl.disableVertexAttribArray(k);gl.enableVertexAttribArray(A.c);gl.enableVertexAttribArray(A.m);}
+  }}finally{gl.uniform1f(g.on,0);gl.uniform1f(g.texOn,0);gl.uniform1f(g.alpha,0);gl.uniform1f(g.skin,0);gl.uniform1f(g.grip,0);for(const k of attr)gl.disableVertexAttribArray(k);gl.enableVertexAttribArray(A.c);gl.enableVertexAttribArray(A.m);}
  }
- return {choose,decode,model,npcId,render,carryAngles,carryRotate};
+ return {choose,decode,model,npcId,render,carryAngles,carryRotate,femaleEyes,FEMALE_EYE_CENTERS};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=WCHumanV3;
