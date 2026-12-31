@@ -5305,6 +5305,22 @@ def _wc_large_world_patch(source):
 HTML=_wc_large_world_patch(HTML)
 PEACEFUL_HTML=_wc_large_world_patch(PEACEFUL_HTML)
 
+# Material family encoded in the existing facade material attribute; geometry and
+# collision stay unchanged. Applied to compact buildings in the old city.
+def _wc_classic_photorealism(source):
+    begin=b'if(M>1.5&&M<2.5){'
+    end=b'if(M>2.5&&M<3.5){'
+    if source.count(begin)!=1: raise RuntimeError('classic facade material anchor')
+    i=source.index(begin);j=source.index(end,i)
+    shade=Path(__file__).with_name('wc_classic_photo.glsl').read_bytes()
+    source=source[:i]+shade+source[j:]
+    old=b'm.box(x,0,z,w-.22,body,d-.22,col,2);'
+    new=b'const wcFamily=style===0?0:style===1?1:2+(wcAssetHash(x,z,24)>.5?1:0);m.box(x,0,z,w-.22,body,d-.22,col,2+wcFamily*.10);'
+    if source.count(old)!=1: raise RuntimeError('classic facade geometry anchor')
+    return source.replace(old,new,1)
+HTML=_wc_classic_photorealism(HTML)
+PEACEFUL_HTML=_wc_classic_photorealism(PEACEFUL_HTML)
+
 _IV_REV=hashlib.sha256(HTML+b'\0'+PEACEFUL_HTML+repr(_IV_SLOTS).encode()).hexdigest()[:20]
 HTML,_IV_MAIN_MODULE=_iv_pack_live(HTML,'main')
 PEACEFUL_HTML,_IV_PEACE_MODULE=_iv_pack_live(PEACEFUL_HTML,'peace')
