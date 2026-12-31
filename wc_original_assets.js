@@ -17,7 +17,7 @@ function wcOriginalLoad(){
 var wcSourceDecoded=new Map(),wcFurnitureBatchCache=new Map(),wcFurnitureBatchBytes=0;
 function wcOriginalVertices(a){
  const old=wcSourceDecoded.get(a.name);if(old)return old;
- const {dv,start}=wcOriginalPack;let vertices=new Float32Array(a.count*10),tags=[0,35.15,35.35,a.kind==='lamp'?4.08:4.12,/^(lamp|bin|hydrant|bench)/.test(a.kind)?33.76:33.7,35.18,a.kind==='lamp'?5.26:5];
+ const {dv,start}=wcOriginalPack;let vertices=new Float32Array(a.count*10),tags=[0,35.15,35.35,/^lamp(?:_|$)/.test(a.kind)?4.08:4.12,/^(lamp|bin|hydrant|bench)/.test(a.kind)?33.76:33.7,35.18,/^lamp(?:_|$)/.test(a.kind)?5.26:5];
  for(let i=0;i<a.count;i++){let p=start+a.offset+i*13,q=i*10;
   for(let k=0;k<3;k++){
    vertices[q+k]=dv.getUint16(p+k*2,true)*a.span[k]/65535-(k===1?0:a.span[k]*.5);
@@ -240,7 +240,7 @@ function wcOriginalFallbackMesh(kind){
  if(wcOriginalFallback[kind])return wcOriginalFallback[kind];
  const b=new Mesh();
  if(kind==='tree'){b.box(0,0,0,.24,.68,.24,[.35,.25,.16]);b.ell(0,.68,0,.42,.33,.40,[.24,.39,.17],7,4);}
- else if(kind==='lamp'){b.box(0,0,0,.24,.18,.24,[.23,.25,.25],33.7);b.box(0,.18,0,.10,2.95,.10,[.12,.14,.15],33.7);b.box(0,3.13,0,.31,.40,.31,[.12,.15,.17],4.12);b.box(0,3.52,0,.34,.10,.34,[.12,.14,.15],33.7);}
+ else if(kind==='lamp'){b.box(0,0,0,.24,.18,.24,[.23,.25,.25],33.7);b.box(0,.18,0,.10,2.95,.10,[.12,.14,.15],33.7);b.box(0,3.13,0,.31,.40,.31,[.94,.83,.57],5.26);b.box(0,3.52,0,.34,.10,.34,[.12,.14,.15],33.7);}
  else if(kind==='bin'){b.ell(0,.43,0,.27,.43,.27,[.24,.26,.26],12,4,33.7);}
  else{b.box(0,0,0,1,1,1,[.71,.69,.65],33.5);for(let y of [.24,.49,.74])for(let x of [-.30,0,.30]){b.box(x,y,.502,.16,.13,.008,[.20,.31,.36],4.12);b.box(x,y,-.502,.16,.13,.008,[.20,.31,.36],4.12);b.box(.502,y,x,.008,.13,.16,[.20,.31,.36],4.12);b.box(-.502,y,x,.008,.13,.16,[.20,.31,.36],4.12);}}
  const m=b.upload();bound=null;return wcOriginalFallback[kind]=m;
