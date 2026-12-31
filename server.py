@@ -4597,7 +4597,7 @@ def _wc_landscape_patch(source):
     rep(b'float radius=mix(.85,3.1,smoothstep(.001,.036,separation)*step(.5,blockerCount));',b'float radius=mix(.75,3.2,smoothstep(.001,.043,separation)*step(.5,blockerCount));')
     rep(b'float d=shadowDepth(texture2D(shadowTex,uv.xy+vec2(float(i),float(j))*radius*texel));float weight=(2.-abs(float(i)))*(2.-abs(float(j)));sum+=weight*step(uv.z-bias,d);',b'vec2 off=vec2(float(i),float(j))*radius*texel;float d=shadowDepth(texture2D(shadowTex,uv.xy+off));float weight=(2.-abs(float(i)))*(2.-abs(float(j)));sum+=weight*step(uv.z+dot(grad,off)-bias,d);')
     # Geo mode previously unconditionally disabled the shadow map. Reuse the same real shadow pass.
-    rep(b'SUN=light.sun;const wcP2Frame=wcP2Begin(c,w,h,false);',b'''SUN=light.sun;ivBindLandscapeWind();geoY=0;const wcGeoShadow=prepareShadows(c,false,{p,key:'geo:'+tiles.size,casters(center){for(const t of tiles.values()){const b=t.bounds;if(center[0]<b[0]-180||center[0]>b[2]+180||center[2]<b[1]-180||center[2]>b[3]+180)continue;for(const m of t.meshes)draw(m);}for(const a of cars)if(D(a,p)<75)drawCarDamage(a);if(!car)human(player,walkPhase);}});const wcP2Frame=wcP2Begin(c,w,h,false);''')
+    rep(b'SUN=light.sun;const wcP2Frame=wcP2Begin(c,w,h,false);',b'''SUN=light.sun;ivBindLandscapeWind();geoY=0;const wcGeoShadow=prepareShadows(c,false,{p,key:'geo:'+tiles.size,casters(center){for(const t of tiles.values()){const b=t.bounds;if(center[0]<b[0]-180||center[0]>b[2]+180||center[2]<b[1]-180||center[2]>b[3]+180)continue;for(const m of t.meshes)draw(m);}for(const a of cars)if(D(a,p)<75){geoY=heightAt(a.x,a.z)+(a===car?flightHeight+geoStuntHeight:0);drawCarDamage(a);geoY=0;}if(!car){geoY=heightAt(player.x,player.z);human(player,walkPhase);geoY=0;}}});const wcP2Frame=wcP2Begin(c,w,h,false);''')
     rep(b'gl.uniform1f(U.shadowPass,0);gl.uniform1f(U.shadowOn,0);cinematicSky(c,w,h,false);',b'gl.uniform1f(U.shadowPass,0);gl.uniform1f(U.shadowOn,wcGeoShadow?1:0);cinematicSky(c,w,h,false);')
     rep(b'drawGeoLife(t,p,performance.now());}drawGeoRamps(p);',b'drawGeoLife(t,p,performance.now());}wcGrassGeo.draw(Array.from(tiles.keys()).sort().join("|"),c.e[0],c.e[2],(x,z)=>{const t=need(x,z);return t?.wcGround?t.wcGround(x,z):null;},quality);drawGeoRamps(p);')
     return source
@@ -5003,7 +5003,7 @@ if(geoRide){const d=geoRideDriver();if(d){Object.assign(player,geoSeatPoint(d,ge
     one(b"$g('prompt').textContent=near?near.label+",b"$g('prompt').textContent=geoRide?'MITFAHREN \xc2\xb7 PLATZ '+(geoRide.seatIndex+1)+'/4':driver?'Mitfahren \xc2\xb7 EIN':near?near.label+")
     one(b'const p=car||player,rad=car?7.4:4.15,h=heightAt(p.x,p.z)+(car?1.23+flightHeight+geoStuntHeight:geoSwim(player)?.62:1.32+jump),a=car?car.a+gameLookYaw:yaw,k=car?gameLookPitch:pitch;',
         b'const ride=geoRideDriver(),p=car||ride||player,rad=car||ride?7.4:4.15,h=heightAt(p.x,p.z)+(car?1.23+flightHeight+geoStuntHeight:ride?1.23+(ride.alt||0):geoSwim(player)?.62:1.32+jump),a=car||ride?p.a+gameLookYaw:yaw,k=car||ride?gameLookPitch:pitch;')
-    one(b'if(!car)human(player,walkPhase);}});',b'if(!car&&!geoRide)human(player,walkPhase);}});')
+    one(b'if(!car){geoY=heightAt(player.x,player.z);human(player,walkPhase);geoY=0;}}});',b'if(!car&&!geoRide){geoY=heightAt(player.x,player.z);human(player,walkPhase);geoY=0;}}});')
     one(b'drawCarDamage(c);geoY=0;}if(!car){geoY=heightAt(player.x,player.z);human(player,walkPhase);geoY=0;}',b'drawCarDamage(c);if(c===car)geoDrawRiders(c,geoOwnVehicle);geoY=0;}if(!car&&!geoRide){geoY=heightAt(player.x,player.z);human(player,walkPhase);geoY=0;}')
     one(b'for(const o of peers.values()){if(D(o,p)>170)continue;geoY=heightAt(o.x,o.z)+(o.alt||0);if(o.car)draw(carModels[0],o.x,0,o.z,o.a,[.2,.65,.75]);else{human(o,o.phase,o.slot%5);}geoY=0;}',b"for(const o of peers.values()){if(o.seat==='passenger'||D(o,p)>170)continue;geoY=heightAt(o.x,o.z)+(o.alt||0);if(o.car){draw(wcMoreVehicleModel(o)||carModels[0],o.x,0,o.z,o.a,[.2,.65,.75]);geoDrawOccupant(o,o,0);geoDrawRiders(o,o.vehicleId);}else{human(o,o.phase,o.slot%5);}geoY=0;}")
     one(b'if(!o.car&&Math.abs(o.v)>.2)o.phase=',b"if(!o.car&&o.seat!=='passenger'&&Math.abs(o.v)>.2)o.phase=")
@@ -5306,6 +5306,8 @@ def _wc_photo_assets(source):
         source=source.replace(a,b,1)
     one(b'float shadowDepth(vec4 t)',Path(__file__).with_name('wc_photo_materials.glsl').read_bytes()+b'\nfloat shadowDepth(vec4 t)')
     one(b'function ivBindMaterials(){',Path(__file__).with_name('wc_photo_runtime.js').read_bytes()+b'\nfunction ivBindMaterials(){')
+    # Performance reduces resolution and mesh detail, not the source material identity.
+    one(b"if(state.failed||new URLSearchParams(location.search).get('textures')==='legacy'||quality===1)return;",b"if(state.failed||new URLSearchParams(location.search).get('textures')==='legacy')return;")
     one(b'if(!state.ready)return;\n for(let i=0;i<2;i++)',b'if(!state.ready)return;wcPhotoStart(state);wcPhotoUpload(state);\n for(let i=0;i<2;i++)')
     one(b'gl.uniform1i(state.b,3);gl.uniform1f(state.on,1);',b'gl.uniform1i(state.b,3);gl.uniform1f(state.on,state.photoState==="photo"?(state.photoLevel||2):1);')
     # Daytime panorama from original Poly Haven HDRI pixels in unused atlas cell 15.

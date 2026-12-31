@@ -270,9 +270,17 @@ function wcMoreVehicleModel(c){
  const maxRange=high?190:quality===2?190:165;
  if(d>maxRange&&!own)return null;
  const compact=wcMoreGet(key,'tiny',own?8:6);
- // Low graphics and poor frame pacing select shared original silhouettes instead
- // of the old procedural bodies. Nearest and player retain their normal tiers.
- if(quality<2&&!own||fps<25&&!own||d>(high?65:40)&&!own)return wcMoreDamageModel(c,compact);
+ // Performance keeps one genuine UV-decimated source car in the closest
+ // street view. All other traffic keeps the inexpensive shared source LOD.
+ if(!own&&(quality<2||fps<25)){
+  if(d<=12&&(wcMoreMidSet.has(c)||wcMoreMidSet.size<1)){
+   const mid=wcMoreGet(key,'mid',7);
+   wcMoreMidSet.add(c);
+   if(mid)return wcMoreDamageModel(c,mid);
+  }
+  return wcMoreDamageModel(c,compact);
+ }
+ if(d>(high?65:40)&&!own)return wcMoreDamageModel(c,compact);
  if(near&&(own||wcRefCarNear.has(c)||wcRefCarNear.size<nearCap)){
   const m=wcMoreGet(key,'near',own?5:3);
   if(m){wcRefCarNear.add(c);return wcMoreDamageModel(c,m);}
