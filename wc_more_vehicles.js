@@ -37,71 +37,102 @@ function wcMoreVehicleDecode(raw,key,level){
 // underlying fictional game collision, vehicle health, and mesh-based hit
 // checks keep their existing APIs. No model switch after a normal crash.
 function wcMoreDamageState(c){
- const old=damageLevels(c),p=Array.isArray(c.panelDamage)?c.panelDamage:old.map(v=>v*10);
- const levels=Array.from({length:4},(_,i)=>Math.max(0,Math.min(6,Math.round((Number(p[i])||0)/5))));
+ const old=damageLevels(c),p=Array.isArray(c.panelDamage)?c.panelDamage:old.map(v=>v*20);
+ // Full visual range follows the existing 0..100 persistent damage. A
+ // minor touch never looks like a completely demolished panel.
+ const thresholds=[3,12,25,43,65,88];
+ const levels=Array.from({length:4},(_,i)=>thresholds.reduce((n,t)=>n+(Math.max(0,Number(p[i])||0)>=t?1:0),0));
  return {levels,flat:(c.cc97Tires||0)&15,burn:c.cc93Wreck===2};
 }
-function wcMoreBuildDamage(base,state){
- const {levels,flat,burn}=state,original=base.cc99Vertices,ext=base.wcMoreExteriorVertices*10;
- if(!original||!ext)return base;
- const key=base.wcMoreKey,hood=key==='suv'||key==='van'?1.02:key==='luxury'?.84:.74;
- const b=new Mesh();b.v=Array.from(original);const v=b.v;
+// DOM/GPU independent; this same routine runs in a worker for detailed cars.
+// The source texture path retains its UV values, including all glazing seams.
+function wcMoreDeform(original,ext,key,state,textured){
+ const {levels,flat,burn}=state,hood=key==='suv'||key==='van'?1.02:key==='luxury'?.84:.74;
+ const v=new Float32Array(original),front=levels[0]/6,rear=levels[1]/6,left=levels[2]/6,right=levels[3]/6;
  const sm=(a,z,x)=>{const u=Math.max(0,Math.min(1,(x-a)/(z-a)));return u*u*(3-2*u);};
- // Shared position-based displacement keeps seams coincident between original
- // body, trim and pane triangles. Body zones: nose, tail, left, right.
+ const bias=(right-left)*.13;
  for(let i=0;i<v.length;i+=10){
   const x=original[i],y=original[i+1],z=original[i+2],tag=original[i+9];
   let X=x,Y=y,Z=z,bruise=0;
   if(i<ext&&tag<99){
-   for(const sign of [1,-1]){
-    const d=levels[sign>0?0:1]/6;if(!d)continue;const e=z*sign;
-    const end=sm(1.02,2.13,e),tip=sm(1.45,2.13,e),upper=1-sm(hood+.20,hood+.68,y),lip=sm(.28,.65,y);
-    // Progressive crumple: the original panel folds and compresses locally,
-    // with an uneven metal crease instead of uniformly shrinking the model.
-    const ridge=.68+.32*Math.sin((x+.08*sign)*8.4+e*5.2);
-    Z-=sign*d*(.53*tip+.13*end*(1-tip))*(.82+.18*upper);
-    Y+=d*end*upper*lip*(.06+.18*tip*ridge)-d*tip*(1-lip)*.08;
-    X-=x*d*tip*.09;
-    bruise=Math.max(bruise,d*end*.8);
+   const sign=z>=0?1:-1,d=z>=0?front:rear,e=Math.abs(z);
+   if(d&&e>.85){
+    const end=sm(.85,2.13,e),tip=sm(1.05,2.13,e),
+      upper=1-sm(hood+.18,hood+.74,y),lip=sm(.20,.64,y);
+    const corner=1+bias*x*sign,crease=.55+.45*Math.sin((x+.08*sign)*7.4+e*5.2);
+    // Continuous crush field: broad nose/rear compression, localized hood
+    // buckling, bumper sag. No disconnected material triangles or mesh swap.
+    Z-=sign*d*(sign>0?.68:.61)*tip*corner*(.84+.16*upper);
+    Y+=d*end*upper*lip*(.06+.22*tip*crease)-d*tip*(1-lip)*.12;
+    X-=x*d*tip*.10;
+    bruise=Math.max(bruise,d*end*.87);
    }
-   for(const sign of [-1,1]){
-    const d=levels[sign<0?2:3]/6;if(!d)continue;
-    const side=sm(.50,1.04,x*sign),along=1-sm(.50,1.50,Math.abs(z)),height=sm(.19,.44,y)*(1-.65*sm(hood+.13,hood+.59,y));
+   const sideSign=x<0?-1:1,sd=x<0?left:right;
+   if(sd&&Math.abs(x)>.45){
+    const side=sm(.45,1.04,Math.abs(x)),along=1-sm(.45,1.62,Math.abs(z)),
+      height=sm(.18,.44,y)*(1-.70*sm(hood+.12,hood+.60,y));
     const local=side*along*height,fold=.66+.34*Math.cos(z*7.7+y*5.3);
-    X-=sign*d*local*(.32+.14*fold);
-    Y+=d*local*.085*Math.sin(z*12.4+y*4.2);
-    Z+=d*local*.055*Math.sin(y*9.5+z*3.);
-    bruise=Math.max(bruise,d*local);
+    X-=sideSign*sd*local*(.37+.14*fold);
+    Y+=sd*local*.085*Math.sin(z*12.4+y*4.2);
+    Z+=sd*local*.045*Math.sin(y*9.5+z*3.);
+    bruise=Math.max(bruise,sd*local);
    }
-   // Source material assignments never change; localized scraped paint keeps
-   // the original color visible instead of swapping the entire car texture.
-   if(tag>2.5&&tag<3.5&&bruise>.05){const wear=.69+.31*Math.sin(x*27+z*19+y*13);for(let k=6;k<=8;k++)v[i+k]*=1-.28*bruise*wear;}
-   if(tag>4.5&&tag<5.5&&bruise>.45){for(let k=6;k<=8;k++)v[i+k]*=1-.78*bruise;}
+   if(textured&&original[i+8]<0){
+    // UV.xy encode the actual source texture, never scale those coordinates.
+    if(bruise>.05){const wear=.69+.31*Math.sin(x*27+z*19+y*13);v[i+8]=-Math.max(.55,Math.abs(original[i+8])*(1-.28*bruise*wear));}
+   }else{
+    if(tag>2.5&&tag<3.5&&bruise>.05){const wear=.69+.31*Math.sin(x*27+z*19+y*13);const f=1-.28*bruise*wear;v[i+6]*=f;v[i+7]*=f;v[i+8]*=f;}
+    if(tag>4.5&&tag<5.5&&bruise>.45){const f=1-.78*bruise;v[i+6]*=f;v[i+7]*=f;v[i+8]*=f;}
+   }
   }else if(i<ext&&tag>=99){
-   const rear=tag>=199,index=(x<0?0:2)+(rear?0:1),tire=(tag-(rear?200:100))>35;
+   const back=tag>=199,index=(x<0?0:2)+(back?0:1),tire=(tag-(back?200:100))>35;
    if(tire&&(flat&(1<<index))){
-    const hubZ=rear?-1.34:1.34,dy=y-.355,dz=z-hubZ,r=Math.hypot(dy,dz);
-    // Preserve original rim and hub; collapse only the tire envelope.
-    const collapse=sm(.19,.36,r)*.37;Y=.355+dy*(1-collapse);Z=hubZ+dz*(1-collapse);bruise=1;
+    const hubZ=back?-1.34:1.34,dy=y-.355,dz=z-hubZ,r=Math.sqrt(dy*dy+dz*dz);
+    const collapse=sm(.19,.36,r)*.37;Y=.355+dy*(1-collapse);Z=hubZ+dz*(1-collapse);
    }
   }
-  v[i]=X;v[i+1]=Math.max(.001,Y);v[i+2]=Z;
-  if(burn){const soot=.12+.13*(.5+.5*Math.sin(x*15+z*9+y*22));for(let k=6;k<=8;k++)v[i+k]*=soot;}
+  v[i]=X;v[i+1]=Y===y?Y:Math.max(.001,Y);v[i+2]=Z;
+  if(burn){
+   if(i<ext&&textured&&original[i+8]<0){v[i+8]=-Math.max(.55,Math.abs(v[i+8])*.6);}
+   else{const soot=.12+.13*(.5+.5*Math.sin(x*15+z*9+y*22));v[i+6]*=soot;v[i+7]*=soot;v[i+8]*=soot;}
+  }
  }
- // Keep authored smooth normals on untouched triangles. For damaged metal,
- // blend with the deformed source face normal to catch real creases in light.
+ // Keep authored smooth normals on untouched triangles. The strongest folds
+ // contribute gradually to lighting rather than turning the car low-poly.
  for(let i=0;i<ext;i+=30){
-  let moved=0;for(let j of [0,10,20])moved=Math.max(moved,Math.hypot(v[i+j]-original[i+j],v[i+j+1]-original[i+j+1],v[i+j+2]-original[i+j+2]));
-  if(moved<.006)continue;
+  let moved=0;for(let j=0;j<30;j+=10){const dx=v[i+j]-original[i+j],dy=v[i+j+1]-original[i+j+1],dz=v[i+j+2]-original[i+j+2];moved=Math.max(moved,dx*dx+dy*dy+dz*dz);}
+  if(moved<.000036)continue;moved=Math.sqrt(moved);
   const ax=v[i+10]-v[i],ay=v[i+11]-v[i+1],az=v[i+12]-v[i+2],bx=v[i+20]-v[i],by=v[i+21]-v[i+1],bz=v[i+22]-v[i+2];
-  let nx=ay*bz-az*by,ny=az*bx-ax*bz,nz=ax*by-ay*bx,L=Math.hypot(nx,ny,nz);if(L<1e-8)continue;
+  let nx=ay*bz-az*by,ny=az*bx-ax*bz,nz=ax*by-ay*bx,L=Math.sqrt(nx*nx+ny*ny+nz*nz);if(L<1e-8)continue;
   nx/=L;ny/=L;nz/=L;const avgX=original[i+3]+original[i+13]+original[i+23],avgY=original[i+4]+original[i+14]+original[i+24],avgZ=original[i+5]+original[i+15]+original[i+25];
   if(nx*avgX+ny*avgY+nz*avgZ<0){nx=-nx;ny=-ny;nz=-nz;}
-  const f=.28+.58*sm(.015,.18,moved);
-  for(const j of [0,10,20]){const k=i+j+3,xx=original[k]*(1-f)+nx*f,yy=original[k+1]*(1-f)+ny*f,zz=original[k+2]*(1-f)+nz*f,n=Math.hypot(xx,yy,zz)||1;v[k]=xx/n;v[k+1]=yy/n;v[k+2]=zz/n;}
+  const f=.17+.37*sm(.015,.23,moved);
+  for(let j=0;j<30;j+=10){const k=i+j+3,xx=original[k]*(1-f)+nx*f,yy=original[k+1]*(1-f)+ny*f,zz=original[k+2]*(1-f)+nz*f,n=Math.sqrt(xx*xx+yy*yy+zz*zz)||1;v[k]=xx/n;v[k+1]=yy/n;v[k+2]=zz/n;}
  }
- const m=wcVehicleUpload(b);m.wcMoreKey=base.wcMoreKey;m.wcMoreLevel=base.wcMoreLevel;m.wcMoreExteriorVertices=base.wcMoreExteriorVertices;m.wcMoreDamaged=true;m.wcMoreGlassDamage=state.burn?[1,1,1,1]:state.levels.map(v=>v/6);
+ return v;
+}
+function wcMoreUploadDamage(base,state,v){
+ const b=new Mesh();b.v=v;const m=wcVehicleUpload(b);
+ m.wcMoreKey=base.wcMoreKey;m.wcMoreLevel=base.wcMoreLevel;m.wcMoreExteriorVertices=base.wcMoreExteriorVertices;m.wcMoreDamaged=true;
+ m.wcMoreGlassDamage=state.burn?[1,1,1,1]:state.levels.map(v=>v/6);
+ if(typeof wcMoreCopySourceTexture==='function')wcMoreCopySourceTexture(base,m);
  return m;
+}
+function wcMoreBuildDamage(base,state){
+ const original=base.cc99Vertices,ext=base.wcMoreExteriorVertices*10;
+ if(!original||!ext)return base;
+ return wcMoreUploadDamage(base,state,wcMoreDeform(original,ext,base.wcMoreKey,state,!!base.wcSourceTexture));
+}
+let wcMoreDamageWorker=null,wcMoreDamageWorkerDisabled=false;
+function wcMoreGetDamageWorker(){
+ if(wcMoreDamageWorkerDisabled||typeof Worker!=='function'||typeof Blob!=='function'||typeof URL==='undefined')return null;
+ if(wcMoreDamageWorker)return wcMoreDamageWorker;
+ let url;
+ try{
+  url=URL.createObjectURL(new Blob([wcMoreDeform.toString()+"\nself.onmessage=e=>{const d=e.data;try{const v=wcMoreDeform(new Float32Array(d.raw),d.ext,d.key,d.state,d.textured);self.postMessage({raw:v.buffer},[v.buffer]);}catch(err){self.postMessage({error:String(err)});}};"],{type:'text/javascript'}));
+  wcMoreDamageWorker=new Worker(url);return wcMoreDamageWorker;
+ }catch(e){wcMoreDamageWorkerDisabled=true;return null;}
+ finally{if(url)URL.revokeObjectURL(url);}
 }
 function wcMoreEvictDamage(){
  for(const [key,e] of wcMoreDamageCache){
@@ -116,9 +147,9 @@ function wcMoreDamageHit(key){
  const hit=wcMoreDamageCache.get(key);
  if(hit){hit.frame=wcMoreTick;wcMoreDamageCache.delete(key);wcMoreDamageCache.set(key,hit);return hit.model;}return null;
 }
-function wcMoreDamageStore(base,state,key){
+function wcMoreDamageStore(base,state,key,vertices=null){
  if(wcMoreDamageCache.has(key))return wcMoreDamageHit(key);
- const model=wcMoreBuildDamage(base,state),bytes=model.cc99Vertices.byteLength*2;
+ const model=vertices?wcMoreUploadDamage(base,state,vertices):wcMoreBuildDamage(base,state),bytes=model.cc99Vertices.byteLength*2;
  wcMoreDamageCache.set(key,{model,bytes,frame:wcMoreTick});wcMoreDamageBytes+=bytes;wcMoreEvictDamage();return model;
 }
 function wcMoreDamagePump(){
@@ -131,11 +162,21 @@ function wcMoreDamagePump(){
  if(!next)return;
  wcMoreDamageWanted.delete(next.key);wcMoreDamageBusy=true;
  const build=()=>{try{if(wcMoreTick-next.frame<=90)wcMoreDamageStore(next.base,next.state,next.key);}catch(e){console.warn('Source damage cache:',e.message);}finally{wcMoreDamageBusy=false;}};
- // Large source meshes are never rebuilt synchronously in a render call.
- // While the richer mesh builds, the already compact damaged original is used.
- if(typeof requestIdleCallback==='function')requestIdleCallback(build,{timeout:350});
- else if(typeof setTimeout==='function')setTimeout(build,0);
- else wcMoreDamageBusy=false; // headless test harness has no scheduler
+ const fallback=()=>{if(typeof requestIdleCallback==='function')requestIdleCallback(build,{timeout:350});else if(typeof setTimeout==='function')setTimeout(build,0);else wcMoreDamageBusy=false;};
+ const worker=wcMoreGetDamageWorker();
+ if(!worker){fallback();return;}
+ // Copy the original CPU array before transfer; never detach the source.
+ let done=false,timer=null;
+ const finish=(failed,data)=>{if(done)return;done=true;if(timer!==null)clearTimeout(timer);worker.onmessage=null;worker.onerror=null;
+  if(failed){wcMoreDamageWorkerDisabled=true;worker.terminate();wcMoreDamageWorker=null;fallback();return;}
+  try{if(wcMoreTick-next.frame<=90)wcMoreDamageStore(next.base,next.state,next.key,new Float32Array(data));}
+  catch(e){console.warn('Source damage upload:',e.message);}finally{wcMoreDamageBusy=false;}
+ };
+ worker.onmessage=e=>finish(!e.data.raw,e.data.raw);
+ worker.onerror=()=>finish(true,null);
+ if(typeof setTimeout==='function')timer=setTimeout(()=>finish(true,null),3500);
+ try{const raw=next.base.cc99Vertices.slice().buffer;worker.postMessage({raw,ext:next.base.wcMoreExteriorVertices*10,key:next.base.wcMoreKey,state:next.state,textured:!!next.base.wcSourceTexture},[raw]);}
+ catch(e){finish(true,null);}
 }
 function wcMoreDamageModel(c,base){
  if(!base)return null;

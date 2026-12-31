@@ -9,7 +9,7 @@ function wcFacadeBegin(){
  // Actual frame pressure automatically selects mid detail before a large GPU stall.
  const rate=typeof fps==='number'&&fps>0?fps:60,pressure=rate<23?.38:rate<35?.64:1;
  wcFacadeBudget=Math.round((quality>=3?245000:quality===2?120000:0)*pressure);
- wcFacadeBuilds=rate<23?2:4;wcFacadePass=true;
+ wcFacadeBuilds=rate<23?2:4;wcFacadePass=true;if(typeof wcMidFacadeBegin==='function')wcMidFacadeBegin();
 }
 function wcFacadeSource(key){
  if(wcFacadeDecoded.has(key))return wcFacadeDecoded.get(key);
