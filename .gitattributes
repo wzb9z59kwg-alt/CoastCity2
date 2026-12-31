@@ -1,0 +1,17 @@
+# The server applies exact bytes patches; source line endings must stay LF on Windows.
+*.html text eol=lf
+*.js text eol=lf
+*.mjs text eol=lf
+*.cjs text eol=lf
+*.py text eol=lf
+*.glsl text eol=lf
+*.json text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.md text eol=lf
+*.glb -text
+*.ccpack -text
+*.gz -text
+*.zip -text
+*.png -text
+*.jpg -text

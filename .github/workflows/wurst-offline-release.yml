@@ -7,6 +7,9 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+env:
+  PYTHONUTF8: '1'
+  PYTHONDONTWRITEBYTECODE: '1'
 concurrency:
   group: wurst-offline-${{ github.sha }}
   cancel-in-progress: false
