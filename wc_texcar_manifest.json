@@ -1,0 +1,416 @@
+{
+  "vehicles": [
+    {
+      "key": "sedan",
+      "source": "realistic-modern-car.glb",
+      "sha256": "f9ff19ad40c8a066aa0575dc37795ea4697f9d066098d2f56a6afaedd918542a",
+      "triangles": 19326,
+      "cabin_triangles": 3823,
+      "glass_candidate": {
+        "401": 566,
+        "402": 379,
+        "403": 422,
+        "404": 363
+      },
+      "wheel_triangles": {
+        "1": 1158,
+        "2": 1254,
+        "3": 1152,
+        "4": 1256
+      },
+      "tyre_triangles": 3163,
+      "paint_pixel_fraction": 0.3405647277832031,
+      "glass_pixel_fraction": 0.08115839958190918,
+      "bounds_mm": [
+        [
+          -1088,
+          0,
+          -2150
+        ],
+        [
+          1081,
+          1320,
+          2150
+        ]
+      ],
+      "cabin_bounds_mm": [
+        [
+          -715,
+          300,
+          -908
+        ],
+        [
+          715,
+          1000,
+          975
+        ]
+      ],
+      "gzip_bytes": 271291,
+      "texture_bytes": 241260,
+      "texture_sha256": "2e989a0f9d15db2184d0826a7eab83e50fc561d63f6376b7058142f1ff468bd8",
+      "mesh_sha256": "5f18fd48e1aaf52c27af700b6c00406e7ddc36ab311fac2f3e6b42d09f0fcfb9"
+    },
+    {
+      "key": "suv",
+      "source": "white-suv.glb",
+      "sha256": "605aae5729111408f9a32605566311f260ee4ce321d0b5e8b89dd4525b0cae55",
+      "triangles": 19136,
+      "cabin_triangles": 3823,
+      "glass_candidate": {
+        "401": 346,
+        "402": 143,
+        "403": 301,
+        "404": 224
+      },
+      "wheel_triangles": {
+        "1": 2038,
+        "2": 2090,
+        "3": 2102,
+        "4": 2060
+      },
+      "tyre_triangles": 2823,
+      "paint_pixel_fraction": 0.33858776092529297,
+      "glass_pixel_fraction": 0.05983233451843262,
+      "bounds_mm": [
+        [
+          -1088,
+          0,
+          -2150
+        ],
+        [
+          1085,
+          1840,
+          2150
+        ]
+      ],
+      "cabin_bounds_mm": [
+        [
+          -715,
+          400,
+          -992
+        ],
+        [
+          715,
+          1280,
+          975
+        ]
+      ],
+      "gzip_bytes": 291894,
+      "texture_bytes": 331554,
+      "texture_sha256": "068b2a7234e0e9665a678dc33f460868e4cabebabf969a3bebf3a15905f654dc",
+      "mesh_sha256": "796dc5cfa50d57d5362d6ac891d014ef713512acec4f8224bcfbb4a29fb82c55"
+    },
+    {
+      "key": "black",
+      "source": "black-car.glb",
+      "sha256": "5f0a7fccf08cdfa35b48d1b51a0a6f57fe38ad8f80576364ba95efca139f35cc",
+      "triangles": 19940,
+      "cabin_triangles": 3823,
+      "glass_candidate": {
+        "401": 312,
+        "402": 515,
+        "403": 441,
+        "404": 381
+      },
+      "wheel_triangles": {
+        "1": 2058,
+        "2": 1968,
+        "3": 2163,
+        "4": 2348
+      },
+      "tyre_triangles": 4667,
+      "paint_pixel_fraction": 0.4973311424255371,
+      "glass_pixel_fraction": 0.09759187698364258,
+      "bounds_mm": [
+        [
+          -1088,
+          0,
+          -2150
+        ],
+        [
+          1077,
+          1320,
+          2150
+        ]
+      ],
+      "cabin_bounds_mm": [
+        [
+          -715,
+          300,
+          -895
+        ],
+        [
+          715,
+          960,
+          975
+        ]
+      ],
+      "gzip_bytes": 297009,
+      "texture_bytes": 366446,
+      "texture_sha256": "53e0b4478d6ff372fd804d6a6f36825361e29ebd6899cf9d8ed226fd444641b3",
+      "mesh_sha256": "247a7640c4b9b5f8b28d2b9f7d2a42c6ee496bd9cc5a8229a132276c68c82a1e"
+    },
+    {
+      "key": "classic",
+      "source": "two-door-sedan.glb",
+      "sha256": "7b887a0a23c6b2aa1753dd05d56bd9c1bfe20c8639d686060b57e18448783b74",
+      "triangles": 19192,
+      "cabin_triangles": 3823,
+      "glass_candidate": {
+        "401": 373,
+        "402": 263,
+        "403": 206,
+        "404": 191
+      },
+      "wheel_triangles": {
+        "1": 1059,
+        "2": 1062,
+        "3": 986,
+        "4": 1028
+      },
+      "tyre_triangles": 2777,
+      "paint_pixel_fraction": 0.5679142475128174,
+      "glass_pixel_fraction": 0.05507373809814453,
+      "bounds_mm": [
+        [
+          -1088,
+          0,
+          -2150
+        ],
+        [
+          1088,
+          1320,
+          2150
+        ]
+      ],
+      "cabin_bounds_mm": [
+        [
+          -715,
+          280,
+          -919
+        ],
+        [
+          715,
+          930,
+          975
+        ]
+      ],
+      "gzip_bytes": 270524,
+      "texture_bytes": 341226,
+      "texture_sha256": "dbdfa0c587acbbd11b2755805e579e942ff07ae3944e017cb933013b23efed71",
+      "mesh_sha256": "89071c28ddc480090291cdf9053813c0f90848ceb9a0d63917cf6825c59ac24f"
+    },
+    {
+      "key": "luxury",
+      "source": "bronze-luxury-sedan.glb",
+      "sha256": "cc96985386637e07ca06fef13e640313c16c4a31f980fa76c8a1be21d2f3a4f1",
+      "triangles": 19262,
+      "cabin_triangles": 3823,
+      "glass_candidate": {
+        "401": 409,
+        "402": 300,
+        "403": 209,
+        "404": 307
+      },
+      "wheel_triangles": {
+        "1": 1934,
+        "2": 1829,
+        "3": 1802,
+        "4": 1817
+      },
+      "tyre_triangles": 3441,
+      "paint_pixel_fraction": 0.5470147132873535,
+      "glass_pixel_fraction": 0.06405282020568848,
+      "bounds_mm": [
+        [
+          -1088,
+          0,
+          -2150
+        ],
+        [
+          1088,
+          1490,
+          2150
+        ]
+      ],
+      "cabin_bounds_mm": [
+        [
+          -715,
+          320,
+          -898
+        ],
+        [
+          715,
+          1100,
+          975
+        ]
+      ],
+      "gzip_bytes": 290724,
+      "texture_bytes": 322122,
+      "texture_sha256": "688318f46047a70956cc0db7960a2592a3ab522c61f3670727a578d2d49d352f",
+      "mesh_sha256": "f65d289917df344f13548b190dd3783cf165b586dbc7a6c89b661b2c48ca7372"
+    },
+    {
+      "key": "sport",
+      "source": "yellow-sports-car.glb",
+      "sha256": "99a56f9c7df5acc4f39b818258110789d3751725075c6c0f24bd9f8f0581a4fb",
+      "triangles": 18376,
+      "cabin_triangles": 2389,
+      "glass_candidate": {
+        "401": 242,
+        "402": 215,
+        "403": 140,
+        "404": 109
+      },
+      "wheel_triangles": {
+        "1": 1712,
+        "2": 1840,
+        "3": 1612,
+        "4": 1940
+      },
+      "tyre_triangles": 3276,
+      "paint_pixel_fraction": 0.2770984172821045,
+      "glass_pixel_fraction": 0.05391263961791992,
+      "bounds_mm": [
+        [
+          -1088,
+          0,
+          -2150
+        ],
+        [
+          1080,
+          1190,
+          2150
+        ]
+      ],
+      "cabin_bounds_mm": [
+        [
+          -635,
+          250,
+          -415
+        ],
+        [
+          635,
+          900,
+          975
+        ]
+      ],
+      "gzip_bytes": 271655,
+      "texture_bytes": 238084,
+      "texture_sha256": "72ca52d7cdc536f14bb08be2da73ec6a626d8a11e86ece6463700666c6f200ee",
+      "mesh_sha256": "8b6949d85b4262e1263c5b8be5389ef78e3e1dae8af7e12fceb36481673de86e"
+    },
+    {
+      "key": "hyper",
+      "source": "track-only-hypercar.glb",
+      "sha256": "852761d9bdead21ce40c8316b5a06b1cd356b134ee07a71ec7ad0840644b04bf",
+      "triangles": 19092,
+      "cabin_triangles": 2389,
+      "glass_candidate": {
+        "401": 238,
+        "402": 187,
+        "403": 153,
+        "404": 161
+      },
+      "wheel_triangles": {
+        "1": 1649,
+        "2": 1637,
+        "3": 1315,
+        "4": 1387
+      },
+      "tyre_triangles": 2960,
+      "paint_pixel_fraction": 0.5472455024719238,
+      "glass_pixel_fraction": 0.03586935997009277,
+      "bounds_mm": [
+        [
+          -1085,
+          0,
+          -2150
+        ],
+        [
+          1088,
+          1200,
+          2150
+        ]
+      ],
+      "cabin_bounds_mm": [
+        [
+          -635,
+          250,
+          -375
+        ],
+        [
+          635,
+          840,
+          975
+        ]
+      ],
+      "gzip_bytes": 296461,
+      "texture_bytes": 466170,
+      "texture_sha256": "5b29c9a3729148e7c4e3539d204dac6c65521b1979a40e55f5d001a961a7091e",
+      "mesh_sha256": "096042374458f452a701495e6db7cc96d3ae2445ca9d14dbe1edc16e77676442"
+    },
+    {
+      "key": "van",
+      "source": "minivan.glb",
+      "sha256": "bc1ae4773c0fa5fd36bc09f0d45a4be794d81553bb43575aac78b49cc9f7c2ff",
+      "triangles": 19518,
+      "cabin_triangles": 3823,
+      "glass_candidate": {
+        "401": 525,
+        "402": 217,
+        "403": 455,
+        "404": 449
+      },
+      "wheel_triangles": {
+        "1": 1422,
+        "2": 1402,
+        "3": 1438,
+        "4": 1378
+      },
+      "tyre_triangles": 2928,
+      "paint_pixel_fraction": 0.3938026428222656,
+      "glass_pixel_fraction": 0.08294558525085449,
+      "bounds_mm": [
+        [
+          -1088,
+          0,
+          -2150
+        ],
+        [
+          1087,
+          1840,
+          2150
+        ]
+      ],
+      "cabin_bounds_mm": [
+        [
+          -715,
+          400,
+          -982
+        ],
+        [
+          715,
+          1250,
+          975
+        ]
+      ],
+      "gzip_bytes": 279310,
+      "texture_bytes": 264142,
+      "texture_sha256": "6891f61c9b9a5a745cca4e222101be41647c8d002ff5f5bc473146105f8a9423",
+      "mesh_sha256": "01ae46f83174d0ed1eaa491acb1626764cebf1d3ce7fd6d0e4fd440bf281e0da"
+    }
+  ],
+  "interiors": [
+    {
+      "source": "car-front-seat.glb",
+      "sha256": "4eae8d7d95a3e02922387855c0b701849e8550f024ea3228bc238aac6f472e8c",
+      "triangles": 717
+    },
+    {
+      "source": "car-interior-dashboard.glb",
+      "sha256": "303723f4fca8f4b75f4b736cf46ddda48b82d29e5c477c388a3d44843b6dbf53",
+      "triangles": 955
+    }
+  ]
+}

@@ -17,19 +17,38 @@ for(const source of ['urban','factory'])for(const alt of [false,true]){
  // Directly inspect the actual replacement bay, not an arbitrary polygon.
  const seen=[],relief={depthX:9,depthZ:12,totalFloors:5,entryFace:-1,entryBay:-1},tag=-48-(source==='factory'?2:0)-(alt?1:0);
  wcMidReliefBay({push:(p,n,uv,M)=>seen.push({p,n,uv,M}),o:{},source,faceIndex:0,C:1,S:0,half:.5,lo:-.125,hi:.125,y0:.2,y1:.4,j:2,r:1,startFloor:0,k:.417,mat:tag,relief});
- let front=0,glass=0,frame=0;const bakedDepth=new Set();
+ let front=0,panel=0;const bakedDepth=new Set();
  for(const {p,n,uv,M} of seen){
   assert(p.every(Number.isFinite)&&n.every(Number.isFinite)&&uv.every(Number.isFinite));
   assert(p[0]>=-.12501&&p[0]<=.12501&&p[1]>=.19999&&p[1]<=.40001&&p[2]<=.50001);
   if(M===tag){
    const expectU=2+(p[0]+.125)/.25,expectV=-2+1-(p[1]-.2)/.2;
    assert(Math.abs(uv[0]-expectU)<=.00021&&Math.abs(uv[1]-expectV)<=.00021&&uv[2]===.417,'exact source-baked UV projection');
-   bakedDepth.add(p[2].toFixed(6));if(p[2]>.5-.18/12)front++;else glass++;
+   bakedDepth.add(p[2].toFixed(6));if(p[2]>.5-.18/12)front++;else panel++;
   }
-  if(M===k.frameTag){frame++;actualSourceFrames++}
  }
- assert(bakedDepth.size===2,'separate wall and true glass plane');
- assert(front===24&&glass===6&&frame===k.frames*3,'four wall strips, one glass plane, original frame tris');
+ assert(bakedDepth.size>=(source==='urban'?3:2),'wall plus genuine source pane/frame depths');
+ assert(front===24&&panel===k.tris.length*3,'four wall strips plus complete original-source polygon partition');
+ assert(k.panes===(source==='urban'?14:36));actualSourceFrames+=panel;
+ const area=k.tris.reduce((n,t)=>n+Math.abs((t[1][0]-t[0][0])*(t[2][1]-t[0][1])-(t[1][1]-t[0][1])*(t[2][0]-t[0][0]))/2,0),expect=(k.aperture[1]-k.aperture[0])*(k.aperture[3]-k.aperture[2]);
+ assert(Math.abs(area-expect)<1e-6,'source pane and opaque frame surfaces cover the aperture exactly with no projected area overlap');
+ // Every 3D panel's front surface must partition each aperture, not simply
+ // balance total projected area with cancellation of overlapping/hole areas.
+ const frontTris=k.tris.filter(t=>Math.abs(t[3][2])>.9),[L,R,B,T]=k.aperture;
+ let checked=0;
+ for(let ix=0;ix<47;ix++)for(let iy=0;iy<43;iy++){
+  const x=L+(R-L)*(ix+.317)/47,y=B+(T-B)*(iy+.463)/43;let hits=0;
+  for(const t of frontTris){const [a,b,c]=t,ux=b[0]-a[0],uy=b[1]-a[1],vx=c[0]-a[0],vy=c[1]-a[1],px=x-a[0],py=y-a[1],det=ux*vy-uy*vx;
+   if(Math.abs(det)<1e-9)continue;const u=(px*vy-py*vx)/det,v=(ux*py-uy*px)/det;
+   if(u>1e-7&&v>1e-7&&u+v<1-1e-7)hits++;
+  }
+  assert(hits===1,'source front projection must be disjoint and complete');checked++;
+ }
+ assert(checked===2021);
+ // A compact hidden/distant side still has authentic complete grid UV at
+ // its measured recessed frame depth, not the broken coarse glass quad.
+ assert(k.compact.length===2&&k.compact.every(t=>t.slice(0,3).every(p=>p[2]===k.frameZ)));
+
  // Entry bay: exact same source geometry but the real doorway has no fake frame/window.
  const door=[];wcMidReliefBay({push:(p,n,uv,M)=>door.push(M),o:{},source,faceIndex:0,C:1,S:0,half:.5,lo:-.125,hi:.125,y0:0,y1:.2,j:2,r:0,startFloor:0,k:.417,mat:tag,relief:{...relief,entryFace:0,entryBay:2}});
  assert(door.length===6&&door.every(M=>M===k.wallTag));
@@ -49,6 +68,16 @@ for(const source of ['urban','factory'])for(const w of [3.8,9,18,45])for(const d
   assert(Math.hypot(nx,ny,nz)>.8&&Math.hypot(nx,ny,nz)<1.2);
  }
  tests++;totalExtra+=extra;maxExtra=Math.max(maxExtra,extra);
+}
+// A budget-aware deeper lower building must use source-grid material for
+// all its non-original camera-facing and compact bays. No rectangular
+// sampled 4.35 glass remains on this tier.
+for(const family of ['urban','factory'])for(const mask of [0,1,3,15])for(const tier of ['full','mid']){
+ const opt={deep:true,depthX:1,depthZ:1,entryFace:-1,entryBay:-1,variant:1,tier,originalFaces:0,midFaces:mask,noBase:false,noRoof:false};
+ const v=wcFacadeGeometry(family,3,3,4,opt),tags=new Set(Array.from({length:v.length/10},(_,i)=>v[i*10+9]));
+ assert(v.every(Number.isFinite)&&!tags.has(4.35)&&[...tags].some(t=>t<=-48&&t>=-51));
+ const compact=wcFacadeGeometry(family,3,3,4,{...opt,midFaces:0});
+ assert(v.length>=compact.length);if(mask)assert(v.length>compact.length);
 }
 // Top rendering pressure must never spend the actual original near budget.
 const near={w:9,d:9,h:12,source:'urban',deep:true,a:0,eye:[0,1.7,14],variant:0};

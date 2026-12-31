@@ -61,6 +61,15 @@ active(0x84C0+4);cube=U();genTex(1,C.byref(cube));bindTex(0x8513,cube)
 for i in range(6):texImage(0x8515+i,0,0x1908,2,2,0,0x1908,0x1401,dummy.ctypes.data)
 for k,val in [(0x2801,0x2601),(0x2800,0x2601),(0x2802,0x812F),(0x2803,0x812F)]:texParam(0x8513,k,val)
 cap=json.loads(Path(str(cap_path)+'.json').read_text())
+# The actual source-UV shader samples texture unit 6 for car exteriors.
+# Alpha carries the exact per-pixel glass/paint mask in these WebP atlases.
+vehicle_textures={}
+for key in {v['sourceTexture'] for passkey in ('visible','shadow','glass') for v in cap.get(passkey,[]) if v.get('sourceTexture')}:
+ p=ROOT/('wc_texcar_'+key+'.webp')
+ assert p.is_file(),f'missing actual vehicle texture {key}'
+ arr=np.ascontiguousarray(Image.open(p).convert('RGBA'));assert arr.shape==(1024,1024,4)
+ vehicle_textures[key]=make_tex(6,arr)
+
 eye=np.array(cap['eye']);target=np.array(cap['target'])
 raw=np.memmap(str(cap_path)+'.bin',dtype='u1',mode='r');meshes=[]
 for m in cap['meshes']:
@@ -76,7 +85,9 @@ def draw_static(passkey):
  for v in cap[passkey]:
   buf,n=meshes[v['id']];bind_mesh(buf)
   uni('pose',*v['pose']);uni('scale',*v['scale']);uni('tint',*v['tint']);uni('cc45Fade',*v['range'])
-  uni('wcVehicleTint',1 if v.get('vehicle') and not v.get('glass') else 0)
+  uni('wcVehicleTint',1 if v.get('vehicle') and (not v.get('glass') or v.get('sourceTexture')) else 0)
+  if v.get('sourceTexture'):
+   active(0x84C0+6);bindTex(0x0DE1,vehicle_textures[v['sourceTexture']]);active(0x84C0+0)
   uni('wcCrashGlass',*(v.get('crashGlass',[0,0,0,0]) if v.get('glass') else [0,0,0,0]))
   F('glDrawArrays',None,U,I,I)(4,0,n)
  uni('cc45Fade',0,0);uni('tint',1,1,1);uni('wcVehicleTint',0)

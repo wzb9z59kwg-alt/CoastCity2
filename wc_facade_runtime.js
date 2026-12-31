@@ -33,6 +33,68 @@ function wcFacadeShape(a){
  return [Math.max(1,Math.min(6,Math.round(a.w/3))),Math.max(1,Math.min(6,Math.round(a.d/3))),Math.max(1,Math.min(10,Math.round(a.h/3)))];
 }
 const wcFacadeWindowColors=[[1,.48,.12],[.42,.70,1],[1,.85,.53],[.76,.49,1],[.55,1,.75],[.12,.16,.19]];
+// Robust source-glazing LOD. The old *_window_mid streams were triangle
+// samples: the source glass was replaced by one rectangle, while most
+// opaque mullion triangles disappeared. Rebuild the front section from
+// all connected pane polygons in the genuine full source mesh instead.
+// Every projected frame/glass vertex samples the same source-baked bay atlas.
+// Surface polygons partition the aperture, never overlay a giant glass quad.
+const wcPaneProfileCache=new Map();
+function wcSourcePaneProfile(source,alt){
+ const key=source+(alt?'_alt':'_normal');
+ if(wcPaneProfileCache.has(key))return wcPaneProfileCache.get(key);
+ const a=wcFacadeSource(source+'_whole_window'+(alt?'_alt':'')),sets=[],byVert=new Map(),parents=[];
+ function find(i){while(parents[i]!==i){parents[i]=parents[parents[i]];i=parents[i];}return i;}
+ for(let i=0;i<a.length;i+=30)if(a[i+9]===5){
+  const p=[];for(let j=i;j<i+30;j+=10)p.push([Math.round(a[j]*1000)/1000,Math.round(a[j+1]*1000)/1000,a[j+2]]);
+  const n=sets.length;sets.push(p);parents.push(n);
+  for(const [x,y] of p){const k=x+':'+y,old=byVert.get(k);if(old!==undefined)parents[find(n)]=find(old);byVert.set(k,n);}
+ }
+ const groups=new Map();
+ for(let i=0;i<sets.length;i++){const k=find(i);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(...sets[i]);}
+ function hull(p){
+  const v=Array.from(new Map(p.map(q=>[q[0]+':'+q[1],q])).values()).sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
+  const cross=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]),half=v=>{const r=[];for(const p of v){while(r.length>1&&cross(r[r.length-2],r[r.length-1],p)<=1e-8)r.pop();r.push(p);}return r.slice(0,-1);};
+  return half(v).concat(half(v.slice().reverse()));
+ }
+ const panes=Array.from(groups.values(),p=>{const h=hull(p),lo=Math.min(...h.map(q=>q[0])),hi=Math.max(...h.map(q=>q[0])),y0=Math.min(...h.map(q=>q[1])),y1=Math.max(...h.map(q=>q[1]));return {h,lo,hi,y0,y1,z:Math.min(...h.map(q=>q[2]))};});
+ const aperture=source==='factory'?(alt?[-1.125,1.125,.550,2.462]:[-1.010,1.010,.655,2.235]):[-.950,.950,.460,2.150];
+ const [L,R,B,T]=aperture,frameZ=source==='factory'?(alt?-.146:-.157):-.058;
+ const rowMap=new Map();for(const p of panes){const k=Math.round(p.y0*1000);if(!rowMap.has(k))rowMap.set(k,[]);rowMap.get(k).push(p);}
+ const rows=Array.from(rowMap.values()).sort((a,b)=>a[0].y0-b[0].y0);
+ const tris=[];
+ function tri(a,b,c,N=[0,0,1]){const u=b.map((x,j)=>x-a[j]),v=c.map((x,j)=>x-a[j]),cross=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];if(Math.hypot(...cross)<1e-8)return;if(cross.reduce((t,x,j)=>t+x*N[j],0)<0)[b,c]=[c,b];tris.push([a,b,c,N]);}
+ function quad(a,b,c,d,N){tri(a,b,c,N);tri(a,c,d,N);}
+ function rect(x0,y0,x1,y1){if(x1-x0>1e-6&&y1-y0>1e-6)quad([x0,y0,frameZ],[x1,y0,frameZ],[x1,y1,frameZ],[x0,y1,frameZ]);}
+ let prev=B;
+ for(const row of rows){
+  row.sort((a,b)=>a.lo-b.lo);
+  const y0=row[0].y0,y1=Math.max(...row.map(p=>p.y1));rect(L,prev,R,y0);let x=L;
+  for(const p of row){
+   rect(x,y0,p.lo,y1);
+   // Each convex pane is an exact source boundary, not a generic grid.
+   // True per-pane depth for urban double-sash; factory mullions in the
+   // source are only ~11mm ahead of glass, use one coplanar depth at this
+   // LOD to avoid tiny overlapping surfaces and expensive invisible reveals.
+   const z=source==='factory'?frameZ:p.z,h=p.h;
+   for(let i=1;i<h.length-1;i++)tri([h[0][0],h[0][1],z],[h[i][0],h[i][1],z],[h[i+1][0],h[i+1][1],z]);
+   // Source panes have flat bottoms and convex, sometimes arched tops.
+   // Fill above the exact top boundary, using no plane under the pane.
+   const xs=Array.from(new Set(h.map(q=>q[0]))).sort((a,b)=>a-b);
+   function upper(x){let y=-Infinity;for(let i=0;i<h.length;i++){const a=h[i],b=h[(i+1)%h.length];if(x<Math.min(a[0],b[0])-1e-8||x>Math.max(a[0],b[0])+1e-8)continue;y=Math.max(y,Math.abs(b[0]-a[0])<1e-8?Math.max(a[1],b[1]):a[1]+(b[1]-a[1])*(x-a[0])/(b[0]-a[0]));}return y;}
+   for(let i=0;i<xs.length-1;i++){const u=xs[i],v=xs[i+1],yu=upper(u),yv=upper(v);quad([u,yu,frameZ],[v,yv,frameZ],[v,y1,frameZ],[u,y1,frameZ]);}
+   if(source!=='factory')for(let i=0;i<h.length;i++){const a=h[i],b=h[(i+1)%h.length],dx=b[0]-a[0],dy=b[1]-a[1],n=Math.hypot(dx,dy)||1;
+    // Inward aperture return; no overlap with either disjoint front polygon.
+    quad([a[0],a[1],frameZ],[b[0],b[1],frameZ],[b[0],b[1],z],[a[0],a[1],z],[-dy/n,dx/n,0]);}
+   x=p.hi;
+  }
+  rect(x,y0,R,y1);prev=y1;
+ }rect(L,prev,R,T);
+ const C=[L,B,frameZ],D=[R,B,frameZ],E=[R,T,frameZ],F=[L,T,frameZ],normal=[0,0,1],compact=[[C,D,E,normal],[C,E,F,normal]];
+ const out={tris,compact,aperture,frameZ,panes:panes.length,glassZ:Math.min(...panes.map(p=>p.z)),frameTag:source==='factory'?-44:-42,wallTag:source==='factory'?-43:-41};
+ wcPaneProfileCache.set(key,out);return out;
+}
+
 function wcFacadeMaterial(type){return type===1?-42:type===2?-41:type===3?-43:type===4?-44:4.35;}
 // Planar source wall UV mapping measured from the exact wall kit.
 // Urban source is affine within 0.00023 UV; factory front is approximately
@@ -141,6 +203,20 @@ function wcFacadeDeepGeometry(source,cols,rows,floors,opt){
     const windowSrc=wcFacadeSource(source+'_whole_window'+altKey+(opt.tier==='source-planar'?'_planar':''));
     const direct=(x,y,z)=>[x,y,depth(-.175+z)];
     kit(wallSrc,direct,null,true);kit(windowSrc,direct,null,true);
+   }else if(typeof WC_FACADE_COMPLETE!=='undefined'){
+    // Full source glazing grid reconstructed from actual connected GLTF
+    // panes; the old mid-decimation streams erased most of the mullions.
+    // Use the same authentic source bake as towers, joined to real relief.
+    const alt=(j+f+r+opt.variant)%3===1,pr=wcSourcePaneProfile(source,alt),[L,R,B,T]=pr.aperture;
+    const tag=-48-(source==='factory'?2:0)-(alt?1:0),fd=depth(-.18+.85*pr.frameZ),seed=(opt.variant*.217+.073*f+.137)%1;
+    const uv=P=>[j+Math.max(.0002,Math.min(.9998,(P[0]+1.5)/3)),-r-1+Math.max(.0002,Math.min(.9998,1-P[1]/3)),seed];
+    function face(x0,y0,x1,y1){quad([x0,y0,wall],[x1,y0,wall],[x1,y1,wall],[x0,y1,wall],[0,0,1],tag,uv);}
+    face(-1.5,0,L,3);face(R,0,1.5,3);face(L,0,R,B);face(L,T,R,3);
+    quad([L,B,wall],[L,T,wall],[L,T,fd],[L,B,fd],[1,0,0],walltag,P=>[(P[0]+1.5+(P[2]-wall)*zscale)/3,1-P[1]/3,0]);
+    quad([R,B,wall],[R,B,fd],[R,T,fd],[R,T,wall],[-1,0,0],walltag,P=>[(P[0]+1.5+(P[2]-wall)*zscale)/3,1-P[1]/3,0]);
+    quad([L,B,wall],[L,B,fd],[R,B,fd],[R,B,wall],[0,1,0],walltag,P=>[(P[0]+1.5)/3,1-(P[1]+(P[2]-wall)*zscale)/3,0]);
+    quad([L,T,wall],[R,T,wall],[R,T,fd],[L,T,fd],[0,-1,0],walltag,P=>[(P[0]+1.5)/3,1-(P[1]+(P[2]-wall)*zscale)/3,0]);
+    for(const t of (opt.midFaces===undefined||(opt.midFaces&(1<<f))?pr.tris:pr.compact)){const N=t[3],nn=[N[0],N[1],N[2]*zscale/.85],n=Math.hypot(...nn)||1;for(let i=0;i<3;i++){const [x,y,z]=t[i];push([x,y,depth(-.18+.85*z)],nn.map(x=>x/n),uv(t[i]),tag);}}
    }else{
     // Exact rectangular aperture measured from source GLTF boundary edges.
     // Even the material behind the glass is now a structural wall, not fake panes.
@@ -181,26 +257,36 @@ function wcDrawFacade(a,x,y,z,dist){
  // footprints and pathological scales rather than introducing clipping.
  const deep=!!a.deep&&Math.min(a.w,a.d)>2.7;
  const [entryFace,entryBay]=deep?wcFacadeEntryBay(a,x,z,cols,rows,sx,sz):[-1,-1],
- opt={deep,depthX:wcFacadeDepthClass(sx),depthZ:wcFacadeDepthClass(sz),entryFace,entryBay,variant:(a.variant||0)%3,tier:'full',originalFaces:0,noBase:!!a.noBase,noRoof:!!a.noRoof};
+ opt={deep,depthX:wcFacadeDepthClass(sx),depthZ:wcFacadeDepthClass(sz),entryFace,entryBay,variant:(a.variant||0)%3,tier:'full',originalFaces:0,noBase:!!a.noBase,noRoof:!!a.noRoof,midFaces:15};
  let faces=(cols+rows)*2*floors,count=(2+wcFacadeSource(a.source+'_window').length/30)*faces;
  if(deep){
-  count=(26+Math.max(wcFacadeSource(a.source+'_window').length/30,wcFacadeSource(a.source+'_window_alt').length/30))*faces+(cols+rows)*2*54;
-  if(count>wcFacadeBudget||dist>27){opt.tier='mid';count=(26+wcFacadeSource(a.source+'_window_mid').length/30)*faces+(cols+rows)*2*54;}
-  // Reserve enough triangles for surrounding blocks. Original source faces
-  // are selected from physical camera-facing sides, not fabricated windows.
+  let facing=15,originalMask=0;
+  if(a.eye){const dx=a.eye[0]-x,dz=a.eye[2]-z,c=Math.cos(a.a||0),s=Math.sin(a.a||0),lx=c*dx-s*dz,lz=s*dx+c*dz,
+   fx=lx>=0?2:8,fz=lz>=0?1:4,wx=Math.abs(lx)/Math.max(1,a.w/2),wz=Math.abs(lz)/Math.max(1,a.d/2);
+   originalMask=fx|fz;facing=Math.min(wx,wz)>Math.max(wx,wz)*.34?originalMask:wx>wz?fx:fz;}
+  const faceCount=mask=>{let n=0;for(let i=0;i<4;i++)if(mask&(1<<i))n+=(i%2?rows:cols)*floors;return n;},
+   overhead=(cols+rows)*2*54,hasProfile=typeof WC_FACADE_COMPLETE!=='undefined',
+   prMax=hasProfile?Math.max(wcSourcePaneProfile(a.source,false).tris.length,wcSourcePaneProfile(a.source,true).tris.length):wcFacadeSource(a.source+'_window_mid').length/30,
+   compactCount=mask=>hasProfile?(26+2)*faces+(prMax-2)*faceCount(mask)+overhead:(26+prMax)*faces+overhead;
+  count=(26+Math.max(wcFacadeSource(a.source+'_window').length/30,wcFacadeSource(a.source+'_window_alt').length/30))*faces+overhead;
+  if(hasProfile){opt.midFaces=facing;count=compactCount(facing);}
+  if(count>wcFacadeBudget||dist>27){opt.tier='mid';opt.midFaces=facing;count=compactCount(facing);}
+  // Preserve the full original source faces on the closest visible streets.
+  // Non-visible sides use the source's exact baked grid in a real aperture,
+  // instead of spending their triangle budget on hidden pane subdivisions.
   if(a.eye&&dist<40&&quality>=2&&typeof WC_FACADE_COMPLETE!=='undefined'){
-   const dx=a.eye[0]-x,dz=a.eye[2]-z,c=Math.cos(a.a||0),s=Math.sin(a.a||0),lx=c*dx-s*dz,lz=s*dx+c*dz;
-   const mask=(lz>=0?1:4)|(lx>=0?2:8),n=(cols+rows)*floors;
+   const n=faceCount(originalMask);
    const wallCost=Math.max(wcFacadeSource(a.source+'_whole_wall_planar').length,wcFacadeSource(a.source+'_whole_wall_alt_planar').length)/30;
    for(const tier of (dist<21?['source-full','source-planar']:['source-planar'])){
     const suffix=tier==='source-planar'?'_planar':'',winCost=Math.max(wcFacadeSource(a.source+'_whole_window'+suffix).length,wcFacadeSource(a.source+'_whole_window_alt'+suffix).length)/30;
-    const estimate=count+n*(wallCost+winCost+12);
-    if(estimate<=wcFacadeBudget*.76){opt.tier=tier;opt.originalFaces=mask;count=estimate;break;}
+    const estimate=(wallCost+winCost+26)*n+(26+2)*(faces-n)+overhead;
+    if(estimate<=wcFacadeBudget*.76){opt.tier=tier;opt.originalFaces=originalMask;opt.midFaces=0;count=estimate;break;}
    }
   }
+  if(count>wcFacadeBudget){opt.tier='mid';opt.originalFaces=0;opt.midFaces=0;count=compactCount(0);}
  }
  if(count>wcFacadeBudget)return false;
- const key=[a.source,cols,rows,floors,deep?opt.depthX:'s',deep?opt.depthZ:0,entryFace,entryBay,opt.tier,opt.variant,opt.originalFaces,opt.noBase?1:0,opt.noRoof?1:0].join(':');
+ const key=[a.source,cols,rows,floors,deep?opt.depthX:'s',deep?opt.depthZ:0,entryFace,entryBay,opt.tier,opt.variant,opt.originalFaces,opt.midFaces,opt.noBase?1:0,opt.noRoof?1:0].join(':');
  let model=wcFacadeGPU.get(key);
  if(!model){
   if(wcFacadeBuilds<=0)return false;wcFacadeBuilds--;

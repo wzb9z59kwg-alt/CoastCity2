@@ -100,12 +100,7 @@ function wcMidFacadeBegin(){
 function wcMidSource(source,alt){
  const key=source+(alt?'_alt':'_mid');
  if(wcMidFacadeStats.has(key))return wcMidFacadeStats.get(key);
- const v=wcFacadeSource(source+(alt?'_window_alt':'_window_mid')),full=wcFacadeSource(source+'_whole_window'+(alt?'_alt':''));
- let frames=0,glassZ=0,glassN=0;
- for(let i=0;i<v.length;i+=30)if(v[i+9]!==5)frames++;
- for(let i=0;i<full.length;i+=10)if(full[i+9]===5){glassZ=Math.min(glassZ,full[i+2]);glassN++;}
- const aperture=source==='factory'?(alt?[-1.125,1.125,.550,2.462]:[-1.010,1.010,.655,2.235]):[-.950,.950,.460,2.150];
- const out={v,frames,glassZ:glassN?glassZ:-.16,aperture,frameTag:source==='factory'?-44:-42,wallTag:source==='factory'?-43:-41};
+ const profile=wcSourcePaneProfile(source,alt),out={...profile,frames:profile.tris.length};
  wcMidFacadeStats.set(key,out);return out;
 }
 // Replace, never overlay, the old flat baked bay. Source's true opening
@@ -114,7 +109,7 @@ function wcMidReliefBay(ctx){
  const {push,o,source,faceIndex,C,S,half,lo,hi,y0,y1,j,r,startFloor,k,mat,relief}=ctx;
  const alt=mat===-49||mat===-51,src=wcMidSource(source,alt),[left,right,bottom,top]=src.aperture;
  const worldDep=faceIndex%2?relief.depthX:relief.depthZ,
- ds=.85/worldDep,wall=-.175/worldDep,glass=Math.min(-.20,-.175+.85*src.glassZ)/worldDep,
+ ds=.85/worldDep,wall=-.175/worldDep,glass=(-.175+.85*src.frameZ)/worldDep,
  sx=(hi-lo)/3,sy=(y1-y0)/3;
  function p(x,y,z){const t=lo+(x+1.5)*sx,Y=y0+y*sy;return [S*(half+z)+C*t,Y,C*(half+z)-S*t];}
  function n(x,y,z){return [C*x+S*z,y,-S*x+C*z];}
@@ -150,7 +145,7 @@ function wcMidReliefBay(ctx){
   quad([[X,0,front],[X,3,front],[X,3,wall],[X,0,wall]],[-1,0,0],src.wallTag,cornerUV);
  }
  rect(-1.5+qL,0,left,3,wall);rect(right,0,1.5-qR,3,wall);rect(left,0,right,bottom,wall);rect(left,top,right,3,wall);
- rect(left,bottom,right,top,glass);
+ // The exact source pane/frame partition below closes the aperture.
  const sideUV=P=>[(P[0]+1.5+(P[2]-wall)*worldDep)/3,1-P[1]/3,0];
  const vertUV=P=>[(P[0]+1.5)/3,1-(P[1]+(P[2]-wall)*worldDep)/3,0];
  // Real wall aperture returns use the original plaster/brick UV material,
@@ -159,18 +154,13 @@ function wcMidReliefBay(ctx){
  quad([[right,bottom,wall],[right,bottom,glass],[right,top,glass],[right,top,wall]],[-1,0,0],src.wallTag,sideUV);
  quad([[left,bottom,wall],[left,bottom,glass],[right,bottom,glass],[right,bottom,wall]],[0,1,0],src.wallTag,vertUV);
  quad([[left,top,wall],[right,top,wall],[right,top,glass],[left,top,glass]],[0,-1,0],src.wallTag,vertUV);
- // Real source window frame LOD uses its own original UV scan. Glass
- // primitives are omitted because authentic source-baked panes already
- // occupy the physical opening behind frames. No duplicate glass planes.
- const v=src.v;
- for(let i=0;i<v.length;i+=30){
-  if(v[i+9]===5)continue;
-  for(let q=i;q<i+30;q+=10){
-   const x=v[q],y=v[q+1],z=wall+v[q+2]*ds,
-    nn=[v[q+3]/sx,v[q+4]/sy,v[q+5]/ds],L=Math.hypot(...nn)||1;
-   push(p(x,y,z),n(nn[0]/L,nn[1]/L,nn[2]/L),[v[q+6],v[q+7],0],src.frameTag);
-  }
+ // Full source pane polygons and disjoint projected opaque frames.
+ // No collapsed random triangle samples or overlapping rectangular glass.
+ for(const tri of (relief.compact?src.compact:src.tris)){
+  const N=tri[3],nn=[N[0]/sx,N[1]/sy,N[2]/ds],L=Math.hypot(...nn)||1;
+  for(let i=0;i<3;i++){const [x,y,z]=tri[i];push(p(x,y,wall+z*ds),n(nn[0]/L,nn[1]/L,nn[2]/L),bakedUV(x,y),mat);}
  }
+
  }
  // Genuine sourced cornice profile at the real roof only (not each storey).
  if(r===relief.totalFloors-1&&!o.noRoof){
@@ -183,7 +173,7 @@ function wcMidReliefBay(ctx){
  }
 }
 // Count only incremental geometry above the pre-existing flat baked mesh.
-function wcMidReliefCost(o,shape,mask,lo,hi,entryFace=-1,entryBay=-1){
+function wcMidReliefCost(o,shape,mask,lo,hi,entryFace=-1,entryBay=-1,compact=false){
  const [cols,rows,floors]=shape,source=wcTowerSource(o),seed=Math.floor(wcTowerSeed(o)*8)/8+.03125,off=o.floorOffset||0;
  let cost=0;
  for(let f=0;f<4;f++)if(mask&(1<<f)){
@@ -191,7 +181,7 @@ function wcMidReliefCost(o,shape,mask,lo,hi,entryFace=-1,entryBay=-1){
   for(let r=lo;r<hi;r++)for(let j=0;j<nb;j++){
    const tag=wcTowerVariant(source,r+off,f,j,seed),alt=tag===-49||tag===-51;
    // 18 physical surround tris replacing 2 flat tris, plus real source frame.
-   if(!(r===0&&f===entryFace&&j===entryBay))cost+=16+wcMidSource(source,alt).frames+(j===0?4:0)+(j===nb-1?4:0);
+   if(!(r===0&&f===entryFace&&j===entryBay))cost+=16+(compact?2:wcMidSource(source,alt).frames)+(j===0?4:0)+(j===nb-1?4:0);
    if(r===floors-1&&!o.noRoof)cost+=wcFacadeSource(source+'_whole_cornice').length/30;
   }
  }
@@ -211,14 +201,16 @@ function wcMidReliefPlan(o,eye){
  // At medium range only the most visible vertical band gets real relief.
  // Distant upper storeys keep exact source-baked LOD.
  const maxRows=Math.min(F,quality>=3?5:3),row=Math.floor(ey/fh),[entryFace,entryBay]=o.podium&&o.wcEntry&&typeof wcFacadeEntryBay==='function'?wcFacadeEntryBay({...o,entry:o.wcEntry},o.x,o.z,cols,rows,o.w/(cols*3),o.d/(rows*3)):[-1,-1];
+ // A factory source grid is practically flat at the source's depth.
+ // For distant/high-storey faces use the exact projected source bake in
+ // a true physical aperture rather than costly invisible subdivisions.
+ const compactFirst=quality===2||Math.hypot(dist,vd)>38||o.y>eye[1]+8||(wcTowerSource(o)==='factory'&&dist>24);
  for(let count=maxRows;count>=1;count--){
   const lo=Math.max(0,Math.min(F-count,row-Math.floor(count/2))),hi=lo+count;
-  for(const mask of (dual?[(1<<primary)|(1<<secondary),1<<primary]:[1<<primary])){
-   const cost=wcMidReliefCost(o,shape,mask,lo,hi,entryFace,entryBay);
+  for(const mask of (dual?[(1<<primary)|(1<<secondary),1<<primary]:[1<<primary]))for(const compact of (compactFirst?[true]:[false,true])){
+   const cost=wcMidReliefCost(o,shape,mask,lo,hi,entryFace,entryBay,compact);
    if(cost<=wcMidFacadeBudget){
-    // Quantized dimensions stabilize GPU cache; geometry remains strictly
-    // inside footprint and the source recess varies <6% on normal lots.
-    return {shape,mask,lo,hi,cost,totalFloors:F,entryFace,entryBay,depthX:Math.max(2.5,Math.round(o.w*4)/4),depthZ:Math.max(2.5,Math.round(o.d*4)/4)};
+    return {shape,mask,lo,hi,cost,compact,totalFloors:F,entryFace,entryBay,depthX:Math.max(2.5,Math.round(o.w*4)/4),depthZ:Math.max(2.5,Math.round(o.d*4)/4)};
    }
   }
  }
@@ -226,7 +218,7 @@ function wcMidReliefPlan(o,eye){
 }
 function wcMidReliefBuffer(o,plan){
  const [cols,rows,floors]=plan.shape,source=wcTowerSource(o),seed=Math.floor(wcTowerSeed(o)*8)/8+.03125,off=o.floorOffset||0,
- key=[source,cols,rows,floors,Math.floor(seed*8),off,plan.mask,plan.lo,plan.hi,plan.depthX,plan.depthZ,plan.entryFace,plan.entryBay,o.noRoof?1:0].join(':');
+ key=[source,cols,rows,floors,Math.floor(seed*8),off,plan.mask,plan.lo,plan.hi,plan.compact?1:0,plan.depthX,plan.depthZ,plan.entryFace,plan.entryBay,o.noRoof?1:0].join(':');
  let mesh=wcMidFacadeGPU.get(key);
  if(mesh){wcMidFacadeGPU.delete(key);wcMidFacadeGPU.set(key,mesh);return mesh;}
  if(wcMidFacadeBuilds<=0)return null;wcMidFacadeBuilds--;
