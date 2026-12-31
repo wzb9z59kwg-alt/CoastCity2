@@ -4854,16 +4854,17 @@ def _wc_npc_v2(source):
     one(old,new)
     old=b"ped.push(q);if(q.wcRagdoll){wcTickRagdoll(q,dt,geoClear);continue;}q.offset+=dt*1.25;const f=(q.offset%(2*q.L))/q.L,k=f<1?f:2-f;q.x=q.a0[0]+(q.b0[0]-q.a0[0])*k;q.z=q.a0[1]+(q.b0[1]-q.a0[1])*k;q.a=Math.atan2(q.b0[0]-q.a0[0],q.b0[1]-q.a0[1])+(f>1?Math.PI:0);"
     one(old,b'ped.push(q);')
-    one(b'wcGeoPedestrians=ped;\n for(const c of active)',b"""wcGeoPedestrians=ped;
+    one(b'wcGeoPedestrians=ped;\n for(const c of active)',b"""wcGeoPedestrians=ped;window.wcV3GeoPeople=ped;
  const wcV2Frame=wcV2GeoWorld(ped,geoClear,wetAt),wcV2Authority=cc91Sim();
  for(const q of ped){
   if(q.wcRagdoll){wcTickRagdoll(q,dt,geoClear);continue;}
   if(q.dead||q.hp<=0)continue;
-  if(q.stun>0){q.stun=Math.max(0,q.stun-dt);continue;}
+  if(q.stun>0){q.stun=Math.max(0,q.stun-dt);q.wcV3GeoSpeed=0;continue;}
   const ox=q.x,oz=q.z,identity=personProfile(q);
   const handled=wcV2Authority&&wcNpcV2.step(q,dt,wcV2Frame);
   if(!handled)WCLivingNPC.routeStep(q,dt,identity.pace,(x,z)=>geoClear(x,z)&&!wetAt(x,z));
   const displacement=Math.hypot(q.x-ox,q.z-oz),speed=displacement/Math.max(.001,dt);
+  q.wcV3GeoSpeed=mix(q.wcV3GeoSpeed||0,Math.min(speed,8),1-Math.exp(-dt*12));
   identity.walk=mix(identity.walk||0,speed>.035?clamp(.19+speed*.22,0,1):0,1-Math.exp(-dt*8));
   if(displacement>.001)identity.phase=((identity.phase||0)+displacement*TAU/1.4)%TAU;
   q.phase=identity.phase||0;
@@ -5731,6 +5732,59 @@ def _wc_reference_daylight(source):
     return source
 HTML=_wc_reference_daylight(HTML)
 PEACEFUL_HTML=_wc_reference_daylight(PEACEFUL_HTML)
+
+# Reuse the exact original Poly Haven sky panorama already in the material
+# atlas for vehicle clearcoat and panes. No new sampler, texture or scene pass.
+def _wc_source_car_reflections(source):
+    def one(a,b):
+        nonlocal source
+        if source.count(a)!=1: raise RuntimeError('source car reflection anchor '+repr(a[:90]))
+        source=source.replace(a,b,1)
+    one(b'vec3 wcLinear(vec3 c){',b"""// Daylight environment for glossy source car materials. Match the rendered
+// sky azimuth, elevation, weather blend and exposure, preserving procedural
+// night, ground and missing-atlas fallbacks.
+vec3 wcCarEnvironment(vec3 r){
+ vec3 color=atmosphere(r);
+ if(ivMaterialsOn>5.5){
+  float weight=smoothstep(.22,.51,sunDirection.y)*smoothstep(.36,.58,light)*smoothstep(-.05,.07,r.y);
+  if(weight>.001){
+   float u=fract((atan(r.z,r.x)-atan(sunDirection.z,sunDirection.x))/6.28318530718+.58);
+   float v=acos(clamp(r.y,-1.,1.))/3.14159265359;
+   vec2 uv=vec2(.75,.75)+vec2(.01171875+u*.9765625,.005859375+v*.48828125)*.25;
+   vec3 clearPhoto=texture2D(ivMaterialA,uv).rgb,cloudPhoto=texture2D(ivMaterialA,uv+vec2(0.,.125)).rgb;
+   vec3 photo=mix(clearPhoto,cloudPhoto,smoothstep(.08,.75,wet))*mix(.78,1.,smoothstep(.40,.82,light));
+   color=mix(color,photo,weight);
+  }
+ }
+ return color;
+}
+vec3 wcLinear(vec3 c){""")
+    one(b'vec3 env=wcP4Linear(atmosphere(normalize(mix(r,n,rough*.17))));',b'vec3 env=wcP4Linear(wcCarEnvironment(normalize(mix(r,n,rough*.17))));')
+    one(b'vec3 c=mix(vec3(.16,.27,.32),atmosphere(reflect(-v,nn)),.25+.60*fr);float alpha=.13+.34*fr;',b'vec3 c=mix(vec3(.16,.27,.32),wcCarEnvironment(reflect(-v,nn)),.25+.60*fr);float alpha=.13+.34*fr;')
+    return source
+HTML=_wc_source_car_reflections(HTML)
+PEACEFUL_HTML=_wc_source_car_reflections(PEACEFUL_HTML)
+
+# Use oriented vehicle footprints at intersections instead of only a center circle.
+def _wc_traffic_footprints(source):
+    old=b"cars.some(o=>o!==c&&D(c,o)<3.7&&boxHit(c.x,c.z,1.05,o))"
+    if source.count(old)!=1: raise RuntimeError("traffic footprint anchor")
+    new=b"cars.some(o=>o!==c&&wcTrafficOverlap(c,o)>Math.max(.015,wcTrafficOverlap({...c,x:prev.x,z:prev.z,a:prev.a},o)+.01))"
+    source=source.replace(old,new,1)
+    old=b"function boxHit(x,z,r,o){"
+    if source.count(old)!=1: raise RuntimeError("traffic footprint function anchor")
+    return source.replace(old,b"""function wcTrafficOverlap(a,b){
+ const ax=Math.cos(a.a||0),az=-Math.sin(a.a||0),bx=Math.cos(b.a||0),bz=-Math.sin(b.a||0);
+ const aw=(a.w||2)*.5,ad=(a.d||4.3)*.5,bw=(b.w||2)*.5,bd=(b.d||4.3)*.5,dx=b.x-a.x,dz=b.z-a.z;
+ let overlap=Infinity;
+ for(const [x,z] of [[ax,az],[-az,ax],[bx,bz],[-bz,bx]]){
+  const ra=aw*Math.abs(x*ax+z*az)+ad*Math.abs(-x*az+z*ax),rb=bw*Math.abs(x*bx+z*bz)+bd*Math.abs(-x*bz+z*bx);
+  overlap=Math.min(overlap,ra+rb-Math.abs(x*dx+z*dz));if(overlap<=0)return 0;
+ }return overlap;
+}
+function boxHit(x,z,r,o){""",1)
+HTML=_wc_traffic_footprints(HTML)
+PEACEFUL_HTML=_wc_traffic_footprints(PEACEFUL_HTML)
 
 # Original CC0 source UV exterior and fitted real source cabin meshes.
 from wc_texcar import apply as _wcTexCar

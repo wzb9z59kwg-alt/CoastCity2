@@ -4,7 +4,7 @@ const WCHumanV3=(()=>{
  const BASE='/assets/human-v3/',MAX_MODELS=14,MAX_REQUESTS=2;
  const clipNames=['idle','walk','run','dance','dance_alt','dance_macarena','aim','shoot','recoil','drawGear','carDoor','carPull','carStep','carSeat','carClose','carEntry','carExit','carDriver','seat','jump','land','lie','swim','climb','sneak','phone','wave','chat','look','sip','pet','punch','kick','push','wipe','action','entry'];
  // Original Mint CC0 actor models keep existing NPC identity and shared motion.
- const sourceReferenceIds={f:["ref-f00", "ref-f01", "ref-f02", "ref-f03"],m:["ref-m00", "ref-m01", "ref-m02", "ref-m03"]};
+ const sourceReferenceIds={f:["ref-f00", "ref-f01", "ref-f02", "ref-f03", "ref-f04", "ref-f05", "ref-f06", "ref-f07", "ref-f08", "ref-f09", "ref-f10", "ref-f11", "ref-f12", "ref-f13", "ref-f14", "ref-f15", "ref-f16"],m:["ref-m00", "ref-m01", "ref-m02", "ref-m03", "ref-m04", "ref-m05", "ref-m06", "ref-m07", "ref-m08", "ref-m09", "ref-m10", "ref-m11", "ref-m12", "ref-m13", "ref-m14", "ref-m15", "ref-m16", "ref-m17", "ref-m18"]};
  function referenceModelId(id) {
   const referencePolice=/^police-\d{3}$/.test(id);
   if(referencePolice){const n=Number(id.slice(-3));return n<25?'ref-p00':n%2===0?'ref-p01':'ref-p02';}
@@ -47,7 +47,7 @@ const WCHumanV3=(()=>{
  const lodPacks=new Map(),lodCache=new Map();
  const cache=new Map(),textures=new Map(),queue=[],identity=new WeakMap(),actorStates=new WeakMap();
  let motion=null,motionPromise=null,inflight=0,serial=0,gpu=null,failed=false;
- const get=path=>fetch(BASE+path,{cache:'force-cache'}).then(r=>{if(!r.ok)throw Error('Human V3 HTTP '+r.status);return r.arrayBuffer()});
+ const get=path=>fetch(BASE+path+(path==='ref-lod.whv'?'?rev=20270101-npc36':''),{cache:'force-cache'}).then(r=>{if(!r.ok)throw Error('Human V3 HTTP '+r.status);return r.arrayBuffer()});
  function init(gl,prog,A,U){
   if(gpu)return gpu;const loc=k=>gl.getUniformLocation(prog,k),attr=k=>gl.getAttribLocation(prog,k);
   gpu={gl,prog,A,U,uv:attr('wcHumanUV'),joint:attr('wcHumanJoint'),weight:attr('wcHumanWeight'),on:loc('wcHumanOn'),bones:loc('wcHumanBone[0]'),texOn:loc('wcHumanTexOn'),alpha:loc('wcHumanAlpha'),skin:loc('wcHumanSkin'),grip:loc('wcHumanGrip'),expression:loc('wcHumanExpression'),tex:loc('wcHumanTex')};
@@ -193,7 +193,7 @@ const WCHumanV3=(()=>{
   const g=gpu,{gl,A,U}=g,now=performance.now(),[name,value,loop]=choose(s);
   let st=actorStates.get(p);if(!st){st={name,at:now,mat:new Float32Array(288),prev:new Float32Array(288),hand:new Float32Array(3),previousHand:new Float32Array(3)};sample(name,value,loop,st.mat,st.hand,s.carry);actorStates.set(p,st);}
   if(st.name!==name){st.name=name;st.at=now;st.prev.set(st.mat);st.previousHand.set(st.hand);st.sampleAt=-Infinity;}
-  if(!m.lod||now-(st.sampleAt??-Infinity)>=70){sample(name,value,loop,st.mat,st.hand,s.carry);st.sampleAt=now;}
+  if(!m.lod||now-(st.sampleAt??-Infinity)>=1000/30){sample(name,value,loop,st.mat,st.hand,s.carry);st.sampleAt=now;}
   const w=clamp((now-st.at)/160,0,1);if(w<1&&st.prev[15]!==0){const t=w*w*(3-2*w);for(let i=0;i<288;i++)st.mat[i]=st.prev[i]*(1-t)+st.mat[i]*t;for(let i=0;i<3;i++)st.hand[i]=st.previousHand[i]*(1-t)+st.hand[i]*t;}
   m.hand=Array.from(st.hand).map(v=>v*m.scale);
   // Blend the displayed prop on the same timeline as the pose.
