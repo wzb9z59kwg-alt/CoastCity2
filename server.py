@@ -5481,7 +5481,8 @@ def _wc_new_city_preview(source):
     one("wcLocalWorld?'WURST CITY · 50 × 40 km'".encode(),"wcNewCity?'NEUE STADT · PROTOTYP':wcLocalWorld?'WURST CITY · 50 × 40 km'".encode())
     one("wcLocalWorld?'WURST CITY · Freie Erkundung'".encode(),"wcNewCity?'NEUE STADT · Freie Erkundung (Vorschau)':wcLocalWorld?'WURST CITY · Freie Erkundung'".encode())
     one(b"if(!geoRequested){return;}\n",b"""if(!geoRequested){const btn=document.createElement('button');btn.textContent='NEUE STADT \xc2\xb7 ORIGINALMODELLE';btn.style.gridColumn='span 2';btn.onclick=()=>location.href='/?world=newcity'+(new URLSearchParams(location.search).get('offline')==='1'?'&offline=1':'');(document.querySelector('#menu .cc13actions')||document.getElementById('menu'))?.prepend(btn);const old=document.getElementById('free'),online=document.getElementById('onlineMenu');if(old)old.textContent='KLASSISCHE KARTE \xc2\xb7 FREIES SPIEL';if(online&&!online.disabled)online.textContent='ONLINE SPIELEN \xc2\xb7 KLASSIK';return;}\n""")
-    one(b"const wcP2Frame=wcP2Begin(c,w,h,false);",b"if(wcNewCity){wcFacadeBegin();}const wcP2Frame=wcP2Begin(c,w,h,false);")
+    one(b'let cap=quality===2?1700:1200,dpr=quality===2?Math.min(1.4,devicePixelRatio||1):1,fac=Math.min(dpr,cap/cv.clientWidth),w=Math.max(1,Math.floor(cv.clientWidth*fac)),h=Math.max(1,Math.floor(cv.clientHeight*fac));',b'const [w,h]=wcGeoRenderSize(cv.clientWidth,cv.clientHeight,devicePixelRatio||1,quality,scale);')
+    one(b"const wcP2Frame=wcP2Begin(c,w,h,false);",b"if(wcNewCity){wcFacadeBegin(c);}const wcP2Frame=wcP2Begin(c,w,h,false);")
     return source
 HTML=_wc_new_city_preview(HTML)
 PEACEFUL_HTML=_wc_new_city_preview(PEACEFUL_HTML)
@@ -5595,7 +5596,7 @@ PEACEFUL_HTML=_wcMoreVehicles(PEACEFUL_HTML)
 # Near tile ordering prevents farther buildings consuming the source facade budget first.
 def _wc_reference_streets(source):
     a=b'if(wcLocalWorld)wcLocalBindStreetLights(p,light.level);geoY=0;for(const t of tiles.values())'
-    b=b'if(wcLocalWorld)wcLocalBindStreetLights(p,light.level);geoY=0;const wcOrderedTiles=wcNewCity?[...tiles.values()].sort((a,b)=>{const d=t=>Math.hypot(Math.max(t.bounds[0]-c.e[0],0,c.e[0]-t.bounds[2]),Math.max(t.bounds[1]-c.e[2],0,c.e[2]-t.bounds[3]));return d(a)-d(b)}):tiles.values();for(const t of wcOrderedTiles)'
+    b=b'if(wcLocalWorld)wcLocalBindStreetLights(p,light.level);geoY=0;const wcOrderedTiles=wcNewCity?[...tiles.values()].sort((a,b)=>{return wcLocalTileDetailScore(a,c.e)-wcLocalTileDetailScore(b,c.e)}):tiles.values();for(const t of wcOrderedTiles)'
     if source.count(a)!=1:raise RuntimeError('reference streets ordering anchor')
     return source.replace(a,b,1)
 HTML=_wc_reference_streets(HTML)

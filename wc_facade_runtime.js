@@ -4,7 +4,9 @@
 // C.rg is glTF top-origin UV for negative tags, C.b neutral fallback parameter.
 const wcFacadeDecoded=new Map(),wcFacadeGPU=new Map();
 let wcFacadeBudget=0,wcFacadeBuilds=0,wcFacadePass=false,wcFacadeGPUBytes=0;
-function wcFacadeBegin(){
+let wcFacadeView=null;
+function wcFacadeBegin(camera=null){
+ wcFacadeView=null;if(camera?.e&&camera?.t){const x=camera.t[0]-camera.e[0],z=camera.t[2]-camera.e[2],d=Math.hypot(x,z);if(d>.01)wcFacadeView=[x/d,z/d];}
  // Keep the entire visible street coherent instead of just one detailed house.
  // Actual frame pressure automatically selects mid detail before a large GPU stall.
  const rate=typeof fps==='number'&&fps>0?fps:60,pressure=rate<23?.38:rate<35?.64:1;
