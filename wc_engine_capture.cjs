@@ -77,7 +77,9 @@ assert(cabinStart>=0&&cabinEnd>cabinStart);vm.runInContext(src.slice(cabinStart,
 const dl=findAst(ast,n=>n.type==='FunctionDeclaration'&&n.id?.name==='damageLevels');assert(dl);vm.runInContext(src.slice(dl.start,dl.end),c);
 // Load exact compiled source-texture runtime when available. The private
 // capture warms the same verified mesh/atlas assets without a browser fetch.
-if(fs.existsSync('wc_texcar.js'))vm.runInContext(fs.readFileSync('wc_texcar.js','utf8'),c);
+const texStart=src.indexOf('const wcTexCarAssetRev='),texEnd=src.indexOf('function wcMorePump(){',texStart);
+if(texStart>=0&&texEnd>texStart)vm.runInContext(src.slice(texStart,texEnd),c);
+else if(fs.existsSync('wc_texcar.js'))vm.runInContext(fs.readFileSync('wc_texcar.js','utf8'),c);
 c.vehicleAssets={};c.vehicleTextureAssets={};
 for(const key of ['black','classic','luxury','sport','hyper','van','sedan','suv'])for(const level of ['near','mid','tiny']){
  const name=['sedan','suv'].includes(key)&&level==='near'?'wc_reference_'+key:'wc_morecar_'+key+'_'+level;
@@ -95,7 +97,7 @@ const carDraws=vm.runInContext(`
     if(raw&&typeof wcTexCarDecode==='function'&&l==='near')model=wcTexCarDecode({data:raw,ref:{key:k,texture:{},frame:0}},k);
     wcMoreCache.set(id,{model,frame:0});
   }
-  const near=new Set(),mid=new Set();
+  const near=new Set(),mid=new Set(),resident=new Map();
   const ordered=trafficRecords.slice().sort((a,b)=>Math.hypot(a.x-cam[0],a.z-cam[2])-Math.hypot(b.x-cam[0],b.z-cam[2]));
   const crash=crashPreview?ordered.slice().sort((a,b)=>Math.hypot(a.x-crashPreview.x,a.z-crashPreview.z)-Math.hypot(b.x-crashPreview.x,b.z-crashPreview.z))[0]:null;
   if(crashPreview&&(!crash||Math.hypot(crash.x-crashPreview.x,crash.z-crashPreview.z)>3))throw Error('preview source car not found at real traffic coordinates');
@@ -104,6 +106,10 @@ const carDraws=vm.runInContext(`
    let level='tiny';if(d<=29&&near.size<2){level='near';near.add(c);}else if(d<=65&&mid.size<4){level='mid';mid.add(c);}
    let m=wcMoreCache.get(key+'-'+level)?.model;
    if(!m)throw Error('missing source vehicle '+key+'/'+level);
+   if(level==='near'&&m.wcSourceTexture)resident.set(key,m.wcSourceTexture);
+   if(level==='mid'&&resident.has(key)&&vehicleTextureAssets[key+'-mid']&&typeof wcTexCarMidCounts!=='undefined'){
+    if(!m.wcSourceTexture){m=wcTexCarDecode({data:vehicleTextureAssets[key+'-mid'],ref:resident.get(key)},key,'mid');wcMoreCache.set(key+'-mid',{model:m,frame:0});}
+   }
    if(o===crash&&(crashPreview.levels.some(Boolean)||crashPreview.flat||crashPreview.burn)){m=wcMoreBuildDamage(m,{levels:crashPreview.levels,flat:crashPreview.flat||0,burn:!!crashPreview.burn});}
    const v={m,pose:[o.x,o.y,o.z,o.a],tint:o.tint,scale:[1,1,1],range:[0,0],group:'actual source vehicle',vehicle:true,level,sourceTexture:m.wcSourceTexture?.key||null,crashGlass:m.wcMoreGlassDamage||[0,0,0,0]};
    out.push(v);if(m.wcGlass)out.push({...v,m:m.wcGlass,tint:[1,1,1],glass:true});
