@@ -1,0 +1,104 @@
+"""Read-only local streamed Wurst City V14 geometry. No network tile provider."""
+from pathlib import Path
+import math, gzip, json, struct, threading, functools, re
+HERE=Path(__file__).resolve().parent
+TILE=512
+LIMITS=(-25000,-20000,25000,20000)
+def size_for(z):return TILE if z==14 else TILE*8
+def clip_poly(poly,b):
+    # Clip each original land triangle (convex), so concave shorelines cannot
+    # create artificial land across rivers or channels.
+    for axis,limit,sign in ((0,b[0],1),(0,b[2],-1),(1,b[1],1),(1,b[3],-1)):
+        out=[]
+        if not poly:break
+        a=poly[-1];ap=(a[axis]-limit)*sign>=-1e-8
+        for q in poly:
+            qp=(q[axis]-limit)*sign>=-1e-8
+            if ap!=qp:
+                f=(limit-a[axis])/(q[axis]-a[axis]);out.append([a[0]+(q[0]-a[0])*f,a[1]+(q[1]-a[1])*f])
+            if qp:out.append(q)
+            a,ap=q,qp
+        poly=out
+    return [[round(x,3),round(z,3)] for x,z in poly]
+def clip_line(a,b,rect):
+    # Liang-Barsky parameter interval, keeping original deck elevation.
+    x,z,y=a;dx,dz,dy=b[0]-x,b[1]-z,b[2]-y;lo,hi=0.,1.
+    for p,q in ((-dx,x-rect[0]),(dx,rect[2]-x),(-dz,z-rect[1]),(dz,rect[3]-z)):
+        if abs(p)<1e-10:
+            if q<0:return None
+            continue
+        r=q/p
+        if p<0:lo=max(lo,r)
+        else:hi=min(hi,r)
+        if lo>=hi:return None
+    return [[round(x+dx*t,3),round(z+dz*t,3),round(y+dy*t,3)] for t in (lo,hi)]
+def tiles_for(bounds,s):
+    for x in range(math.floor(bounds[0]/s),math.floor(bounds[2]/s)+1):
+        for z in range(math.floor(bounds[1]/s),math.floor(bounds[3]/s)+1):yield x,z
+class World:
+    def __init__(self):
+        d=json.loads(gzip.decompress((HERE/'wc_world_v14.json.gz').read_bytes()))
+        self.assets=d['meta'];self.airport=d['airport'];self.report=d['report'];self.spawn=d['spawn']
+        self.land={14:{},11:{}};self.roads={14:{},11:{}};self.houses={}
+        for poly in d['land']:
+            p=[[x/100,z/100] for x,z in poly];bounds=(min(q[0] for q in p),min(q[1] for q in p),max(q[0] for q in p),max(q[1] for q in p))
+            for z in (14,11):
+                s=size_for(z)
+                for k in tiles_for(bounds,s):self.land[z].setdefault(k,[]).append(p)
+        for row in d['roads']:
+            x,Z,y,X,W,Y,w,kind=row;a=[x/100,Z/100,y/100];b=[X/100,W/100,Y/100];bounds=(min(a[0],b[0]),min(a[1],b[1]),max(a[0],b[0]),max(a[1],b[1]));r=(a,b,w/100,kind)
+            for z in (14,11):
+                s=size_for(z)
+                for k in tiles_for(bounds,s):self.roads[z].setdefault(k,[]).append(r)
+        for row in d['rows']:
+            i,x,z,a,sx,sz=row;x/=100;z/=100;a/=100000;sx/=10000;sz/=10000
+            n,kind,w,h,depth,_=self.assets[i];w*=sx;depth*=sz
+            rx=(abs(math.cos(a))*w+abs(math.sin(a))*depth)/2;rz=(abs(math.sin(a))*w+abs(math.cos(a))*depth)/2
+            # index footprint-overlapping tiles for collision even across a boundary.
+            for k in tiles_for((x-rx,z-rz,x+rx,z+rz),TILE):
+                self.houses.setdefault(k,[]).append([i,x,z,a,round(w,4),h,round(depth,4),math.floor(x/TILE)==k[0] and math.floor(z/TILE)==k[1]])
+    @functools.lru_cache(maxsize=64)
+    def tile(self,z,x,y):
+        s=size_for(z);b=[x*s,y*s,(x+1)*s,(y+1)*s]
+        if b[2]<LIMITS[0]-s or b[0]>LIMITS[2]+s or b[3]<LIMITS[1]-s or b[1]>LIMITS[3]+s:raise ValueError('outside map')
+        land=[p for r in self.land[z].get((x,y),[]) if len(p:=clip_poly(r,b))>=3]
+        roads=[]
+        for a,q,w,kind in self.roads[z].get((x,y),[]):
+            line=clip_line(a,q,b)
+            if line:roads.append([line[0],line[1],w,kind])
+        houses=self.houses.get((x,y),[]) if z==14 else []
+        return {'tx':x,'ty':y,'z':z,'bounds':b,'land':land,'roads':roads,'houses':houses}
+_lock=threading.Lock();_world=None
+def world():
+    global _world
+    if _world is None:
+        with _lock:
+            if _world is None:_world=World()
+    return _world
+@functools.lru_cache(maxsize=32)
+def pack_index(path):
+    with open(path,'rb') as f:n=struct.unpack('<I',f.read(4))[0];head=json.loads(f.read(n))
+    return n+4,head
+def asset_blob(pack,key):
+    paths=[HERE/'wc_world_models.pack'] if pack=='model' else sorted(HERE.glob('wc_airport_v4_*.pack'))
+    for p in paths:
+        base,index=pack_index(p)
+        if key not in index:continue
+        offset,length,triangles=index[key]
+        with open(p,'rb') as f:f.seek(base+offset);raw=gzip.decompress(f.read(length))
+        if len(raw)!=triangles*21:raise ValueError('asset pack corrupt')
+        return raw
+    return None
+def route(path):
+    # Strict paths, no arbitrary filesystem reads.
+    try:
+        if path=='/api/wc-world/meta':
+            w=world();return 200,{'assets':w.assets,'airport':w.airport,'spawn':w.spawn,'report':w.report},'application/json; charset=utf-8'
+        q=re.fullmatch(r'/api/wc-world/tile/(11|14)/(-?\d{1,3})/(-?\d{1,3})',path)
+        if q:return 200,world().tile(*map(int,q.groups())),'application/json; charset=utf-8'
+        q=re.fullmatch(r'/api/wc-world/model/(\d{1,3})',path)
+        if q:raw=asset_blob('model',q[1]);return (200,raw,'application/octet-stream') if raw is not None else (404,{'error':'model'},'application/json')
+        q=re.fullmatch(r'/api/wc-world/airport/(-?\d{1,3})/(-?\d{1,3})',path)
+        if q:raw=asset_blob('airport',q[1]+'/'+q[2]);return (200,raw,'application/octet-stream') if raw is not None else (404,{'error':'tile'},'application/json')
+    except (OSError,ValueError,KeyError):return 503,{'error':'world data unavailable'},'application/json'
+    return 404,{'error':'not found'},'application/json'
