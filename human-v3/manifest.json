@@ -11,7 +11,7 @@
     },
     {
       "id": "lina",
-      "triangles": 34662,
+      "triangles": 31706,
       "scale": 0.9435034315048996,
       "gender": "female",
       "mainCharacter": true,
@@ -669,7 +669,7 @@
     "wave",
     "wipe"
   ],
-  "textures": 53,
+  "textures": 68,
   "source": "MakeHuman CC0; human motion data from mocap.cs.cmu.edu (NSF EIA-0196217); authored game animation clips.",
   "mainCharacters": [
     {

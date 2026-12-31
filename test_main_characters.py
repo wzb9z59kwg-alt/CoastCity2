@@ -13,7 +13,11 @@ class MainCharacters(unittest.TestCase):
   self.assertEqual(len(manifest['actors']),104)
   self.assertEqual(manifest['actors'][0]['gender'],'male')
   for gender in ['female','male']:self.assertEqual(sum(r['gender']==gender for r in manifest['actors'][2:]),51)
-  l,lb=pack('lina');n,nb=pack('npc-000');self.assertEqual(l['id'],'lina');self.assertEqual(lb,nb);self.assertNotEqual(l['parts'][1]['texture'],n['parts'][1]['texture'])
+  l,lb=pack('lina');n,nb=pack('npc-000');self.assertEqual(l['id'],'lina');self.assertNotEqual(l['parts'][1]['texture'],n['parts'][1]['texture'])
+  self.assertNotEqual(l['parts'][3]['texture'],n['parts'][3]['texture'])
+  for i in [0,1,2,4,5,6]:
+   a,b=l['parts'][i],n['parts'][i]
+   self.assertEqual(lb[a['offset']:a['offset']+a['vertices']*32],nb[b['offset']:b['offset']+b['vertices']*32])
   self.assertTrue((ROOT/'human-v3'/l['parts'][1]['texture']).is_file())
  def test_routes(self):
   http=ThreadingHTTPServer(('127.0.0.1',0),server.Handler);threading.Thread(target=http.serve_forever,daemon=True).start();base=f'http://127.0.0.1:{http.server_port}'

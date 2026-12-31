@@ -23,12 +23,20 @@ def build_lina(out):
     arr[...,2][blue]=(v[blue].astype(np.float32)*.92).astype('uint8')
     edited=Image.fromarray(arr,'HSV').convert('RGB');buf=io.BytesIO();edited.save(buf,format='JPEG',quality=90,optimize=True)
     data=buf.getvalue();name=hashlib.sha256(data).hexdigest()[:16]+'.jpg';(out/name).write_bytes(data)
+    # Substitute a compatible original hairstyle with a clear face. The civilian
+    # source has the same head topology (4.5 mm RMS), so the shared rig stays intact.
+    alt=gzip.decompress((out/'npc-042.whv.gz').read_bytes());_,altlen=struct.unpack_from('<4sI',alt)
+    altmeta=json.loads(alt[8:8+altlen]);altbin=alt[8+altlen:]
+    hair=dict(altmeta['parts'][3]);vertices=altbin[hair['offset']:hair['offset']+hair['vertices']*32];indices=altbin[hair['indexOffset']:hair['indexOffset']+hair['indices']*2]
+    hair['offset']=len(binary);binary+=vertices
+    hair['indexOffset']=len(binary);binary+=indices
+    binary+=b'\0'*((-len(binary))%4);meta['parts'][3]=hair
     meta['id']='lina';meta['parts'][1]['texture']=name
     header=json.dumps(meta,separators=(',',':'),ensure_ascii=False).encode();header+=b' '*((-len(header))%4)
     (out/'lina.whv.gz').write_bytes(gzip.compress(struct.pack('<4sI',b'WHV3',len(header))+header+binary,compresslevel=5,mtime=0))
     manifest=json.loads((out/'manifest.json').read_text())
     row=next(r for r in manifest['actors'] if r['id']=='npc-000')
-    row={**row,'id':'lina','mainCharacter':True,'name':'Lina'}
+    row={**row,'id':'lina','mainCharacter':True,'name':'Lina','triangles':sum(p['indices']//3 for p in meta['parts'])}
     already=any(r['id']=='lina' for r in manifest['actors'])
     male=next(r for r in manifest['actors'] if r['id']=='milo')
     male={**male,'name':'Jannick','mainCharacter':True}

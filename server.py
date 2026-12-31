@@ -5059,23 +5059,37 @@ def _wc_human_v3_patch(source):
         source=source.replace(a,b,1)
     one('attribute vec3 p,n,c;attribute float m;', '''attribute vec3 p,n,c;attribute float m;
 attribute vec2 wcHumanUV;attribute vec4 wcHumanJoint,wcHumanWeight;
-uniform float wcHumanOn;uniform mat4 wcHumanBone[18];
+uniform float wcHumanOn,wcHumanGrip;uniform mat4 wcHumanBone[18];
 varying mediump vec2 wcHumanTexUV;''')
     one('void main(){localP=p;', '''void main(){localP=p;wcHumanTexUV=vec2(0.);
 if(wcHumanOn>.5){
  vec4 w=wcHumanWeight/max(.001,dot(wcHumanWeight,vec4(1.)));
  mat4 h=wcHumanBone[int(wcHumanJoint.x)]*w.x+wcHumanBone[int(wcHumanJoint.y)]*w.y+wcHumanBone[int(wcHumanJoint.z)]*w.z+wcHumanBone[int(wcHumanJoint.w)]*w.w;
- vec3 q=rz(rx((h*vec4(p,1.)).xyz*scale,bend.x),bend.y);
+ vec3 restP=p;
+ float handW=0.;
+ for(int i=0;i<4;i++){float j=wcHumanJoint[i];if(abs(j-8.)<.1||abs(j-14.)<.1)handW+=w[i];}
+ vec3 palm=vec3(sign(p.x)*.5115,.99985,.27425);
+ float curl=wcHumanGrip*handW*smoothstep(.035,.085,length(p-palm));
+ restP=mix(p,palm+(p-palm)*.68,curl*.65);
+ vec3 q=rz(rx((h*vec4(restP,1.)).xyz*scale,bend.x),bend.y);
  vec3 nn=rz(rx(mat3(h)*n/max(abs(scale),vec3(.001)),bend.x),bend.y);
  P=ry(q,pose.w)+pose.xyz; N=ry(nn,pose.w); C=c; M=0.;wcHumanTexUV=wcHumanUV;
  gl_Position=vp*vec4(P,1.);return;
 }''')
     one('let fs=`precision mediump float;', '''let fs=`precision mediump float;
-varying mediump vec2 wcHumanTexUV;uniform sampler2D wcHumanTex;uniform float wcHumanTexOn,wcHumanAlpha;''')
+varying mediump vec2 wcHumanTexUV;uniform sampler2D wcHumanTex;uniform float wcHumanTexOn,wcHumanAlpha,wcHumanSkin;''')
     one('void main(){if(shadowPass<.5&&cc45Fade.y>0.)', '''void main(){
  vec4 wcHumanPixel=vec4(1.);if(wcHumanTexOn>.5){wcHumanPixel=texture2D(wcHumanTex,wcHumanTexUV);if(wcHumanAlpha>.5&&wcHumanPixel.a<.45)discard;}
  if(shadowPass<.5&&cc45Fade.y>0.)''')
     one('vec3 col=C,n=normalize(N);','vec3 col=C*wcHumanPixel.rgb,n=normalize(N);')
+    one('vec3 outc=mix(col,haze,clamp(fog,0.,.94));', '''if(wcHumanSkin>.5&&wcHumanTexOn>.5){
+     vec3 complexion=C*wcHumanPixel.rgb*vec3(1.035,.995,.975);
+     float daylight=max(clamp(light,0.,1.),clamp(interiorLight*.8,0.,1.));
+     float soft=.72+.28*max(0.,dot(n,normalize(sunDirection+vec3(.0,.28,.05))));
+     vec3 fill=complexion*soft*mix(vec3(.30,.34,.41),vec3(1.),daylight);
+     col=mix(col,max(col,fill),.65);
+    }
+    vec3 outc=mix(col,haze,clamp(fog,0.,.94));''')
     # Embed the modules into the character scope so existing motion/vehicle/gear controls remain unchanged.
     one('let jannick=null;',Path(__file__).with_name('wc_human_v3_runtime.js').read_text()+'\n'+Path(__file__).with_name('wc_human_v3_bridge.js').read_text()+'\nlet jannick=null;')
     one('function modelAt(i){if(i!==3)return null;return jannick||(jannick=makeJannick());}',"function modelAt(i){if(i===0)return WCHumanV3.model('lina',gl,prog,A,U);if(i===3)return WCHumanV3.model('milo',gl,prog,A,U);return null;}")
