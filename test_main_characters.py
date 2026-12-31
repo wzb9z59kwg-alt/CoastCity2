@@ -10,9 +10,9 @@ class MainCharacters(unittest.TestCase):
  def test_assets(self):
   manifest=json.loads((ROOT/'human-v3/manifest.json').read_text())
   self.assertEqual([(r['id'],r['name']) for r in manifest['mainCharacters']],[('jannick','Jannick'),('lina','Lina')])
-  self.assertEqual(len(manifest['actors']),103)
-  self.assertEqual(manifest['actors'][0]['gender'],'female')
-  for gender in ['female','male']:self.assertEqual(sum(r['gender']==gender for r in manifest['actors'][1:]),51)
+  self.assertEqual(len(manifest['actors']),104)
+  self.assertEqual(manifest['actors'][0]['gender'],'male')
+  for gender in ['female','male']:self.assertEqual(sum(r['gender']==gender for r in manifest['actors'][2:]),51)
   l,lb=pack('lina');n,nb=pack('npc-000');self.assertEqual(l['id'],'lina');self.assertEqual(lb,nb);self.assertNotEqual(l['parts'][1]['texture'],n['parts'][1]['texture'])
   self.assertTrue((ROOT/'human-v3'/l['parts'][1]['texture']).is_file())
  def test_routes(self):
@@ -37,5 +37,12 @@ class MainCharacters(unittest.TestCase):
   harness+=code+"""assert.equal(buttons[0]['aria-pressed'],'true');buttons[1].click();assert.equal(window.wcPendingMainCharacter,0);assert.equal(committed,0);assert.equal(stored['ccchar-choice'],'0');assert.equal(buttons[1]['aria-pressed'],'true');buttons[0].click();assert.equal(committed,3);assert.equal(stored['ccchar-choice'],'3');console.log('Both startup choices persist and synchronise with engine');"""
   subprocess.run(['node','-e',harness],check=True)
   self.assertIn(b"WCHumanV3.model('lina'",server.HTML)
+  for html in (server.HTML,server.PEACEFUL_HTML):
+   self.assertIn(b"if(i===3)return WCHumanV3.model('milo'",html)
+   model=html.split(b'function modelAt(i){',1)[1].split(b'\n',1)[0]
+   self.assertNotIn(b'makeJannick()',model)
+   self.assertIn(b'(selection===0||selection===3)&&!failed',html)
+   self.assertIn(b'id===0||id===3?wcHumanDanceDurations',html)
+  self.assertEqual(json.loads((ROOT/'human-v3/manifest.json').read_text())['mainCharacters'][0]['asset'],'milo')
   self.assertIn(b"window.wcSelectMainCharacter=function(value)",server.HTML)
 if __name__=='__main__':unittest.main()

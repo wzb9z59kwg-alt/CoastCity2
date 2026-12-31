@@ -30,8 +30,10 @@ def build_lina(out):
     row=next(r for r in manifest['actors'] if r['id']=='npc-000')
     row={**row,'id':'lina','mainCharacter':True,'name':'Lina'}
     already=any(r['id']=='lina' for r in manifest['actors'])
-    manifest['actors']=[row]+[r for r in manifest['actors'] if r['id'] not in ('milo','lina')]
-    manifest['mainCharacters']=[{'id':'jannick','name':'Jannick','type':'original-sausage'},{'id':'lina','name':'Lina','type':'human'}]
+    male=next(r for r in manifest['actors'] if r['id']=='milo')
+    male={**male,'name':'Jannick','mainCharacter':True}
+    manifest['actors']=[male,row]+[r for r in manifest['actors'] if r['id'] not in ('milo','lina')]
+    manifest['mainCharacters']=[{'id':'jannick','name':'Jannick','type':'human','asset':'milo'},{'id':'lina','name':'Lina','type':'human','asset':'lina'}]
     manifest['textures']=len({p.name for p in out.glob('*.png')}|{p.name for p in out.glob('*.jpg')}) if len(list(out.glob('*.jpg')))+len(list(out.glob('*.png')))>20 else manifest['textures']+(0 if already else 1)
     (out/'manifest.json').write_text(json.dumps(manifest,indent=2,ensure_ascii=False)+'\n')
     print('Lina',name,row)
