@@ -4,13 +4,15 @@ try{wcHumanDanceStyle=Math.max(0,Math.min(2,Number(localStorage.getItem('wc-huma
 const wcHumanDanceDurations=[5.333333,7.833333,11.708333];
 function wcHumanDanceDuration(id,style=0){return [0,1,3].includes(id)?wcHumanDanceDurations[style]||wcHumanDanceDurations[0]:cc49DanceDuration;}
 const wcHumanEntryState=new WeakMap();
-let wcHumanNearbyAt=-Infinity,wcHumanNearbySet=new WeakSet();
+let wcHumanNearbyAt=-Infinity,wcHumanNearbySet=new WeakSet(),wcHumanNearbyMode=null;
 function wcHumanNearby(p){
- if(!p||!(p.civilian||people.includes(p)||guards.includes(p)))return false;
- const now=performance.now(),focus=actor(),limit=roomAt?24:20;
- if(now-wcHumanNearbyAt>180){
-  wcHumanNearbyAt=now;
-  const civilians=roomAt?[...people,...(worldRoom()?.customers||[])]:people;const candidates=[...civilians,...(roomAt?[]:guards)];const near=candidates.filter(q=>q&&D(q,focus)<(guards.includes(q)?28:limit)).sort((a,b)=>D(a,focus)-D(b,focus)).slice(0,5);
+ if(!p)return false;
+ const geo=window.wcV3GeoPeople||[],isGeo=!roomAt&&geo.includes(p);
+ if(!(isGeo||p.civilian||people.includes(p)||guards.includes(p)))return false;
+ const now=performance.now(),focus=actor(),limit=roomAt?24:20,mode=roomAt?'room':isGeo?'geo':'classic';
+ if(mode!==wcHumanNearbyMode||now-wcHumanNearbyAt>180){
+  wcHumanNearbyMode=mode;wcHumanNearbyAt=now;
+  const civilians=roomAt?[...people,...(worldRoom()?.customers||[])]:isGeo?geo:people;const candidates=[...civilians,...(roomAt?[]:guards)];const near=candidates.filter(q=>q&&D(q,focus)<(guards.includes(q)?28:limit)).sort((a,b)=>D(a,focus)-D(b,focus)).slice(0,5);
   wcHumanNearbySet=new WeakSet(near);
  }
  return wcHumanNearbySet.has(p);
@@ -43,7 +45,7 @@ function wcHumanRenderPose(m,x,y,z,a,size,tilt,character,joints,roll,face,own,p)
  const inCar=local?!!car:!!p.car;
  if(st.car&&!inCar)st.exit=now;
  st.car=inCar;
- const speed=local?player.walkSpeed||0:Number.isFinite(p.ivMoveSpeed)?p.ivMoveSpeed:Math.max(0,Math.abs(mode)*3.8);
+ const speed=local?player.walkSpeed||0:Number.isFinite(p.wcV3GeoSpeed)?p.wcV3GeoSpeed:Number.isFinite(p.ivMoveSpeed)?p.ivMoveSpeed:Math.max(0,Math.abs(mode)*3.8);
  const state={time:t+((p.slot||0)*.173),speed,fall:face?.[0]||1,dead:mode< -2.5||!!p.dead||local&&mpDead,aim:false};
  if(mode<-.5&&mode>=-2.5||inCar){state.seated=true;state.driving=inCar&&(local?!onlineSession||!car||!car.passenger:p.seat==='driver');}
  if(local&&vehicleEntry){
@@ -75,7 +77,7 @@ function wcHumanRenderPose(m,x,y,z,a,size,tilt,character,joints,roll,face,own,p)
  // Gun selection appears directly in the relaxed carry pose. No back-draw animation.
  if(local&&state.aim&&now-recoilAt<580&&now>=recoilAt&&!state.carPose&&!state.seated)state.recoil=(now-recoilAt)/580;
  // Existing path coordinates already account for vehicle step translation.
- state.gait=(character?.[0]||0)/(Math.PI*2)*(speed>5.3?.92:1.46);
+ state.gait=(character?.[0]||0)/(Math.PI*2)*(speed>5.3?22/24:35/24);
  try{WCHumanV3.render(m,p,state,[x,y,z,a,size,tilt,roll]);}
  finally{bound=null;}
 }
