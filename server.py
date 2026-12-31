@@ -5770,7 +5770,7 @@ def _wc_traffic_footprints(source):
     if source.count(old)!=1: raise RuntimeError("traffic footprint anchor")
     new=b"cars.some(o=>o!==c&&wcTrafficOverlap(c,o)>Math.max(.015,wcTrafficOverlap({...c,x:prev.x,z:prev.z,a:prev.a},o)+.01))"
     source=source.replace(old,new,1)
-    old=b"function boxHit(x,z,r,o){"
+    old=b"function wcGeoTick(dt,p){"
     if source.count(old)!=1: raise RuntimeError("traffic footprint function anchor")
     return source.replace(old,b"""function wcTrafficOverlap(a,b){
  const ax=Math.cos(a.a||0),az=-Math.sin(a.a||0),bx=Math.cos(b.a||0),bz=-Math.sin(b.a||0);
@@ -5781,7 +5781,7 @@ def _wc_traffic_footprints(source):
   overlap=Math.min(overlap,ra+rb-Math.abs(x*dx+z*dz));if(overlap<=0)return 0;
  }return overlap;
 }
-function boxHit(x,z,r,o){""",1)
+function wcGeoTick(dt,p){""",1)
 HTML=_wc_traffic_footprints(HTML)
 PEACEFUL_HTML=_wc_traffic_footprints(PEACEFUL_HTML)
 
