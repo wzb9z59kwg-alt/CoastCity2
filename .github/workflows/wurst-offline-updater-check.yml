@@ -1,0 +1,23 @@
+name: Wurst City Offline Updater Checks
+on:
+  push:
+    branches: [mega-update-jannick3]
+    paths:
+      - offline/start-wurst-city.ps1
+      - tests/offline_updater_check.ps1
+      - .github/workflows/wurst-offline-updater-check.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: windows-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Windows PowerShell 5.1 validation
+        shell: powershell
+        run: .\tests\offline_updater_check.ps1
+      - name: PowerShell 7 validation
+        shell: pwsh
+        run: .\tests\offline_updater_check.ps1
