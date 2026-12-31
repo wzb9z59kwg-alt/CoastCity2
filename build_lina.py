@@ -40,8 +40,13 @@ def build_lina(out):
     already=any(r['id']=='lina' for r in manifest['actors'])
     male=next(r for r in manifest['actors'] if r['id']=='milo')
     male={**male,'name':'Jannick','mainCharacter':True}
-    manifest['actors']=[male,row]+[r for r in manifest['actors'] if r['id'] not in ('milo','lina')]
-    manifest['mainCharacters']=[{'id':'jannick','name':'Jannick','type':'human','asset':'milo'},{'id':'lina','name':'Lina','type':'human','asset':'lina'}]
+    if {a.get('id') for a in manifest.get('mainCharacters',[])}=={'michael','niko','claude'}:
+        # A standalone refresh of the legacy female asset must not reset the menu.
+        row['mainCharacter']=False
+        manifest['actors']=[r for r in manifest['actors'] if r['id']!='lina']+[row]
+    else:
+        manifest['actors']=[male,row]+[r for r in manifest['actors'] if r['id'] not in ('milo','lina')]
+        manifest['mainCharacters']=[{'id':'jannick','name':'Jannick','type':'human','asset':'milo'},{'id':'lina','name':'Lina','type':'human','asset':'lina'}]
     manifest['textures']=len({p.name for p in out.glob('*.png')}|{p.name for p in out.glob('*.jpg')}) if len(list(out.glob('*.jpg')))+len(list(out.glob('*.png')))>20 else manifest['textures']+(0 if already else 1)
     (out/'manifest.json').write_text(json.dumps(manifest,indent=2,ensure_ascii=False)+'\n')
     print('Lina',name,row)

@@ -88,7 +88,7 @@ const WCHumanV3=(()=>{
  }
  function evict(){
   const {gl}=gpu;
-  const ready=[...cache.entries()].filter(([k,v])=>v.model&&k!=='milo'&&k!=='lina').sort((a,b)=>a[1].model.last-b[1].model.last);
+  const ready=[...cache.entries()].filter(([k,v])=>v.model&&!['milo','niko','claude'].includes(k)).sort((a,b)=>a[1].model.last-b[1].model.last);
   while(ready.length>MAX_MODELS){const [k,v]=ready.shift();if(performance.now()-v.model.last<1800)break;for(const p of v.model.gpu.parts){gl.deleteBuffer(p.b);gl.deleteBuffer(p.i);}cache.delete(k);}
  }
  function pump(){
