@@ -1,0 +1,84 @@
+{
+  "source": "https://polyhaven.com/a/grass_medium_01",
+  "license": "CC0",
+  "authors": {
+    "Rob Tuytel": "Photography",
+    "Rico Cilliers": "Modeling"
+  },
+  "source_mesh_md5": "e0527a0561c2dae5b7b5c1b478d8c6bf",
+  "variants": [
+    {
+      "name": "large_b_LOD0_near",
+      "kind": "lawn",
+      "triangles": 817,
+      "height": 0.1692626178264618,
+      "source_components": 122,
+      "retained_components": 66,
+      "source_triangles": 4626
+    },
+    {
+      "name": "large_b_LOD0_far",
+      "kind": "lawn",
+      "triangles": 89,
+      "height": 0.1692626178264618,
+      "source_components": 122,
+      "retained_components": 35,
+      "source_triangles": 4626
+    },
+    {
+      "name": "mid_a_LOD0_near",
+      "kind": "lawn",
+      "triangles": 157,
+      "height": 0.157403826713562,
+      "source_components": 154,
+      "retained_components": 40,
+      "source_triangles": 2287
+    },
+    {
+      "name": "mid_a_LOD0_far",
+      "kind": "lawn",
+      "triangles": 55,
+      "height": 0.157403826713562,
+      "source_components": 154,
+      "retained_components": 21,
+      "source_triangles": 2287
+    },
+    {
+      "name": "large_a_LOD0_near",
+      "kind": "lawn",
+      "triangles": 439,
+      "height": 0.1466887891292572,
+      "source_components": 311,
+      "retained_components": 148,
+      "source_triangles": 6422
+    },
+    {
+      "name": "large_a_LOD0_far",
+      "kind": "lawn",
+      "triangles": 128,
+      "height": 0.1466887891292572,
+      "source_components": 311,
+      "retained_components": 66,
+      "source_triangles": 6422
+    },
+    {
+      "name": "large_c_LOD0_near",
+      "kind": "lawn",
+      "triangles": 232,
+      "height": 0.14234741032123566,
+      "source_components": 247,
+      "retained_components": 86,
+      "source_triangles": 5945
+    },
+    {
+      "name": "large_c_LOD0_far",
+      "kind": "lawn",
+      "triangles": 65,
+      "height": 0.14234741032123566,
+      "source_components": 247,
+      "retained_components": 36,
+      "source_triangles": 5945
+    }
+  ],
+  "alpha": "Official 16-bit opacity map downsampled to 8 bits, fourth source tile. Original connected blade components selected by world footprint; UV clustering retains original source triangles and no synthetic blades."
+}

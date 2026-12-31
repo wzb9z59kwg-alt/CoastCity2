@@ -5441,7 +5441,7 @@ def _wc_new_city_preview(source):
     one("wcLocalWorld?'FREIES SPIEL · WURST CITY'".encode(),"wcNewCity?'FREIES SPIEL · NEUE STADT':wcLocalWorld?'FREIES SPIEL · WURST CITY'".encode())
     one("wcLocalWorld?'WURST CITY · 50 × 40 km'".encode(),"wcNewCity?'NEUE STADT · PROTOTYP':wcLocalWorld?'WURST CITY · 50 × 40 km'".encode())
     one("wcLocalWorld?'WURST CITY · Freie Erkundung'".encode(),"wcNewCity?'NEUE STADT · Freie Erkundung (Vorschau)':wcLocalWorld?'WURST CITY · Freie Erkundung'".encode())
-    one(b"if(!geoRequested){return;}\n",b"""if(!geoRequested){const btn=document.createElement('button');btn.textContent='NEUE STADT (TEST)';btn.style.gridColumn='span 2';btn.onclick=()=>location.href='/?world=newcity'+(new URLSearchParams(location.search).get('offline')==='1'?'&offline=1':'');(document.querySelector('#menu .cc13actions')||document.getElementById('menu'))?.prepend(btn);return;}\n""")
+    one(b"if(!geoRequested){return;}\n",b"""if(!geoRequested){const btn=document.createElement('button');btn.textContent='NEUE STADT \xc2\xb7 ORIGINALMODELLE';btn.style.gridColumn='span 2';btn.onclick=()=>location.href='/?world=newcity'+(new URLSearchParams(location.search).get('offline')==='1'?'&offline=1':'');(document.querySelector('#menu .cc13actions')||document.getElementById('menu'))?.prepend(btn);const old=document.getElementById('free'),online=document.getElementById('onlineMenu');if(old)old.textContent='KLASSISCHE KARTE \xc2\xb7 FREIES SPIEL';if(online&&!online.disabled)online.textContent='ONLINE SPIELEN \xc2\xb7 KLASSIK';return;}\n""")
     one(b"const wcP2Frame=wcP2Begin(c,w,h,false);",b"if(wcNewCity){wcFacadeBegin();}const wcP2Frame=wcP2Begin(c,w,h,false);")
     return source
 HTML=_wc_new_city_preview(HTML)
@@ -5549,6 +5549,10 @@ from wc_reference_vehicles import apply as _wcRefVehicles
 HTML=_wcRefVehicles(HTML)
 PEACEFUL_HTML=_wcRefVehicles(PEACEFUL_HTML)
 
+from wc_more_vehicles import apply as _wcMoreVehicles
+HTML=_wcMoreVehicles(HTML)
+PEACEFUL_HTML=_wcMoreVehicles(PEACEFUL_HTML)
+
 # Near tile ordering prevents farther buildings consuming the source facade budget first.
 def _wc_reference_streets(source):
     a=b'if(wcLocalWorld)wcLocalBindStreetLights(p,light.level);geoY=0;for(const t of tiles.values())'
@@ -5565,8 +5569,8 @@ def _wc_tree_leaf_reference(source):
         if source.count(a)!=1:raise RuntimeError('tree leaf anchor '+repr(a[:90])+': '+str(source.count(a)))
         source=source.replace(a,b,1)
     one(b'uniform sampler2D wcHumanTex;',b'uniform sampler2D wcHumanTex;uniform sampler2D wcTreeLeafTex;uniform float wcTreeLeafOn;')
-    one(b'vec4 wcHumanPixel=vec4(1.);',b'''vec4 wcTreeSample=vec4(1.);bool wcTreeCard=M>35.165&&M<35.205;bool wcGrassCard=M>6.36&&M<6.39;
- if(wcTreeCard||wcGrassCard){if(wcTreeLeafOn<.5)discard;vec2 foliageUV=(C.rg*.984375+vec2(.0078125))*vec2(.5,1.);foliageUV.x+=wcGrassCard?.5:0.;wcTreeSample=texture2D(wcTreeLeafTex,foliageUV);if(wcTreeSample.a<(wcGrassCard?.28:.32))discard;}
+    one(b'vec4 wcHumanPixel=vec4(1.);',b'''vec4 wcTreeSample=vec4(1.);bool wcTreeCard=M>35.165&&M<35.205;bool wcGrassCard=M>6.36&&M<6.46;bool wcDenseGrassCard=M>6.39&&M<6.415;bool wcLawnGrassCard=M>6.415&&M<6.46;
+ if(wcTreeCard||wcGrassCard){if(wcTreeLeafOn<.5)discard;vec2 foliageUV=(C.rg*.984375+vec2(.0078125))*.5;foliageUV.x+=(wcGrassCard&&!wcDenseGrassCard)?.5:0.;foliageUV.y+=(wcDenseGrassCard||wcLawnGrassCard)?.5:0.;wcTreeSample=texture2D(wcTreeLeafTex,foliageUV);if(wcTreeSample.a<(wcLawnGrassCard?.22:wcDenseGrassCard?.22:wcGrassCard?.28:.32))discard;}
  vec3 wcLeafBase=wcTreeCard||wcGrassCard?wcTreeSample.rgb:C;
  vec4 wcHumanPixel=vec4(1.);''')
     one(b'vec3 col=C*wcHumanPixel.rgb,n=normalize(N);',b'vec3 col=wcLeafBase*wcHumanPixel.rgb,n=normalize(N);')
@@ -5617,6 +5621,33 @@ PEACEFUL_HTML=_wc_reference_street_surface(PEACEFUL_HTML)
 from wc_reference_gear import apply as _wcReferenceGear
 HTML=_wcReferenceGear(HTML)
 PEACEFUL_HTML=_wcReferenceGear(PEACEFUL_HTML)
+
+# Source photographs supply real details; avoid legacy noise-contour asphalt
+# cracks and overly blue shadow color on the approved physical street style.
+def _wc_reference_daylight(source):
+    def one(a,b):
+        nonlocal source
+        if source.count(a)!=1:raise RuntimeError('reference daylight anchor '+repr(a[:90])+': '+str(source.count(a)))
+        source=source.replace(a,b,1)
+    one(b'vec3 skyIrradiance=mix(vec3(.23,.28,.37),wcLinear(zenith)*.65+wcLinear(horizon)*.35,daySun);',b'''vec3 rawSky=wcLinear(zenith)*.65+wcLinear(horizon)*.35;
+ // Sky SH diffuse irradiance is broadly integrated over the hemisphere,
+ // not just the saturated zenith. Keep daylight shadows mildly cool.
+ float skyLum=dot(rawSky,vec3(.2126,.7152,.0722));
+ vec3 neutralSky=vec3(max(.22,skyLum))*vec3(.96,.99,1.04);
+ vec3 skyIrradiance=mix(vec3(.23,.28,.37),mix(rawSky,neutralSky,.82),daySun);''')
+    one(b'if(M>31.5&&M<32.5&&dist<55.){float near_=',b'if(M>31.5&&M<32.5&&dist<55.&&!wcScannedRoad){float near_=')
+    one(b'if(M>31.5&&M<32.5){float nearRoad=',b'if(M>31.5&&M<32.5&&!(M>32.025&&M<32.075)){float nearRoad=')
+    return source
+HTML=_wc_reference_daylight(HTML)
+PEACEFUL_HTML=_wc_reference_daylight(PEACEFUL_HTML)
+
+# Production's earlier tile eviction path still disposes source LOD cell caches.
+def _wc_furniture_production_dispose(source):
+    a=b'for(const m of t.meshes){if(bound===m)bound=null;gl.deleteBuffer(m.b);}tiles.delete(k);'
+    if source.count(a)!=1:raise RuntimeError('source furniture dispose production anchor')
+    return source.replace(a,b'wcFurnitureDisposeTile(t);'+a,1)
+HTML=_wc_furniture_production_dispose(HTML)
+PEACEFUL_HTML=_wc_furniture_production_dispose(PEACEFUL_HTML)
 
 _IV_REV=hashlib.sha256(HTML+b'\0'+PEACEFUL_HTML+repr(_IV_SLOTS).encode()).hexdigest()[:20]
 HTML,_IV_MAIN_MODULE=_iv_pack_live(HTML,'main')
@@ -6368,8 +6399,8 @@ class Handler(BaseHTTPRequestHandler):
             p=Path(__file__).with_name(name)
             if not p.is_file():return self.respond(503,{'error':'LA-Entwicklungsdatei fehlt.'})
             return self.respond(200,p.read_bytes(),mime)
-        if path in ('/assets/wc-photo-v1/albedo.jpg','/assets/wc-photo-v1/normal-rough.jpg','/assets/wc-photo-v2/albedo.jpg','/assets/wc-photo-v2/normal-rough.jpg','/assets/wc-photo-v3/albedo.jpg','/assets/wc-photo-v3/normal-rough.jpg'):
-            version='v3' if '/wc-photo-v3/' in path else 'v2' if '/wc-photo-v2/' in path else 'v1'
+        if path in ('/assets/wc-photo-v1/albedo.jpg','/assets/wc-photo-v1/normal-rough.jpg','/assets/wc-photo-v2/albedo.jpg','/assets/wc-photo-v2/normal-rough.jpg','/assets/wc-photo-v3/albedo.jpg','/assets/wc-photo-v3/normal-rough.jpg','/assets/wc-photo-v4/albedo.jpg','/assets/wc-photo-v4/normal-rough.jpg','/assets/wc-photo-v4m/albedo.jpg','/assets/wc-photo-v4m/normal-rough.jpg'):
+            version=path.split('/')[2].rsplit('-',1)[-1]
             name=('wc_photo_albedo_' if path.endswith('/albedo.jpg') else 'wc_photo_normal_rough_')+version+'.jpg'
             p=Path(__file__).with_name(name)
             if not p.is_file():return self.respond(404,{'error':'Photo atlas missing'})
@@ -6390,6 +6421,14 @@ class Handler(BaseHTTPRequestHandler):
             try:self.wfile.write(data)
             except (BrokenPipeError,ConnectionResetError):pass
             return
+        if path=='/assets/wc-foliage-v4.png':
+            p=Path(__file__).with_name('wc_foliage_v4.png')
+            if not p.is_file():return self.respond(503,{'error':'Foliage source texture missing'})
+            return self.respond(200,p.read_bytes(),'image/png')
+        if path=='/assets/wc-foliage-v3.png':
+            p=Path(__file__).with_name('wc_foliage_v3.png')
+            if not p.is_file():return self.respond(503,{'error':'Foliage source texture missing'})
+            return self.respond(200,p.read_bytes(),'image/png')
         if path=='/assets/wc-foliage-v2.png':
             p=Path(__file__).with_name('wc_foliage_v2.png')
             if not p.is_file():return self.respond(503,{'error':'Foliage source texture missing'})
@@ -6402,6 +6441,19 @@ class Handler(BaseHTTPRequestHandler):
             name=path.removeprefix('/assets/wc-refprop-').removesuffix('-v1.bin')
             p=Path(__file__).with_name('wc_refprop_'+name+'.bin.gz')
             if not p.is_file():return self.respond(503,{'error':'Reference prop asset missing'})
+            data=p.read_bytes()
+            self.send_response(200);self.send_header('Content-Type','application/octet-stream');self.send_header('Content-Encoding','gzip')
+            self.send_header('Content-Length',str(len(data)));self.send_header('Cache-Control','private, max-age=31536000, immutable')
+            self.send_header('X-Content-Type-Options','nosniff');self.end_headers()
+            try:self.wfile.write(data)
+            except (BrokenPipeError,ConnectionResetError):pass
+            return
+        if path.startswith('/assets/wc-morecar-'):
+            import re
+            match=re.fullmatch(r'/assets/wc-morecar-(black|classic|luxury|sport|hyper|van)-(near|mid)-v1\.bin',path)
+            if not match:return self.respond(404,{'error':'Vehicle asset not found'})
+            p=Path(__file__).with_name('wc_morecar_'+match.group(1)+'_'+match.group(2)+'.bin.gz')
+            if not p.is_file():return self.respond(503,{'error':'Vehicle source asset missing'})
             data=p.read_bytes()
             self.send_response(200);self.send_header('Content-Type','application/octet-stream');self.send_header('Content-Encoding','gzip')
             self.send_header('Content-Length',str(len(data)));self.send_header('Cache-Control','private, max-age=31536000, immutable')

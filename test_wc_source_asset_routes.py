@@ -13,8 +13,11 @@ class SourceRoutes(unittest.TestCase):
       for fname in [item['id']+'.whv',item['texture']]:
        p=Path('human-v3')/(fname+'.gz' if fname.endswith('.whv') else fname)
        self.assertEqual(self.get(s,'/assets/human-v3/'+fname),(gzip.decompress(p.read_bytes()) if fname.endswith('.whv') else p.read_bytes()),fname)
-    for route,f in [('wc-foliage-v2.png','wc_foliage_v2.png'),('wc-refprop-pistol-v1.bin','wc_refprop_pistol.bin.gz'),('wc-refprop-long-v1.bin','wc_refprop_long.bin.gz'),('wc-refprop-throw-v1.bin','wc_refprop_throw.bin.gz')]:
+    for route,f in [('wc-foliage-v2.png','wc_foliage_v2.png'),('wc-foliage-v3.png','wc_foliage_v3.png'),('wc-foliage-v4.png','wc_foliage_v4.png'),('wc-refprop-pistol-v1.bin','wc_refprop_pistol.bin.gz'),('wc-refprop-long-v1.bin','wc_refprop_long.bin.gz'),('wc-refprop-throw-v1.bin','wc_refprop_throw.bin.gz')]:
      self.assertEqual(self.get(s,'/assets/'+route),Path(f).read_bytes())
+    for p in Path('.').glob('wc_morecar_*_*.bin.gz'):
+     route='/assets/'+p.name.removesuffix('.bin.gz').replace('_','-')+'-v1.bin'
+     self.assertEqual(self.get(s,route),p.read_bytes(),route)
    finally:s.shutdown();t.join(timeout=3)
  def get(self,s,path):
   c=http.client.HTTPConnection('127.0.0.1',s.server_port,timeout=10)

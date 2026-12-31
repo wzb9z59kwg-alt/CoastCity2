@@ -1,0 +1,410 @@
+[
+  {
+    "key": "black",
+    "lod": "near",
+    "source": "black-car.glb",
+    "source_sha256": "5f0a7fccf08cdfa35b48d1b51a0a6f57fe38ad8f80576364ba95efca139f35cc",
+    "sourceTriangles": 19940,
+    "triangles": 11667,
+    "glass": {
+      "41": 209,
+      "42": 401,
+      "43": 245,
+      "44": 225
+    },
+    "paint": 3295,
+    "wheelTriangles": {
+      "1": 1190,
+      "2": 1220,
+      "3": 1207,
+      "4": 1210
+    },
+    "bounds": [
+      [
+        -1.088,
+        0.0,
+        -2.15
+      ],
+      [
+        1.077,
+        1.32,
+        2.15
+      ]
+    ],
+    "gzip_bytes": 131713
+  },
+  {
+    "key": "black",
+    "lod": "mid",
+    "source": "black-car.glb",
+    "source_sha256": "5f0a7fccf08cdfa35b48d1b51a0a6f57fe38ad8f80576364ba95efca139f35cc",
+    "sourceTriangles": 19940,
+    "triangles": 2455,
+    "glass": {
+      "41": 63,
+      "42": 111,
+      "43": 50,
+      "44": 43
+    },
+    "paint": 751,
+    "wheelTriangles": {
+      "1": 231,
+      "2": 236,
+      "3": 231,
+      "4": 248
+    },
+    "bounds": [
+      [
+        -1.084,
+        0.001,
+        -2.13
+      ],
+      [
+        1.079,
+        1.319,
+        2.108
+      ]
+    ],
+    "gzip_bytes": 30459
+  },
+  {
+    "key": "classic",
+    "lod": "near",
+    "source": "two-door-sedan.glb",
+    "source_sha256": "7b887a0a23c6b2aa1753dd05d56bd9c1bfe20c8639d686060b57e18448783b74",
+    "sourceTriangles": 19192,
+    "triangles": 11108,
+    "glass": {
+      "41": 285,
+      "42": 201,
+      "43": 168,
+      "44": 183
+    },
+    "paint": 4292,
+    "wheelTriangles": {
+      "1": 835,
+      "2": 729,
+      "3": 872,
+      "4": 738
+    },
+    "bounds": [
+      [
+        -1.084,
+        0.0,
+        -2.148
+      ],
+      [
+        1.084,
+        1.32,
+        2.149
+      ]
+    ],
+    "gzip_bytes": 137232
+  },
+  {
+    "key": "classic",
+    "lod": "mid",
+    "source": "two-door-sedan.glb",
+    "source_sha256": "7b887a0a23c6b2aa1753dd05d56bd9c1bfe20c8639d686060b57e18448783b74",
+    "sourceTriangles": 19192,
+    "triangles": 3141,
+    "glass": {
+      "41": 82,
+      "42": 86,
+      "43": 52,
+      "44": 56
+    },
+    "paint": 957,
+    "wheelTriangles": {
+      "1": 313,
+      "2": 255,
+      "3": 310,
+      "4": 252
+    },
+    "bounds": [
+      [
+        -1.065,
+        0.001,
+        -2.143
+      ],
+      [
+        1.07,
+        1.32,
+        2.145
+      ]
+    ],
+    "gzip_bytes": 43621
+  },
+  {
+    "key": "luxury",
+    "lod": "near",
+    "source": "bronze-luxury-sedan.glb",
+    "source_sha256": "cc96985386637e07ca06fef13e640313c16c4a31f980fa76c8a1be21d2f3a4f1",
+    "sourceTriangles": 19262,
+    "triangles": 11785,
+    "glass": {
+      "41": 393,
+      "42": 370,
+      "43": 265,
+      "44": 263
+    },
+    "paint": 2919,
+    "wheelTriangles": {
+      "1": 1160,
+      "2": 1242,
+      "3": 1107,
+      "4": 1202
+    },
+    "bounds": [
+      [
+        -1.084,
+        0.0,
+        -2.15
+      ],
+      [
+        1.083,
+        1.49,
+        2.15
+      ]
+    ],
+    "gzip_bytes": 163522
+  },
+  {
+    "key": "luxury",
+    "lod": "mid",
+    "source": "bronze-luxury-sedan.glb",
+    "source_sha256": "cc96985386637e07ca06fef13e640313c16c4a31f980fa76c8a1be21d2f3a4f1",
+    "sourceTriangles": 19262,
+    "triangles": 2548,
+    "glass": {
+      "41": 115,
+      "42": 87,
+      "43": 55,
+      "44": 50
+    },
+    "paint": 632,
+    "wheelTriangles": {
+      "1": 243,
+      "2": 263,
+      "3": 252,
+      "4": 283
+    },
+    "bounds": [
+      [
+        -1.093,
+        0.009,
+        -2.128
+      ],
+      [
+        1.095,
+        1.49,
+        2.142
+      ]
+    ],
+    "gzip_bytes": 38616
+  },
+  {
+    "key": "sport",
+    "lod": "near",
+    "source": "yellow-sports-car.glb",
+    "source_sha256": "99a56f9c7df5acc4f39b818258110789d3751725075c6c0f24bd9f8f0581a4fb",
+    "sourceTriangles": 18376,
+    "triangles": 11515,
+    "glass": {
+      "41": 292,
+      "42": 247,
+      "43": 138,
+      "44": 129
+    },
+    "paint": 2526,
+    "wheelTriangles": {
+      "1": 1074,
+      "2": 1091,
+      "3": 1157,
+      "4": 1123
+    },
+    "bounds": [
+      [
+        -1.092,
+        0.0,
+        -2.15
+      ],
+      [
+        1.09,
+        1.19,
+        2.148
+      ]
+    ],
+    "gzip_bytes": 163352
+  },
+  {
+    "key": "sport",
+    "lod": "mid",
+    "source": "yellow-sports-car.glb",
+    "source_sha256": "99a56f9c7df5acc4f39b818258110789d3751725075c6c0f24bd9f8f0581a4fb",
+    "sourceTriangles": 18376,
+    "triangles": 3347,
+    "glass": {
+      "41": 113,
+      "42": 115,
+      "43": 40,
+      "44": 41
+    },
+    "paint": 661,
+    "wheelTriangles": {
+      "1": 374,
+      "2": 348,
+      "3": 391,
+      "4": 367
+    },
+    "bounds": [
+      [
+        -1.067,
+        0.002,
+        -2.145
+      ],
+      [
+        1.068,
+        1.189,
+        2.143
+      ]
+    ],
+    "gzip_bytes": 50590
+  },
+  {
+    "key": "hyper",
+    "lod": "near",
+    "source": "track-only-hypercar.glb",
+    "source_sha256": "852761d9bdead21ce40c8316b5a06b1cd356b134ee07a71ec7ad0840644b04bf",
+    "sourceTriangles": 19092,
+    "triangles": 12145,
+    "glass": {
+      "41": 241,
+      "42": 298,
+      "43": 185,
+      "44": 191
+    },
+    "paint": 3793,
+    "wheelTriangles": {
+      "1": 913,
+      "2": 1129,
+      "3": 923,
+      "4": 1126
+    },
+    "bounds": [
+      [
+        -1.098,
+        0.0,
+        -2.165
+      ],
+      [
+        1.098,
+        1.2,
+        2.166
+      ]
+    ],
+    "gzip_bytes": 170115
+  },
+  {
+    "key": "hyper",
+    "lod": "mid",
+    "source": "track-only-hypercar.glb",
+    "source_sha256": "852761d9bdead21ce40c8316b5a06b1cd356b134ee07a71ec7ad0840644b04bf",
+    "sourceTriangles": 19092,
+    "triangles": 3267,
+    "glass": {
+      "41": 105,
+      "42": 87,
+      "43": 65,
+      "44": 60
+    },
+    "paint": 906,
+    "wheelTriangles": {
+      "1": 319,
+      "2": 319,
+      "3": 339,
+      "4": 331
+    },
+    "bounds": [
+      [
+        -1.081,
+        0.002,
+        -2.157
+      ],
+      [
+        1.082,
+        1.196,
+        2.156
+      ]
+    ],
+    "gzip_bytes": 48358
+  },
+  {
+    "key": "van",
+    "lod": "near",
+    "source": "minivan.glb",
+    "source_sha256": "bc1ae4773c0fa5fd36bc09f0d45a4be794d81553bb43575aac78b49cc9f7c2ff",
+    "sourceTriangles": 19518,
+    "triangles": 12290,
+    "glass": {
+      "41": 355,
+      "42": 240,
+      "43": 326,
+      "44": 337
+    },
+    "paint": 2882,
+    "wheelTriangles": {
+      "1": 914,
+      "2": 947,
+      "3": 911,
+      "4": 913
+    },
+    "bounds": [
+      [
+        -1.086,
+        0.0,
+        -2.15
+      ],
+      [
+        1.081,
+        1.84,
+        2.15
+      ]
+    ],
+    "gzip_bytes": 163558
+  },
+  {
+    "key": "van",
+    "lod": "mid",
+    "source": "minivan.glb",
+    "source_sha256": "bc1ae4773c0fa5fd36bc09f0d45a4be794d81553bb43575aac78b49cc9f7c2ff",
+    "sourceTriangles": 19518,
+    "triangles": 2705,
+    "glass": {
+      "41": 98,
+      "42": 63,
+      "43": 87,
+      "44": 92
+    },
+    "paint": 549,
+    "wheelTriangles": {
+      "1": 209,
+      "2": 212,
+      "3": 211,
+      "4": 208
+    },
+    "bounds": [
+      [
+        -1.081,
+        0.001,
+        -2.144
+      ],
+      [
+        1.081,
+        1.837,
+        2.129
+      ]
+    ],
+    "gzip_bytes": 39015
+  }
+]

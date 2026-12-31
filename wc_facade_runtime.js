@@ -150,13 +150,13 @@ function wcFacadeDeepGeometry(source,cols,rows,floors,opt){
     // subtle strips add the shadow-catching border seen in Testviertel.
     band(bottom-.10,bottom-.045,wall,ledge,sill,lo-.12,hi+.12);
    }
-   if(r===0&&!entry){
+   if(r===0&&!entry&&!opt.noBase){
     // The true source plinth mesh is only 8 triangles. Scale its height;
     // original width stays exact. Keep main doorway path uncovered.
     if(opt.originalFaces&&(opt.originalFaces&(1<<f))&&typeof WC_FACADE_COMPLETE!=='undefined'&&WC_FACADE_COMPLETE[source+'_whole_base']){kit(wcFacadeSource(source+'_whole_base'),(x,y,z)=>[x,y*.42,depth(-.21+z)],null,true);}else kit(base,(x,y,z)=>[x,y*.42,depth(-.18+.77*z)],trim);
    }
    // Source cornice and two-stage dimensional coping at every roof edge.
-   if(r===floors-1){
+   if(r===floors-1&&!opt.noRoof){
     if(opt.originalFaces&&(opt.originalFaces&(1<<f))&&typeof WC_FACADE_COMPLETE!=='undefined'){kit(wcFacadeSource(source+'_whole_cornice'),(x,y,z)=>[x,2.78+y*.92,depth(-.060+z)],null,true);}else kit(cornice,(x,y,z)=>[x,2.78+y*.92,depth(-.065+.50*z)],trim);
     band(2.93,2.98,wall,front,trim);
     band(2.85,2.93,wall,ledge,stone);
@@ -179,7 +179,7 @@ function wcDrawFacade(a,x,y,z,dist){
  // footprints and pathological scales rather than introducing clipping.
  const deep=!!a.deep&&Math.min(a.w,a.d)>2.7;
  const [entryFace,entryBay]=deep?wcFacadeEntryBay(a,x,z,cols,rows,sx,sz):[-1,-1],
- opt={deep,depthX:wcFacadeDepthClass(sx),depthZ:wcFacadeDepthClass(sz),entryFace,entryBay,variant:(a.variant||0)%3,tier:'full',originalFaces:0};
+ opt={deep,depthX:wcFacadeDepthClass(sx),depthZ:wcFacadeDepthClass(sz),entryFace,entryBay,variant:(a.variant||0)%3,tier:'full',originalFaces:0,noBase:!!a.noBase,noRoof:!!a.noRoof};
  let faces=(cols+rows)*2*floors,count=(2+wcFacadeSource(a.source+'_window').length/30)*faces;
  if(deep){
   count=(26+Math.max(wcFacadeSource(a.source+'_window').length/30,wcFacadeSource(a.source+'_window_alt').length/30))*faces+(cols+rows)*2*54;
@@ -198,7 +198,7 @@ function wcDrawFacade(a,x,y,z,dist){
   }
  }
  if(count>wcFacadeBudget)return false;
- const key=[a.source,cols,rows,floors,deep?opt.depthX:'s',deep?opt.depthZ:0,entryFace,entryBay,opt.tier,opt.variant,opt.originalFaces].join(':');
+ const key=[a.source,cols,rows,floors,deep?opt.depthX:'s',deep?opt.depthZ:0,entryFace,entryBay,opt.tier,opt.variant,opt.originalFaces,opt.noBase?1:0,opt.noRoof?1:0].join(':');
  let model=wcFacadeGPU.get(key);
  if(!model){
   if(wcFacadeBuilds<=0)return false;wcFacadeBuilds--;
