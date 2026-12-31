@@ -5011,6 +5011,29 @@ if(geoRide){const d=geoRideDriver();if(d){Object.assign(player,geoSeatPoint(d,ge
 HTML=_wc_geo_seats(HTML)
 PEACEFUL_HTML=_wc_geo_seats(PEACEFUL_HTML)
 
+# Finish boot only once all classic, controller and geographic modules have
+# evaluated. Hoisted functions can depend on later const/let declarations.
+# Do not signal ready before the first real render and menu setup succeed.
+def _wc_finalize_boot(source):
+    start=b'init(true);'
+    ready=b"window.ccSignal('ready');$('bootmsg').style.display='none';"
+    title="document.title=dot3D?'Wurst City · DOT 48':'Wurst City – OneWorld 48';".encode()
+    end=b"releaseMenu();let last=performance.now()"
+    tail=b'requestAnimationFrame(frame);\n</script>'
+    marker=b'render();ccChatSetup();ivInstall(ivBaseFeatures,ivRevision);dotSetup();window.ccReady=true;'
+    assert source.count(marker)==1 and source.count(end)==1 and source.count(tail)==1
+    i=source.rfind(start,0,source.index(marker))
+    j=source.index(end,i)+len(b'releaseMenu();')
+    boot=source[i:j]
+    assert boot.count(title)==1 and boot.count(ready)==1 and boot.count(b'window.ccReady=true;')==1
+    boot=boot.replace(title,b'',1).replace(ready,b'',1).replace(b'window.ccReady=true;',b'',1)
+    definition=title+b'function wcFinishBoot(){'+boot+b"last=performance.now();window.ccReady=true;"+ready+b'}\n'
+    source=source[:i]+definition+source[j:]
+    return source.replace(tail,b'wcFinishBoot();\n'+tail,1)
+
+HTML=_wc_finalize_boot(HTML)
+PEACEFUL_HTML=_wc_finalize_boot(PEACEFUL_HTML)
+
 _IV_REV=hashlib.sha256(HTML+b'\0'+PEACEFUL_HTML+repr(_IV_SLOTS).encode()).hexdigest()[:20]
 HTML,_IV_MAIN_MODULE=_iv_pack_live(HTML,'main')
 PEACEFUL_HTML,_IV_PEACE_MODULE=_iv_pack_live(PEACEFUL_HTML,'peace')

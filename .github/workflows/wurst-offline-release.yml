@@ -41,6 +41,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Geographic client seat validation failed' }
           node tests/gameplay_check.cjs
           if ($LASTEXITCODE -ne 0) { throw 'Gameplay validation failed' }
+          node tests/boot_order_check.cjs
+          if ($LASTEXITCODE -ne 0) { throw 'Boot order validation failed' }
           python -c "import server; server._release_http(); assert server._RELEASE_READY"
           if ($LASTEXITCODE -ne 0) { throw 'Server release guard failed' }
       - name: Bundle source and complete local Python runtime
