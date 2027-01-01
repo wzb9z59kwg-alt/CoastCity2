@@ -4,9 +4,9 @@ const wcPoliceVehicles=new Set();let wcPoliceNextAt=0,wcPoliceSerial=0;
 function wcPoliceClear(){if(!wcPoliceVehicles.size)return;cars=cars.filter(c=>!wcPoliceVehicles.has(c)||c===car);wcPoliceVehicles.clear();wcPoliceNextAt=0;}
 function wcPoliceCalloutActive(newCity){return !!newCity&&scene==='play'&&!roomAt&&!race&&wanted>0&&typeof ccPeaceTakePhoto==='undefined';}
 function wcPoliceSourceKey(){
- const keys=['pursuit-saloon','police-suv','police-car','pursuit-coupe'];
+ const keys=['pursuit-saloon','police-suv','police-car','pursuit-coupe','car-073-sixties-patrol-car'];
  if(typeof window.wcAuthorRequestSpecial!=='function')return null;
- const k=keys.find(k=>wcMoreSourceFits[k]);if(!k)return null;
+ const readyKeys=keys.filter(k=>wcMoreSourceFits[k]);if(!readyKeys.length)return null;const k=readyKeys[wcPoliceSerial%readyKeys.length];
  window.wcAuthorRequestSpecial(k);return wcAuthorFamilyReady(k)?k:null;
 }
 function wcPoliceSnapshot(c){return {x:c.x,z:c.z,a:c.a,v:c.v,wcS:c.wcS,wcRoute:c.wcRoute,wcDir:c.wcDir,wcNaturalPlan:c.wcNaturalPlan,wcNaturalArc:c.wcNaturalArc,wcNaturalTurns:c.wcNaturalTurns,wcNaturalRetry:c.wcNaturalRetry,wcNaturalGraph:c.wcNaturalGraph,wcGround:c.wcGround,wcSteer:c.wcSteer,wcJoin:c.wcJoin,wcNaturalAccel:c.wcNaturalAccel};}

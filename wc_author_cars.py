@@ -24,6 +24,8 @@ def apply(source):
  def var(name,obj):
   nonlocal source
   a=('const '+name+'=').encode();assert source.count(a)==1,name;x=source.index(a)+len(a);y=source.index(b';',x);source=source[:x]+dump(obj).encode()+source[y:]
+ one("if(mask>.003){vec3 albedo=wcTexCarSample.rgb*tint*wear;vec3 painted=mix(albedo,wcP4Paint(albedo,n,normalize(eye-P),localP,wet),.70);col=mix(col,painted,mask);}","bool sourceFixedPaint=M>2.5&&M<3.5&&wcTexCarSample.a>.45&&wcTexCarSample.a<.75;if(mask>.003||sourceFixedPaint){vec3 albedo=wcTexCarSample.rgb*mix(vec3(1.),tint,sourceFixedPaint?0.:1.)*wear;vec3 painted=mix(albedo,wcP4Paint(albedo,n,normalize(eye-P),localP,wet),.70);col=mix(col,painted,sourceFixedPaint?1.:mask);}")
+ one("else if(wcTexCar)ivRw=.45*clamp((.50-wcTexCarSample.a)/.375,0.,1.);","else if(wcTexCar)ivRw=.45*max(clamp((.50-wcTexCarSample.a)/.375,0.,1.),float(M>2.5&&M<3.5&&wcTexCarSample.a>.45&&wcTexCarSample.a<.75));")
  span('function carMesh(suv,levels=null,entryOpen=false,flat=0,burn=false){','function subdivideCarBody','function carMesh(){return null;}\n')
  one('const carModels=[carMesh(false),carMesh(true)],carDamageCache=new Map();','const carModels=[null,null],carDamageCache=new Map();')
  span('function wcLuxuryModel(){','function cc12SportModel(id){','function wcLuxuryModel(){return null;}\n')

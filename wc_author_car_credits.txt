@@ -197,3 +197,171 @@ Source: https://vinish.dev/free-3d-models/realistic-cars#grand-tourer
 License: https://creativecommons.org/licenses/by/4.0/
 Original SHA-256: 7998bce260ca45c5f0a5a9eea5ceb06c76c0f61399e1e2394c4dcaca0383c9c4
 Changes: source mesh retained; authored available LOD2 selected where present, or source-preserving simplification near/mid/tiny; uniformly scaled for existing runtime, UV/material atlas baked, source wheel and cabin metadata calibrated.
+
+"Camper Van" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+Source: https://vinish.dev/free-3d-models/premium-work-vehicles#camper-van
+License: https://creativecommons.org/licenses/by/4.0/
+Original SHA-256: 356a5787def07b0f42f00dae12aa2761c7b139e33e1a81be72814cc4de87a4cc
+Changes: source mesh retained; authored available LOD2 selected where present, or source-preserving simplification near/mid/tiny; uniformly scaled for existing runtime, UV/material atlas baked, source wheel and cabin metadata calibrated.
+
+"Canopy Pickup" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+Source: https://vinish.dev/free-3d-models/pickups-and-suvs#canopy-pickup
+License: https://creativecommons.org/licenses/by/4.0/
+Original SHA-256: edd20ac864e8efde7a0e5afef6d81a955710245d6976531701788e24c96a770f
+Changes: source mesh retained; authored available LOD2 selected where present, or source-preserving simplification near/mid/tiny; uniformly scaled for existing runtime, UV/material atlas baked, source wheel and cabin metadata calibrated.
+
+"Camper Pickup" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+Source: https://vinish.dev/free-3d-models/pickups-and-suvs#camper-pickup
+License: https://creativecommons.org/licenses/by/4.0/
+Original SHA-256: 81a37bc79635e78e2a4f1238a19aa4de8c3e20b2f1cddf093007f965ada1af66
+Changes: source mesh retained; authored available LOD2 selected where present, or source-preserving simplification near/mid/tiny; uniformly scaled for existing runtime, UV/material atlas baked, source wheel and cabin metadata calibrated.
+
+"Rapid Response Car" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+Source: https://vinish.dev/free-3d-models/emergency-vehicles#rapid-response-car
+License: https://creativecommons.org/licenses/by/4.0/
+Original SHA-256: 15e4a65ab1b3f17c02284bd9a879b68070e565a223e72678b18aed209431e823
+Changes: source mesh retained; authored available LOD2 selected where present, or source-preserving simplification near/mid/tiny; uniformly scaled for existing runtime, UV/material atlas baked, source wheel and cabin metadata calibrated.
+
+"Extended Cab Pickup" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+Source: https://vinish.dev/free-3d-models/pickups-and-suvs#extended-cab-pickup
+License: https://creativecommons.org/licenses/by/4.0/
+Original SHA-256: 1361ca8b1d4cf67481046a99c83a2f65305015bdf6df18eea28ba950334be961
+Changes: source mesh retained; authored available LOD2 selected where present, or source-preserving simplification near/mid/tiny; uniformly scaled for existing runtime, UV/material atlas baked, source wheel and cabin metadata calibrated.
+
+"Classic V8 Fastback" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+Source: https://vinish.dev/free-3d-models/sports-cars#classic-v8-fastback
+License: https://creativecommons.org/licenses/by/4.0/
+Original SHA-256: e995f8a837d2c3c87d280274940d4e9bd59c31a815cb1f46adc0cc19191c1508
+Changes: source mesh retained; authored available LOD2 selected where present, or source-preserving simplification near/mid/tiny; uniformly scaled for existing runtime, UV/material atlas baked, source wheel and cabin metadata calibrated.
+
+"American V8 Supercar" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+Source: https://vinish.dev/free-3d-models/supercars#american-v8-supercar
+License: https://creativecommons.org/licenses/by/4.0/
+Original SHA-256: a242d6758c50df0fc64523db4ab63b42e7fe4644f6ba595027f4019dca811e76
+Changes: source mesh retained; authored available LOD2 selected where present, or source-preserving simplification near/mid/tiny; uniformly scaled for existing runtime, UV/material atlas baked, source wheel and cabin metadata calibrated.
+
+"Work Pickup" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+Source: https://vinish.dev/free-3d-models/pickups-and-suvs#work-pickup
+License: https://creativecommons.org/licenses/by/4.0/
+Original SHA-256: 0b713ae54ae88ffaa5bbc80c11aade62c3b7d1b3ccba02bdeaf89349f714ef26
+Changes: source mesh retained; authored available LOD2 selected where present, or source-preserving simplification near/mid/tiny; uniformly scaled for existing runtime, UV/material atlas baked, source wheel and cabin metadata calibrated.
+
+"Rally Hatchback" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+Source: https://vinish.dev/free-3d-models/sports-cars#rally-hatchback
+License: https://creativecommons.org/licenses/by/4.0/
+Original SHA-256: ddb27d70ab4393599ff569004423190201f36e7238552122dc2e349b95170dcc
+Changes: source mesh retained; authored available LOD2 selected where present, or source-preserving simplification near/mid/tiny; uniformly scaled for existing runtime, UV/material atlas baked, source wheel and cabin metadata calibrated.
+
+"Drag Coupe" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+Source: https://vinish.dev/free-3d-models/sports-cars#drag-coupe
+License: https://creativecommons.org/licenses/by/4.0/
+Original SHA-256: 07da6b0c9071f35780a7d82564dd00f6ef292abf7c4993759de9a791411cb297
+Changes: source mesh retained; authored available LOD2 selected where present, or source-preserving simplification near/mid/tiny; uniformly scaled for existing runtime, UV/material atlas baked, source wheel and cabin metadata calibrated.
+
+"Muscle Coupe" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+Source: https://vinish.dev/free-3d-models/realistic-cars#muscle-coupe
+License: https://creativecommons.org/licenses/by/4.0/
+Original SHA-256: f3fc9864f2850c3cd62e9655f8529ce2a0641f1b863b9a9c1196dc4a9c9fc890
+Changes: source mesh retained; authored available LOD2 selected where present, or source-preserving simplification near/mid/tiny; uniformly scaled for existing runtime, UV/material atlas baked, source wheel and cabin metadata calibrated.
+
+"Seventies Rally Hatchback" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+Source: https://vinish.dev/free-3d-models/classic-cars-1950s-1970s#seventies-rally-hatchback
+License: https://creativecommons.org/licenses/by/4.0/
+Original SHA-256: b69f05c0d125a54516094a725ac10bb58fbf519624f2296bc29981c6e12eeabf
+Changes: source mesh retained; authored available LOD2 selected where present, or source-preserving simplification near/mid/tiny; uniformly scaled for existing runtime, UV/material atlas baked, source wheel and cabin metadata calibrated.
+
+"Seventies Pickup Truck" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+Source: https://vinish.dev/free-3d-models/classic-cars-1950s-1970s#seventies-pickup-truck
+License: https://creativecommons.org/licenses/by/4.0/
+Original SHA-256: 84b7936e4099b060334a196fe546d473249e95eb3613cdf9ca4644e4aada1357
+Changes: source mesh retained; authored available LOD2 selected where present, or source-preserving simplification near/mid/tiny; uniformly scaled for existing runtime, UV/material atlas baked, source wheel and cabin metadata calibrated.
+
+"Seventies Hatchback" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+Source: https://vinish.dev/free-3d-models/classic-cars-1950s-1970s#seventies-hatchback
+License: https://creativecommons.org/licenses/by/4.0/
+Original SHA-256: ff9db043e09e73d2118be7a4f252a4799b71f36caa61007e4301cb588d4ea42b
+Changes: source mesh retained; authored available LOD2 selected where present, or source-preserving simplification near/mid/tiny; uniformly scaled for existing runtime, UV/material atlas baked, source wheel and cabin metadata calibrated.
+
+"Track Day Coupe" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+Source: https://vinish.dev/free-3d-models/sports-cars#track-day-coupe
+License: https://creativecommons.org/licenses/by/4.0/
+Original SHA-256: 2e737a228e99e843bbdc591c1aa281fcf9851dfa964909f84a1dc51ac304a963
+Changes: source mesh retained; authored available LOD2 selected where present, or source-preserving simplification near/mid/tiny; uniformly scaled for existing runtime, UV/material atlas baked, source wheel and cabin metadata calibrated.
+
+"Two-Tone Hardtop" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+Source: https://vinish.dev/free-3d-models/muscle-cars#two-tone-hardtop
+License: https://creativecommons.org/licenses/by/4.0/
+Original SHA-256: ba8c5ab2fb528b45d141db6ac5c5be9b0143a69e2e83aa753e8928492bff6221
+Changes: source mesh retained; authored available LOD2 selected where present, or source-preserving simplification near/mid/tiny; uniformly scaled for existing runtime, UV/material atlas baked, source wheel and cabin metadata calibrated.
+
+"Muscle Hardtop" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+Source: https://vinish.dev/free-3d-models/muscle-cars#muscle-hardtop
+License: https://creativecommons.org/licenses/by/4.0/
+Original SHA-256: 3205ac99e9959f2385f599d0ed055fc5750598fdeb2d97508fa05403422ee6d7
+Changes: source mesh retained; authored available LOD2 selected where present, or source-preserving simplification near/mid/tiny; uniformly scaled for existing runtime, UV/material atlas baked, source wheel and cabin metadata calibrated.
+
+"Rear-Engine Sports Coupe" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+Source: https://vinish.dev/free-3d-models/realistic-cars#rear-engine-sports-coupe
+License: https://creativecommons.org/licenses/by/4.0/
+Original SHA-256: ab2e27716de230bd603964772bba723e72a6b6c1aebe9d1bb87cedf9415f078e
+Changes: source mesh retained; authored available LOD2 selected where present, or source-preserving simplification near/mid/tiny; uniformly scaled for existing runtime, UV/material atlas baked, source wheel and cabin metadata calibrated.
+
+"Targa Sports Car" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+Source: https://vinish.dev/free-3d-models/sports-cars#targa-sports-car
+License: https://creativecommons.org/licenses/by/4.0/
+Original SHA-256: 8a4b483a1514caab753e92256622e6273ecb53fa66197ce216ca4b4cbb7151c6
+Changes: source mesh retained; authored available LOD2 selected where present, or source-preserving simplification near/mid/tiny; uniformly scaled for existing runtime, UV/material atlas baked, source wheel and cabin metadata calibrated.
+
+"Retro City Car" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+Source: https://vinish.dev/free-3d-models/realistic-cars#retro-city-car
+License: https://creativecommons.org/licenses/by/4.0/
+Original SHA-256: 6f4f02a70a4460b4aefcc96e1a3d57f11b21c9a1278f70aece40046a727d4da4
+Changes: source mesh retained; authored available LOD2 selected where present, or source-preserving simplification near/mid/tiny; uniformly scaled for existing runtime, UV/material atlas baked, source wheel and cabin metadata calibrated.
+
+"Widebody Drift Coupe" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+Source: https://vinish.dev/free-3d-models/sports-cars#widebody-drift-coupe
+License: https://creativecommons.org/licenses/by/4.0/
+Original SHA-256: 835cf7e7fa31843d1d34e278928859f6eb83966b8b7bc0c2d40ccd1cc5b9a533
+Changes: source mesh retained; authored available LOD2 selected where present, or source-preserving simplification near/mid/tiny; uniformly scaled for existing runtime, UV/material atlas baked, source wheel and cabin metadata calibrated.
+
+"Classic Station Wagon" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+Source: https://vinish.dev/free-3d-models/classic-cars-1950s-1970s#classic-station-wagon
+License: https://creativecommons.org/licenses/by/4.0/
+Original SHA-256: d578504fc999e102456c246b5c7338e4ca70a0a106ec3503c74fb209c2dd0c69
+Changes: source mesh retained; authored available LOD2 selected where present, or source-preserving simplification near/mid/tiny; uniformly scaled for existing runtime, UV/material atlas baked, source wheel and cabin metadata calibrated. The same author's original rear bench mesh was rigidly translated to restore the missing front source cushion (source UV/normals/material preserved).
+
+"Muscle Wagon" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+Source: https://vinish.dev/free-3d-models/muscle-cars#muscle-wagon
+License: https://creativecommons.org/licenses/by/4.0/
+Original SHA-256: a9e602e51fc429469446ae2a93239a32fa60aa6d4f6c4005c99191088b1a63f4
+Changes: source mesh retained; authored available LOD2 selected where present, or source-preserving simplification near/mid/tiny; uniformly scaled for existing runtime, UV/material atlas baked, source wheel and cabin metadata calibrated. The same author's original rear bench mesh was rigidly translated to restore the missing front source cushion (source UV/normals/material preserved).
+
+"Fin-Tail Sedan" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+Source: https://vinish.dev/free-3d-models/classic-cars-1950s-1970s#fin-tail-sedan
+License: https://creativecommons.org/licenses/by/4.0/
+Original SHA-256: 3672be5b221d5119e5dcb5f3fd0b50e74a05c1b8f80174a5c46f813a14eec8fa
+Changes: source mesh retained; authored available LOD2 selected where present, or source-preserving simplification near/mid/tiny; uniformly scaled for existing runtime, UV/material atlas baked, source wheel and cabin metadata calibrated. The same author's original rear bench mesh was rigidly translated to restore the missing front source cushion (source UV/normals/material preserved).
+
+"Seventies Luxury Sedan" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+Source: https://vinish.dev/free-3d-models/classic-cars-1950s-1970s#seventies-luxury-sedan
+License: https://creativecommons.org/licenses/by/4.0/
+Original SHA-256: 94afb432e27a377dad51dbe854c16a19fa8eeb5424b538c73f009ab252987829
+Changes: source mesh retained; authored available LOD2 selected where present, or source-preserving simplification near/mid/tiny; uniformly scaled for existing runtime, UV/material atlas baked, source wheel and cabin metadata calibrated. The same author's original rear bench mesh was rigidly translated to restore the missing front source cushion (source UV/normals/material preserved).
+
+"Muscle Sedan" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+Source: https://vinish.dev/free-3d-models/muscle-cars#muscle-sedan
+License: https://creativecommons.org/licenses/by/4.0/
+Original SHA-256: d1fcbba6980cfda67feff678483b67753d78a2f49be5933c4a5bff3437409592
+Changes: source mesh retained; authored available LOD2 selected where present, or source-preserving simplification near/mid/tiny; uniformly scaled for existing runtime, UV/material atlas baked, source wheel and cabin metadata calibrated. The same author's original rear bench mesh was rigidly translated to restore the missing front source cushion (source UV/normals/material preserved).
+
+"Classic Taxi" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+Source: https://vinish.dev/free-3d-models/classic-cars-1950s-1970s#classic-taxi
+License: https://creativecommons.org/licenses/by/4.0/
+Original SHA-256: af72fdc8d3159a96043c0b1b5c41bdd892a4321b161ec11ea2684d408b014afb
+Changes: source mesh retained; authored available LOD2 selected where present, or source-preserving simplification near/mid/tiny; uniformly scaled for existing runtime, UV/material atlas baked, source wheel and cabin metadata calibrated. The same author's original rear bench mesh was rigidly translated to restore the missing front source cushion (source UV/normals/material preserved).
+
+"Sixties Patrol Car" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+Source: https://vinish.dev/free-3d-models/classic-cars-1950s-1970s#sixties-patrol-car
+License: https://creativecommons.org/licenses/by/4.0/
+Original SHA-256: 6809b5834cf3bfdea7242211b4abd2a009752d1e20d3a852811936b510f62d66
+Changes: source mesh retained; authored available LOD2 selected where present, or source-preserving simplification near/mid/tiny; uniformly scaled for existing runtime, UV/material atlas baked, source wheel and cabin metadata calibrated. The same author's original rear bench mesh was rigidly translated to restore the missing front source cushion (source UV/normals/material preserved).
