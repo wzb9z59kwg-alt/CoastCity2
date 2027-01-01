@@ -2577,11 +2577,11 @@ function ivRevertLive(){
  ivLiveFns=old.logic;ivSheet.textContent=old.css;
  ivInstall(old.features,old.rev);
  ivStationCache=null;ivLastMetro=-Infinity;
- notice('Update gestoppt · bisherige Version aktiv');
+ console.warn('Live update reverted; previous version retained');
 }
 function ivUseLive(mod,rev){
  if(mod.api!==2||mod.rev!==rev||mod.mode!==ivLiveMode||mod.shell!==ivLiveShell){
-  ivRejected=rev;notice('Neue Spielversion beim nächsten Öffnen · Partie läuft weiter');return;
+  ivRejected=rev;return false;
  }
  if(typeof mod.css!=='string'||!mod.logic||!ivLiveNames.every(k=>typeof mod.logic[k]==='function'))throw Error('Live functions');
  const previous={features:ivFeatures,rev:ivRevision,logic:ivLiveFns,css:ivSheet.textContent};
@@ -2594,34 +2594,13 @@ function ivUseLive(mod,rev){
   if(stars){delete stars.dataset.level;stars.replaceChildren();ivWantedHUD(wanted)}
   if(ivTrip)ivRideLabel();
   if(mapOpen)drawMap($('map'),false);
-  if(ivRevision===rev&&scene==='play')notice('Aktualisierung übernommen');
- }catch(e){if(ivRevision===rev)ivRevertLive()}
+  return ivRevision===rev;
+ }catch(e){if(ivRevision===rev)ivRevertLive();return false}
 }
-async function ivRefresh(rev){
- if(document.hidden||ivLoading||(rev&&rev===ivRejected)||rev===ivRevision||Date.now()<ivRetry)return;
- ivLoading=true;
- try{
-  if(!rev){
-   const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),7000);
-   try{
-    const r=await fetch('/api/iv/live',{cache:'no-store',signal:ctl.signal});
-    if(!r.ok)return;
-    rev=(await r.json()).rev;
-   }finally{clearTimeout(timer)}
-  }
-  if(rev===ivRevision||rev===ivRejected||typeof rev!=='string'||!/^[a-f0-9]{20}$/.test(rev))return;
-  const mod=await import('/iv-live/'+ivLiveMode+'-'+rev+'.mjs?try='+ivRetry);
-  ivUseLive(mod,rev);ivRetry=0;
- }catch(e){ivRetry=Date.now()+15000}
- finally{ivLoading=false}
-}
+__WC_AUTO_UPDATE__
 function ivDrawMarkers(...args){
  try{ivFeatures.markers(...args)}catch(e){ivRevertLive();ivRetry=Date.now()+60000}
 }
-setInterval(()=>{ivRefresh()},5000);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)ivRefresh()});
-window.addEventListener('pageshow',e=>{if(e.persisted)ivRefresh()});
-window.addEventListener('online',()=>ivRefresh());
 async function ivRestoreLobby(epoch){
  if(dot3D||!onlineSession||epoch!==onlineEpoch)return false;
  try{
@@ -2644,7 +2623,7 @@ def _iv_live(source):
         nonlocal source
         if source.count(a.encode())!=1: raise RuntimeError('Live anchor '+a[:45])
         source=source.replace(a.encode(),b.encode(),1)
-    js=_IV_HOT.replace('__FEATURES__',_IV_FEATURES).replace('__REV__',_IV_REV)
+    js=_IV_HOT.replace('__FEATURES__',_IV_FEATURES).replace('__REV__',_IV_REV).replace('__WC_AUTO_UPDATE__',Path(__file__).with_name('wc_live_updates.js').read_text(encoding='utf-8'))
     edit('init(true);render();ccChatSetup();dotSetup();',js+'\ninit(true);render();ccChatSetup();ivInstall(ivBaseFeatures,ivRevision);dotSetup();')
     edit('ccChatReceive(q);owFails=0;', 'ccChatReceive(q);if(q.live&&q.live!==ivRevision)ivRefresh(q.live);owFails=0;')
     edit('ccChatToggle.hidden=!mpConnected();', "ccChatToggle.hidden=!mpConnected()||mapOpen||phoneOpen||(!dot3D&&scene!=='play');")
@@ -3852,6 +3831,7 @@ _IV_SLOTS = {
     'ivFinishExposure':'function ivFinishFrame(', 'ivFinishFrame':'function render('
 }
 
+_IV_LIVE_NEUTRAL={}
 def _iv_pack_live(data,mode):
     source=data.decode()
     parts=[]
@@ -3878,6 +3858,7 @@ def _iv_pack_live(data,mode):
     shell=shell.replace('<style>'+css+'</style>','<style></style>',1).replace(_IV_FEATURES,'__features__',1)
     signature=hashlib.sha256(shell.encode()+b'\0crown-city:sv:pedcontact-v1').hexdigest()[:24]
     names=[p[2] for p in parts]
+    _IV_LIVE_NEUTRAL[mode]={'signature':signature,'css':css,'bodies':['function ivBase_'+body[len('function '):] for _,_,name,body in parts]}
     logic=',\n'.join(name+':'+body for _,_,name,body in parts)
     module=('export const api=2, shell='+json.dumps(signature)+', mode='+json.dumps(mode)+
             ', rev='+json.dumps(_IV_REV)+', css='+json.dumps(css)+', logic={\n'+logic+
@@ -6102,6 +6083,66 @@ from wc_crown_hud import apply as _wcCrownHUD
 HTML=_wcCrownHUD(HTML)
 PEACEFUL_HTML=_wcCrownHUD(PEACEFUL_HTML)
 
+# Revisions must describe the final emitted game, not just its early core.
+# Normalize only the explicitly replaceable live bodies, CSS and feature object
+# when deriving compatibility. All late gameplay/menu/HUD adapters remain in
+# the signature; if a late patch changed a captured body, retain it too.
+def _wc_live_assets_digest(root):
+    # Stream actual runtime data (including split geometry and source textures);
+    # bounded 1 MiB chunks avoid keeping hundreds of MB resident on Render.
+    suffixes={'.jpg','.jpeg','.png','.webp','.avif','.dds','.ktx','.ktx2','.glb','.gltf','.pack','.ccpack','.gz','.json','.bin','.whv','.ogg','.mp3','.wav','.m4a'}
+    def asset(p):
+        return p.is_file() and (p.suffix.lower() in suffixes or bool(_cc49re.fullmatch(r'\.part[0-9]+',p.suffix.lower())))
+    paths={p for p in root.iterdir() if asset(p)}
+    for directory in ('assets','city-expansion','human-v3','mount-packs','packs'):
+        folder=root/directory
+        if folder.is_dir():paths.update(p for p in folder.rglob('*') if asset(p))
+    for name in ('wc_new_city_tiles.py','wc_world_data.py','facility_walls_backend.py','living_metropolis_shops.py','wc_texcar_mid.py'):
+        p=root/name
+        if p.is_file():paths.add(p)
+    digest=hashlib.sha256();total=0
+    for p in sorted(paths,key=lambda p:p.relative_to(root).as_posix()):
+        digest.update(p.relative_to(root).as_posix().encode());digest.update(b'\0')
+        part=hashlib.sha256()
+        with p.open('rb') as file:
+            while True:
+                block=file.read(1024*1024)
+                if not block:break
+                part.update(block);total+=len(block)
+        digest.update(part.digest())
+    print('Live update asset identity: '+str(len(paths))+' files, '+str(round(total/1048576,1))+' MiB streamed',flush=True)
+    return digest.digest()
+_wc_live_assets=_wc_live_assets_digest(Path(__file__).parent)
+
+def _wc_final_live_identity(mode,source,module,old_revision):
+    neutral=_IV_LIVE_NEUTRAL[mode]
+    old_shell=neutral['signature'].encode()
+    normalized=source.replace(old_revision,b'__FINAL_REV__').replace(old_shell,b'__FINAL_SHELL__')
+    for body in neutral['bodies']:
+        visible=_wc_crown_visible_brand(body.encode())
+        if normalized.count(visible)==1:
+            normalized=normalized.replace(visible,b'/* replaceable live function */',1)
+    # First style is the existing live CSS; later injected styles intentionally
+    # stay in the compatibility identity.
+    css=_wc_crown_visible_brand(neutral['css'].encode())
+    tag=b'<style>'+css+b'</style>'
+    if normalized.count(tag)==1:normalized=normalized.replace(tag,b'<style></style>',1)
+    features=_IV_FEATURES.encode()
+    if normalized.count(features)==1:normalized=normalized.replace(features,b'__features__',1)
+    signature=hashlib.sha256(_wc_live_assets+b'\0'+normalized).hexdigest()[:24].encode()
+    if source.count(old_shell)!=1 or module.count(old_shell)!=1:raise RuntimeError('Live shell signature anchor')
+    return source.replace(old_shell,signature,1),module.replace(old_shell,signature,1)
+
+_iv_provisional=_IV_REV.encode()
+HTML,_IV_MAIN_MODULE=_wc_final_live_identity('main',HTML,_IV_MAIN_MODULE,_iv_provisional)
+PEACEFUL_HTML,_IV_PEACE_MODULE=_wc_final_live_identity('peace',PEACEFUL_HTML,_IV_PEACE_MODULE,_iv_provisional)
+_IV_REV=hashlib.sha256(b'\0'.join((HTML,PEACEFUL_HTML,_IV_MAIN_MODULE,_IV_PEACE_MODULE,_IV_MODULE,_wc_live_assets))).hexdigest()[:20]
+_iv_final=_IV_REV.encode()
+HTML=HTML.replace(_iv_provisional,_iv_final)
+PEACEFUL_HTML=PEACEFUL_HTML.replace(_iv_provisional,_iv_final)
+_IV_MAIN_MODULE=_IV_MAIN_MODULE.replace(_iv_provisional,_iv_final)
+_IV_PEACE_MODULE=_IV_PEACE_MODULE.replace(_iv_provisional,_iv_final)
+_IV_MODULE=_IV_MODULE.replace(_iv_provisional,_iv_final)
 
 HTML_GZIP=gzip.compress(HTML,compresslevel=6,mtime=0)
 HTML_ETAG='"'+hashlib.sha256(HTML).hexdigest()+'"'
@@ -6142,6 +6183,23 @@ START_HTML=_wc_crown_visible_brand(START_HTML)
 START_GZIP=gzip.compress(START_HTML,compresslevel=6,mtime=0)
 START_ETAG='"'+hashlib.sha256(START_HTML).hexdigest()+'"'
 START_GZIP_ETAG='"'+hashlib.sha256(START_GZIP).hexdigest()+'"'
+
+# Same-origin update manifest: exact final module/shell bytes after all brand
+# and gameplay adapters, plus the content-addressed split engine file list.
+def _wc_live_module_info(mode,module):
+    prefix=rb'^export const api=2, shell="([a-f0-9]{24})", mode="'+mode.encode()+rb'", rev="'+_IV_REV.encode()+rb'"'
+    match=_cc49re.match(prefix,module)
+    if not match:raise RuntimeError('Live update module identity mismatch')
+    return {'shell':match[1].decode(),'sha256':hashlib.sha256(module).hexdigest(),'bytes':len(module),'path':'/iv-live/'+mode+'-'+_IV_REV+'.mjs'}
+_WC_LIVE_UPDATE_INFO={
+    'rev':_IV_REV,
+    'modes':{'main':_wc_live_module_info('main',_IV_MAIN_MODULE),'peace':_wc_live_module_info('peace',_IV_PEACE_MODULE)},
+    'enginePaths':list(_IV_ENGINE_PATHS),
+    'shells':{
+        'main':{'path':'/?app=1','sha256':hashlib.sha256(START_HTML).hexdigest(),'etags':[START_ETAG,START_GZIP_ETAG]},
+        'peace':{'path':'/peaceful','sha256':hashlib.sha256(PEACEFUL_HTML).hexdigest(),'etags':[PEACEFUL_ETAG,PEACEFUL_GZIP_ETAG]},
+    },
+}
 
 LOCK=threading.Lock(); PLAYERS={}; MAX_PLAYERS=30; TTL=60
 WORLD=None; LEADER=None; NAV=None; CHAT=[]; CHAT_ID=0
@@ -6759,7 +6817,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.respond(200,_CAVENTRA_APP_SW,'text/javascript; charset=utf-8')
         for _app_size,_app_icon in _CAVENTRA_APP_ICONS.items():
             if path=='/app-icon-%d.png'%_app_size:return self.respond(200,_app_icon,'image/png')
-        if path=='/api/iv/live':return self.respond(200,{'rev':_IV_REV})
+        if path=='/api/iv/live':return self.respond(200,dict(_WC_LIVE_UPDATE_INFO,cacheAllowed=not bool(os.environ.get('LOBBY_PASSWORD',''))))
         if path=='/iv-live/main-'+_IV_REV+'.mjs':return self.respond(200,_IV_MAIN_MODULE,'text/javascript; charset=utf-8')
         if path=='/iv-live/peace-'+_IV_REV+'.mjs':return self.respond(200,_IV_PEACE_MODULE,'text/javascript; charset=utf-8')
         if path=='/iv-live/'+_IV_REV+'.mjs':return self.respond(200,_IV_MODULE,'text/javascript; charset=utf-8')
@@ -7113,7 +7171,9 @@ def _release_http():
         return request('/',headers={'Accept-Encoding':'gzip','If-None-Match':h.get('etag','')})[0]==304
     def live():
         status,h,b=request('/api/iv/live')
-        if status!=200 or json.loads(b).get('rev')!=_IV_REV:return False
+        if status!=200:return False
+        info=json.loads(b)
+        if info!=dict(_WC_LIVE_UPDATE_INFO,cacheAllowed=not bool(os.environ.get('LOBBY_PASSWORD',''))):return False
         for mode,expected in (('main',_IV_MAIN_MODULE),('peace',_IV_PEACE_MODULE)):
             st,hd,body=request('/iv-live/'+mode+'-'+_IV_REV+'.mjs')
             if st!=200 or 'javascript' not in hd.get('content-type','') or body!=expected:return False
