@@ -2,11 +2,12 @@ const fs=require('fs'),vm=require('vm'),zlib=require('zlib'),assert=require('ass
 const s=fs.readFileSync(process.argv[2]||__dirname+'/main_tex_midq.js','utf8');
 const range=(start,end)=>s.slice(s.indexOf(start),s.indexOf(end,s.indexOf(start)));
 const actualMesh=range('class Mesh{','\nlet bound=null;'), cabin=range('function wcCabinDetail','let wcCrashGlassProgram');
+const fit=range('const wcMoreSourceFits=', 'const wcMoreSpecial=');
 const tex=range('// Original Mint CC0 near car mesh','function wcTexCarQueueMid(');
 const damage=range('function wcMoreDeform(','let wcMoreDamageWorker=');
 const context={console,DataView,Float32Array,Math,fetch:()=>new Promise(()=>{})};
 const code=`const PI=Math.PI,TAU=PI*2;const sub=(a,b)=>a.map((v,i)=>v-b[i]),cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],norm=a=>{let l=Math.hypot(...a)||1;return a.map(v=>v/l)};const gl={ARRAY_BUFFER:0,STATIC_DRAW:0,createBuffer(){return {}},bindBuffer(_,b){this.b=b},bufferData(_,v){this.b.v=v},deleteBuffer(){}};const wcSurfaceTriangles=()=>null;let bound=null;
-${actualMesh}\n${cabin}\n${tex}\n${damage}
+${actualMesh}\n${cabin}\n${fit}\n${tex}\n${damage}
 this.decode=wcTexCarDecode;this.damage=wcMoreBuildDamage;`;
 vm.runInNewContext(code,context);
 const keys=['sedan','suv','black','classic','luxury','sport','hyper','van'];

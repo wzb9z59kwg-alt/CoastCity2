@@ -8,12 +8,17 @@ def apply(source):
         if source.count(old)!=1:
             raise ValueError(f'vehicle patch anchor count {source.count(old)}: {old[:80]!r}')
         source=source.replace(old,new,1)
+    # Source body upload uses exact source wheel centers; animate about those
+    # fitted axle centers rather than the old universal +/-1.34m pivot.
+    replace(b'uniform vec2 wheel;',b'uniform vec2 wheel;uniform float wcWheelFitOn;uniform vec3 wcWheelFit[4];')
+    replace(b'vec3 hub=vec3(0.,.355,back?-1.34:1.34);',b'vec3 hub=wcWheelFitOn>.5?(back?(p.x<0.?wcWheelFit[0]:wcWheelFit[1]):(p.x<0.?wcWheelFit[2]:wcWheelFit[3])):vec3(0.,.355,back?-1.34:1.34);')
+    replace(b'vec3 axis=vec3(p.x>0.?.95:-.95,.355,1.34);',b'vec3 axis=wcWheelFitOn>.5?hub:vec3(p.x>0.?.95:-.95,.355,1.34);')
     replace(b'uniform vec3 eye,tint,sky;', b'uniform vec3 eye,tint,sky;uniform float wcVehicleTint;')
     replace(b'vec4 wcHumanPixel=vec4(1.);', b'vec3 wcSurfaceTint=(wcVehicleTint>.5&&!(M>2.5&&M<3.5))?vec3(1.):tint;vec4 wcHumanPixel=vec4(1.);')
     source=source.replace(b'C*tint', b'C*wcSurfaceTint')
     replace(b'const model=opaque.upload();model.cc99Vertices=raw;', b'const model=opaque.upload();model.wcVehicle=true;model.cc99Vertices=raw;')
-    replace(b"gl.uniform3fv(U.tint,t);gl.uniform2f(U.bend", b"gl.uniform3fv(U.tint,t);gl.uniform1f(U.wcVehicleTint,m.wcVehicle?1:0);gl.uniform2f(U.bend")
-    replace(b"'eye','tint','sky','light'", b"'eye','tint','wcVehicleTint','sky','light'")
+    replace(b"gl.uniform3fv(U.tint,t);gl.uniform2f(U.bend", b"gl.uniform3fv(U.tint,t);gl.uniform1f(U.wcVehicleTint,m.wcVehicle?1:0);wcMoreBindWheelFit(m);gl.uniform2f(U.bend")
+    replace(b"'eye','tint','sky','light'", b"'eye','tint','wcVehicleTint','wcWheelFitOn','wcWheelFit[0]','sky','light'")
     replace(b"function cc12SportModel(id){", JS+b"\nfunction cc12SportModel(id){")
     replace(b'const mat=j===0||j===1||j===9?0:3;b.tri(A,B,C,mat?paint:carbon',b'if(j===5&&i>=3&&i<=5)continue;const mat=j===0||j===1||j===9?0:3;b.tri(A,B,C,mat?paint:carbon')
     replace(b'panel(.045,.955,glass,4.0);',b'panel(.045,.955,glass,[4.02,4.04,4.01,4.03][i]);')
@@ -35,7 +40,7 @@ function wcVehicleLampPoint(o,x,y,z,lift,pitch,roll){
  const P=carLightPoint(o,X,Z);return {x:P.x,y:lift+sr*x+cr*Y,z:P.z};
 }
 function extraDrawCar(o,lift=0,pitch=0,roll=0,model=null){if(o.cc93Wreck===2)return;''')
-    replace(b'let p=carLightPoint(o,side,z);draw(extraLamp,p.x,h,p.z,o.a,color,size);',b'const q=model?.wcMoreLampLevels?wcMoreDamageLampPoint(model,side,h,z):null;let p=wcVehicleLampPoint(o,q?q[0]:side,q?q[1]:h,q?q[2]:z,lift,pitch,roll);draw(extraLamp,p.x,p.y,p.z,o.a,color,size,pitch,undefined,undefined,roll);')
+    replace(b'let p=carLightPoint(o,side,z);draw(extraLamp,p.x,h,p.z,o.a,color,size);',b'const raw=model?.wcMoreLampLevels?wcMoreDamageLampPoint(model,side,h,z):null,q=model?.wcMoreFit?wcMoreBodyFitPoint(model.wcMoreKey,...(raw||[side,h,z])):raw;let p=wcVehicleLampPoint(o,q?q[0]:side,q?q[1]:h,q?q[2]:z,lift,pitch,roll);draw(extraLamp,p.x,p.y,p.z,o.a,color,size,pitch,undefined,undefined,roll);')
     replace(b"for(const key of ['coast-lambo','coast-bolide'])",b"for(const key of ['coast-lambo','coast-bolide','coast-luxury'])")
     replace(b'art.innerHTML=bolide?',b'''art.innerHTML=key==='coast-luxury'?'<svg viewBox="0 0 220 70" width="100%"><path d="M8 49L16 32L56 30L68 16L150 16L174 31L208 33L214 53L8 53Z" fill="#404650"/><path d="M70 18H149L169 31H60Z" fill="#97aebe"/><path d="M200 34H210V48H200Z" fill="#ccc"/><circle cx="49" cy="53" r="13" fill="#181a20" stroke="#b3b6bc" stroke-width="4"/><circle cx="174" cy="53" r="13" fill="#181a20" stroke="#b3b6bc" stroke-width="4"/></svg>':bolide?''')
     return source

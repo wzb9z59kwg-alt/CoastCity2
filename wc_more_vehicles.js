@@ -1,6 +1,55 @@
 // CC0 Mint source meshes: source diffuse samples, selected glass and paint, four independent wheel groups.
 // Original source geometry remains through collision damage; unloaded and entry-animation can use existing compatibility meshes.
 const wcMoreData={"black":[11667,2455,1282],"classic":[11108,3141,1335],"luxury":[11785,2548,1329],"sport":[11515,3347,1364],"hyper":[12145,3267,1316],"van":[12290,2705,1498],"sedan":[13234,3370,1250],"suv":[13289,4023,1488]};
+// Source proportions measured from all eight exact published CC0 GLBs.
+// All maintain existing 4.30m longitudinal dimension; width, height, wheel
+// offset and tyre radius now derive from a single uniform source scale.
+const wcMoreSourceFits={"sedan":{"sha256":"f9ff19ad40c8a066aa0575dc37795ea4697f9d066098d2f56a6afaedd918542a","body":[0.8823364,1.0548664,0.0033028],"dimensions":[1.913358,1.392424,4.3000002],"wheels":[[-0.716257,0.331329,-1.228055,0.836894,0.932029,0.918352],[0.72737,0.33128,-1.22826,0.831919,0.93226,0.918791],[-0.716011,0.331354,1.37411,0.83766,0.933392,0.924635],[0.727526,0.331813,1.376004,0.833613,0.932884,0.920685]]},"suv":{"sha256":"605aae5729111408f9a32605566311f260ee4ce321d0b5e8b89dd4525b0cae55","body":[0.9478269,0.9860767,0.0011929],"dimensions":[2.060086,1.814381,4.3000002],"wheels":[[-0.790711,0.412526,-1.246295,0.939634,1.160473,1.12665],[0.791843,0.412911,-1.246254,0.935806,1.16313,1.127089],[-0.790588,0.413182,1.326392,0.93761,1.159641,1.134413],[0.791884,0.412255,1.326557,0.936845,1.160265,1.136861]]},"black":{"sha256":"5f0a7fccf08cdfa35b48d1b51a0a6f57fe38ad8f80576364ba95efca139f35cc","body":[0.8904659,1.0248309,0.0050205],"dimensions":[1.927613,1.352777,4.3000002],"wheels":[[-0.72746,0.340171,-1.242777,0.863304,0.956195,0.927385],[0.736014,0.340269,-1.24322,0.859859,0.954762,0.928956],[-0.727353,0.345969,1.355344,0.866311,0.972113,0.97976],[0.7281,0.345781,1.355278,0.932963,0.97403,0.979159]]},"classic":{"sha256":"7b887a0a23c6b2aa1753dd05d56bd9c1bfe20c8639d686060b57e18448783b74","body":[0.8331043,1.0821803,-0.0001044],"dimensions":[1.812626,1.428478,4.3000002],"wheels":[[-0.69038,0.328762,-1.116628,0.643117,0.92549,0.922418],[0.693472,0.328492,-1.116923,0.656622,0.925329,0.921263],[-0.696433,0.330886,1.381844,0.603749,0.930827,0.907794],[0.697171,0.330772,1.382163,0.610638,0.930504,0.908094]]},"luxury":{"sha256":"cc96985386637e07ca06fef13e640313c16c4a31f980fa76c8a1be21d2f3a4f1","body":[0.7902631,0.8213741,-0.0001031],"dimensions":[1.719406,1.223847,4.3000002],"wheels":[[-0.632895,0.311588,-1.184529,0.89015,0.863343,0.879238],[0.634273,0.311949,-1.187079,0.892994,0.862188,0.88841],[-0.635126,0.309858,1.425435,0.902398,0.872838,0.887486],[0.633732,0.307446,1.42482,0.899446,0.864336,0.887232]]},"sport":{"sha256":"99a56f9c7df5acc4f39b818258110789d3751725075c6c0f24bd9f8f0581a4fb","body":[0.9889101,0.9868283,0.0040632],"dimensions":[2.1437421,1.1743259,4.3000002],"wheels":[[-0.784888,0.341819,-1.357017,1.113727,0.960931,0.967099],[0.780328,0.341253,-1.359035,1.204273,0.954947,0.965898],[-0.776653,0.337932,1.184217,1.156594,0.95192,0.974515],[0.77653,0.339088,1.188998,1.270487,0.954901,0.96294]]},"hyper":{"sha256":"852761d9bdead21ce40c8316b5a06b1cd356b134ee07a71ec7ad0840644b04bf","body":[0.8830237,0.888387,-0.0014096],"dimensions":[1.91864,1.066064,4.3000002],"wheels":[[-0.727116,0.320216,-1.342066,1.412758,0.898275,0.911074],[0.724901,0.314934,-1.342123,1.412868,0.885014,0.916966],[-0.726394,0.315771,1.131612,1.404557,0.889496,0.907378],[0.724327,0.316788,1.129356,1.412321,0.889865,0.917566]]},"van":{"sha256":"bc1ae4773c0fa5fd36bc09f0d45a4be794d81553bb43575aac78b49cc9f7c2ff","body":[0.8675579,0.8653879,0.0003547],"dimensions":[1.887097,1.592314,4.3000002],"wheels":[[-0.698894,0.323743,-1.300492,0.928753,0.909595,0.903796],[0.699312,0.323341,-1.299737,0.936243,0.91082,0.903843],[-0.698935,0.323833,1.315935,0.932853,0.910866,0.912322],[0.699238,0.323497,1.315648,0.935423,0.910242,0.912483]]}};
+function wcMoreVehicleFit(key){return wcMoreSourceFits[key]||null;}
+function wcMoreBodyFitPoint(key,x,y,z){const f=wcMoreVehicleFit(key);return f?[x*f.body[0]+f.body[2],y*f.body[1],z]:[x,y,z];}
+function wcMoreWheelFitRow(key,x,back){const f=wcMoreVehicleFit(key);return f?.wheels[(back?0:2)+(x<0?0:1)]||null;}
+function wcMoreSourceWheelRadius(c){const f=c&&c.geoOwned!=='tank'&&c.geoOwned!=='flyer'?wcMoreVehicleFit(wcMoreSourceKey(c)):null;return f?f.wheels.reduce((sum,w)=>sum+.355*w[4],0)/4:.355;}
+function wcMoreUploadFitted(b,key,exterior,priorRoof=null){
+ const f=wcMoreVehicleFit(key);if(!f)return wcVehicleUpload(b);
+ // Keep the standardized source snapshot for the existing damage worker:
+ // only the uploaded body and wheels are restored to true source proportions.
+ const raw=b.v instanceof Float32Array?b.v:new Float32Array(b.v),v=raw.slice(),roof=priorRoof||[];
+ const [bx,by,ox]=f.body,ext=exterior*10;
+ for(let i=0;i<v.length;i+=10){
+  const tag=raw[i+9],x=raw[i],y=raw[i+1],z=raw[i+2];let sx=bx,sy=by,sz=1;
+  if(i<ext&&tag>=99){
+   const back=tag>=199,w=wcMoreWheelFitRow(key,x,back);
+   sx=w[3];sy=w[4];sz=w[5];
+   v[i]=(x-(x<0?-.920:.920))*sx+w[0];v[i+1]=(y-.355)*sy+w[1];v[i+2]=(z-(back?-1.34:1.34))*sz+w[2];
+  }else{v[i]=x*bx+ox;v[i+1]=y*by;}
+  const nx=raw[i+3]/sx,ny=raw[i+4]/sy,nz=raw[i+5]/sz,L=Math.hypot(nx,ny,nz)||1;
+  v[i+3]=nx/L;v[i+4]=ny/L;v[i+5]=nz/L;
+ }
+ if(!priorRoof){
+  // Verified top-central horizontal roof triangles previously sampled the
+  // pane mask and unintentionally exposed the cabin; keep original texture
+  // opaque there. Inclined windscreens and vertical side panes are untouched.
+  const ceiling=f.dimensions[1]*.91;
+  for(let i=0;i<ext;i+=30){const t=v[i+9];if(t<4.006||t>4.045)continue;
+   const y=(v[i+1]+v[i+11]+v[i+21])/3,z=(v[i+2]+v[i+12]+v[i+22])/3,ny=(v[i+4]+v[i+14]+v[i+24])/3;
+   if(y>ceiling&&Math.abs(z)<.85&&ny>.8)roof.push(i);
+  }
+ }
+ for(const i of roof)v[i+9]=v[i+19]=v[i+29]=0;
+ b.v=v;const m=wcVehicleUpload(b);m.cc99Vertices=raw;m.wcMoreFit=f;m.wcMoreRoofMask=roof;
+ if(m.wcGlass)m.wcGlass.wcMoreFit=f;
+ return m;
+}
+const wcMoreWheelUniforms=new WeakMap(Object.values(wcMoreSourceFits).map(f=>[f,new Float32Array(f.wheels.flatMap(w=>w.slice(0,3)))]));
+let wcMoreBoundWheelFit;
+function wcMoreBindWheelFit(m){
+ const f=m.wcMoreFit||null;
+ // Static scenery and any repeated source fit issue no additional GL calls.
+ if(f===wcMoreBoundWheelFit)return;wcMoreBoundWheelFit=f;
+ gl.uniform1f(U.wcWheelFitOn,f?1:0);
+ if(f)gl.uniform3fv(U['wcWheelFit[0]'],wcMoreWheelUniforms.get(f));
+}
+
 const wcMoreSpecial={'coast-luxury':'luxury','coast-lambo':'sport','coast-bolide':'hyper'};
 const wcMoreCache=new Map(),wcMoreWanted=new Map(),wcMoreFailures=new Map(),wcMoreMidSet=new Set(),wcMoreVariantCache=new WeakMap();
 let wcMoreTick=0,wcMoreBusy=false,wcMoreActive='',wcMoreDamageBuilds=1,wcMoreDamageBytes=0,wcMoreDamageBusy=false;
@@ -51,7 +100,7 @@ function wcMoreVehicleDecode(raw,key,level){
   }
   b.box(0,.56,.43,1.24,.15,.24,carbon);b.ell(.30,.76,.42,.15,.15,.028,carbon,10,5);
  }else wcCabinDetail(b,key==='van'||key==='suv',key==='van'||key==='suv'?1.02:key==='luxury'?.84:.73,key==='van'||key==='suv'?1.84:key==='luxury'?1.49:1.32,-1.3);
- const model=wcVehicleUpload(b);model.wcMoreKey=key;model.wcMoreLevel=level;model.wcMoreExteriorVertices=count*3;return model;
+ const model=wcMoreUploadFitted(b,key,count*3);model.wcMoreKey=key;model.wcMoreLevel=level;model.wcMoreExteriorVertices=count*3;return model;
 }
 // Purely visual directional deformation of the original source vertices. The
 // underlying fictional game collision, vehicle health, and mesh-based hit
@@ -157,7 +206,7 @@ function wcMoreDeform(original,ext,key,state,textured){
  return v;
 }
 function wcMoreUploadDamage(base,state,v){
- const b=new Mesh();b.v=v;const m=wcVehicleUpload(b);
+ const b=new Mesh();b.v=v;const m=wcMoreUploadFitted(b,base.wcMoreKey,base.wcMoreExteriorVertices,base.wcMoreRoofMask||null);
  m.wcMoreKey=base.wcMoreKey;m.wcMoreLevel=base.wcMoreLevel;m.wcMoreExteriorVertices=base.wcMoreExteriorVertices;m.wcMoreDamaged=true;
  m.wcMoreGlassDamage=state.burn?[1,1,1,1]:state.levels.map(v=>v/6);
  // The lamp anchors follow the actual cached mesh's damage, even while a
@@ -363,6 +412,7 @@ function wcMoreGet(key,level,priority){
  return null;
 }
 function wcMoreVehicleFrame(){
+ wcMoreBoundWheelFit=undefined;
  wcMoreTick++;wcMoreDamageBuilds=1;wcMoreMidSet.clear();wcMoreEvict();wcMoreEvictDamage();wcMoreDamagePump();
  // A handful of compact source bodies should be available before high-detail uploads.
  if(typeof scene!=='undefined'&&scene==='play')for(const k of ['sedan','suv','black','classic','van'])wcMoreGet(k,'tiny',6);

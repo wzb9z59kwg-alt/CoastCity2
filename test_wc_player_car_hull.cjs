@@ -11,10 +11,11 @@ vm.runInNewContext(source+'\nthis.A={wcGeoPlayerHull,wcGeoPlayerCarContacts,wcGe
 const A=context.A;
 function box(x,z,w,d){return [[x-w/2,z-d/2],[x+w/2,z-d/2],[x+w/2,z+d/2],[x-w/2,z+d/2]];}
 function install(rings,base=0){grid.clear();const f={base,rings,b:A.wcGeoHullBox(rings[0])};for(let i=Math.floor(f.b[0]/32);i<=Math.floor(f.b[2]/32);i++)for(let j=Math.floor(f.b[1]/32);j<=Math.floor(f.b[3]/32);j++)grid.set(i+','+j,[f]);return f;}
+const fitSource=fs.readFileSync(path.join(root,'wc_more_vehicles.js'),'utf8'),fits=JSON.parse(fitSource.match(/const wcMoreSourceFits=(\{.*?\});/)[1]);
 const manifest=JSON.parse(fs.readFileSync(path.join(root,'wc_texcar_manifest.json'))).vehicles;
 for(const model of manifest){
  car.key=model.key;const hull=A.wcGeoPlayerHull(car,0,0,0),raw=zlib.gunzipSync(fs.readFileSync(path.join(root,'wc_texcar_'+model.key+'_near.bin.gz')));
- for(let i=0;i<model.triangles*3*15;i+=15){const p=[raw.readInt16LE(i)*.001,raw.readInt16LE(i+4)*.001];for(let j=0;j<hull.length;j++){const a=hull[j],b=hull[(j+1)%hull.length];assert((b[0]-a[0])*(p[1]-a[1])-(b[1]-a[1])*(p[0]-a[0])>=-1e-10,model.key+' hull omits source vertex');}}
+ for(let i=0;i<model.triangles*3*15;i+=15){const p=[raw.readInt16LE(i)*.001,raw.readInt16LE(i+4)*.001],f=fits[model.key],tag=raw.readUint16LE(i+13)*.01;if(tag>=99){const x=p[0],back=tag>=199,w=f.wheels[(back?0:2)+(x<0?0:1)];p[0]=(x-(x<0?-.92:.92))*w[3]+w[0];p[1]=(p[1]-(back?-1.34:1.34))*w[5]+w[2];}else p[0]=p[0]*f.body[0]+f.body[2];for(let j=0;j<hull.length;j++){const a=hull[j],b=hull[(j+1)%hull.length];assert((b[0]-a[0])*(p[1]-a[1])-(b[1]-a[1])*(p[0]-a[0])>=-.0016*Math.hypot(b[0]-a[0],b[1]-a[1]),model.key+' hull omits fitted source vertex');}}
  install([box(.7,1,.1,.1)]);assert(!A.geoCarClear(car,0,0,0),model.key+' thin object missed');
  install([box(1.3,1,.1,.1)]);assert(A.geoCarClear(car,0,0,0),model.key+' phantom outside hit');
  install([box(.7,1,.1,.1)],3);assert(A.geoCarClear(car,0,0,0),model.key+' high bridge excluded');

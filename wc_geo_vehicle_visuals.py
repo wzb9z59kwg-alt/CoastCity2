@@ -30,7 +30,7 @@ window.wcV3DrawCabinOccupant=function(c,seat,key,near){''')
     rep(b'function geoDrawOccupant(c,row,i,local=false){\n',b'function geoDrawOccupant(c,row,i,local=false){\n if(window.wcV3DrawGeoOccupant?.(c,row,i,local))return;\n')
     rep(b'function geoSeatPoint(c,i){return carLightPoint(c,i===0||i===2?-.40:.40,i<=1?.36:-.69);}',b'''function geoSeatPoint(c,i){const key=wcTrafficCabinKey(c),q=wcTrafficCabins[key]||wcTrafficCabins.sedan;
  if(i>=2&&(key==='sport'||key==='hyper'))return carLightPoint(c,i===2?.40:-.40,-.69);
- return carLightPoint(c,(i===0||i===2?1:-1)*q[0],(i<=1?q[1]:q[2])+(key==='black'&&i===3?.05:key==='luxury'&&i===1?-.10:0));}''')
+ const x=(i===0||i===2?1:-1)*q[0],z=(i<=1?q[1]:q[2])+(key==='black'&&i===3?.05:key==='luxury'&&i===1?-.10:0),p=wcMoreBodyFitPoint(key,x,0,z);return carLightPoint(c,p[0],p[2]);}''')
     rep(b'const side=i===1||i===3?1:-1;',b'const side=i===1||i===3?-1:1;')
     # Render source occupants before transparent glazing (same order as local/NPC driver).
     rep(b'drawCarDamage(c);if(c===car)geoDrawRiders(c,geoOwnVehicle);',b'if(c===car)geoDrawRiders(c,geoOwnVehicle);drawCarDamage(c);')
@@ -45,7 +45,7 @@ window.wcV3DrawCabinOccupant=function(c,seat,key,near){''')
     rep(b'      if(Math.abs(d)<6)w.spin=(w.spin+d/.355)%TAU;',b'''      // A stale/culling jump must not spin the wheels across an entire road.
       // For a normally interpolated peer allow a longer step at lower frame rate.
       const dt=now-w.t,remote=!!(o.car&&o.vehicleId),limit=remote&&dt<350?Math.max(6,Math.min(25,2+Math.abs(Number(o.v)||0)*dt/1000*1.65)):6;
-      if(Math.hypot(dx,dz)<limit)w.spin=(w.spin+d/.355)%TAU;
+      if(Math.hypot(dx,dz)<limit)w.spin=(w.spin+d/wcMoreSourceWheelRadius(o))%TAU;
       else goal=0;''')
     rep(b'    gl.uniform2f(uWheel,w.spin,w.steer);baseCar(o);gl.uniform2f(uWheel,0,0);\n  };\n  window.coastCity63={wheel:o=>mem.get(o)};',b'''    gl.uniform2f(uWheel,w.spin,w.steer);
     try{return render();}finally{gl.uniform2f(uWheel,0,0);}
