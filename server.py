@@ -6102,6 +6102,9 @@ PEACEFUL_HTML=_wcColdUploads(PEACEFUL_HTML)
 from wc_classic_startup_cpu import apply as _wcClassicStartupCPU
 HTML=_wcClassicStartupCPU(HTML)
 PEACEFUL_HTML=_wcClassicStartupCPU(PEACEFUL_HTML)
+from wc_classic_startup_textures import apply as _wcClassicStartupTextures
+HTML=_wcClassicStartupTextures(HTML)
+PEACEFUL_HTML=_wcClassicStartupTextures(PEACEFUL_HTML)
 
 # Main-only event vehicle adapter; peaceful edition has no dispatcher.
 from wc_geo_police_events import apply as _wcGeoPoliceEvents
