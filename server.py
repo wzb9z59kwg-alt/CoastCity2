@@ -5940,6 +5940,10 @@ def _iv_safe_door_exit(source):
 HTML=_iv_safe_door_exit(HTML)
 PEACEFUL_HTML=_iv_safe_door_exit(PEACEFUL_HTML)
 
+from wc_geo_save import apply as _wcGeoSave
+HTML=_wcGeoSave(HTML,"main")
+PEACEFUL_HTML=_wcGeoSave(PEACEFUL_HTML,"peaceful")
+
 HTML_GZIP=gzip.compress(HTML,compresslevel=6,mtime=0)
 HTML_ETAG='"'+hashlib.sha256(HTML).hexdigest()+'"'
 HTML_GZIP_ETAG='"'+hashlib.sha256(HTML_GZIP).hexdigest()+'"'
