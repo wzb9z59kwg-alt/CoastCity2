@@ -6092,9 +6092,9 @@ HTML=_wcFrameRate(HTML)
 PEACEFUL_HTML=_wcFrameRate(PEACEFUL_HTML)
 
 # Repair step 1: suspend old automobile visuals and interactions (both modes).
-from wc_automobile_removal import apply as _wcAutomobileRemoval
-HTML=_wcAutomobileRemoval(HTML)
-PEACEFUL_HTML=_wcAutomobileRemoval(PEACEFUL_HTML)
+from wc_author_cars import apply as _wcAuthorCars,serve as _wcAuthorCarServe,FITS as _wcAuthorCarFits
+HTML=_wcAuthorCars(HTML)
+PEACEFUL_HTML=_wcAuthorCars(PEACEFUL_HTML)
 
 from wc_cold_uploads import apply as _wcColdUploads
 HTML=_wcColdUploads(HTML)
@@ -6622,7 +6622,7 @@ def _miami_request_seat(r,d,now):
     if math.hypot(dx,dz)>9 or abs(driver['v'])>3 or driver['alt']>.5:
         return 409,{'error':'Das Auto muss in deiner Nähe stehen.'}
     taken={p['seatIndex'] for p in MIAMI_PLAYERS.values() if p['vehicleId']==vehicle_id}
-    capacity=2 if driver.get('carModel') in ('sport','hyper') else 4
+    capacity=int(_wcAuthorCarFits.get(driver.get('carModel'),{}).get('seatCount',2 if driver.get('carModel') in ('sport','hyper') else 4))
     idx=next((i for i in range(1,capacity) if i not in taken),None)
     if idx is None:return 409,{'error':f'Auto voll ({capacity}/{capacity}).'}
     r.update(seat='passenger',seatIndex=idx,vehicleId=vehicle_id,drive=False,seen=now)
@@ -6679,7 +6679,7 @@ def miami_process(action,d):
                 _miami_detach(r)
             if driving:
                 model=d.get('carModel');tint=d.get('carTint')
-                if type(model) is str and model in ('sedan','suv','black','classic','luxury','sport','hyper','van'):r['carModel']=model
+                if type(model) is str and model in (*_wcAuthorCarFits,'sedan','suv','black','classic','luxury','sport','hyper','van'):r['carModel']=model
                 if isinstance(tint,list) and len(tint)==3 and all(type(v) in (int,float) and math.isfinite(v) for v in tint):r['carTint']=[max(0.,min(1.,float(v))) for v in tint]
             r.update(lon=miami_number(d.get('lon'),-80.42,-79.96,r['lon']),lat=miami_number(d.get('lat'),25.58,26.06,r['lat']),heading=miami_number(d.get('heading'),0,360,r['heading']),v=miami_number(d.get('v'),-10,40,0),drive=driving,alt=miami_number(d.get('alt'),0,250,0) if driving else 0)
         _miami_sync_riders()
@@ -6867,6 +6867,7 @@ class Handler(BaseHTTPRequestHandler):
             try:self.wfile.write(data)
             except (BrokenPipeError,ConnectionResetError):pass
             return
+        if path.startswith('/assets/wc-newcar-'):return _wcAuthorCarServe(self,path)
         if path.startswith(('/assets/wc-reference-sedan-','/assets/wc-reference-suv-','/assets/wc-morecar-','/assets/wc-texcar-')):
             return self.respond(410,{'error':'Automodelle voruebergehend entfernt'})
         if path=='/assets/wc-foliage-v4.png':

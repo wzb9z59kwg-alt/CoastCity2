@@ -1,0 +1,37 @@
+Six authored automobile source assets (Crown City: SV)
+
+"Luxury Crew-Cab Pickup" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+Source: https://vinish.dev/free-3d-models/premium-vehicles#luxury-crew-cab-pickup
+License: https://creativecommons.org/licenses/by/4.0/
+Original SHA-256: 6accc8e4664bdad494ea92b3c94d2edbccd04d6e2d063e0ff9bf65913e812777
+Changes: source LOD2 selected, source-preserving simplification for mid/tiny, positioned and uniformly scaled for the existing runtime, UV/material atlas baked, source wheel and cabin metadata calibrated.
+
+"Electric Luxury Fastback" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+Source: https://vinish.dev/free-3d-models/premium-vehicles#electric-luxury-fastback
+License: https://creativecommons.org/licenses/by/4.0/
+Original SHA-256: e4b84a36b2ae3960d3649b76b8474209d20b66a94dac47ead7c1c12327ec7edc
+Changes: source LOD2 selected, source-preserving simplification for mid/tiny, positioned and uniformly scaled for the existing runtime, UV/material atlas baked, source wheel and cabin metadata calibrated.
+
+"V12 Grand Tourer" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+Source: https://vinish.dev/free-3d-models/premium-vehicles#v12-grand-tourer
+License: https://creativecommons.org/licenses/by/4.0/
+Original SHA-256: ca5e6756d532c2736a1abad31c1d6bedca6d2c5e15194547687f463cd888bd61
+Changes: source LOD2 selected, source-preserving simplification for mid/tiny, positioned and uniformly scaled for the existing runtime, UV/material atlas baked, source wheel and cabin metadata calibrated.
+
+"Desert Performance Pickup" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+Source: https://vinish.dev/free-3d-models/premium-vehicles#desert-performance-pickup
+License: https://creativecommons.org/licenses/by/4.0/
+Original SHA-256: c4f51b49fe73b6f5c3ef39bdc8531cb344c9e8239831e03c9ce14e1af1054812
+Changes: source LOD2 selected, source-preserving simplification for mid/tiny, positioned and uniformly scaled for the existing runtime, UV/material atlas baked, source wheel and cabin metadata calibrated.
+
+"Mid-Engine Supercar" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+Source: https://vinish.dev/free-3d-models/premium-vehicles#mid-engine-supercar
+License: https://creativecommons.org/licenses/by/4.0/
+Original SHA-256: 782a88f229d5fae2147cfe3b3da071a3a1eaa0e2b952a78aa03c201d03a36694
+Changes: source LOD2 selected, source-preserving simplification for mid/tiny, positioned and uniformly scaled for the existing runtime, UV/material atlas baked, source wheel and cabin metadata calibrated.
+
+"City Taxi" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+Source: https://vinish.dev/free-3d-models/premium-work-vehicles#city-taxi
+License: https://creativecommons.org/licenses/by/4.0/
+Original SHA-256: 7fe8c6a20e7b243996e1fa8fb1c8a0afd09573699115aa59fb45f40e34ac6062
+Changes: source LOD2 selected, source-preserving simplification for mid/tiny, positioned and uniformly scaled for the existing runtime, UV/material atlas baked, source wheel and cabin metadata calibrated.
