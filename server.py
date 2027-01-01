@@ -6082,6 +6082,12 @@ PEACEFUL_HTML=_wcCrownMenu(PEACEFUL_HTML)
 from wc_crown_hud import apply as _wcCrownHUD
 HTML=_wcCrownHUD(HTML)
 PEACEFUL_HTML=_wcCrownHUD(PEACEFUL_HTML)
+from wc_gl_state import apply as _wcGLState
+HTML=_wcGLState(HTML)
+PEACEFUL_HTML=_wcGLState(PEACEFUL_HTML)
+from wc_frame_rate import apply as _wcFrameRate
+HTML=_wcFrameRate(HTML)
+PEACEFUL_HTML=_wcFrameRate(PEACEFUL_HTML)
 
 # Revisions must describe the final emitted game, not just its early core.
 # Normalize only the explicitly replaceable live bodies, CSS and feature object

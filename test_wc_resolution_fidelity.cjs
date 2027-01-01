@@ -1,6 +1,6 @@
 const fs=require('fs'),vm=require('vm'),assert=require('assert/strict');
 const s=fs.readFileSync(0,'utf8');
-const x=s.indexOf('function wcResolutionFloor('),y=s.indexOf('function wcLocalMassingDraw(',x);
+const x=s.indexOf('function wcResolutionFloor('),ends=['function wcLocalMassingDraw(','function smoothstepReal('].map(k=>s.indexOf(k,x)).filter(i=>i>x),y=Math.min(...ends);
 assert(x>=0&&y>x);const c=vm.createContext({});vm.runInContext(s.slice(x,y),c);
 const res=(...v)=>Array.from(c.wcGeoRenderSize(...v));
 assert.deepEqual(res(1920,1080,1,2,.4),[1206,678]);
