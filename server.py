@@ -6111,6 +6111,9 @@ PEACEFUL_HTML=_wcClassicStartupTextures(PEACEFUL_HTML)
 from wc_camera_cycle import apply as _wcCameraCycle
 HTML=_wcCameraCycle(HTML)
 PEACEFUL_HTML=_wcCameraCycle(PEACEFUL_HTML)
+from wc_geo_upload_queue import apply as _wcGeoUploadQueue
+HTML=_wcGeoUploadQueue(HTML)
+PEACEFUL_HTML=_wcGeoUploadQueue(PEACEFUL_HTML)
 
 # Main-only event vehicle adapter; peaceful edition has no dispatcher.
 from wc_geo_police_events import apply as _wcGeoPoliceEvents
