@@ -65,15 +65,38 @@ function wcEmitEntrance(b,e,y=0,width=1.38){
  for(let i=0;i<model.v.length;i+=10){const v=model.v,q=v[i],r=v[i+2],nx=v[i+3],nz=v[i+5];b.v.push(e.x+c*q+s*r,y+v[i+1],e.z-s*q+c*r,c*nx+s*nz,v[i+4],-s*nx+c*nz,v[i+6],v[i+7],v[i+8],v[i+9]);}
 }
 function wcPointRing(x,z,ring){let hit=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){const a=ring[i],q=ring[j];if((a[1]>z)!==(q[1]>z)&&x<(q[0]-a[0])*(z-a[1])/(q[1]-a[1])+a[0])hit=!hit;}return hit;}
+// Tile-build spatial indices contain immutable cell memberships. Reuse the
+// exact first-encounter candidate sequence for recurring cell rectangles, but
+// return a fresh array so callers may filter/sort/edit their query result.
+// Bounds on entries and total retained references prevent unbounded memory.
+function wcGridCandidateMemo(grid,cell,road=false){
+ const cache=new Map(),limit=road?64:128,refLimit=road?8192:4096;let refs=0,last=null,X0,Z0,X1,Z1;
+ return (x,z,r=0)=>{
+  let a,b,c,d;
+  if(road){const X=Math.floor(x/cell),Z=Math.floor(z/cell);a=X-1;b=Z-1;c=X+1;d=Z+1;}
+  else{a=Math.floor((x-r)/cell);b=Math.floor((z-r)/cell);c=Math.floor((x+r)/cell);d=Math.floor((z+r)/cell);}
+  if(last&&a===X0&&b===Z0&&c===X1&&d===Z1)return last.slice();
+  if(!Number.isFinite(a)||!Number.isFinite(b)||!Number.isFinite(c)||!Number.isFinite(d)||a>c||b>d)return [];
+  const key=a+','+b+','+c+','+d;let rows=cache.get(key);
+  if(rows){cache.delete(key);cache.set(key,rows);}
+  else{
+   const unique=new Set();for(let X=a;X<=c;X++)for(let Z=b;Z<=d;Z++)for(const o of grid.get(X+','+Z)||[])unique.add(o);
+   rows=Array.from(unique);if(rows.length>refLimit){last=null;return rows;}
+   while(cache.size>=limit||refs+rows.length>refLimit){const [old,values]=cache.entries().next().value;cache.delete(old);refs-=values.length;}
+   cache.set(key,rows);refs+=rows.length;
+  }
+  X0=a;Z0=b;X1=c;Z1=d;last=rows;return rows.slice();
+ };
+}
 function wcSpatialBuildings(rows,bounds){
  const cell=32,grid=new Map();
  for(const o of rows){const b=bounds(o);if(!b||!b.every(Number.isFinite))continue;for(let x=Math.floor(b[0]/cell);x<=Math.floor(b[2]/cell);x++)for(let z=Math.floor(b[1]/cell);z<=Math.floor(b[3]/cell);z++){const k=x+','+z;if(!grid.has(k))grid.set(k,[]);grid.get(k).push(o);}}
- return (x,z,r=0)=>{const a=new Set();for(let X=Math.floor((x-r)/cell);X<=Math.floor((x+r)/cell);X++)for(let Z=Math.floor((z-r)/cell);Z<=Math.floor((z+r)/cell);Z++)for(const o of grid.get(X+','+Z)||[])a.add(o);return Array.from(a);};
+ return wcGridCandidateMemo(grid,cell);
 }
 function wcRoadLocal(segments){
  const cells=new Map(),cell=96;
  for(const r of segments){const x=r.a[0],z=r.a[1],X=x+r.dx,Z=z+r.dz;for(let i=Math.floor((Math.min(x,X)-r.w)/cell);i<=Math.floor((Math.max(x,X)+r.w)/cell);i++)for(let j=Math.floor((Math.min(z,Z)-r.w)/cell);j<=Math.floor((Math.max(z,Z)+r.w)/cell);j++){const k=i+','+j;if(!cells.has(k))cells.set(k,[]);cells.get(k).push(r);}}
- return (x,z)=>{const a=new Set(),X=Math.floor(x/cell),Z=Math.floor(z/cell);for(let i=X-1;i<=X+1;i++)for(let j=Z-1;j<=Z+1;j++)for(const r of cells.get(i+','+j)||[])a.add(r);return [...a];};
+ return wcGridCandidateMemo(cells,cell,true);
 }
 function wcChooseEntry(edges,segments,clear,preferred=null){
  let best=null,scoreBest=Infinity;
