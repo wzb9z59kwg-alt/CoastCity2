@@ -41,15 +41,16 @@ function wcAuthorChoose(c,readyOnly=false){{
  if(fit||net)return fit||net;
  const own=c?.ownedId,preferred=own==='coast-luxury'?'fastback':own==='coast-lambo'?'grandtourer':own==='coast-bolide'?'supercar':null;
  const group=c?.kind?wcAuthorGroups.large:wcAuthorGroups.ordinary;
- const candidates=(readyOnly?group.filter(wcAuthorFamilyReady):group).filter(k=>wcMoreSourceFits[k]);
+ let candidates=(readyOnly?group.filter(wcAuthorFamilyReady):group).filter(k=>wcMoreSourceFits[k]);if(readyOnly&&!candidates.length)candidates=wcAuthorKeys.filter(wcAuthorFamilyReady);
  if(preferred&&wcMoreSourceFits[preferred]&&(!readyOnly||wcAuthorFamilyReady(preferred)))return preferred;
  if(!candidates.length)return null;
  const seed=c?.mpId||c?.vehicleId||c?.id||[c?.x,c?.z,c?.t].join('|');
  return candidates[wcAuthorHash(seed)%candidates.length];
 }}
-function wcMoreSourceKey(c){{if(!c||c.geoOwned==='flyer'||c.geoOwned==='tank')return null;const k=wcAuthorChoose(c,false);if(k&&!c.wcSourceModel)c.wcSourceModel=k;return k;}}
-function wcAuthorFamilyReady(k){{return !!wcMoreCache.get(k+'-near')?.model?.wcSourceTexture&&!!wcMoreCache.get(k+'-mid')?.model?.wcSourceTexture&&wcMoreCache.has(k+'-tiny');}}
-function wcAuthorReady(c){{const k=wcMoreSourceKey(c);if(!k||wcAuthorReadyCount()!==wcAuthorKeys.length||!wcAuthorFamilyReady(k))return false;const f=wcMoreSourceFits[k];if(c.kind!==undefined){{c.w=f.dimensions[0];c.d=f.dimensions[2];}}return true;}}
+function wcMoreSourceKey(c){{if(!c||c.geoOwned==='flyer'||c.geoOwned==='tank')return null;const k=wcAuthorChoose(c,true);if(k&&!c.wcSourceModel)c.wcSourceModel=k;return k;}}
+function wcAuthorNearReady(k){{return !!wcMoreCache.get(k+'-near')?.model?.wcSourceTexture;}}
+function wcAuthorFamilyReady(k){{return wcAuthorNearReady(k)&&!!wcMoreCache.get(k+'-mid')?.model?.wcSourceTexture&&wcMoreCache.has(k+'-tiny');}}
+function wcAuthorReady(c){{const k=wcMoreSourceKey(c);if(!k||!wcAuthorNearReady(k))return false;const f=wcMoreSourceFits[k];if(c.kind!==undefined){{c.w=f.dimensions[0];c.d=f.dimensions[2];}}return true;}}
 function wcAuthorReadyCount(){{return wcAuthorKeys.filter(wcAuthorFamilyReady).length;}}
 ''')
  # Exactly six source families are bounded at 18 resident meshes (~18 MiB vertex data)
@@ -70,9 +71,7 @@ function wcAuthorReadyCount(){{return wcAuthorKeys.filter(wcAuthorFamilyReady).l
  span('function wcMoreVehicleFrame(){','function wcMoreVehicleModel(c){','''function wcMoreVehicleFrame(){
  wcMoreBoundWheelFit=undefined;wcMoreTick++;wcMoreDamageBuilds=1;wcMoreMidSet.clear();wcMoreDetailPlan.clear();wcMorePlanTick=-1;wcMoreEvict();wcMoreEvictDamage();wcMoreDamagePump();
  if(!wcMoreBusy&&wcAuthorKeys.length){const ordered=['fastback',...wcAuthorKeys.filter(k=>k!=='fastback')];for(const k of ordered){
- if(wcAuthorFamilyReady(k))continue;
- for(const level of ['near','mid','tiny'])if(!wcMoreCache.has(k+'-'+level)){wcMoreGet(k,level,8);break;}
- break;
+ if(wcAuthorFamilyReady(k))continue;const level=['near','mid','tiny'].find(l=>!wcMoreCache.has(k+'-'+l)&&(wcMoreFailures.get(k+'-'+l)||0)<=wcMoreTick);if(!level)continue;wcMoreGet(k,level,8);break;
  }}wcMorePump();
 }
 ''')
@@ -81,8 +80,8 @@ function wcAuthorReadyCount(){{return wcAuthorKeys.filter(wcAuthorFamilyReady).l
  const k=wcMoreSourceKey(c);if(!k)return null;
  const d=Math.hypot(c.x-wcOriginalEye[0],c.z-wcOriginalEye[2]),old=wcAuthorDesired.get(c),level=c===car||d<(old==='near'?30:24)?'near':d<(old==='mid'?72:60)?'mid':'tiny';
  wcAuthorDesired.set(c,level);wcMorePlanTraffic();if(level==='near')wcMorePriorityKeys.add(k);
- if(!wcAuthorFamilyReady(k))return null;
- const source=wcMoreGet(k,level,c===car?12:level==='near'?10:level==='mid'?8:6);
+ if(!wcAuthorNearReady(k))return null;
+ const source=wcMoreGet(k,level,c===car?12:level==='near'?10:level==='mid'?8:6)||(level==='tiny'&&wcMoreCache.get(k+'-mid')?.model)||wcMoreCache.get(k+'-near').model;
  return source?wcMoreDamageModel(c,source):null;
 }
 ''')
@@ -103,16 +102,64 @@ function wcAuthorReadyCount(){{return wcAuthorKeys.filter(wcAuthorFamilyReady).l
  one("state.cabinFootLateral=(key==='sport'||key==='hyper'?.073:.090)/(f.size[0]*m.scale);","state.cabinFootLateral=(fit?.sourceFootLateral??(key==='sport'||key==='hyper'?.073:.090))/(f.size[0]*m.scale);")
  one("state.cabinFootExact=key==='black';","state.cabinFootExact=fit?.sourceFootExact===true||key==='black';")
 
- one("function makeCar(x,z,a=0){return {x,z,a,w:2.1,d:4.3,v:0,kind:Math.random()<.3?1:0,t:colors[Math.floor(rnd(0,colors.length))],mode:'park',wait:0,e:null,s:0,next:null,lock:null}}","function makeCar(x,z,a=0){const c={x,z,a,w:2.1,d:4.3,v:0,kind:Math.random()<.3?1:0,t:colors[Math.floor(rnd(0,colors.length))],mode:'park',wait:0,e:null,s:0,next:null,lock:null};c.wcSourceModel=wcAuthorReadyCount()===wcAuthorKeys.length?wcAuthorChoose(c,true):null;const f=wcMoreSourceFits[c.wcSourceModel];if(f){c.w=f.dimensions[0];c.d=f.dimensions[2];}return c;}")
+ one("function makeCar(x,z,a=0){return {x,z,a,w:2.1,d:4.3,v:0,kind:Math.random()<.3?1:0,t:colors[Math.floor(rnd(0,colors.length))],mode:'park',wait:0,e:null,s:0,next:null,lock:null}}","function makeCar(x,z,a=0,model=null){const c={x,z,a,w:2.1,d:4.3,v:0,kind:Math.random()<.3?1:0,t:colors[Math.floor(rnd(0,colors.length))],mode:'park',wait:0,e:null,s:0,next:null,lock:null};c.wcSourceModel=model&&wcAuthorNearReady(model)?model:wcAuthorChoose(c,true);const f=wcMoreSourceFits[c.wcSourceModel];if(f){c.w=f.dimensions[0];c.d=f.dimensions[2];}return c;}")
  one('function clearCar(c,x,z,a,impact=false){','function clearCar(c,x,z,a,impact=false){if(c&&c.kind!==undefined&&c.geoOwned!=="flyer"&&!wcAuthorReady(c))return false;')
  one('function geoCarClear(c,x,z,a){','function geoCarClear(c,x,z,a){if(c&&c.kind!==undefined&&c.geoOwned!=="flyer"&&!wcAuthorReady(c))return false;')
  one('function wcGeoEntryBegin(c){','function wcGeoEntryBegin(c){if(!wcAuthorReady(c))return false;')
  one('function wcGeoEntryFinish(c){','function wcGeoEntryFinish(c){if(!wcAuthorReady(c))return;')
  one('parked.push(o);blocks.push(o);','/* old automobile static parking cleared */')
- one('function wcAirportSourceTraffic(t,v){','function wcAirportSourceTraffic(t,v){if(wcAuthorReadyCount()!==wcAuthorKeys.length)return;')
- one('function wcHarborSourceTraffic(t,v){','function wcHarborSourceTraffic(t,v){if(wcAuthorReadyCount()!==wcAuthorKeys.length)return;')
- one('if(geoLife.has(t)){const v=geoLife.get(t);wcSourcePedestrians(t,v.people);','if(geoLife.has(t)&&!t.wcAuthorTrafficPrepared&&wcAuthorReadyCount()===wcAuthorKeys.length){geoLife.delete(t);t.wcAuthorTrafficPrepared=true;}else if(!geoLife.has(t)&&wcAuthorReadyCount()===wcAuthorKeys.length)t.wcAuthorTrafficPrepared=true;if(geoLife.has(t)){const v=geoLife.get(t);wcSourcePedestrians(t,v.people);')
- one('if(!wcLocalWorld||(!wetAt(c.x,c.z)&&geoCarClear(c,c.x,c.z,c.a)&&!traffic.some(o=>D(o,c)<5.5)))traffic.push(c);','if(wcAuthorReady(c)&&(!wcLocalWorld||(!wetAt(c.x,c.z)&&geoCarClear(c,c.x,c.z,c.a)&&!traffic.some(o=>D(o,c)<5.5))))traffic.push(c);')
+ one('function wcAirportSourceTraffic(t,v){','function wcAirportSourceTraffic(t,v){if(!wcAuthorReadyCount())return;')
+ one('function wcHarborSourceTraffic(t,v){','function wcHarborSourceTraffic(t,v){if(!wcAuthorReadyCount())return;')
+ # Existing geographic spawn paths remain real roads. Populate each loaded
+ # family separately and retain every live car/owner/route as later assets arrive.
+ one('function lifeFor(t){',"""function wcAuthorProgressTraffic(t,v){
+  if(!v.segments.length)return;
+  const prepared=v.wcAuthorPrepared||(v.wcAuthorPrepared=new Set());
+  const key=wcAuthorKeys.find(k=>!prepared.has(k)&&wcAuthorFamilyReady(k));if(!key)return;
+  prepared.add(key);
+  const local=wcLocalWorld&&wcLocalNewCityActive(),rows=v.segments,n=rows.length,target=Math.ceil(78/wcAuthorKeys.length);
+  const start=wcAuthorHash(key+'|'+t.tx+'|'+t.ty)%n;
+  let added=0;
+  for(let i=0;i<Math.min(n,100)&&added<target&&v.traffic.length<78;i++){
+   const q=rows[(start+i)%n];if(q.airport||q.L<8)continue;
+   const seed=wcAssetHash(q.a[0],q.a[1],wcAuthorHash(key)%10000),c=makeCar(q.a[0],q.a[1],q.dir,key);
+   if(!wcAuthorReady(c))continue;c.geoTraffic=true;c.mode='traffic';c.v=4+seed*3;c.wcRoute=q;
+   let success=false;
+   for(const direction of (seed<.5?[1,-1]:[-1,1])){if(success)break;for(const f of [.33+.34*seed,.5,.75,.25]){
+    c.wcS=q.L*f;c.wcDir=direction;wcGeoPose(c);
+    if(local&&!q.bridge&&[-c.d*.48,0,c.d*.48].some(d=>[-c.w*.48,c.w*.48].some(w=>wcLocalRoadClearance(t,c.x+Math.sin(c.a)*d+Math.cos(c.a)*w,c.z+Math.cos(c.a)*d-Math.sin(c.a)*w)>-.12)))continue;
+    if(local&&!q.bridge&&t.wcJunctionAt?.(c.x,c.z,q.w*.58+.5))continue;
+    if(wetAt(c.x,c.z)||!geoCarClear(c,c.x,c.z,c.a)||v.traffic.some(o=>D(o,c)<5.5)||D(c,player)<3.5)continue;
+    v.traffic.push(c);added++;success=true;break;
+   }}
+  }
+}
+function lifeFor(t){""")
+ one('if(geoLife.has(t)){const v=geoLife.get(t);wcSourcePedestrians(t,v.people);','if(geoLife.has(t)){const v=geoLife.get(t);wcAuthorProgressTraffic(t,v);wcSourcePedestrians(t,v.people);')
+ span('  const addCar=(q,seed)=>{','  const second=[];','')
+ one('   if(traffic.length<78)addCar(q,seed);','   /* Family traffic is streamed below, once each real source is resident. */')
+ one('if(people.length>=ordinaryLimit&&traffic.length>=78)break;','if(people.length>=ordinaryLimit)break;')
+ one('const v={people,traffic,segments,routeSegments};wcAirportSourceTraffic(t,v);wcHarborSourceTraffic(t,v);geoLife.set(t,v);return v;','const v={people,traffic,segments,routeSegments};wcAuthorProgressTraffic(t,v);wcAirportSourceTraffic(t,v);wcHarborSourceTraffic(t,v);geoLife.set(t,v);return v;')
+ span(' if(n%2===0&&!q.airport){const c=makeCar(q.a[0],q.a[1],q.dir);',' const v={people,traffic,segments,routeSegments};geoLife.set(t,v);return v;', '}\n')
+ one('const v={people,traffic,segments,routeSegments};geoLife.set(t,v);return v;', 'const v={people,traffic,segments,routeSegments};wcAuthorProgressTraffic(t,v);geoLife.set(t,v);return v;')
+ one('function geoStart(saved=null,atSpawn=false){',"""let wcAuthorStarterPending=false;
+function wcAuthorParkStarter(tile,p){
+ if(!tile||!wcAuthorNearReady('fastback'))return false;
+ let best=null;
+ for(const road of tile.roads){if(road.water||road.w<5)continue;for(let i=1;i<road.points.length;i++){
+  const a=road.points[i-1],b=road.points[i],dx=b[0]-a[0],dz=b[1]-a[1],L=Math.hypot(dx,dz);if(L<8)continue;
+  const u=clampG(((p.x-a[0])*dx+(p.z-a[1])*dz)/(L*L),.1,.9),heading=Math.atan2(dx,dz);
+  for(const side of [-1,1]){const x=a[0]+u*dx-dz/L*side*1.6,z=a[1]+u*dz+dx/L*side*1.6,c=makeCar(x,z,heading,'fastback'),d=D(c,p);
+   if(d<3.2||d>25||wetAt(x,z)||!geoCarClear(c,x,z,heading))continue;if(!best||d<D(best,p))best=c;
+  }
+ }}
+ if(!best)return false;
+ best.kind=0;best.mode='park';geoCar=best;cars.push(best);return true;
+}
+function geoStart(saved=null,atSpawn=false){""")
+ span('geoCar=null;for(const road of tile.roads){','geoLastSafe={x:player.x,z:player.z,a:player.a};','geoCar=null;wcAuthorStarterPending=!wcAuthorParkStarter(tile,player);')
+ one('function wcGeoTick(dt,p){',"function wcGeoTick(dt,p){if(wcAuthorStarterPending&&!car&&wcAuthorNearReady('fastback')){const tile=need(p.x,p.z);if(tile){wcAuthorStarterPending=false;if(wcAuthorParkStarter(tile,p))notice('Erstes Fahrzeug bereit · EIN');}}")
+ one("notice(wcNewCity?'NEUE STADT · Freie Erkundung (Vorschau)':wcLocalWorld?'CROWN CITY: SV · Freie Erkundung':'ECHTES MIAMI · Freie Erkundung');return true;","notice(wcAuthorStarterPending?'Automodelle werden geladen · Freie Erkundung möglich':wcNewCity?'NEUE STADT · Freie Erkundung (Vorschau)':wcLocalWorld?'CROWN CITY: SV · Freie Erkundung':'ECHTES MIAMI · Freie Erkundung');return true;")
  one('c.w=2.30;c.d=4.36;', 'const fit=wcMoreVehicleFit(wcMoreSourceKey(c));if(fit){c.w=fit.dimensions[0];c.d=fit.dimensions[2];}',2)
  one('Object.assign(o,{tx:x,tz:z,ta:a,car:q.drive', 'if(o.vehicleId!==q.vehicleId||o.wcGeoVehicleKey!==q.carModel)o.wcSourceModel=null;Object.assign(o,{tx:x,tz:z,ta:a,car:q.drive')
  one("openPanel('EINSTELLUNGEN','settings');","openPanel('EINSTELLUNGEN','settings');const sourceCredits=el('a','cc-panelbtn',sheet,'AUTOMODELLE · VINISH.DE · CC BY 4.0');sourceCredits.href='/assets/wc-newcar-credits.txt';sourceCredits.target='_blank';sourceCredits.rel='noopener noreferrer';")
