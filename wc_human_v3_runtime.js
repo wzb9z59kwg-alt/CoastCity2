@@ -254,11 +254,79 @@ const WCHumanV3=(()=>{
   // Preserve all existing action clips via source-rest calibration instead of generic rest skinning.
   if(model?.nativeMotion)applyNativeRetarget(mat,model.nativeMotion.retarget);
  }
+ // Original rig pivots reconstructed from parent-child matrices, <0.6mm residual.
+ const weightPivots=[[0,.9,0],[0,1.0966,-.0156],[0,1.5044,.015],null,null,null,[.1882,1.3995,.0213],[.3549,1.2082,.0196],[.4875,1.0815,.2071],[.1096,.9333,-.0038],[.1532,.5077,.0307],[.1963,.0724,.0187],[-.1881,1.3996,.0214],[-.3554,1.2088,.019],[-.4886,1.0822,.2069],[-.1096,.9333,-.0037],[-.1519,.5074,.0309],[-.1961,.0725,.0188]];
+ const vadd=(a,b)=>a.map((v,k)=>v+b[k]),vsub=(a,b)=>a.map((v,k)=>v-b[k]),vmul=(a,s)=>a.map(v=>v*s);
+ const dot3=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],cross3=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],unit3=a=>vmul(a,1/(Math.hypot(...a)||1));
+ const smooth=t=>{t=clamp(t,0,1);return t*t*(3-2*t);};
+ const phase01=t=>((t%1)+1)%1;
+ function pivot(mat,j,p=weightPivots[j]){const o=j*16;return [0,1,2].map(k=>mat[o+k]*p[0]+mat[o+4+k]*p[1]+mat[o+8+k]*p[2]+mat[o+12+k]);}
+ function rotateV(v,from,to){const a=unit3(from),b=unit3(to),d=clamp(dot3(a,b),-1,1),c=cross3(a,b);
+  if(d<-.9999){const axis=unit3(cross3(a,Math.abs(a[0])<.9?[1,0,0]:[0,1,0]));return vsub(vmul(axis,2*dot3(axis,v)),v);}
+  return vadd(v,vadd(cross3(c,v),vmul(cross3(c,cross3(c,v)),1/(1+d))));
+ }
+ function setPivot(mat,j,p){const o=j*16,q=weightPivots[j];for(let k=0;k<3;k++)mat[o+12+k]=p[k]-mat[o+k]*q[0]-mat[o+4+k]*q[1]-mat[o+8+k]*q[2];}
+ function boneFit(mat,j,p,oldDir,newDir){const o=j*16;for(let i=0;i<3;i++){const c=o+i*4,r=rotateV([mat[c],mat[c+1],mat[c+2]],oldDir,newDir);mat.set(r,c);}ortho(mat,o);setPivot(mat,j,p);}
+ function relaxedHands(mat){
+  // The mesh's original palm points diagonally down/forward. Align that
+  // anatomical longitudinal direction to the forearm, preserving its roll.
+  // Never rotate the hand independently around world X/Y (which opens palms).
+  for(const [el,w,side] of [[7,8,1],[13,14,-1]]){
+   const q=pivot(mat,w),u=unit3(vsub(q,pivot(mat,el))),o=w*16,e=el*16,rest=[side*.0403,-.079,.096],from=[0,1,2].map(k=>mat[e+k]*rest[0]+mat[e+4+k]*rest[1]+mat[e+8+k]*rest[2]);
+   for(let c=0;c<3;c++){const a=e+c*4,v=rotateV([mat[a],mat[a+1],mat[a+2]],from,u);for(let r=0;r<3;r++)mat[o+c*4+r]=.12*mat[o+c*4+r]+.88*v[r];}
+   ortho(mat,o);setPivot(mat,w,q);
+  }
+ }
+ function strideFor(speed,run){return run?clamp(2.2+(speed-3.5)*.24,2.1,3.8):clamp(.85+.26*speed,.92,1.72);}
+ function footPath(phase,stride,run,side){
+  const q=phase01(phase+(side<0?.5:0)-(run?.86:.25)),stance=run?.31:.57,reach=stride*stance*.5;
+  if(q<stance)return {point:[side*.104,.097,reach-stride*q],contact:1,q};
+  const u=(q-stance)/(1-stance),h=Math.sin(Math.PI*u);return{point:[side*(.104+.018*h),.097+(run?.24:.155)*h*h,-reach+2*reach*smooth(u)],contact:0,q};
+ }
+ function weightLegs(mat,phase,stride,run,mix=1,travel=null,where=null,m=null){
+  const desired=[footPath(phase,stride,run,1),footPath(phase,stride,run,-1)];
+  if(travel&&where&&m){
+   const [x,,z,a,size]=where,cos=Math.cos(a),sin=Math.sin(a),sx=size[0]*m.scale,sz=size[2]*m.scale;
+   travel.plants??=[null,null];
+   for(let i=0;i<2;i++){const f=desired[i];if(!f.contact){travel.plants[i]=null;continue;}
+    const X=f.point[0]*sx,Z=f.point[2]*sz;let pin=travel.plants[i];
+    if(!pin||pin.q>f.q){pin={x:x+cos*X+sin*Z,z:z-sin*X+cos*Z,q:f.q};travel.plants[i]=pin;}
+    const dx=pin.x-x,dz=pin.z-z,px=(cos*dx-sin*dz)/sx,pz=(sin*dx+cos*dz)/sz;
+    if(Math.hypot(px-f.point[0],pz-f.point[2])<.24){f.point[0]=px;f.point[2]=pz;}else{pin.x=x+cos*X+sin*Z;pin.z=z-sin*X+cos*Z;}
+    pin.q=f.q;
+   }
+  }
+  let down=0;const sideWeight=Math.cos(Math.PI*2*(phase-(run?.015:.525)))*.026*mix;
+  for(const [i,h,k,f] of [[0,9,10,11],[1,15,16,17]]){
+   const original=pivot(mat,f),target=desired[i].point.map((v,z)=>original[z]+(v-original[z])*mix),hip=vadd(pivot(mat,h),[sideWeight,0,0]),L=Math.hypot(...vsub(weightPivots[k],weightPivots[h]))+Math.hypot(...vsub(weightPivots[f],weightPivots[k]))-.012;
+   desired[i].target=target;const d=vsub(target,hip),limit=Math.sqrt(Math.max(.02,L*L-d[0]*d[0]-d[2]*d[2]));down=Math.max(down,hip[1]-target[1]-limit);
+  }
+  down=clamp(down,0,.15);
+  for(let j=0;j<18;j++){mat[j*16+12]+=sideWeight;mat[j*16+13]-=down;}
+  for(const [i,h,k,f] of [[0,9,10,11],[1,15,16,17]]){
+   const H=pivot(mat,h),K=pivot(mat,k),F=pivot(mat,f),t=desired[i].target,l1=Math.hypot(...vsub(weightPivots[k],weightPivots[h])),l2=Math.hypot(...vsub(weightPivots[f],weightPivots[k])),delta=vsub(t,H),d=clamp(Math.hypot(...delta),Math.abs(l1-l2)+.002,l1+l2-.002),u=unit3(delta),T=vadd(H,vmul(u,d));
+   const along=(l1*l1-l2*l2+d*d)/(2*d),bend=Math.sqrt(Math.max(0,l1*l1-along*along)),v=unit3(vsub([0,0,1],vmul(u,u[2]))),N=vadd(H,vadd(vmul(u,along),vmul(v,bend)));
+   boneFit(mat,h,H,vsub(K,H),vsub(N,H));boneFit(mat,k,N,vsub(F,K),vsub(T,N));
+   if(desired[i].contact&&mix>.01){const o=f*16,c=motion?.get('idle')?.mat,edge=desired[i].q/(run?.31:.57),flat=smooth(Math.min(edge,1-edge)*5)*mix;
+    if(c){for(let col=0;col<3;col++)for(let r=0;r<3;r++)mat[o+col*4+r]=mat[o+col*4+r]*(1-flat)+c[o+col*4+r]*flat;ortho(mat,o);}
+   }setPivot(mat,f,T);
+  }desired.shift=[sideWeight,-down,0];return desired;
+ }
+ function locomotionPhase(st,s,where,now,name,m){
+  const [x,,z,a,size]=where,active=['walk','run','sneak'].includes(name),old=st.travel;
+  let stride=strideFor(s.speed||0,name==='run');
+  if(!old||old.model!==m.name){const phase=m.nativeMotion&&active?phase01((s.gait??s.time)/motion.get(name).duration):name==='run'?.86:.25;st.travel={x,z,a,at:now,phase,stride,model:m.name,active,name,plants:[null,null]};return st.travel;}
+  const dt=(now-old.at)/1000,d=Math.hypot(x-old.x,z-old.z);
+  if(dt>0){if(old.name!==name){if(active&&old.active&&!m.nativeMotion){old.phase=phase01(old.phase+(name==='run'?.86:.25)-(old.name==='run'?.86:.25));}else if(active&&!old.active&&!m.nativeMotion){old.phase=name==='run'?.86:.25;}old.plants=[null,null];old.name=name;}if(dt<.5&&d<4&&active){old.stride+=(stride-old.stride)*Math.min(1,dt*7);old.phase=phase01(old.phase+d/Math.max(.15,old.stride*size[2]*m.scale));}else if(dt>=.5||d>=4){old.phase=name==='run'?.86:.25;old.stride=stride;old.plants=[null,null];}
+   old.x=x;old.z=z;old.a=a;old.at=now;old.active=active;
+  }return old;
+ }
  function render(m,p,s,where){
-  const g=gpu,{gl,A,U}=g,now=performance.now(),[name,value,loop]=choose(s);
+  const g=gpu,{gl,A,U}=g,now=performance.now();let [name,value,loop]=choose(s);
   let st=actorStates.get(p);if(!st){st={name,at:now,mat:new Float32Array(288),prev:new Float32Array(288),hand:new Float32Array(3),previousHand:new Float32Array(3)};sample(name,value,loop,st.mat,st.hand,s.carry,m);actorStates.set(p,st);}
   if(st.name!==name){st.name=name;st.at=now;st.prev.set(st.mat);st.previousHand.set(st.hand);st.sampleAt=-Infinity;}
-  if(!m.lod||now-(st.sampleAt??-Infinity)>=1000/30){sample(name,value,loop,st.mat,st.hand,s.carry,m);st.sampleAt=now;}
+  const gaitName=name.startsWith('carry')?name.slice(5).toLowerCase():name,travel=locomotionPhase(st,s,where,now,gaitName,m),walking=['walk','run','sneak'].includes(gaitName);if(walking)value=travel.phase*motion.get(gaitName).duration;
+  if(!m.lod||now-(st.sampleAt??-Infinity)>=1000/30){sample(name,value,loop,st.mat,st.hand,s.carry,m);if(!m.nativeMotion){if(['walk','run','sneak','idle'].includes(name))relaxedHands(st.mat);if(walking){const r=weightLegs(st.mat,travel.phase,travel.stride,gaitName==='run',1,travel,where,m);for(let z=0;z<3;z++)st.hand[z]+=r.shift[z];}}st.sampleAt=now;}
   const w=clamp((now-st.at)/160,0,1);if(w<1&&st.prev[15]!==0){const t=w*w*(3-2*w);for(let i=0;i<288;i++)st.mat[i]=st.prev[i]*(1-t)+st.mat[i]*t;for(let i=0;i<3;i++)st.hand[i]=st.previousHand[i]*(1-t)+st.hand[i]*t;}
   m.hand=Array.from(st.hand).map(v=>v*m.scale);
   // Blend the displayed prop on the same timeline as the pose.
@@ -280,6 +348,6 @@ const WCHumanV3=(()=>{
    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,v.i);gl.drawElements(gl.TRIANGLES,v.indices,gl.UNSIGNED_SHORT,0);
   }}finally{gl.uniform1f(g.on,0);gl.uniform1f(g.texOn,0);gl.uniform1f(g.alpha,0);gl.uniform1f(g.skin,0);gl.uniform1f(g.grip,0);gl.uniform2f(g.expression,0,0);for(const k of attr)gl.disableVertexAttribArray(k);gl.enableVertexAttribArray(A.c);gl.enableVertexAttribArray(A.m);}
  }
- return {choose,decode,model,lodModel,npcId,referenceModelId,render,nativeMotion,applyNativeBasis,applyNativeRetarget,collectSupport,shoeLift,worldY,carryAngles,carryRotate,femaleEyes,FEMALE_EYE_CENTERS};
+ return {choose,decode,model,lodModel,npcId,referenceModelId,render,nativeMotion,applyNativeBasis,applyNativeRetarget,collectSupport,shoeLift,worldY,carryAngles,carryRotate,femaleEyes,FEMALE_EYE_CENTERS,weightLegs,footPath,relaxedHands,locomotionPhase,pivot,strideFor};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=WCHumanV3;
