@@ -3,9 +3,15 @@ const wcMeasuredWalls={"House_001":[[3.92,-3.817,3.817,0.0,3.5],[3.94,-3.813,3.8
 // Fix source GLBs lacking NORMAL attributes. Use triangle winding, not ad-hoc lighting.
 function wcRepairNormals(v){
  let repaired=0;
+ // Original house packs have zero normals. Avoid a square root on a known
+ // zero vector, and don't compute a face normal at all when all three authored
+ // normals are valid. Keep the original .01 / 1e-8 tests for other triangles.
+ const invalid=j=>{const x=v[j+3],y=v[j+4],z=v[j+5];return (x===0&&y===0&&z===0)||Math.hypot(x,y,z)<.01;};
  for(let i=0;i<v.length;i+=30){
+  let mask=(invalid(i)?1:0)|(invalid(i+10)?2:0)|(invalid(i+20)?4:0);if(!mask)continue;
   const ax=v[i+10]-v[i],ay=v[i+11]-v[i+1],az=v[i+12]-v[i+2],bx=v[i+20]-v[i],by=v[i+21]-v[i+1],bz=v[i+22]-v[i+2],nx=ay*bz-az*by,ny=az*bx-ax*bz,nz=ax*by-ay*bx,L=Math.hypot(nx,ny,nz);
-  for(let j=i;j<i+30;j+=10)if(Math.hypot(v[j+3],v[j+4],v[j+5])<.01){v[j+3]=L>1e-8?nx/L:0;v[j+4]=L>1e-8?ny/L:1;v[j+5]=L>1e-8?nz/L:0;repaired++;}
+  const x=L>1e-8?nx/L:0,y=L>1e-8?ny/L:1,z=L>1e-8?nz/L:0;
+  for(let j=i;mask;mask>>=1,j+=10)if(mask&1){v[j+3]=x;v[j+4]=y;v[j+5]=z;repaired++;}
  }
  return repaired;
 }
