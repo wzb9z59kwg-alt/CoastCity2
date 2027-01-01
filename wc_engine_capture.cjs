@@ -118,8 +118,9 @@ const carDraws=vm.runInContext(`
  })()`,c,{timeout:60000});
 const meshMap=new Map(),parts=[],metadata=[];let offset=0;
 function replay(list){return list.map(({m,...rest})=>{
- let id=meshMap.get(m.b);
- if(id===undefined){id=metadata.length;meshMap.set(m.b,id);assert(m.b.v,'missing actual GPU buffer');const v=Buffer.from(m.b.v.buffer,m.b.v.byteOffset,m.b.v.byteLength);parts.push(v);metadata.push({offset,count:m.n});offset+=v.length;}
+ let views=meshMap.get(m.b);if(!views){views=new Map();meshMap.set(m.b,views);}
+ const first=m.wcFirst||0,key=first+':'+m.n;let id=views.get(key);
+ if(id===undefined){id=metadata.length;views.set(key,id);assert(m.b.v,'missing actual GPU buffer');const sub=m.b.v.subarray(first*10,(first+m.n)*10);assert.equal(sub.length,m.n*10,'invalid actual GPU draw range');const v=Buffer.from(sub.buffer,sub.byteOffset,sub.byteLength);parts.push(v);metadata.push({offset,count:m.n});offset+=v.length;}
  return {id,...rest};
 });}
 const vis=replay(result.visible.concat(carDraws.filter(v=>!v.glass))),shadow=replay(result.shadow.concat(carDraws.filter(v=>!v.glass))),glass=replay(carDraws.filter(v=>v.glass));const file=process.argv[5]||'actual_capture';

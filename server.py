@@ -4412,7 +4412,7 @@ def _wc_original_patch(source):
     pairs=[
         (b'class Mesh{',js+b'\nclass Mesh{'),
         (b'return {b,n:this.v.length/10}}}',b'return {b,n:this.v.length/10,wcOriginal:this.wcOriginal}}}'),
-        (b'gl.drawArrays(gl.TRIANGLES,0,m.n)}',b'gl.drawArrays(gl.TRIANGLES,0,m.n);if(m.wcOriginal)wcDrawOriginal(m.wcOriginal,x,y,z)}'),
+        (b'gl.drawArrays(gl.TRIANGLES,0,m.n)}',b'gl.drawArrays(gl.TRIANGLES,m.wcFirst||0,m.n);if(m.wcOriginal)wcDrawOriginal(m.wcOriginal,x,y,z)}'),
         (b'function prepareShadows(c,inside){',b'function prepareShadows(c,inside){wcOriginalEye=c.e;'),
         (b'const c=camera(),p=car||player,light=realDay(worldClock(),rainMode),',b'const c=camera();wcOriginalEye=c.e;const p=car||player,light=realDay(worldClock(),rainMode),'),
         (b'm.box(x,0,z,.34,h,.34,[.34,.25,.16],35.3);\n    ccIVForestCrown(m,x,z,h,q);',b'wcRegisterTree(m,x,0,z,q,h);'),
