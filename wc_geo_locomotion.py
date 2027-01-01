@@ -5,6 +5,12 @@ def apply(source):
         if source.count(a)!=1:
             raise RuntimeError('Geo locomotion anchor '+repr(a[:100])+': '+str(source.count(a)))
         source=source.replace(a,b,1)
+    # Geographic outdoor physics owns its own clock instead of running the
+    # Classic core. Advance the existing action cooldown once on that path,
+    # including its early-return states. Delegated Classic/indoor physics
+    # already advances the same timer; leave that path untouched.
+    one(b'clock+=dt;wcGeoTick(dt,car||player);tickFX(dt);',
+        b'clock+=dt;shot=Math.max(0,shot-dt);wcGeoTick(dt,car||player);tickFX(dt);')
     one(b's=geoSwim(player)?2.8:5.7,px=player.x,pz=player.z;',
         b's=geoSwim(player)?2.8:wcNewCity&&wcPad.sprint?9:5.7,px=player.x,pz=player.z;')
     # Sprint raises the maximum step to 0.30 m at the normal fixed timestep.
