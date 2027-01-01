@@ -1357,8 +1357,10 @@ function wcLocalFacadeVisible(f,eye){
  const depth=dx*v[0]+dz*v[1],side=Math.abs(dx*v[1]-dz*v[0]);
  return depth+r>=0&&side<=Math.max(0,depth)*2.1+r*2.35;
 }
-function wcLocalFacadeScore(f,eye){
- return (wcLocalFacadeVisible(f,eye)?0:10000)+wcLocalFacadeDistance(f,eye);
+function wcLocalFacadeScore(f,eye,metrics=null){
+ const visible=wcLocalFacadeVisible(f,eye),distance=wcLocalFacadeDistance(f,eye);
+ if(metrics){metrics.facadeVisible=visible;metrics.facadeDistance=distance;}
+ return (visible?0:10000)+distance;
 }
 function wcLocalTileDetailScore(t,eye){
  const b=t.bounds,f={x:(b[0]+b[2])*.5,z:(b[1]+b[3])*.5,w:b[2]-b[0],d:b[3]-b[1],a:0};
@@ -1370,7 +1372,7 @@ function wcLocalTileDetailScore(t,eye){
 function wcLocalOrderedBuildings(t,eye,newCity){
  const rows=[];
  for(const f of t.buildings){if(!f.owned)continue;const dist=Math.hypot(f.x-eye[0],f.z-eye[2]);if(dist>145)continue;
-  rows.push({f,dist,score:newCity?wcLocalFacadeScore(f,eye):0});
+  const row={f,dist,score:0};if(newCity)row.score=wcLocalFacadeScore(f,eye,row);rows.push(row);
  }
  if(newCity)rows.sort((a,b)=>a.score-b.score||a.dist-b.dist);
  return rows;
@@ -1381,8 +1383,13 @@ function wcGeoRenderSize(cssW,cssH,rat,preset,resScale){
  const scale=Math.max(.4,Math.min(1,Number.isFinite(resScale)?resScale:1)),fac=Math.min(dpr,cap/Math.max(W,H))*scale;
  return [Math.max(1,Math.floor(W*fac)),Math.max(1,Math.floor(H*fac))];
 }
-function wcLocalMassingDraw(f,eye,shadow=false){
- const parts=wcLocalMassing(f),col=wcLocalPalette(f.id)[0],distance=wcLocalFacadeDistance(f,eye),detailEligible=!shadow&&wcLocalFacadeVisible(f,eye);let podiumDetailed=false;
+function wcLocalMassingDraw(f,eye,shadow=false,metrics=null){
+ const parts=wcLocalMassing(f),col=wcLocalPalette(f.id)[0];
+ // Shadow shells never use camera detail, source facade selections or seeds.
+ if(shadow){for(const part of parts)draw(wcLocalNewCityShell(f.id,true),part.x,part.y,part.z,part.a,col,[part.w-.22,part.h,part.d-.22]);return false;}
+ // Selection just measured the same rotated footprint and camera cone. Reuse
+ // those numbers for this draw only; do not cache camera-dependent values.
+ const distance=metrics?metrics.facadeDistance:wcLocalFacadeDistance(f,eye),detailEligible=metrics?metrics.facadeVisible:wcLocalFacadeVisible(f,eye);let podiumDetailed=false;
  for(const part of parts){
   const source=wcTowerSource(part),seed=wcTowerSeed(f),common={...part,source,seed},variant=part.arch.variant;
   const detail=detailEligible&&part.podium&&wcDrawFacade({w:part.w,d:part.d,h:part.h,source,a:f.a,col,deep:true,eye,entry:f.wcEntry,variant,arch:part.arch},f.x,part.y,f.z,distance);if(part.podium)podiumDetailed=detail;
@@ -1416,8 +1423,9 @@ function wcLocalDrawTile(t,eye,shadow=false){
  wcFurnitureDrawTile(t,eye,shadow);
  if(shadow){cc45Range(94,132);for(const f of t.buildings){if(!f.owned||Math.hypot(f.x-eye[0],f.z-eye[2])>145)continue;if(newCity){wcLocalMassingDraw(f,eye,true);continue;}const a=wcLocalMetadata.assets[f.id],near=Math.hypot(f.x-eye[0],f.z-eye[2])<(quality===1?42:80),m=near?wcLocalAssetCache.get('detail/'+f.id)?.mesh:wcLocalAssetCache.get('model/'+f.id)?.mesh;if(m)draw(m,f.x,0,f.z,f.a,white,[f.w/a[2],f.h/a[3],f.d/a[4]]);else draw(wcLocalClosedShell(f.id),f.x,0,f.z,f.a,white,[f.w,f.h,f.d]);}cc45Range();return;}
  cc45Range(94,132);
- for(const {f,dist} of wcLocalOrderedBuildings(t,eye,newCity)){const a=wcLocalMetadata.assets[f.id],near=dist<(quality===1?42:80);
-  if(newCity){const detailed=wcLocalMassingDraw(f,eye,false);if(f.wcEntry&&dist<40){if(!wcLocalNewCityDoor){const b=new Mesh();b.v.push(...wcFacadeDoor(1.38).v);wcLocalNewCityDoor=b.upload();}const e=f.wcEntry,offset=detailed?.18:0;draw(wcLocalNewCityDoor,e.x-Math.sin(e.a)*offset,0,e.z-Math.cos(e.a)*offset,e.a,white,unit);}continue;}
+ for(const row of wcLocalOrderedBuildings(t,eye,newCity)){const {f,dist}=row;
+  if(newCity){const detailed=wcLocalMassingDraw(f,eye,false,row);if(f.wcEntry&&dist<40){if(!wcLocalNewCityDoor){const b=new Mesh();b.v.push(...wcFacadeDoor(1.38).v);wcLocalNewCityDoor=b.upload();}const e=f.wcEntry,offset=detailed?.18:0;draw(wcLocalNewCityDoor,e.x-Math.sin(e.a)*offset,0,e.z-Math.cos(e.a)*offset,e.a,white,unit);}continue;}
+  const a=wcLocalMetadata.assets[f.id],near=dist<(quality===1?42:80);
   const full=near&&wcLocalMetadata.detailModels?.includes(f.id)?wcLocalAsset(f.id,true):null;
   // Never show the open, decimated triangle LOD to a nearby player. Pending/missing
   // models use a coherent closed shell until the complete original geometry is ready.
