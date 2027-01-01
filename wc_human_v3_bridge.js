@@ -74,6 +74,10 @@ function wcHumanRenderPose(m,x,y,z,a,size,tilt,character,joints,roll,face,own,p)
  state.aim=local?!!(aim&&weapon):guards.includes(p)?!!(character?.[1]>.5):!!p.ivAiming;
  state.aimPhase=local?gestureAmount:1;
  state.carry=ccLoadoutOn()&&eq.id>=1&&eq.id<=3&&!state.seated&&!state.carPose&&!state.dead?eq.id:0;
+ // Match the explicit New City movement mode, not its deliberately high world speed.
+ // Ordinary unarmed movement keeps captured foot contact while reducing exaggerated body lean; L1 sprint retains the run.
+ state.aim=ccLoadoutOn()&&eq.id>0&&state.aim;
+ state.normalWalk=local&&window.wcGeoClimbUnavailable?.()===true&&!wcPad.sprint&&!state.carry&&!state.aim;
  // Gun selection appears directly in the relaxed carry pose. No back-draw animation.
  if(local&&state.aim&&now-recoilAt<580&&now>=recoilAt&&!state.carPose&&!state.seated)state.recoil=(now-recoilAt)/580;
  // Existing path coordinates already account for vehicle step translation.

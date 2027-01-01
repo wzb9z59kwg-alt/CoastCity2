@@ -390,7 +390,7 @@ const WCHumanV3=(()=>{
    rise=clamp(floor-root,0,.12);for(const d of desired)rise=Math.min(rise,Math.max(0,d.l1+d.l2-.006-(d.H[1]-d.target[1])));
    down=0;for(const d of desired){const q=vsub(d.target,d.H),L=d.l1+d.l2-.004,Ly=Math.sqrt(Math.max(.01,L*L-q[0]*q[0]-q[2]*q[2]));down=Math.max(down,d.H[1]+rise-d.target[1]-Ly);}
    down=clamp(down,0,Math.max(0,Math.min(.045,root+rise-floor)));
-  }else down=clamp(down,0,.135);
+  }else {down=clamp(down,0,.135);if(travel.normalWalk&&c.name==='run'){const root=pivot(mat,0,rig[0])[1],floor=standingPelvis(m,rig)-.055;rise=clamp(floor-root+down,0,.12)*travel.normalWalk;for(const d of desired){const q=vsub(d.target,d.H),L=d.l1+d.l2-.004,Ly=Math.sqrt(Math.max(.001,L*L-q[0]*q[0]-q[2]*q[2]));rise=Math.min(rise,Math.max(0,Ly-(d.H[1]-down-d.target[1])));}}}
   for(let j=0;j<18;j++)mat[j*16+13]+=rise-down;
   for(let i=0;i<2;i++){
    const [h,k,f]=legs[i],d=desired[i],H=pivot(mat,h,rig[h]),K=pivot(mat,k,rig[k]),F=pivot(mat,f,rig[f]);
@@ -403,6 +403,7 @@ const WCHumanV3=(()=>{
  function locomotionPhase(st,s,where,now,name,m){
   const [x,,z,a,size]=where,active=['walk','run','sneak','fastWalk','jog'].includes(name),old=st.travel,c=motion.get(name);
   let stride=c?.mocap&&active?captureStride(m,c,s.speed||0):strideFor(s.speed||0,name==='run');
+  if(s.normalWalk&&!s.carry&&c?.name==='run')stride*=.78;
   if(!old||old.model!==m.name){const phase=c?.mocap&&active?(st.diversity??.25):m.nativeMotion&&active?phase01((s.gait??s.time)/motion.get(name).duration):name==='run'?.86:.25;st.travel={x,z,a,at:now,phase,stride,model:m.name,active,name,plants:[null,null]};return st.travel;}
   const dt=(now-old.at)/1000,d=Math.hypot(x-old.x,z-old.z);
   if(dt>0){if(old.name!==name){if(active&&c?.mocap){old.phase=old.active?matchedPhase(old.name,name,old.phase):(st.diversity??old.phase);}else if(active&&old.active&&!m.nativeMotion){old.phase=phase01(old.phase+(name==='run'?.86:.25)-(old.name==='run'?.86:.25));}else if(active&&!old.active&&!m.nativeMotion){old.phase=name==='run'?.86:.25;}old.plants=[null,null];old.name=name;}if(dt<.5&&d<4&&active){old.stride+=(stride-old.stride)*Math.min(1,dt*7);old.phase=phase01(old.phase+d/Math.max(.15,old.stride*size[2]*m.scale));}else if(dt>=.5||d>=4){old.phase=c?.mocap?(st.diversity??.25):name==='run'?.86:.25;old.stride=stride;old.plants=[null,null];}
@@ -441,6 +442,28 @@ const WCHumanV3=(()=>{
    ortho(dst,off);if(p)setPivot(dst,j,a.map((v,i)=>v+(b[i]-v)*k),rig);
   }
  }
+ function uprightUpperBody(mat,hand,m,mix=1,maxDegrees=15){
+  const rig=modelPivots(m),H=pivot(mat,0,rig[0]),S=pivot(mat,2,rig[2]),pitch=Math.atan2(S[2]-H[2],Math.max(.001,S[1]-H[1])),lim=maxDegrees*Math.PI/180,delta=(clamp(pitch,-lim,lim)-pitch)*mix;
+  if(Math.abs(delta)<.00001)return;
+  const c=Math.cos(delta),s=Math.sin(delta);
+  for(const j of [1,2,3,4,5,6,7,8,12,13,14]){const o=j*16;for(let k=0;k<4;k++){const a=o+k*4,origin=k===3?H:[0,0,0],y=mat[a+1]-origin[1],z=mat[a+2]-origin[2];mat[a+1]=c*y-s*z+origin[1];mat[a+2]=s*y+c*z+origin[2];}}
+  const y=hand[1]-H[1],z=hand[2]-H[2];hand[1]=c*y-s*z+H[1];hand[2]=s*y+c*z+H[2];
+ }
+ function naturalArmSwing(mat,hand,m,st,travel,mix){
+  const c=motion.get('walk');if(!c||!c.mocap)return;
+  // Actual unarmed walk-capture arm swing. Keep the current shoulders and source
+  // segment lengths; lower-body contacts and authoritative travel are untouched.
+  const am=st.armMat??=new Float32Array(288),ah=st.armHand??=new Float32Array(3);
+  sample('walk',travel.phase*c.duration,true,am,ah,0,m,'walk');
+  const rig=modelPivots(m);
+  for(const [h,k,f] of [[6,7,8],[12,13,14]]){
+   const H=pivot(mat,h,rig[h]),K=pivot(mat,k,rig[k]),F=pivot(mat,f,rig[f]),A=pivot(am,h,rig[h]),B=pivot(am,k,rig[k]),C=pivot(am,f,rig[f]),l1=Math.hypot(...vsub(rig[k],rig[h])),l2=Math.hypot(...vsub(rig[f],rig[k]));
+   const u=unit3(vadd(vmul(unit3(vsub(K,H)),1-mix),vmul(unit3(vsub(B,A)),mix))),v=unit3(vadd(vmul(unit3(vsub(F,K)),1-mix),vmul(unit3(vsub(C,B)),mix))),N=vadd(H,vmul(u,l1)),T=vadd(N,vmul(v,l2));
+   fitAt(mat,h,H,vsub(K,H),vsub(N,H),rig);fitAt(mat,k,N,vsub(F,K),vsub(T,N),rig);
+   const o=f*16;for(let i=0;i<12;i++)mat[o+i]+=(am[o+i]-mat[o+i])*mix;ortho(mat,o);setPivot(mat,f,T,rig);
+   if(f===14)for(let i=0;i<3;i++)hand[i]+=T[i]-F[i];
+  }
+ }
  function render(m,p,s,where){
   const g=gpu,{gl,A,U}=g,now=performance.now();let [name,value,loop]=choose(s);
   const gaitName=name.startsWith('carry')?name.slice(5).toLowerCase():name,walking=['walk','run','sneak'].includes(gaitName);
@@ -456,7 +479,7 @@ const WCHumanV3=(()=>{
   const socialClip=s.chatSpeaking?'chatSpeakCapture':'chatListenCapture',clipName=passengerIdle?'passengerIdleCapture':waitingIdle?'waitingCapture':!s.carry&&gaitName==='phone'&&loop&&!(s.speed>.22)&&motion.has('phoneCapture')?'phoneCapture':!s.carry&&gaitName==='chat'&&!loop&&typeof s.chatSpeaking==='boolean'&&motion.has(socialClip)?socialClip:!s.carry&&gaitName==='wave'&&!loop&&motion.has('waveCapture')?'waveCapture':!s.carry&&gaitName==='dance_alt'&&motion.has('freestyleCapture')?'freestyleCapture':!s.carry&&gaitName==='dance'&&motion.has('twistCapture')?'twistCapture':!s.carry&&['jump','land'].includes(gaitName)&&motion.has(gaitName+'Capture')?gaitName+'Capture':walking&&motion.get('fastWalk')&&gaitName!=='sneak'?(s.speed>4.5?'run':s.speed>2.65?'jog':'walk'):gaitName,c=motion.get(clipName),key=name+'|'+clipName;
   if(!st){st={name:key,at:now,diversity,mat:new Float32Array(288),prev:new Float32Array(288),hand:new Float32Array(3),previousHand:new Float32Array(3)};sample(name,value,loop,st.mat,st.hand,s.carry,m,clipName);actorStates.set(p,st);}
   if(st.name!==key){st.fromPhone=st.name.endsWith('|phoneCapture');st.fromCapturedAction=st.name.endsWith('Capture');st.danceTravel=null;st.name=key;st.at=now;st.prev.set(st.mat);st.previousHand.set(st.hand);st.sampleAt=-Infinity;}
-  const trans=transitionPlan(st,s,where,now,gaitName,m),travel=locomotionPhase(st,s,where,now,clipName,m);if(walking)value=travel.phase*motion.get(clipName).duration;
+  const trans=transitionPlan(st,s,where,now,gaitName,m),travel=locomotionPhase(st,s,where,now,clipName,m);const normalTarget=!!s.normalWalk&&!s.carry?1:0;if(st.normalTarget!==normalTarget){st.normalFrom=st.normalMix??normalTarget;st.normalAt=now;st.normalTarget=normalTarget;}const nt=clamp((now-st.normalAt)/180,0,1);st.normalMix=st.normalFrom+(normalTarget-st.normalFrom)*smooth(nt);travel.normalWalk=st.normalMix;if(walking)value=travel.phase*motion.get(clipName).duration;
   if(trans)st.smoothUntil=now+240;if(st.fromCapturedAction&&(walking||gaitName==='idle')&&now-st.at<160)st.smoothUntil=st.at+240;const recovery=!!(c?.mocap&&now<(st.smoothUntil||0)&&(walking||gaitName==='idle')),continuity=recovery&&st.footHistory?{history:st.footHistory,now,speed:s.speed||0,relaxPins:!walking&&(!trans||trans.weight<.2)}:null;
   const capturedAction=!!c?.mocap?.action,capturedDance=!!c?.mocap?.dance,capturedGesture=!!c?.mocap?.gesture,capturedWaiting=!!c?.mocap?.idleVariant,capturedPhone=!!c?.mocap?.phone,actionRecovery=st.fromCapturedAction&&(walking||gaitName==='idle'),danceExit=st.fromCapturedAction&&['dance_alt','dance_macarena'].includes(gaitName),w=clamp((now-st.at)/(capturedPhone||st.fromPhone?280:capturedDance||capturedWaiting?240:c?.mocap?.social?220:capturedGesture?130:capturedAction?(st.fromCapturedAction?65:100):160),0,1),t=w*w*(3-2*w),captureBlend=!!(danceExit||c?.mocap&&(walking||trans||recovery||capturedAction||actionRecovery||capturedDance||capturedGesture||capturedWaiting||capturedPhone));
   // Prevent floating-point 30Hz boundary misses on the captured gesture and new rapid-footwork dance.
@@ -493,6 +516,8 @@ const WCHumanV3=(()=>{
    else if(trans?.clip==='stopMove'){const c0=motion.get(trans.clip),tr=trans.state.travel;tr.phase=trans.phase;const d=capturedLegs(st.mat,m,c0,tr,where,continuity);st.hand[1]-=d;}
    else if(recovery&&gaitName==='idle'){const tr=st.idleTravel??={phase:0,stride:c.mocap.stride,plants:[null,null]};const d=capturedLegs(st.mat,m,c,tr,where,continuity);st.hand[1]-=d;}
    else if(!m.nativeMotion&&!c?.mocap){if(['walk','run','sneak','idle'].includes(name))relaxedHands(st.mat);if(walking){const r=weightLegs(st.mat,travel.phase,travel.stride,gaitName==='run',1,travel,where,m);for(let z=0;z<3;z++)st.hand[z]+=r.shift[z];}}
+   if(!s.carry&&name==='idle'&&!capturedWaiting){if(c?.mocap&&!m.nativeMotion)relaxedHands(st.mat);uprightUpperBody(st.mat,st.hand,m,1,6);}
+   if(st.normalMix>0&&!s.carry&&walking){uprightUpperBody(st.mat,st.hand,m,st.normalMix);naturalArmSwing(st.mat,st.hand,m,st,travel,st.normalMix);if(c?.mocap&&!m.nativeMotion)relaxedHands(st.mat);}
    st.sampleAt=now;
   }
   if(!captureBlend&&w<1&&st.prev[15]!==0){for(let i=0;i<288;i++)st.mat[i]=st.prev[i]*(1-t)+st.mat[i]*t;for(let i=0;i<3;i++)st.hand[i]=st.previousHand[i]*(1-t)+st.hand[i]*t;}
