@@ -5915,6 +5915,9 @@ PEACEFUL_HTML=_wcTileStreaming(PEACEFUL_HTML)
 from wc_geo_navigation import apply as _wcGeoNavigation
 HTML=_wcGeoNavigation(HTML)
 PEACEFUL_HTML=_wcGeoNavigation(PEACEFUL_HTML)
+from wc_input_guard import apply as _wcInputGuard
+HTML=_wcInputGuard(HTML)
+PEACEFUL_HTML=_wcInputGuard(PEACEFUL_HTML)
 
 HTML_GZIP=gzip.compress(HTML,compresslevel=6,mtime=0)
 HTML_ETAG='"'+hashlib.sha256(HTML).hexdigest()+'"'
