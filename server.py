@@ -6098,6 +6098,10 @@ from wc_crown_menu import apply as _wcCrownMenu,ASSETS as _CROWN_MENU_ASSETS,ser
 HTML=_wcCrownMenu(HTML)
 PEACEFUL_HTML=_wcCrownMenu(PEACEFUL_HTML)
 
+from wc_crown_hud import apply as _wcCrownHUD
+HTML=_wcCrownHUD(HTML)
+PEACEFUL_HTML=_wcCrownHUD(PEACEFUL_HTML)
+
 
 HTML_GZIP=gzip.compress(HTML,compresslevel=6,mtime=0)
 HTML_ETAG='"'+hashlib.sha256(HTML).hexdigest()+'"'
