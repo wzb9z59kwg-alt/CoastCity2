@@ -6095,6 +6095,12 @@ PEACEFUL_HTML=_wcFrameRate(PEACEFUL_HTML)
 from wc_author_cars import apply as _wcAuthorCars,serve as _wcAuthorCarServe,FITS as _wcAuthorCarFits
 HTML=_wcAuthorCars(HTML)
 PEACEFUL_HTML=_wcAuthorCars(PEACEFUL_HTML)
+from wc_sv_plates import apply as _wcSVPlates
+HTML=_wcSVPlates(HTML)
+PEACEFUL_HTML=_wcSVPlates(PEACEFUL_HTML)
+from wc_author_exit import apply as _wcAuthorExit
+HTML=_wcAuthorExit(HTML)
+PEACEFUL_HTML=_wcAuthorExit(PEACEFUL_HTML)
 
 from wc_cold_uploads import apply as _wcColdUploads
 HTML=_wcColdUploads(HTML)

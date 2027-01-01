@@ -145,8 +145,78 @@ function wcAuthorReadyCount(){{return wcAuthorKeys.filter(wcAuthorFamilyReady).l
  one('function clearCar(c,x,z,a,impact=false){','function clearCar(c,x,z,a,impact=false){if(c&&c.kind!==undefined&&c.geoOwned!=="flyer"&&!wcAuthorReady(c))return false;')
  one('function geoCarClear(c,x,z,a){','function geoCarClear(c,x,z,a){if(c&&c.kind!==undefined&&c.geoOwned!=="flyer"&&!wcAuthorReady(c))return false;')
  one('function wcCabinRenderRemote(c){','function wcCabinRenderRemote(c){if(!wcAuthorNearReady(wcMoreSourceKey(c)))return;')
+ one('function wcCabinRenderBody(c,lift,pitch,roll){','function wcCabinRenderBody(c,lift,pitch,roll){if(!wcAuthorNearReady(wcMoreSourceKey(c)))return;')
  one('function wcGeoEntryBegin(c){','function wcGeoEntryBegin(c){if(!wcAuthorReady(c))return false;')
  one('function wcGeoEntryFinish(c){','function wcGeoEntryFinish(c){if(!wcAuthorReady(c))return;')
+
+ # Source-cabin role and entry drawing must also cover the original town.
+ # Do not let the pre-authored legacy transition draw a standing person
+ # at a hardcoded car anchor; use exactly the same fit/rig as occupied cars.
+ one("if(c.wcDriverOut||!c.geoTraffic||c.mode!=='traffic'||c===car||!window.wcV3DrawCabinOccupant)return false;",
+     "if(c.wcDriverOut||(c.mode!=='traffic'&&!c.wcCabinApproachOccupied)||c===car||!window.wcV3DrawCabinOccupant)return false;")
+ one("const slow=typeof fps!=='undefined'&&fps<23,high=typeof quality!=='undefined'&&quality>=3;",
+     "const near=wcCabinDetailNear(c);")
+ one("for(const seat of roster){if(seat.i>0&&view.d>(seat.i>1?(slow?34:70):(slow?50:105)))continue;",
+     "for(const seat of roster){if(seat.i>0&&view.d>(seat.i>1?70:105))continue;")
+ one("const near=seat.i===0&&view.d<8&&high&&!slow;",
+     "/* All directly visible seats get the same source-detail request. */")
+ one("function wcTrafficDrawCabin(c){",
+     """function wcCabinDetailNear(c){
+ const v=wcTrafficCabinView(c);return v.visible&&v.d<14||c===car||D(c,actor())<8;
+}
+function wcTrafficDrawCabin(c){""")
+ one("function model(id,gl,prog,A,U){\n  const priority=['milo','niko','claude','lina'].includes(id)?100:10;","function model(id,gl,prog,A,U,requestedPriority=0){\n  const priority=Math.max(requestedPriority,['milo','niko','claude','lina'].includes(id)?100:10);")
+ one("if(queue.length<MAX_MODELS*2){queue.push(id);pump();}else cache.delete(id);","if(queue.length<MAX_MODELS*2){if(priority>10)queue.unshift(id);else queue.push(id);pump();}else if(priority>10){const low=queue.findLastIndex(k=>(cache.get(k)?.priority||0)<priority);if(low>=0){cache.delete(queue[low]);queue.splice(low,1);queue.unshift(id);pump();}else cache.delete(id);}else cache.delete(id);")
+ one("entry.priority=Math.max(entry.priority||0,priority);entry.wanted=coldSerial;","entry.priority=Math.max(entry.priority||0,priority);entry.wanted=coldSerial;if(priority>10){const i=queue.indexOf(id);if(i>0){queue.splice(i,1);queue.unshift(id);}}")
+ one("function wcNPCModel(p,near=false){\n const id=WCHumanV3.npcId(p);\n return (near&&WCHumanV3.model(id,gl,prog,A,U))||WCHumanV3.lodModel(id,gl,prog,A,U);\n}",
+     "function wcNPCModel(p,near=false){\n const id=WCHumanV3.npcId(p);\n return (near&&WCHumanV3.model(id,gl,prog,A,U))||WCHumanV3.lodModel(id,gl,prog,A,U);\n}\nfunction wcCabinDetailedModel(p,near=false){const id=WCHumanV3.npcId(p);return (near&&WCHumanV3.model(id,gl,prog,A,U,45))||WCHumanV3.lodModel(id,gl,prog,A,U);}")
+ one("const m=own?modelAt(selection):wcNPCModel(c);","const m=own?modelAt(selection):wcCabinDetailedModel(c,wcCabinDetailNear(c));")
+ one("const m=wcNPCModel(seat,near);if(!m)return false;","const m=wcCabinDetailedModel(seat,near);if(!m)return false;")
+ one("gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);gl.activeTexture(gl.TEXTURE0);t.ready=true;",
+     "const pot=n=>n>0&&(n&(n-1))===0,mip=pot(el.width)&&pot(el.height);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,mip?gl.LINEAR_MIPMAP_LINEAR:gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);if(mip)gl.generateMipmap(gl.TEXTURE_2D);gl.activeTexture(gl.TEXTURE0);t.ready=true;")
+
+ one("if(!own&&!peer)model=wcNPCModel(p,wcHumanNearby(p));","if(!own&&!peer)model=vehicleEntry?.driver===p?wcCabinDetailedModel(p,true):wcNPCModel(p,wcHumanNearby(p));")
+ one("if(!inCar&&!vehicleEntry&&now-st.exit<1050&&speed<.22)state.exit=clamp((now-st.exit)/1050,0,1);","if(vehicleEntry?.driver===p){const e=vehicleEntry;state.seated=false;state.driving=false;state.speed=e.dWalk?2.3:0;if(e.dSit>.04)state.exit=clamp(1-e.dSit,0,1);else if(e.dSit===undefined&&e.t-e.walkTime<.98)state.exit=clamp((e.t-e.walkTime-.28)/.70,0,1);}\n if(!inCar&&!vehicleEntry&&now-st.exit<1050&&speed<.22)state.exit=clamp((now-st.exit)/1050,0,1);")
+ one("else if(mode>1.5&&!local&&!state.carPose){state.other='action';","else if(mode>1.5&&!local&&!state.carPose&&vehicleEntry?.driver!==p){state.other='action';")
+
+ one("m=wcNPCModel(row,false);","m=wcCabinDetailedModel(row,wcCabinDetailNear(c));")
+ one("if(i>=2&&(key==='sport'||key==='hyper')){if(!wcCabinBadSeats.has(row))",
+     "if(i>=(wcMoreVehicleFit(key)?.seatCount||2)){if(!wcCabinBadSeats.has(row))")
+ if not peaceful:
+  one("if(vehicleEntry||car||roomAt||!['traffic','park'].includes(c.mode))return false;",
+      "if(vehicleEntry||car||roomAt||!wcAuthorReady(c)||!['traffic','park'].includes(c.mode))return false;")
+  one("const pts=[{x:player.x,z:player.z},...route],seat=carLightPoint(c,.43,.20);",
+      "const sf=wcMoreVehicleFit(wcMoreSourceKey(c)),sq=sf.sourceSeat,sp=wcMoreBodyFitPoint(wcMoreSourceKey(c),sq[0],0,sq[1]);const pts=[{x:player.x,z:player.z},...route],seat=carLightPoint(c,sp[0],sp[2]);")
+  one("driver={...seat,a:c.a,e:edge,s:clamp(c.s||edge.L/2,3,edge.L-3),dir:1,kind:Math.floor(rnd(0,6)),phase:0,stun:0,hp:NPC_HP,maxHP:NPC_HP,civilian:true};",
+      "driver={...seat,a:c.a,e:edge,s:clamp(c.s||edge.L/2,3,edge.L-3),dir:1,kind:Math.floor(rnd(0,6)),phase:0,stun:0,hp:NPC_HP,maxHP:NPC_HP,civilian:true,wcV2Seed:wcTrafficRoster(c,wcMoreSourceKey(c))[0].wcV2Seed};")
+ else:
+  one("if(vehicleEntry||car||roomAt||c.mode!=='traffic')return false;","if(vehicleEntry||car||roomAt||!wcAuthorReady(c)||c.mode!=='traffic')return false;")
+  one("let walkTime=Math.max(.12,distance/3.5),seat=carLightPoint(c,.43,.20);","const sf=wcMoreVehicleFit(wcMoreSourceKey(c)),sq=sf.sourceSeat,sp=wcMoreBodyFitPoint(wcMoreSourceKey(c),sq[0],0,sq[1]);let walkTime=Math.max(.12,distance/3.5),seat=carLightPoint(c,sp[0],sp[2]);")
+  one("driver={...seat,a:c.a,e,s:clamp(c.s||e.L/2,3,e.L-3),dir:1,kind:Math.floor(rnd(0,6)),phase:0,stun:0,hp:NPC_HP,maxHP:NPC_HP,civilian:true};","driver={...seat,a:c.a,e,s:clamp(c.s||e.L/2,3,e.L-3),dir:1,kind:Math.floor(rnd(0,6)),phase:0,stun:0,hp:NPC_HP,maxHP:NPC_HP,civilian:true,wcV2Seed:wcTrafficRoster(c,wcMoreSourceKey(c))[0].wcV2Seed};")
+ one("let models=carMesh(!!c.kind,damageLevels(c),true);","let models=null; /* The authored source shell never changes on entry. */")
+ # The source rig remains seated until the Classic transition puts it outside
+ # the actual shell. When the local actor crosses the actual source side panel,
+ # the measured fitted cabin takes over, never a standing pose at a low anchor.
+ one("human=function(p,phase=0,kind=0,tilt=0){\n  const own=p===player,",
+     """human=function(p,phase=0,kind=0,tilt=0){
+  if(vehicleEntry&&(p===player||p===vehicleEntry.driver)){
+   const e=vehicleEntry,c=e.c,key=wcMoreSourceKey(c),fit=wcMoreVehicleFit(key);
+   if(fit){
+    const dx=p.x-c.x,dz=p.z-c.z,side=Math.abs(dx*Math.cos(c.a)-dz*Math.sin(c.a));
+    const inside=side<=fit.dimensions[0]*.5+.09,board=p===player&&inside&&(e.pPose==='carClose'||e.pPose==='carStep'||!e.pPose&&e.t-e.walkTime>=1.10),leaving=p===e.driver&&inside;
+    if(board||leaving){const m=p===player?modelAt(selection):wcCabinDetailedModel(p,true);if(m){const f=wcTrafficCabinFit(key,m,{i:0});wcCabinMotionSkin(m,p,c,f,{time:performance.now()/1000,seated:true,driving:true,cabinFootLift:f.footLift},key);}return;}
+   }
+  }
+  const own=p===player,""")
+ # In the geographic approach mode, the existing driver is visible until
+ # the player actually takes over ownership; no phantom seated fallback.
+ one("const mode=c.mode;c.mode='entry';c.v=0;wcGeoEntryCache=null;",
+     "const mode=c.mode;c.wcCabinApproachOccupied=mode==='traffic';c.mode='entry';c.v=0;wcGeoEntryCache=null;")
+ one("const e=wcGeoEntry;wcGeoEntry=null;wcGeoEntryCache=null;if(e.c.mode==='entry')",
+     "const e=wcGeoEntry;wcGeoEntry=null;wcGeoEntryCache=null;e.c.wcCabinApproachOccupied=false;if(e.c.mode==='entry')")
+ one("function wcGeoEntryFinish(c){if(!wcAuthorReady(c))return;wcGeoEntry=null;",
+     "function wcGeoEntryFinish(c){if(!wcAuthorReady(c))return;c.wcCabinApproachOccupied=false;wcGeoEntry=null;")
+
  one('parked.push(o);blocks.push(o);','/* old automobile static parking cleared */')
  one('function wcAirportSourceTraffic(t,v){','function wcAirportSourceTraffic(t,v){if(!wcAuthorReadyCount())return;')
  one('function wcHarborSourceTraffic(t,v){','function wcHarborSourceTraffic(t,v){if(!wcAuthorReadyCount())return;')
