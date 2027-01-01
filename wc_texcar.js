@@ -54,11 +54,12 @@ function wcTexCarMakeRoom(key){
  const driver=wcTexCarDriverKey();
  // Reserve an atlas for the controllable car. Resident atlas lookups return
  // before this call; distant traffic cannot occupy the driver's last slot.
- if(key!==driver)return wcTexCarTextures.size<(driver&&wcTexCarTextures.has(driver)?4:3);
- if(wcTexCarTextures.size<4)return true;
+ const prioritized=typeof wcMorePriorityKeys!=='undefined'&&wcMorePriorityKeys.has(key);
+ if(key!==driver&&!prioritized)return wcTexCarTextures.size<(driver&&wcTexCarTextures.has(driver)?4:3);
+ const cap=key===driver||driver&&wcTexCarTextures.has(driver)?4:3;if(wcTexCarTextures.size<cap)return true;
  // A driver/model switch may displace a traffic atlas. Never free a loading
  // resource or one still used by a pending deformation job.
- const victim=[...wcTexCarTextures].filter(([id,ref])=>id!==driver&&!ref.loading&&!wcTexCarDamagePending(ref)).sort((a,b)=>a[1].frame-b[1].frame)[0];
+ const victim=[...wcTexCarTextures].filter(([id,ref])=>id!==driver&&!ref.loading&&!wcTexCarDamagePending(ref)&&(key===driver||!wcMorePriorityKeys.has(id))).sort((a,b)=>a[1].frame-b[1].frame)[0];
  if(!victim)return false;
  const [id,ref]=victim;
  for(const [k,v] of wcMoreDamageCache)if(v.model?.wcSourceTexture===ref){wcTexCarDeleteModel(v.model);wcMoreDamageBytes-=v.bytes;wcMoreDamageCache.delete(k);}

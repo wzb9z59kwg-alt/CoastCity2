@@ -17,7 +17,7 @@ def apply(source):
   let ref=wcTexCarTextures.get(key);
   // Closest Performance traffic may load the compact original UV mesh and
   // its source atlas without needing the expensive 19k-triangle near mesh.
-  if(ref?.texture||wcTexCarDriverKey()===key||(typeof quality==='number'&&(quality<2||fps<25))){
+  if(ref?.texture||wcTexCarDriverKey()===key||(typeof wcMorePriorityKeys!=='undefined'&&wcMorePriorityKeys.has(key))||(typeof quality==='number'&&(quality<2||fps<25))){
    try{
     ref=ref?.texture?ref:await wcTexCarAtlas(key);
     const rev=typeof wcTexCarAssetRev==='undefined'?'':'?v='+wcTexCarAssetRev[key];
@@ -29,7 +29,7 @@ def apply(source):
     # Upgrade legacy mid buffer when current player's near asset is ready, not from scratch for distant cars.
     one(b'function wcMorePump(){',b"""function wcTexCarQueueMid(key){
  const id=key+'-mid',v=wcMoreCache.get(id),own=typeof wcTexCarDriverKey==='function'&&wcTexCarDriverKey()===key;
- if(!wcTexCarMidCounts[key]||!v||v.model.wcSourceTexture||!(own||wcTexCarTextures.get(key)?.texture||(typeof quality==='number'&&(quality<2||fps<25)&&wcTexCarTextures.size<4))||wcMoreActive===id||wcMoreWanted.has(id)||(wcMoreFailures.get(id)||0)>wcMoreTick)return;
+ if(!wcTexCarMidCounts[key]||!v||v.model.wcSourceTexture||!(own||wcTexCarTextures.get(key)?.texture||(typeof wcMorePriorityKeys!=='undefined'&&wcMorePriorityKeys.has(key))||(typeof quality==='number'&&(quality<2||fps<25)&&wcTexCarTextures.size<4))||wcMoreActive===id||wcMoreWanted.has(id)||(wcMoreFailures.get(id)||0)>wcMoreTick)return;
  if(own&&wcMoreWanted.size>=16){
   let victim=null;for(const [k,r] of wcMoreWanted)if(r.priority<10&&(!victim||r.priority<victim[1].priority||r.priority===victim[1].priority&&r.frame<victim[1].frame))victim=[k,r];
   if(victim)wcMoreWanted.delete(victim[0]);
