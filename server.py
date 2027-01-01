@@ -6031,6 +6031,9 @@ PEACEFUL_HTML=_wcGeoStaticWalk(PEACEFUL_HTML)
 from wc_city_loops import apply as _wcCityLoops
 HTML=_wcCityLoops(HTML)
 PEACEFUL_HTML=_wcCityLoops(PEACEFUL_HTML)
+from wc_geo_car_reflection import apply as _wcGeoCarReflection
+HTML=_wcGeoCarReflection(HTML)
+PEACEFUL_HTML=_wcGeoCarReflection(PEACEFUL_HTML)
 
 # A failed WebGL/core boot must not execute the later adapters. The boot
 # handler already shows the first error; later scripts otherwise dereference
