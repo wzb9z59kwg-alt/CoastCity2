@@ -1029,23 +1029,44 @@ function wcLocalStreetNight(day,hour){
  if(Number.isFinite(hour)){const h=((hour%24)+24)%24;return h<12?1.-smoothstepReal(5.5,7.3,h):smoothstepReal(17.5,19.5,h);}
  return 1.-smoothstepReal(.30,.62,day);
 }
+// The direct-light uniforms and distant pools share one unique list per draw.
+// Rank by the actual luminous head, not the pole's different road-side base.
+const WC_LOCAL_POOL_CONE_RADIUS=Math.sqrt(1-.77*.77)/.77;
+let wcLocalLampFrame=null;
+function wcLocalLampList(p){
+ if(!p||!Number.isFinite(p.x)||!Number.isFinite(p.z))return [];
+ const unique=new Map();
+ for(const t of tiles.values())for(const o of (t.wcLamps||[])){
+  const x=o.headX??o.x,z=o.headZ??o.z,base=Number.isFinite(o.y)?o.y:0,y=o.headY??(base+5.45);
+  if(!Number.isFinite(x)||!Number.isFinite(y)||!Number.isFinite(z))continue;
+  const d=Math.hypot(x-p.x,z-p.z);if(d>=58)continue;
+  const key=x.toFixed(2)+','+z.toFixed(2),previous=unique.get(key);
+  if(!previous||d<previous.d||d===previous.d&&y<previous.y)unique.set(key,{x,y,z,base,d,key});
+ }
+ return [...unique.values()].sort((a,b)=>a.d-b.d||(a.key<b.key?-1:a.key>b.key?1:0)).slice(0,22);
+}
 function wcLocalBindStreetLights(p,day,hour){
- const values=new Float32Array(32),dark=wcLocalStreetNight(day,hour);
- if(dark>.01&&p&&Number.isFinite(p.x)&&Number.isFinite(p.z)){
-  const lamps=[];for(const t of tiles.values())for(const o of (t.wcLamps||[])){const x=o.headX??o.x,z=o.headZ??o.z,d=Math.hypot(x-p.x,z-p.z);if(d<58)lamps.push({o,x,z,d});}
-  lamps.sort((a,b)=>a.d-b.d);const seen=new Set();let i=0;
-  for(const {o,x,z,d} of lamps){const key=x.toFixed(2)+','+z.toFixed(2);if(seen.has(key))continue;seen.add(key);values.set([x,o.headY??((o.y||0)+5.45),z,dark*(1.-smoothstepReal(43.,58.,d))],i++*4);if(i===8)break;}
+ const values=new Float32Array(32),dark=wcLocalStreetNight(day,hour),lamps=dark>.01?wcLocalLampList(p):[];
+ wcLocalLampFrame={x:p?.x,z:p?.z,dark,lamps};
+ for(let i=0;i<Math.min(8,lamps.length);i++){
+  const {x,y,z,d}=lamps[i];values.set([x,y,z,dark*(1.-smoothstepReal(43.,58.,d))],i*4);
  }
  if(U['wcLamp[0]']!=null)gl.uniform4fv(U['wcLamp[0]'],values);
  if(U.wcStreetNight!=null)gl.uniform1f(U.wcStreetNight,dark);
  if(ivBindSceneLights.u!=null)gl.uniform4fv(ivBindSceneLights.u,new Float32Array(16));
 }
 function wcLocalNightPools(p,day,hour){
- if(wcLocalStreetNight(day,hour)<=.01)return;
+ const dark=wcLocalStreetNight(day,hour),frame=wcLocalLampFrame;wcLocalLampFrame=null;
+ if(dark<=.01)return;
+ const lamps=frame&&frame.x===p?.x&&frame.z===p?.z&&frame.dark===dark?frame.lamps:wcLocalLampList(p);
+ const near=lamps.slice(8,22).filter(o=>o.d<48);if(!near.length)return;
  if(!nightPoolMesh){const b=new Mesh();b.floor(-1,-1,1,1,.021,white,30.2);nightPoolMesh=b.upload();}
- const near=[];for(const t of tiles.values())for(const o of t.wcLamps||[])if(Math.hypot(o.x-p.x,o.z-p.z)<48)near.push(o);
- near.sort((a,b)=>Math.hypot(a.x-p.x,a.z-p.z)-Math.hypot(b.x-p.x,b.z-p.z));gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE);gl.depthMask(false);
- for(const o of near.slice(8,22)){draw(nightPoolMesh,o.headX,o.y-.008,o.headZ,0,white,[3.45,1,3.45]);}
+ gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE);gl.depthMask(false);
+ for(const o of near){
+  // Match the existing direct cone's outer edge using the actual head height.
+  const radius=Math.max(.65,Math.min(4.8,(o.y-o.base)*WC_LOCAL_POOL_CONE_RADIUS));
+  draw(nightPoolMesh,o.x,o.base-.008,o.z,0,white,[radius,1,radius]);
+ }
  gl.depthMask(true);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.disable(gl.BLEND);
 }
 // CC0 Poly Haven modular_street_seating, source components decimated with diffuse UV color samples. Existing wcRegisterTree uses original source tree model pack.
