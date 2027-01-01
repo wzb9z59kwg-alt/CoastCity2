@@ -3876,7 +3876,7 @@ def _iv_pack_live(data,mode):
         shell=shell[:start]+'/* live '+name+' */'+shell[stop:]
     css=source.split('<style>',1)[1].split('</style>',1)[0]
     shell=shell.replace('<style>'+css+'</style>','<style></style>',1).replace(_IV_FEATURES,'__features__',1)
-    signature=hashlib.sha256(shell.encode()+b'\0crown-city:sv').hexdigest()[:24]
+    signature=hashlib.sha256(shell.encode()+b'\0crown-city:sv:pedcontact-v1').hexdigest()[:24]
     names=[p[2] for p in parts]
     logic=',\n'.join(name+':'+body for _,_,name,body in parts)
     module=('export const api=2, shell='+json.dumps(signature)+', mode='+json.dumps(mode)+
@@ -5913,6 +5913,9 @@ PEACEFUL_HTML=_wcTrafficOccupants(PEACEFUL_HTML)
 from wc_geo_vehicle_visuals import apply as _wcGeoVehicleVisuals
 HTML=_wcGeoVehicleVisuals(HTML)
 PEACEFUL_HTML=_wcGeoVehicleVisuals(PEACEFUL_HTML)
+from wc_cabin_motion import apply as _wcCabinMotion
+HTML=_wcCabinMotion(HTML)
+PEACEFUL_HTML=_wcCabinMotion(PEACEFUL_HTML)
 
 # Presentation-only Crown City rebrand. Product names use spaces, unlike
 # internal IDs and storage/network keys (coast-city, wurst-city, caventra-...).
@@ -5921,7 +5924,7 @@ def _wc_crown_visible_brand(data):
     return _cc49re.sub(rb'\b(?:wurst[ \t]+city|caventra[ \t]+city|coast[ \t]+city|caventra[ \t]+coast)(?:[ \t]+IV)?\b',
         lambda m:b'CROWN CITY: SV' if m.group(0).isupper() else b'Crown City: SV',data,flags=_cc49re.I)
 
-_IV_REV=hashlib.sha256(HTML+b'\0'+PEACEFUL_HTML+repr(_IV_SLOTS).encode()+b'\0crown-city:sv').hexdigest()[:20]
+_IV_REV=hashlib.sha256(HTML+b'\0'+PEACEFUL_HTML+repr(_IV_SLOTS).encode()+b'\0crown-city:sv:pedcontact-v1').hexdigest()[:20]
 HTML,_IV_MAIN_MODULE=_iv_pack_live(HTML,'main')
 PEACEFUL_HTML,_IV_PEACE_MODULE=_iv_pack_live(PEACEFUL_HTML,'peace')
 
@@ -6038,6 +6041,11 @@ PEACEFUL_HTML=_wcGeoStaticWalk(PEACEFUL_HTML)
 from wc_city_loops import apply as _wcCityLoops
 HTML=_wcCityLoops(HTML)
 PEACEFUL_HTML=_wcCityLoops(PEACEFUL_HTML)
+from wc_pedestrian_contact import apply as _wcPedestrianContact, apply_live as _wcPedestrianContactLive
+_IV_MAIN_MODULE=_wcPedestrianContactLive(_IV_MAIN_MODULE)
+_IV_PEACE_MODULE=_wcPedestrianContactLive(_IV_PEACE_MODULE)
+HTML=_wcPedestrianContact(HTML)
+PEACEFUL_HTML=_wcPedestrianContact(PEACEFUL_HTML)
 from wc_geo_car_reflection import apply as _wcGeoCarReflection
 HTML=_wcGeoCarReflection(HTML)
 PEACEFUL_HTML=_wcGeoCarReflection(PEACEFUL_HTML)
@@ -6532,8 +6540,9 @@ def _miami_request_seat(r,d,now):
     if math.hypot(dx,dz)>9 or abs(driver['v'])>3 or driver['alt']>.5:
         return 409,{'error':'Das Auto muss in deiner Nähe stehen.'}
     taken={p['seatIndex'] for p in MIAMI_PLAYERS.values() if p['vehicleId']==vehicle_id}
-    idx=next((i for i in (1,2,3) if i not in taken),None)
-    if idx is None:return 409,{'error':'Auto voll (4/4).'}
+    capacity=2 if driver.get('carModel') in ('sport','hyper') else 4
+    idx=next((i for i in range(1,capacity) if i not in taken),None)
+    if idx is None:return 409,{'error':f'Auto voll ({capacity}/{capacity}).'}
     r.update(seat='passenger',seatIndex=idx,vehicleId=vehicle_id,drive=False,seen=now)
     _miami_sync_riders()
     return 200,{'self':_miami_public(r)}
