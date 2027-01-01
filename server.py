@@ -6100,6 +6100,10 @@ from wc_cold_uploads import apply as _wcColdUploads
 HTML=_wcColdUploads(HTML)
 PEACEFUL_HTML=_wcColdUploads(PEACEFUL_HTML)
 
+# Main-only event vehicle adapter; peaceful edition has no dispatcher.
+from wc_geo_police_events import apply as _wcGeoPoliceEvents
+HTML=_wcGeoPoliceEvents(HTML)
+
 # Revisions must describe the final emitted game, not just its early core.
 # Normalize only the explicitly replaceable live bodies, CSS and feature object
 # when deriving compatibility. All late gameplay/menu/HUD adapters remain in
