@@ -71,3 +71,129 @@ Source: https://vinish.dev/free-3d-models/realistic-cars#electric-fastback
 License: https://creativecommons.org/licenses/by/4.0/
 Original SHA-256: d7dae8863d0b6fc4fd42a6201b19f86cb67f3e3497fbe385d602396941939929
 Changes: source mesh retained; authored available LOD2 selected where present, or source-preserving simplification near/mid/tiny; uniformly scaled for existing runtime, UV/material atlas baked, source wheel and cabin metadata calibrated.
+
+"Boxy Off-Roader" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+Source: https://vinish.dev/free-3d-models/realistic-cars#boxy-off-roader
+License: https://creativecommons.org/licenses/by/4.0/
+Original SHA-256: e05c64f1b8f131c1a1d88d55c506afc008bbd5378a8523123dc006c5812aba7e
+Changes: source mesh retained; authored available LOD2 selected where present, or source-preserving simplification near/mid/tiny; uniformly scaled for existing runtime, UV/material atlas baked, source wheel and cabin metadata calibrated.
+
+"Police SUV" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+Source: https://vinish.dev/free-3d-models/emergency-vehicles#police-suv
+License: https://creativecommons.org/licenses/by/4.0/
+Original SHA-256: 1c7a3776f966249118c52f63270681bc312633565cc7e545b102256aa7bfa389
+Changes: source mesh retained; authored available LOD2 selected where present, or source-preserving simplification near/mid/tiny; uniformly scaled for existing runtime, UV/material atlas baked, source wheel and cabin metadata calibrated.
+
+"Rugged SUV" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+Source: https://vinish.dev/free-3d-models/pickups-and-suvs#rugged-suv
+License: https://creativecommons.org/licenses/by/4.0/
+Original SHA-256: 1e9fcdcc4d4d5c908fdd24e0387a2ce5805c6b7effd3674133a3869fcc67792a
+Changes: source mesh retained; authored available LOD2 selected where present, or source-preserving simplification near/mid/tiny; uniformly scaled for existing runtime, UV/material atlas baked, source wheel and cabin metadata calibrated.
+
+"Trail Pickup" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+Source: https://vinish.dev/free-3d-models/pickups-and-suvs#trail-pickup
+License: https://creativecommons.org/licenses/by/4.0/
+Original SHA-256: d5138748fced530b09dcdac52bffad24812caf894589ec0e766ea3cfdf42dd40
+Changes: source mesh retained; authored available LOD2 selected where present, or source-preserving simplification near/mid/tiny; uniformly scaled for existing runtime, UV/material atlas baked, source wheel and cabin metadata calibrated.
+
+"Crew Cab Pickup" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+Source: https://vinish.dev/free-3d-models/pickups-and-suvs#crew-cab-pickup
+License: https://creativecommons.org/licenses/by/4.0/
+Original SHA-256: 3e6b82e1ab3d26f1ef4c0d0cbeaa3a4d7f5e8a67cda488c9ca4a1f5d20b9c33a
+Changes: source mesh retained; authored available LOD2 selected where present, or source-preserving simplification near/mid/tiny; uniformly scaled for existing runtime, UV/material atlas baked, source wheel and cabin metadata calibrated.
+
+"Three-Row SUV" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+Source: https://vinish.dev/free-3d-models/pickups-and-suvs#three-row-suv
+License: https://creativecommons.org/licenses/by/4.0/
+Original SHA-256: 27783e0da2153d0523d3fa75bba653f595abedf8b75a1ca432d89b9eec72b28f
+Changes: source mesh retained; authored available LOD2 selected where present, or source-preserving simplification near/mid/tiny; uniformly scaled for existing runtime, UV/material atlas baked, source wheel and cabin metadata calibrated.
+
+"Sport Pickup" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+Source: https://vinish.dev/free-3d-models/pickups-and-suvs#sport-pickup
+License: https://creativecommons.org/licenses/by/4.0/
+Original SHA-256: e3bdddd343b07392a31c935485d1283dafb7cc4743394f170a2c18a673286df4
+Changes: source mesh retained; authored available LOD2 selected where present, or source-preserving simplification near/mid/tiny; uniformly scaled for existing runtime, UV/material atlas baked, source wheel and cabin metadata calibrated.
+
+"EV Crossover" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+Source: https://vinish.dev/free-3d-models/electric-cars-and-chargers#ev-crossover
+License: https://creativecommons.org/licenses/by/4.0/
+Original SHA-256: cd30ea0c17df9647c5daa8946fe065ef193c8023f2b190c25aebf928b3e20fe1
+Changes: source mesh retained; authored available LOD2 selected where present, or source-preserving simplification near/mid/tiny; uniformly scaled for existing runtime, UV/material atlas baked, source wheel and cabin metadata calibrated.
+
+"Police Car" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+Source: https://vinish.dev/free-3d-models/emergency-vehicles#police-car
+License: https://creativecommons.org/licenses/by/4.0/
+Original SHA-256: 15173fee8335c7a00c34ad91b1173c655c24ea99eac5d68d07aad452b65b32c3
+Changes: source mesh retained; authored available LOD2 selected where present, or source-preserving simplification near/mid/tiny; uniformly scaled for existing runtime, UV/material atlas baked, source wheel and cabin metadata calibrated.
+
+"Pursuit Coupe" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+Source: https://vinish.dev/free-3d-models/emergency-vehicles#pursuit-coupe
+License: https://creativecommons.org/licenses/by/4.0/
+Original SHA-256: 6ef53080383926db1a4013ee48c8a9e57a29e36afd9561f042d109994532e648
+Changes: source mesh retained; authored available LOD2 selected where present, or source-preserving simplification near/mid/tiny; uniformly scaled for existing runtime, UV/material atlas baked, source wheel and cabin metadata calibrated.
+
+"Super SUV" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+Source: https://vinish.dev/free-3d-models/supercars#super-suv
+License: https://creativecommons.org/licenses/by/4.0/
+Original SHA-256: f6f7259a24da8787ea27c376fffc4d3be55b39ac6157b2157b0491c1300bf5d8
+Changes: source mesh retained; authored available LOD2 selected where present, or source-preserving simplification near/mid/tiny; uniformly scaled for existing runtime, UV/material atlas baked, source wheel and cabin metadata calibrated.
+
+"Coupe SUV" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+Source: https://vinish.dev/free-3d-models/pickups-and-suvs#coupe-suv
+License: https://creativecommons.org/licenses/by/4.0/
+Original SHA-256: 23db358d7cce184365c2f6196e069bdeba5ec571cac04d0bb3dc794c9f283916
+Changes: source mesh retained; authored available LOD2 selected where present, or source-preserving simplification near/mid/tiny; uniformly scaled for existing runtime, UV/material atlas baked, source wheel and cabin metadata calibrated.
+
+"Compact Crossover" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+Source: https://vinish.dev/free-3d-models/pickups-and-suvs#compact-crossover
+License: https://creativecommons.org/licenses/by/4.0/
+Original SHA-256: 48539bb62d82160ca3a1f460e068202b66c83ec5df32e6202264b4e46d362394
+Changes: source mesh retained; authored available LOD2 selected where present, or source-preserving simplification near/mid/tiny; uniformly scaled for existing runtime, UV/material atlas baked, source wheel and cabin metadata calibrated.
+
+"Four-Door Super Saloon" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+Source: https://vinish.dev/free-3d-models/supercars#four-door-super-saloon
+License: https://creativecommons.org/licenses/by/4.0/
+Original SHA-256: ccd78e0613c6d30f7b1b01d6b45d712c971ef63977bfad6b93d93f752097ab99
+Changes: source mesh retained; authored available LOD2 selected where present, or source-preserving simplification near/mid/tiny; uniformly scaled for existing runtime, UV/material atlas baked, source wheel and cabin metadata calibrated.
+
+"Super Saloon" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+Source: https://vinish.dev/free-3d-models/sports-cars#super-saloon
+License: https://creativecommons.org/licenses/by/4.0/
+Original SHA-256: 9ee69983e65069f5b413ace6c97afedc78fef66ff32a3670ca20eb2fcf3d7ddd
+Changes: source mesh retained; authored available LOD2 selected where present, or source-preserving simplification near/mid/tiny; uniformly scaled for existing runtime, UV/material atlas baked, source wheel and cabin metadata calibrated.
+
+"EV Hatchback" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+Source: https://vinish.dev/free-3d-models/electric-cars-and-chargers#ev-hatchback
+License: https://creativecommons.org/licenses/by/4.0/
+Original SHA-256: ae9b5723ae57ec4979bc9c5e36da4958ef9838ee20fd79df09e2524110d11118
+Changes: source mesh retained; authored available LOD2 selected where present, or source-preserving simplification near/mid/tiny; uniformly scaled for existing runtime, UV/material atlas baked, source wheel and cabin metadata calibrated.
+
+"Electric Hypercar" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+Source: https://vinish.dev/free-3d-models/supercars#electric-hypercar
+License: https://creativecommons.org/licenses/by/4.0/
+Original SHA-256: ee08b8a8a53a0cec8b65c3e044db1c65d0320a6c54384fa56fe270b04883f39b
+Changes: source mesh retained; authored available LOD2 selected where present, or source-preserving simplification near/mid/tiny; uniformly scaled for existing runtime, UV/material atlas baked, source wheel and cabin metadata calibrated.
+
+"Hypercar" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+Source: https://vinish.dev/free-3d-models/sports-cars#hypercar
+License: https://creativecommons.org/licenses/by/4.0/
+Original SHA-256: 2adc88136f5e69401340f295e1dbb3cdf78fb02ef616b29d249e6eb9f9eb8409
+Changes: source mesh retained; authored available LOD2 selected where present, or source-preserving simplification near/mid/tiny; uniformly scaled for existing runtime, UV/material atlas baked, source wheel and cabin metadata calibrated.
+
+"Front-Engine Track Supercar" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+Source: https://vinish.dev/free-3d-models/supercars#front-engine-track-supercar
+License: https://creativecommons.org/licenses/by/4.0/
+Original SHA-256: 0957f0276ed7e7bdc0baee7a1c62316f0cde15e21894c1d3039c5cad8d55a7a8
+Changes: source mesh retained; authored available LOD2 selected where present, or source-preserving simplification near/mid/tiny; uniformly scaled for existing runtime, UV/material atlas baked, source wheel and cabin metadata calibrated.
+
+"Wedge Supercar" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+Source: https://vinish.dev/free-3d-models/supercars#wedge-supercar
+License: https://creativecommons.org/licenses/by/4.0/
+Original SHA-256: 8ea3f75dcbc2275ae1efc92a2ec186f546f8569de6461288609534e587990374
+Changes: source mesh retained; authored available LOD2 selected where present, or source-preserving simplification near/mid/tiny; uniformly scaled for existing runtime, UV/material atlas baked, source wheel and cabin metadata calibrated.
+
+"Grand Tourer" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+Source: https://vinish.dev/free-3d-models/realistic-cars#grand-tourer
+License: https://creativecommons.org/licenses/by/4.0/
+Original SHA-256: 7998bce260ca45c5f0a5a9eea5ceb06c76c0f61399e1e2394c4dcaca0383c9c4
+Changes: source mesh retained; authored available LOD2 selected where present, or source-preserving simplification near/mid/tiny; uniformly scaled for existing runtime, UV/material atlas baked, source wheel and cabin metadata calibrated.
