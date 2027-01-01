@@ -4,7 +4,7 @@ const wcMoreData={"black":[11667,2455,1282],"classic":[11108,3141,1335],"luxury"
 const wcMoreSpecial={'coast-luxury':'luxury','coast-lambo':'sport','coast-bolide':'hyper'};
 const wcMoreCache=new Map(),wcMoreWanted=new Map(),wcMoreFailures=new Map(),wcMoreMidSet=new Set(),wcMoreVariantCache=new WeakMap();
 let wcMoreTick=0,wcMoreBusy=false,wcMoreActive='',wcMoreDamageBuilds=1,wcMoreDamageBytes=0,wcMoreDamageBusy=false;
-const wcMoreDamageCache=new Map(),wcMoreDamageWanted=new Map();
+const wcMoreDamageCache=new Map(),wcMoreDamageWanted=new Map(),wcMoreLastDamage=new WeakMap();
 function wcMoreVehicleDecode(raw,key,level){
  const d=new DataView(raw),count=wcMoreData[key][level==='near'?0:level==='mid'?1:2];
  if(d.byteLength!==count*3*14)throw Error('source vehicle size mismatch');
@@ -179,23 +179,41 @@ function wcMoreDamagePump(){
  try{const raw=next.base.cc99Vertices.slice().buffer;worker.postMessage({raw,ext:next.base.wcMoreExteriorVertices*10,key:next.base.wcMoreKey,state:next.state,textured:!!next.base.wcSourceTexture},[raw]);}
  catch(e){finish(true,null);}
 }
+// Remember only the state of a mesh actually selected for this vehicle, never
+// a GPU handle. A damaged car keeps the last compatible dents while a new
+// asynchronously generated damage mesh or today's tiny-build slot is pending.
+// Eviction, model changes and any repair invalidate reuse through the cache.
+function wcMoreDamageRemember(c,base,state,key,model){
+ if(model?.wcMoreDamaged&&wcMoreLastDamage.get(c)?.key!==key)wcMoreLastDamage.set(c,{source:base.wcMoreKey,state,key});
+ return model;
+}
+function wcMoreDamagePrevious(c,base,state){
+ const old=wcMoreLastDamage.get(c);
+ if(!old)return null;
+ if(old.source!==base.wcMoreKey||old.state.levels.some((v,i)=>v>state.levels[i])||(old.state.flat&state.flat)!==old.state.flat||(old.state.burn&&!state.burn)){
+  wcMoreLastDamage.delete(c);return null;
+ }
+ // Resolve by the CURRENT base's source/LOD/UV representation. Never return
+ // a stale GPU object after eviction or a more expensive distant-model LOD.
+ return wcMoreDamageHit(wcMoreDamageKey(base,old.state));
+}
 function wcMoreDamageModel(c,base){
  if(!base)return null;
  const state=wcMoreDamageState(c);
- if(!state.levels.some(Boolean)&&!state.flat&&!state.burn)return base;
- const key=wcMoreDamageKey(base,state),hit=wcMoreDamageHit(key);if(hit)return hit;
+ if(!state.levels.some(Boolean)&&!state.flat&&!state.burn){wcMoreLastDamage.delete(c);return base;}
+ const key=wcMoreDamageKey(base,state),hit=wcMoreDamageHit(key);if(hit)return wcMoreDamageRemember(c,base,state,key,hit);
  if(base.wcMoreLevel==='tiny'){
   // Small source body can respond immediately, once per frame.
-  if(wcMoreDamageBuilds<=0)return base;
-  wcMoreDamageBuilds--;return wcMoreDamageStore(base,state,key);
+  if(wcMoreDamageBuilds<=0)return wcMoreDamagePrevious(c,base,state)||base;
+  wcMoreDamageBuilds--;return wcMoreDamageRemember(c,base,state,key,wcMoreDamageStore(base,state,key));
  }
  if(quality>=2&&fps>=28&&(wcMoreDamageWanted.size<6||wcMoreDamageWanted.has(key))){
   wcMoreDamageWanted.set(key,{base,state,frame:wcMoreTick,priority:c===car?3:base.wcMoreLevel==='near'?2:1});
   wcMoreDamagePump();
  }
  const compact=wcMoreCache.get(base.wcMoreKey+'-tiny')?.model;
- if(compact)return wcMoreDamageModel(c,compact);
- return base; // no old body, even if source asset warming is incomplete
+ if(compact){const model=wcMoreDamageModel(c,compact);if(model?.wcMoreDamaged)return model;}
+ return wcMoreDamagePrevious(c,base,state)||compact||base; // never swap to a legacy body
 }
 function wcMoreSourceKey(c){
  const own=c.ownedId||'',kind=c.kind?1:0,id=c.mpId??c.id??'',signature=own+'|'+kind+'|'+id;
