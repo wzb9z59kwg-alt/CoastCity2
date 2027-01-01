@@ -101,7 +101,41 @@ const WC_AIRPORT_TRAFFIC_ROUTES=WC_AIRPORT_TRAFFIC_POINTS.slice(1).map((b,i)=>{
  const a=WC_AIRPORT_TRAFFIC_POINTS[i],dx=b[0]-a[0],dz=b[1]-a[1],L=Math.hypot(dx,dz);
  return {a,b,L,dir:Math.atan2(dx,dz),w:5.2,airport:true,bridge:false,sourceTraffic:true,sourceId:i};
 });
+// Authored harbor west entrance + southern quarter of the real C-shaped
+// perimeter road. One directed 9m-diameter turn returns to the existing
+// bridge, never approaching the east shipping opening or source walkways.
+const WC_HARBOR_TRAFFIC_POINTS=[[370,-87.03],[380,-87.03],[384.89899,-88.51251],[387.98927,-92.14902],[389.8608,-96.72303],[391.10354,-101.01803],[394.40575,-116.58667],[399.88151,-131.91743],[407.48914,-146.89363],[417.17074,-161.40129],[428.85263,-175.33],[442.44591,-188.57376],[457.84711,-201.03177],[474.93903,-212.60922],[493.59159,-223.218],[512,-231.98541],[513.66283,-232.77737],[535,-241.21457],[557.4407,-248.4654],[580.81416,-254.47467],[604.94248,-259.19665],[629.64203,-262.5954],[654.72483,-264.64505],[680,-265.33],[682.25,-264.72711],[683.89711,-263.08],[684.5,-260.83],[683.89711,-258.58],[682.25,-256.93289],[680,-256.33],[655.50924,-255.67929],[631.20486,-253.73213],[607.27185,-250.50332],[583.89234,-246.01744],[561.24427,-240.30863],[539.5,-233.42034],[518.82502,-225.405],[512,-222.21806],[499.37668,-216.3236],[481.30299,-206.24526],[464.74151,-195.24668],[449.81828,-183.41157],[436.64686,-170.83],[425.32751,-157.59772],[415.94637,-143.81544],[408.57484,-129.58806],[403.26902,-115.02384],[400.06929,-100.23363],[397.93659,-95.10806],[394.00964,-89.68182],[388.8452,-85.38057],[383,-83.63],[370,-83.63]];
+const WC_HARBOR_TRAFFIC_ROUTES=WC_HARBOR_TRAFFIC_POINTS.slice(1).map((b,i)=>{
+ const a=WC_HARBOR_TRAFFIC_POINTS[i],dx=b[0]-a[0],dz=b[1]-a[1],L=Math.hypot(dx,dz);
+ return {a,b,L,dir:Math.atan2(dx,dz),w:5.2,airport:true,bridge:false,sourceTraffic:true,sourceKind:'harbor',sourceId:1000+i};
+});
+function wcHarborSourceTraffic(t,v){
+ if(!wcLocalWorld||!wcLocalNewCityActive()||!t.wcFacilityHarborReady||t.z!==14||t.wcHarborTrafficReady||!v.routeSegments)return;
+ t.wcHarborTrafficReady=true;
+ const rows=WC_HARBOR_TRAFFIC_ROUTES.filter(q=>{const x=(q.a[0]+q.b[0])*.5,z=(q.a[1]+q.b[1])*.5;return x>=t.bounds[0]&&x<t.bounds[2]&&z>=t.bounds[1]&&z<t.bounds[3];});
+ v.routeSegments=v.routeSegments.concat(rows);
+ for(const q of rows){
+  // Sparse approach/perimeter population only; never spawn in the gate
+  // merge, the turnout, or across a streaming tile seam.
+  const x=(q.a[0]+q.b[0])*.5;
+  if(q.sourceId%2||q.L<10||x<414||x>655||v.traffic.length>=78)continue;
+  const seed=wcAssetHash(q.a[0],q.a[1],874),c=makeCar(q.a[0],q.a[1],q.dir);
+  c.geoTraffic=true;c.mode='traffic';c.v=4+seed*3;c.wcRoute=q;c.wcS=q.L*.5;c.wcDir=1;c.wcNaturalSeed=seed;c.wcHarborSourceId=q.sourceId;c.w=2.30;c.d=4.36;
+  c.kind=seed<.30?1:0;c.t=colors[Math.floor(seed*colors.length)%colors.length];wcGeoPose(c);
+  if(wetAt(c.x,c.z)||!geoCarClear(c,c.x,c.z,c.a)||v.traffic.some(o=>D(o,c)<5.5))continue;
+  v.traffic.push(c);
+ }
+}
 function wcAirportSourceTrafficGround(c){
+ const source=c.wcRoute?.sourceTraffic?c.wcRoute:c.wcNaturalPlan?.r?.sourceTraffic?c.wcNaturalPlan.r:null;
+ if(source?.sourceKind==='harbor'){
+  // Existing access bridge grade reaches .39 at x370. Original entrance
+  // asphalt .39 (seawall lip .40), source perimeter asphalt .29. Smooth
+  // the 10cm actual threshold without affecting the original source mesh.
+  if(c.x<370)return heightAt(c.x,c.z);
+  const edge=Math.min(388-c.x,8-Math.abs(c.z+85.33));
+  return .29+.10*Math.max(0,Math.min(1,(edge+1)/2));
+ }
  // The generated access deck is .13m; the actual source paved strips .28m
  // and outer circle .29m. Blend the 15cm join over the first metres.
  if(!c.wcRoute?.sourceTraffic&&!c.wcNaturalPlan?.r?.sourceTraffic)return heightAt(c.x,c.z);
@@ -125,7 +159,7 @@ function wcAirportSourceTraffic(t,v){
  }
 }
 function lifeFor(t){
- if(geoLife.has(t)){const v=geoLife.get(t);wcAirportExteriorPeople(t,v.people);wcHarborExteriorPeople(t,v.people);wcAirportSourceTraffic(t,v);return v;}const people=[],traffic=[],segments=[];let n=0;
+ if(geoLife.has(t)){const v=geoLife.get(t);wcAirportExteriorPeople(t,v.people);wcHarborExteriorPeople(t,v.people);wcAirportSourceTraffic(t,v);wcHarborSourceTraffic(t,v);return v;}const people=[],traffic=[],segments=[];let n=0;
  for(const r of t.roads){if(r.water||r.w<5)continue;for(let i=1;i<r.points.length;i++){const a=r.points[i-1],b=r.points[i],L=Math.hypot(b[0]-a[0],b[1]-a[1]);if(L<8)continue;const dir=Math.atan2(b[0]-a[0],b[1]-a[1]);segments.push({a,b,L,dir,w:r.w,bridge:!!r.bridge,airport:!!r.airport});}}
  // The new city owns its populations by spatial road cell, not input-array order.
  // A first pass represents every walkable street block before filling second rows
@@ -170,7 +204,7 @@ function lifeFor(t){
    if(people.length>=140&&traffic.length>=78)break;
   }
   for(const o of second){if(people.length>=140)break;addPed(o.q,1-o.seed,o.side);}
-  wcAirportExteriorPeople(t,people);wcHarborExteriorPeople(t,people);const v={people,traffic,segments};wcAirportSourceTraffic(t,v);geoLife.set(t,v);return v;
+  wcAirportExteriorPeople(t,people);wcHarborExteriorPeople(t,people);const v={people,traffic,segments};wcAirportSourceTraffic(t,v);wcHarborSourceTraffic(t,v);geoLife.set(t,v);return v;
  }
  const step=Math.max(1,Math.floor(segments.length/110));
  for(let k=0;k<segments.length&&n<110;k+=step){const q=segments[k];if(q.L<(wcLocalWorld?8:18))continue;n++;
