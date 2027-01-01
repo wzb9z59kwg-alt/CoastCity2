@@ -115,6 +115,7 @@ function wcAuthorReadyCount(){{return wcAuthorKeys.filter(wcAuthorFamilyReady).l
  one('if(!wcLocalWorld||(!wetAt(c.x,c.z)&&geoCarClear(c,c.x,c.z,c.a)&&!traffic.some(o=>D(o,c)<5.5)))traffic.push(c);','if(wcAuthorReady(c)&&(!wcLocalWorld||(!wetAt(c.x,c.z)&&geoCarClear(c,c.x,c.z,c.a)&&!traffic.some(o=>D(o,c)<5.5))))traffic.push(c);')
  one('c.w=2.30;c.d=4.36;', 'const fit=wcMoreVehicleFit(wcMoreSourceKey(c));if(fit){c.w=fit.dimensions[0];c.d=fit.dimensions[2];}',2)
  one('Object.assign(o,{tx:x,tz:z,ta:a,car:q.drive', 'if(o.vehicleId!==q.vehicleId||o.wcGeoVehicleKey!==q.carModel)o.wcSourceModel=null;Object.assign(o,{tx:x,tz:z,ta:a,car:q.drive')
+ one("openPanel('EINSTELLUNGEN','settings');","openPanel('EINSTELLUNGEN','settings');const sourceCredits=el('a','cc-panelbtn',sheet,'AUTOMODELLE · VINISH.DE · CC BY 4.0');sourceCredits.href='/assets/wc-newcar-credits.txt';sourceCredits.target='_blank';sourceCredits.rel='noopener noreferrer';")
  one('function launchRace(){','function launchRace(){if(true){raceOffer=null;notice("Rennen werden nach den neuen Autos angepasst.");return;}')
  one('function releaseBuy(id){','function releaseBuy(id){if(!wcAuthorReadyCount()){phNotify("Neue Automodelle werden geladen.");return false;}')
  one('function expStart(id){','function expStart(id){if(id==="taxi"||id==="repair"){phNotify("Auto-Auftraege voruebergehend deaktiviert.");return false;}')
@@ -124,6 +125,12 @@ function wcAuthorReadyCount(){{return wcAuthorKeys.filter(wcAuthorFamilyReady).l
  one('function spawnTank(at=player){','function spawnTank(at=player){if(true)throw Error("Dieses Fahrzeug ist voruebergehend deaktiviert.");')
  return source
 def serve(handler,path):
+ if path=='/assets/wc-newcar-credits.txt':
+  data=(HERE/'wc_author_car_credits.txt').read_bytes()
+  handler.send_response(200);handler.send_header('Content-Type','text/plain; charset=utf-8');handler.send_header('Content-Length',str(len(data)));handler.send_header('Cache-Control','public, max-age=3600');handler.end_headers()
+  try:handler.wfile.write(data)
+  except (BrokenPipeError,ConnectionResetError):pass
+  return
  m=re.fullmatch(r'/assets/wc-newcar-([a-z0-9-]+)-(atlas\.webp|(?:uv|body)-(?:near|mid|tiny)\.bin)',path)
  if not m or m.group(1) not in REG:return handler.respond(404,{'error':'Unknown authored vehicle'})
  k,kind=m.groups();p=HERE/(f'wc_newcar_{k}.webp' if kind=='atlas.webp' else f'wc_newcar_{k}_'+kind.replace('-','_').replace('.bin','.bin.gz'))
