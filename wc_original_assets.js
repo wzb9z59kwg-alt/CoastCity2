@@ -30,7 +30,17 @@ function wcOriginalVertices(a){
  if(a.kind!=='house')wcSourceDecoded.set(a.name,vertices);
  return vertices;
 }
-function wcOriginalMeta(name){return wcOriginalPack?.meta.find(m=>m.name===name)||null;}
+// A source pack is immutable after validation. Index by pack identity, preserving
+// the original first-match behavior and returning null while loading.
+var wcOriginalMetaPack=null,wcOriginalMetaIndex=new Map();
+function wcOriginalMeta(name){
+ if(!wcOriginalPack)return null;
+ if(wcOriginalMetaPack!==wcOriginalPack){
+  wcOriginalMetaIndex=new Map();for(const m of wcOriginalPack.meta)if(!wcOriginalMetaIndex.has(m.name))wcOriginalMetaIndex.set(m.name,m);
+  wcOriginalMetaPack=wcOriginalPack;
+ }
+ return wcOriginalMetaIndex.get(name)||null;
+}
 function wcFurnitureTier(q=quality,r=typeof fps==='number'&&fps>0?fps:60){
  // Quality choices stay authoritative; poor measured frame time can only
  // reduce distant model density, not change collision or visible near source.
@@ -146,22 +156,27 @@ function wcFurnitureDrawTile(t,eye,shadow=false){
   }
   // Cells outside detailed radius are merged into one static GPU draw.
   // Source minimum distance selects one complete tier, no double-render.
-  const tiny=d>=farRing,items=[];
+  const tiny=d>=farRing,suffix=d>78?'-no-small':d>55?'-no-bins':'-bins',key=(tiny?'tiny':'ultra')+suffix;
+  // A populated GPU batch already owns the exact visible source parts. Reuse
+  // its mesh and touch the same LRU before allocating any per-placement list.
+  if(cell.gpu.has(key)){draw(wcFurnitureBatch(cell,key,[]));continue;}
+  const fallbackKey='tiny'+suffix;
+  if(!tiny&&builds<=0&&cell.gpu.has(fallbackKey)){draw(wcFurnitureBatch(cell,fallbackKey,[]));continue;}
+  const items=[];
   for(const a of cell.list){
    if((a.kind==='bin'||a.kind==='hydrant')&&d>55||a.kind==='bench'&&d>78)continue;
    const m=tiny||a.kind==='hydrant'||a.kind==='bench'?wcFurnitureTiny(a):a.kind==='tree'?wcOriginalMeta('tree_ultra'):a.kind==='lamp'?wcOriginalMeta('street_lamp_01_ultra'):wcOriginalMeta('metal_trash_can_ultra');
    if(m)items.push([a,m]);
   }
   if(!items.length)continue;
-  const key=(tiny?'tiny':'ultra')+(d>78?'-no-small':d>55?'-no-bins':'-bins');
-  let r=cell.gpu.get(key),mesh=null;
+  let mesh=null;
   // Cold entry must not issue hundreds of individual far draws. Every cell
   // has an original silhouette batch immediately; promote a bounded number
   // of those small batches to the richer ultra tier per frame.
-  if(r||tiny||builds>0){if(!r&&!tiny)builds--;mesh=wcFurnitureBatch(cell,key,items);}
+  if(tiny||builds>0){if(!tiny)builds--;mesh=wcFurnitureBatch(cell,key,items);}
   else{
    const fallback=items.map(([a])=>[a,wcFurnitureTiny(a)]).filter(x=>x[1]);
-   mesh=wcFurnitureBatch(cell,'tiny'+(d>78?'-no-small':d>55?'-no-bins':'-bins'),fallback);
+   mesh=wcFurnitureBatch(cell,fallbackKey,fallback);
   }
   if(mesh)draw(mesh);
  }
