@@ -4,7 +4,7 @@ import tempfile,subprocess,sys,os,urllib.request
 from urllib.error import HTTPError
 root=Path(__file__).resolve().parents[1]
 with tempfile.TemporaryDirectory() as d:
-    p=subprocess.Popen([sys.executable,'-u',str(root/'offline/start_local.py')],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,env={**os.environ,'WC_DATA_DIR':d})
+    p=subprocess.Popen([sys.executable,'-u',str(root/'offline/start_local.py')],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,env={**os.environ,'WC_DATA_DIR':d,'WC_OFFLINE_STABLE_ORIGIN':'0'})
     try:
         log=[]
         for line in p.stdout:
@@ -25,3 +25,6 @@ with tempfile.TemporaryDirectory() as d:
         print('PASS: offline launcher, real local game HTML, health, external map blocked')
     finally:
         p.terminate();p.wait(timeout=10)
+
+# Also exercise stable installed-app origins before a Windows release is built.
+subprocess.run([sys.executable,'-m','unittest','-v','test_offline_origin','test_offline_origin_integration'],cwd=root,check=True)

@@ -18,15 +18,15 @@ function startLocal(){
   return new Promise((resolve,reject)=>{
     child=spawn(program,['-u',path.join(game,'offline','start_local.py')],{
       cwd:game,windowsHide:true,stdio:['ignore','pipe','pipe'],
-      env:{...process.env,PYTHONHOME:path.join(resources,'python'),PYTHONUTF8:'1',PYTHONDONTWRITEBYTECODE:'1',WC_DATA_DIR:data}
+      env:{...process.env,PYTHONHOME:path.join(resources,'python'),PYTHONUTF8:'1',PYTHONDONTWRITEBYTECODE:'1',WC_DATA_DIR:data,WC_OFFLINE_STABLE_ORIGIN:'1'}
     });
-    let text='',settled=false;
-    const finish=(err,port)=>{if(settled)return;settled=true;clearTimeout(timer);err?reject(err):resolve(port)};
+    let text='',settled=false,ready=false;
+    const finish=(err,port)=>{if(settled)return;settled=true;ready=!err;clearTimeout(timer);err?reject(err):resolve(port)};
     const timer=setTimeout(()=>{stop();finish(Error('Der lokale Spielserver konnte nicht gestartet werden.'));},120000);
-    child.stdout.on('data',b=>{text=(text+b.toString()).slice(-8192);const m=text.match(/(?:^|\n)WC_OFFLINE_READY (\d{1,5})(?:\r?\n)/);if(m){const port=Number(m[1]);if(port>0&&port<=65535)finish(null,port)}});
+    child.stdout.on('data',b=>{text=(text+b.toString()).slice(-8192);const failure=text.match(/(?:^|\n)WC_OFFLINE_ERROR ([^\r\n]+)(?:\r?\n)/);if(failure){finish(Error(failure[1]));return}const m=text.match(/(?:^|\n)WC_OFFLINE_READY (\d{1,5})(?:\r?\n)/);if(m){const port=Number(m[1]);if(port>=1024&&port<=65535)finish(null,port)}});
     child.stderr.on('data',b=>console.error(b.toString()));
     child.once('error',e=>finish(e));
-    child.once('exit',code=>{if(!settled)finish(Error('Lokaler Spielserver beendet: '+code));else if(!closing){dialog.showErrorBox('Wurst City','Der lokale Spielserver wurde beendet.');app.quit()}});
+    child.once('close',code=>{if(!settled)finish(Error('Lokaler Spielserver beendet: '+code));else if(ready&&!closing){dialog.showErrorBox('Wurst City','Der lokale Spielserver wurde beendet.');app.quit()}});
   });
 }
 async function run(){
