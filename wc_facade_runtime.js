@@ -199,7 +199,7 @@ function wcFacadeDeepGeometry(source,cols,rows,floors,opt){
      u=p[1].map((x,k)=>x-p[0][k]),w=p[2].map((x,k)=>x-p[0][k]),cross=[u[1]*w[2]-u[2]*w[1],u[2]*w[0]-u[0]*w[2],u[0]*w[1]-u[1]*w[0]];
      if(Math.hypot(...cross)<1e-8)continue;
      for(let k=0;k<3;k++){
-      const j=i+k*10,rgb=col||(type===5?glow:[v[j+6],v[j+7],0]),mat=col?33.5:sourceExact&&type===6?(source==='urban'?-45:-46):sourceExact&&type===5?4.397:wcFacadeMaterial(type);
+      const j=i+k*10,rgb=col||(type===5?glow:[v[j+6],v[j+7],0]),mat=col?33.5:sourceExact&&type===6?(source==='urban'?-45:-46):sourceExact&&type===5?4.375:wcFacadeMaterial(type);
       // Source normals transform inversely with the effective transverse
       // scaling; re-normalizing avoids incorrect lighting on deep profiles.
       const nn=[v[j+3],v[j+4],v[j+5]*zscale/(sourceExact?1:.85)],L=Math.hypot(...nn)||1;

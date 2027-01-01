@@ -16,7 +16,7 @@ for(const family of ['urban','factory']){
   for(let i=0;i<v.length;i+=10){const [x,y,z,nx,ny,nz,u,w,W,M]=v.slice(i,i+10);
    assert(Math.abs(x)<=4.5+.001&&Math.abs(z)<=6+.001&&y>=-.001&&y<=9.001,'envelope');
    assert(Math.hypot(nx,ny,nz)>.8&&Math.hypot(nx,ny,nz)<1.2,'normal');
-   if(Math.abs(M-4.397)<.0002)glassCount++;
+   if(Math.abs(M-4.375)<.0002)glassCount++;
    if(Math.abs(M+42)<.0002||Math.abs(M+44)<.0002)frames++;
   }
   assert(glassCount>0&&frames>1000,'original source panes and frames must survive');
