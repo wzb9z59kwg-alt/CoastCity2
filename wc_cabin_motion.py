@@ -20,6 +20,9 @@ def apply(source):
     one('try{WCHumanV3.render(m,row,state,[p.x,f.y+(c===car?(c.airY||0):0),p.z,c.a,f.size,0,0]);return true;}finally{bound=null;}', 'return wcCabinMotionSkin(m,row,c,f,state,key);')
     one('const f=wcTrafficCabinFit(key,m,seat),p=carLightPoint(c,f.x,f.z),t=performance.now()/1000;', 'const f=wcTrafficCabinFit(key,m,seat),t=performance.now()/1000;')
     one('try{WCHumanV3.render(m,seat,state,[p.x,f.y+(c.airY||0),p.z,c.a,f.size,0,0]);return true;}\n finally{bound=null;}', 'return wcCabinMotionSkin(m,seat,c,f,state,key);')
+    # WCHumanV3 lives inside the character IIFE, not the outer renderer.
+    # Keep it private; give the outer cabin presenter only the narrow draw bridge.
+    one('window.wcV3DrawDriver=function(c,x,y,z,a,scale){','window.wcV3RenderCabin=function(m,row,state,pose){if(!m||!m.wcHumanV3)return false;try{WCHumanV3.render(m,row,state,pose);return true;}finally{bound=null;}};\nwindow.wcV3DrawDriver=function(c,x,y,z,a,scale){')
     # Ordinary non-geographic traffic uses the same fitted full transform.
     one('try{WCHumanV3.render(m,p,{time:performance.now()/1000,seated:true,driving:true},[x,y,z,a,[scale,scale,scale],0,0]);}\n finally{bound=null;}', 'const key=wcTrafficCabinKey(c),f=wcTrafficCabinFit(key,m,{i:0});return wcCabinMotionSkin(m,p,c,f,{time:performance.now()/1000,seated:true,driving:true,cabinFootLift:f.footLift},key);')
     # No replacement identity for the local or known network driver while exact model loads.
