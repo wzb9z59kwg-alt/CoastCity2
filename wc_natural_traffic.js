@@ -21,7 +21,18 @@ function wcNaturalOptions(q,dir,graph){
  if(!candidates.length)return [];
  const minGap=Math.min(...candidates.map(v=>v.gap));return candidates.filter(v=>v.gap<=Math.max(.16,minGap+.30));
 }
-function wcNaturalRank(opts,c,q){const salt=(c.wcNaturalTurns||0)*13+(c.wcNaturalSeed||0)*97,random=v=>{const a=Math.sin(v.r.a[0]*12.9898+v.r.a[1]*78.233+v.d*8.373+salt)*43758.5453;return a-Math.floor(a);},turnChoice=Math.sin(salt*2.83+q.a[0]*.317+q.b[1]*.139);opts.sort((a,b)=>{const score=v=>Math.abs(v.angle)*(turnChoice>.45?.20:1.55)+v.gap*2+random(v)*(turnChoice>.45?1.80:.32);return score(a)-score(b)||a.key.localeCompare(b.key)||a.d-b.d;});return opts;}
+function wcNaturalRank(opts,c,q){
+ if(opts.length<2)return opts;
+ const salt=(c.wcNaturalTurns||0)*13+(c.wcNaturalSeed||0)*97,random=v=>{const a=Math.sin(v.r.a[0]*12.9898+v.r.a[1]*78.233+v.d*8.373+salt)*43758.5453;return a-Math.floor(a);},turnChoice=Math.sin(salt*2.83+q.a[0]*.317+q.b[1]*.139);
+ // The deterministic score depends on the route and car state, not sort
+ // position. Keep the original stable comparator and in-place result.
+ const score=v=>Math.abs(v.angle)*(turnChoice>.45?.20:1.55)+v.gap*2+random(v)*(turnChoice>.45?1.80:.32);
+ if(opts.length===2)return opts.sort((a,b)=>score(a)-score(b)||a.key.localeCompare(b.key)||a.d-b.d);
+ const ranked=opts.map(v=>({v,score:score(v)}));
+ ranked.sort((a,b)=>a.score-b.score||a.v.key.localeCompare(b.v.key)||a.v.d-b.v.d);
+ for(let i=0;i<opts.length;i++)opts[i]=ranked[i].v;
+ return opts;
+}
 function wcNaturalPlan(c,graph){
  const q=c.wcRoute,dir=c.wcDir,s=dir>0?c.wcS:q.L-c.wcS,inA=q.dir+(dir<0?Math.PI:0),opts=wcNaturalRank(wcNaturalOptions(q,dir,graph),c,q);
  for(const original of opts){
@@ -52,9 +63,15 @@ function wcNaturalPlan(c,graph){
 function wcNaturalGrid(list){const grid=new Map();for(const o of list){const k=Math.floor(o.x/12)+','+Math.floor(o.z/12),a=grid.get(k)||[];a.push(o);grid.set(k,a);}return grid;}
 function wcNaturalNeighbors(grid,c,range){const a=[],x0=Math.floor((c.x-range)/12),x1=Math.floor((c.x+range)/12),z0=Math.floor((c.z-range)/12),z1=Math.floor((c.z+range)/12);for(let x=x0;x<=x1;x++)for(let z=z0;z<=z1;z++)for(const o of grid.get(x+','+z)||[])if(o!==c)a.push(o);return a;}
 function wcNaturalDesired(c,near,target){const fx=Math.sin(c.a),fz=Math.cos(c.a),v=Math.max(0,c.v||0),d=c.d||4.3;let wanted=target;
- for(const o of near){const dx=o.x-c.x,dz=o.z-c.z,front=fx*dx+fz*dz,side=Math.abs(fz*dx-fx*dz),along=Math.cos(c.a-(o.a||0)),otherV=Math.max(0,o.v||0),gap=front-(d+(o.d||4.3))*.5;
+ for(const o of near){const dx=o.x-c.x,dz=o.z-c.z,front=fx*dx+fz*dz;
   if(front<=0||front>32)continue;
-  if(side<((c.w||1.9)+(o.w||1.9))*.52+.32&&(along>-.35||otherV<.2)){
+  const side=Math.abs(fz*dx-fx*dz),lane=side<((c.w||1.9)+(o.w||1.9))*.52+.32;
+  // Neither lane following nor crossing priority can use a car outside
+  // both unchanged lateral/front envelopes. Avoid its orientation trig.
+  if(!lane&&!(side<12&&front<16))continue;
+  const along=Math.cos(c.a-(o.a||0)),otherV=Math.max(0,o.v||0);
+  if(lane&&(along>-.35||otherV<.2)){
+   const gap=front-(d+(o.d||4.3))*.5;
    // Speed-adjusted bumper gap, not raw center radius or cars in opposite/parallel lanes.
    const ov=otherV*Math.max(0,along),headway=1.6+v*1.10;
    wanted=Math.min(wanted,Math.max(0,ov+(gap-headway)*.70),Math.sqrt(ov*ov+2*3.8*Math.max(0,gap-1.6)));
@@ -67,6 +84,14 @@ function wcNaturalDesired(c,near,target){const fx=Math.sin(c.a),fz=Math.cos(c.a)
   }
  }
  return wanted;
+}
+// Prior pose overlap only matters once the proposed pose exceeds the
+// existing minimum contact threshold. Keep the same oriented contact test.
+function wcNaturalContactWorsens(c,o,prev){
+ if(!(Math.abs(c.x-o.x)<7&&Math.abs(c.z-o.z)<7))return false;
+ const overlap=wcTrafficOverlap(c,o);
+ if(!(overlap>.015))return false;
+ return overlap>Math.max(.015,wcTrafficOverlap({...c,x:prev.x,z:prev.z,a:prev.a},o)+.0001);
 }
 function wcNaturalStep(c,dt,graph,grid){
  if(c.wcNaturalSeed==null)c.wcNaturalSeed=(Math.abs(Math.sin(c.x*2.147+c.z*.773))*1e5)%1;
@@ -98,7 +123,7 @@ function wcNaturalStep(c,dt,graph,grid){
  else lane(q,c.wcDir,Math.min(p?p.start:Math.max(0,q.L-.06),progress+step));
  c.wcGround=wcAirportSourceTrafficGround(c);c.wcJoin=null;
  // Existing oriented footprint contact, only small neighboring grid, rollback progress with the pose.
- if(!geoCarClear(c,c.x,c.z,c.a)||near.some(o=>Math.abs(c.x-o.x)<7&&Math.abs(c.z-o.z)<7&&wcTrafficOverlap(c,o)>Math.max(.015,wcTrafficOverlap({...c,x:prev.x,z:prev.z,a:prev.a},o)+.0001))){
+ if(!geoCarClear(c,c.x,c.z,c.a)||near.some(o=>wcNaturalContactWorsens(c,o,prev))){
   Object.assign(c,prev);c.v=0;c.wcNaturalAccel=0;return;
  }
  // Direction and steering are now the tangent of actual traveled path; no rotation in place.
