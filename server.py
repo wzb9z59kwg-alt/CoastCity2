@@ -5709,7 +5709,7 @@ PEACEFUL_HTML=_wc_reference_daylight(PEACEFUL_HTML)
 def _wc_furniture_production_dispose(source):
     a=b'for(const m of t.meshes){if(bound===m)bound=null;gl.deleteBuffer(m.b);}tiles.delete(k);'
     if source.count(a)!=1:raise RuntimeError('source furniture dispose production anchor')
-    return source.replace(a,b'wcFurnitureDisposeTile(t);'+a,1)
+    return source.replace(a,b'wcFacilityCancelTile(t);wcFurnitureDisposeTile(t);'+a,1)
 HTML=_wc_furniture_production_dispose(HTML)
 PEACEFUL_HTML=_wc_furniture_production_dispose(PEACEFUL_HTML)
 
@@ -5809,6 +5809,15 @@ def _wc_night_source_albedo(source):
     return source.replace(old,b"""vec3 wcFaceAlbedo=wcTexCar?wcTexCarSample.rgb*clamp(-C.b,.55,1.)*mix(vec3(1.),tint,clamp((.50-wcTexCarSample.a)/.375,0.,1.)):wcLeafBase*wcHumanPixel.rgb*(wcVehicleTint>.5&&M>2.5&&M<3.5?tint:vec3(1.));""",1)
 HTML=_wc_night_source_albedo(HTML)
 PEACEFUL_HTML=_wc_night_source_albedo(PEACEFUL_HTML)
+# Preserve the actual unlit scanned street/facility material for local lamps,
+# ambient night fill and other local lights; do not use the flat mesh vertex tint.
+def _wc_urban_night_albedo(source):
+    old=b'col=wcUrbanBRDF(col,n,normalize(eye-P),normalize(sunDirection),roughness,film,.90+.10*noise2(uv*4.2),wcDirectVisibility);'
+    if source.count(old)!=1: raise RuntimeError('urban night albedo anchor')
+    return source.replace(old,b'if(ivMaterialsOn>1.5&&interiorLight<.5) wcFaceAlbedo=col;\n '+old,1)
+HTML=_wc_urban_night_albedo(HTML)
+PEACEFUL_HTML=_wc_urban_night_albedo(PEACEFUL_HTML)
+
 from wc_traffic_occupants import apply as _wcTrafficOccupants
 HTML=_wcTrafficOccupants(HTML)
 PEACEFUL_HTML=_wcTrafficOccupants(PEACEFUL_HTML)
