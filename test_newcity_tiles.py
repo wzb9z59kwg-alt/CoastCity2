@@ -21,6 +21,12 @@ class NewCityTests(unittest.TestCase):
   self.assertAlmostEqual(sum(abs(data.area(p)) for p in core),abs(data.area(w.layout['land'])),places=1)
   self.assertEqual(sum(sum(h[7] for h in t['houses']) for t in tiles),len(w.layout['lots']))
   self.assertTrue(all(h[0] in w.details for t in tiles for h in t['houses']))
+  owned={h[9]:h for t in tiles for h in t['houses'] if h[7]}
+  self.assertEqual(len(owned),1260)
+  for lot in w.layout['lots']:
+   h=owned[lot['id']]
+   self.assertEqual(h[9:],[lot['id'],lot['zone'],lot['asset_profile']])
+   self.assertEqual(h[1:7],[lot['x'],lot['z'],lot['a'],lot['w'],lot['height'],lot['d']])
   self.assertTrue(any(t['accessPlazas'] for t in tiles));self.assertTrue(all(data.area(p)!=0 for t in tiles for p in t['renderLand']))
   self.assertTrue(all(t['bounds'][0]-.001<=a[0]<=t['bounds'][2]+.001 and t['bounds'][1]-.001<=a[1]<=t['bounds'][3]+.001 for t in tiles for r in t['roads'] for a in r[:2]))
   self.assertGreater(sum(math.dist(r[0][:2],r[1][:2])>=8 for r in w.segments),300)
@@ -47,6 +53,10 @@ class NewCityTests(unittest.TestCase):
   meta=json.loads(payload);self.assertEqual(meta['airport'][:2],[1173,2415]);self.assertEqual(meta['landmarks']['harbor']['sourceScale'],1);self.assertEqual(meta['range'],[-512,2560,-1024,4608]);self.assertTrue(meta['report']['prototype'])
   code,payload=self.get('/api/wc-new-city/tile/14/-1/0');self.assertEqual(code,200)
   tile=json.loads(payload);self.assertGreater(len(tile['houses']),50)
+  self.assertTrue(all(len(h)==12 for h in tile['houses']))
+  self.assertIn(b'function wcArchitecturalStyle(f)',js)
+  self.assertIn(b'wcStyledFace=M<-99.5',js)
+  self.assertIn(b'wcFacadeBegin(c);wcMidFacadeBegin();wcArchDecorBegin();',js)
   i=tile['houses'][0][0];code,blob=self.get('/api/wc-new-city/detail/'+str(i));self.assertEqual(code,200);self.assertGreater(len(blob),0);self.assertEqual(len(blob)%22,0)
   a=meta['airportTiles'][0];code,blob=self.get('/api/wc-new-city/airport/'+str(a[0])+'/'+str(a[1]));self.assertEqual(code,200);self.assertGreater(len(blob),0);self.assertEqual(len(blob)%21,0)
   h=meta['landmarks']['harbor']['tiles'][0];self.assertEqual(self.get('/api/wc-new-city/landmark/harbor/'+str(h[0])+'/'+str(h[1]))[0],200)

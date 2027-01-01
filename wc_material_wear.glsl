@@ -3,7 +3,7 @@
 if(interiorLight<.5&&dist<95.){
  float wearFade=1.-smoothstep(20.,95.,dist);
  vec2 worldXZ=mod(P.xz,vec2(128.0));
- if((wcSourceFace&&(M>-41.5||M<-42.5&&M>-43.5))||M>=33.2&&M<33.60&&abs(n.y)<.65){
+ if((wcSourceFace&&(wcBaseMaterial>-41.5||wcBaseMaterial<-42.5&&wcBaseMaterial>-43.5))||M>=33.2&&M<33.60&&abs(n.y)<.65){
   vec2 wall=vec2(dot(P.xz,normalize(vec2(-n.z,n.x)+vec2(.00001,0.))),P.y);
   float lowerDamp=(1.-smoothstep(.15,1.55,P.y))*smoothstep(.22,.74,noise2(wall*vec2(1.7,.8)));
   float runoff=smoothstep(.62,.85,noise2(wall*vec2(3.2,.13)))*(.32+.68*noise2(wall*.36));

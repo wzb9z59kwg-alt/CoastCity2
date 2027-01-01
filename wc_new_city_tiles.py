@@ -73,7 +73,7 @@ class NewCityWorld:
             x,z,a=l['x'],l['z'],l['a'];self.model_assignments.append((l['id'],i))
             rx=(abs(math.cos(a))*w+abs(math.sin(a))*depth)/2;rz=(abs(math.sin(a))*w+abs(math.cos(a))*depth)/2
             for k in tiles_for((x-rx,z-rz,x+rx,z+rz),TILE):
-                self.houses.setdefault(k,[]).append([i,x,z,a,w,h,depth,math.floor(x/TILE)==k[0] and math.floor(z/TILE)==k[1],False])
+                self.houses.setdefault(k,[]).append([i,x,z,a,w,h,depth,math.floor(x/TILE)==k[0] and math.floor(z/TILE)==k[1],False,l['id'],l['zone'],l['asset_profile']])
         home=next(m for m in d['missions'] if m['type']=='home')
         self.spawn=home['access']
         wc_ext.install(self,d,original,triangulate,HERE)

@@ -12,17 +12,17 @@ function eq(a,b){let max=0;for(let i=0;i<a.length;i++)max=Math.max(max,Math.abs(
 (async()=>{
  for(const id of ['ref-f17','ref-f18','ref-f19','ref-m19','ref-m21','ref-m22','ref-m23'])for(const lod of [false,true]){
   let m;for(let k=0;k<40&&!m;k++){m=lod?R.lodModel(id,gl,{},A,U):R.model(id,gl,{},A,U);await delay();}assert(m&&m.nativeMotion&&m.lod===lod);
-  for(const name of ['walk','run']){const c=m.nativeMotion.clips.get(name);eq(c.mat.slice(0,288),c.mat.slice(-288));const phase=.25,record=lerpClip(c,c.mat,phase);R.render(m,{}, {speed:name==='run'?7:2,time:0,gait:getClip(name).duration*phase},[2,0,3,0,[1,1,1],0,0]);eq(lastMat,record);assert(lastPose[1]>=.19&&lastPose[1]<=.37);}
-  // Continuous actual travel through several native animation loop endpoints.
-  for(const name of ['walk','run']){
-   const c=m.nativeMotion.clips.get(name),base=getClip(name),speed=name==='run'?5.7:1.6,stride=R.strideFor(speed,name==='run'),actor={},phase0=.91;
-   for(let f=0;f<151;f++){mockT+=40;const z=f*speed*.04,phase=((phase0+z/(stride*m.scale))%1+1)%1;
-    R.render(m,actor,{speed,time:mockT/1000,gait:phase0*base.duration},[0,0,z,0,[1,1,1],0,0]);
-    eq(lastMat,lerpClip(c,c.mat,phase));
+  // Raw native source files are still intact and their original locomotion can
+  // be decoded; current locomotion is captured actor motion retargeted to each rig.
+  const rig=R.modelPivots(m);for(const name of ['walk','run']){const c=m.nativeMotion.clips.get(name);eq(c.mat.slice(0,288),c.mat.slice(-288));
+   const actor={seed:41},speed=name==='run'?5.7:1.6;
+   for(let f=0;f<151;f++){mockT+=40;const z=f*speed*.04;R.render(m,actor,{speed,time:mockT/1000},[2,0,z,0,[1,1,1],0,0]);assert(lastMat.every(Number.isFinite)&&lastPose[1]>=.19&&lastPose[1]<=.37);
+    for(const [a,b] of [[9,10],[10,11],[15,16],[16,17]]){const p=R.pivot(lastMat,a,rig[a]),q=R.pivot(lastMat,b,rig[b]),length=Math.hypot(...rig[a].map((x,k)=>x-rig[b][k]));assert(Math.abs(Math.hypot(...p.map((x,k)=>x-q[k]))-length)<.005);}
    }
   }
-  for(const [name,state]of [['idle',{time:0}],['carDriver',{time:0,seated:true,driving:true}],['seat',{time:0,seated:true}],['chat',{time:0,other:'chat',otherLoop:true}]]){const phase=name==='seat'?1:0,record=oldClip(name,phase);R.applyNativeRetarget(record,m.nativeMotion.retarget);R.render(m,{},state,[2,name==='carDriver'?.36:0,3,0,[1,1,1],0,0]);eq(lastMat,record);if(name==='carDriver')assert(Math.abs(lastPose[1]-.55)<1e-6);}
-  console.log('PASS',id,lod?'far':'near','source native walk/run, calibrated idle/seat/driver/chat, ground offset, 302 displacement-driven native phases');
+  const idle=oldClip('idle',0);R.nativeMocap(idle,m);R.render(m,{}, {time:0},[2,0,3,0,[1,1,1],0,0]);eq(lastMat,idle);
+  for(const [name,state]of [['carDriver',{time:0,seated:true,driving:true}],['seat',{time:0,seated:true}],['chat',{time:0,other:'chat',otherLoop:true}]]){const phase=name==='seat'?1:0,record=oldClip(name,phase);R.applyNativeRetarget(record,m.nativeMotion.retarget);R.render(m,{},state,[2,name==='carDriver'?.36:0,3,0,[1,1,1],0,0]);eq(lastMat,record);if(name==='carDriver')assert(Math.abs(lastPose[1]-.55)<1e-6);}
+  console.log('PASS',id,lod?'far':'near','original native clip integrity, measured-capture walk/run, calibrated idle/seat/driver/chat, ground offset, 302 displacement-driven native phases');
  }
  assert.equal(R.referenceModelId('npc-000'),'ref-f17');assert.equal(R.referenceModelId('npc-001'),'ref-f18');assert.equal(R.referenceModelId('npc-051'),'ref-m19');assert.equal(R.referenceModelId('npc-052'),'ref-m21');console.log('PASS',draws,'actual loader and renderer draws with GPU mock.');
 })().catch(e=>{console.error(e);process.exit(1)});

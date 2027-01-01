@@ -37,7 +37,7 @@ class PoliceV3(unittest.TestCase):
                 data=(ASSET/row[key]).read_bytes()
                 self.assertEqual(hashlib.sha256(data).hexdigest()[:16],row[key][:16])
         motion,_=pack(ASSET/'motion.whv.gz')
-        self.assertEqual(motion['joints'],18);self.assertEqual(len(motion['clips']),37)
+        self.assertEqual(motion['joints'],18);self.assertEqual(len(motion['clips']),39)
 
     def test_routes(self):
         httpd=ThreadingHTTPServer(('127.0.0.1',0),server.Handler)
