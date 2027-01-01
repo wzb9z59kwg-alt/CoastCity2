@@ -23,7 +23,7 @@ function wcCabinMotionSkin(m,row,c,f,state,key){
   state.cabinFloor=(floor+.012-f.y)/(f.size[1]*m.scale);
  }
  if(f.driver)state.cabinSteering=wcCabinSteeringPose(m,f,wcCabinSteeringState(c,key));
- try{WCHumanV3.render(m,row,state,wcCabinMotionSeat(c,f));return true;}finally{bound=null;}
+ return window.wcV3RenderCabin?.(m,row,state,wcCabinMotionSeat(c,f))===true;
 }
 function wcCabinRx(v,a){const c=Math.cos(a),s=Math.sin(a);return [v[0],c*v[1]-s*v[2],s*v[1]+c*v[2]];}
 function wcCabinRz(v,a){const c=Math.cos(a),s=Math.sin(a);return [c*v[0]-s*v[1],s*v[0]+c*v[1],v[2]];}
