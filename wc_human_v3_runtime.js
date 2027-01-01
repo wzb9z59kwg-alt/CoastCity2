@@ -530,7 +530,9 @@ const WCHumanV3=(()=>{
   const ct=clamp((now-st.carryAt)/160,0,1);st.carryMix=st.carryFrom+(target-st.carryFrom)*ct*ct*(3-2*ct);
   m.carryMix=st.carryMix;m.grip=!!s.carry&&(name.startsWith('carry')||name==='aim'||name==='shoot'||name==='recoil')?1:0;
   const [x,y,z,a,size,tilt,roll]=where;
-  gl.uniform4f(U.pose,x,worldY(y,m,s,name,st.mat,size,tilt,roll),z,a);gl.uniform3fv(U.scale,size.map(v=>v*m.scale));gl.uniform3f(U.tint,1,1,1);gl.uniform2f(U.bend,tilt||0,roll||0);gl.uniform4f(U.character,0,0,0,0);gl.uniform4f(U.joints,0,0,0,0);gl.uniform4f(U.face,0,0,0,0);
+  const renderedY=worldY(y,m,s,name,st.mat,size,tilt,roll),geoOffset=typeof window!=='undefined'&&typeof window.wcV3GeoOffset==='function'?window.wcV3GeoOffset():0;
+  m.wcPresentationLift=renderedY-y-(Number.isFinite(geoOffset)?geoOffset:0);
+  gl.uniform4f(U.pose,x,renderedY,z,a);gl.uniform3fv(U.scale,size.map(v=>v*m.scale));gl.uniform3f(U.tint,1,1,1);gl.uniform2f(U.bend,tilt||0,roll||0);gl.uniform4f(U.character,0,0,0,0);gl.uniform4f(U.joints,0,0,0,0);gl.uniform4f(U.face,0,0,0,0);
   gl.uniform1f(g.on,1);gl.uniform1f(g.grip,m.grip);gl.uniformMatrix4fv(g.bones,false,st.mat);gl.uniform1i(g.tex,6);
   const attr=[g.uv,g.joint,g.weight];for(const k of attr)gl.enableVertexAttribArray(k);
   gl.disableVertexAttribArray(A.c);gl.disableVertexAttribArray(A.m);gl.vertexAttrib1f(A.m,0);
