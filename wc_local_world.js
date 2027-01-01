@@ -11,7 +11,39 @@ function wcLocalTileDecode(raw){
  }return t;
 }
 function wcLocalHarborZone(x,z){const h=wcLocalMetadata?.landmarks?.harbor?.center;if(!h)return null;const X=x-h[0],Z=z-h[1];if((X/310)**2+(Z/200)**2>1)return null;return (X/215)**2+(Z/119)**2<1||(X>190&&Math.abs(Z)<49)?'water':'land';}
-function wcLocalOnLand(t,x,z){const h=wcLocalHarborZone(x,z);return !!t&&(h==='water'?false:h==='land'?true:t.land.some(r=>inRing(x,z,r)));}
+// Streamed land rings are immutable until the tile is rebuilt. Index their
+// padded bounds once by original land-array identity, and release with the
+// tile. Keep the original inRing test and source harbor override authoritative.
+const wcLocalLandIndex=new WeakMap(),WC_LOCAL_LAND_CELL=64;
+function wcLocalLandContains(land,x,z){
+ if(land.length<=2||!Number.isFinite(x)||!Number.isFinite(z))return land.some(r=>inRing(x,z,r));
+ let index=wcLocalLandIndex.get(land);
+ if(!index||index.length!==land.length){
+  const boxes=[];let cells=new Map(),slots=0,valid=true;
+  for(const ring of land){
+   let X=Infinity,Z=Infinity,U=-Infinity,V=-Infinity;
+   // Nonfinite or outlier geometry uses the original exact scan; the source
+   // map coordinates are finite and below this conservative bound.
+   for(const p of ring){if(!Number.isFinite(p[0])||!Number.isFinite(p[1])||Math.abs(p[0])>1e6||Math.abs(p[1])>1e6){valid=false;break;}X=Math.min(X,p[0]);Z=Math.min(Z,p[1]);U=Math.max(U,p[0]);V=Math.max(V,p[1]);}
+   if(!valid)break;if(!ring.length)continue;
+   // One micrometre slack retains ray-edge comparisons even immediately
+   // outside exact extrema (floating-point interpolation at map scale).
+   const box={ring,X:X-1e-6,Z:Z-1e-6,U:U+1e-6,V:V+1e-6};boxes.push(box);
+   if(cells){
+    const a=Math.floor(box.X/WC_LOCAL_LAND_CELL),b=Math.floor(box.Z/WC_LOCAL_LAND_CELL),c=Math.floor(box.U/WC_LOCAL_LAND_CELL),d=Math.floor(box.V/WC_LOCAL_LAND_CELL);
+    slots+=(c-a+1)*(d-b+1);
+    // Huge overview/custom bounds retain a bounded AABB list, not a grid.
+    if(slots>8192){cells=null;continue;}
+    for(let i=a;i<=c;i++)for(let j=b;j<=d;j++){const k=i+','+j;if(!cells.has(k))cells.set(k,[]);cells.get(k).push(box);}
+   }
+  }
+  index={length:land.length,boxes,cells,valid};wcLocalLandIndex.set(land,index);
+ }
+ if(!index.valid)return land.some(r=>inRing(x,z,r));
+ const rows=index.cells?(index.cells.get(Math.floor(x/WC_LOCAL_LAND_CELL)+','+Math.floor(z/WC_LOCAL_LAND_CELL))||[]):index.boxes;
+ return rows.some(b=>x>=b.X&&x<=b.U&&z>=b.Z&&z<=b.V&&inRing(x,z,b.ring));
+}
+function wcLocalOnLand(t,x,z){const h=wcLocalHarborZone(x,z);return !!t&&(h==='water'?false:h==='land'?true:wcLocalLandContains(t.land,x,z));}
 function wcLocalAtAirport(x,z,r=0){const a=wcLocalMetadata?.airport;return !!a&&Math.abs(x-a[0])<780+r&&Math.abs(z-a[1])<1900+r;}
 // V14 pavement is two metres wide and 15 cm above the carriageway.
 const WC_LOCAL_SIDEWALK=2,WC_LOCAL_CURB=.15;
@@ -49,11 +81,15 @@ function wcLocalChooseSpawn(t,preferred,clear){
  return best;
 }
 function wcLocalHeight(t,x,z){
- if(!t?.wcRoadMaskAt&&!t?.wcRoadAt)return 0;let asphalt=null,pavement=null;
- for(const r of (t.wcRoadMaskAt||t.wcRoadAt)(x,z)){const L=r.l;if(L<.01)continue;const q=Math.max(0,Math.min(1,((x-r.a[0])*r.dx+(z-r.a[1])*r.dz)/L)),D0=Math.hypot(x-r.a[0]-q*r.dx,z-r.a[1]-q*r.dz),edge=D0-r.w/2,y=r.src.heights[0]*(1-q)+r.src.heights[1]*q;
-  if(edge<=.01&&(!asphalt||edge<asphalt.edge))asphalt={edge,y};else if(edge<=WC_LOCAL_SIDEWALK&&!r.src.bridge&&!r.src.airport&&(!pavement||edge<pavement.edge))pavement={edge,y:y+WC_LOCAL_CURB};
+ if(!t?.wcRoadMaskAt&&!t?.wcRoadAt)return 0;
+ // Same ordered candidate scan and strict edge tie rules; only interpolate
+ // the elevation when a road wins its asphalt/pavement slot. No per-hit objects.
+ let asphaltEdge=Infinity,pavementEdge=Infinity,asphaltY,pavementY;
+ for(const r of (t.wcRoadMaskAt||t.wcRoadAt)(x,z)){const L=r.l;if(L<.01)continue;const q=Math.max(0,Math.min(1,((x-r.a[0])*r.dx+(z-r.a[1])*r.dz)/L)),D0=Math.hypot(x-r.a[0]-q*r.dx,z-r.a[1]-q*r.dz),edge=D0-r.w/2;
+  if(edge<=.01&&edge<asphaltEdge){asphaltEdge=edge;asphaltY=r.src.heights[0]*(1-q)+r.src.heights[1]*q;}
+  else if(edge<=WC_LOCAL_SIDEWALK&&!r.src.bridge&&!r.src.airport&&edge<pavementEdge){pavementEdge=edge;pavementY=r.src.heights[0]*(1-q)+r.src.heights[1]*q+WC_LOCAL_CURB;}
  }
- return asphalt?.y??pavement?.y??t.wcFrontageHeightAt?.(x,z)??0;
+ return asphaltY??pavementY??t.wcFrontageHeightAt?.(x,z)??0;
 }
 // Source-certified airport lawns from the original horizontal grass meshes.
 // This compact generated RLE has 2m cells and an exact 0.50m safety margin;

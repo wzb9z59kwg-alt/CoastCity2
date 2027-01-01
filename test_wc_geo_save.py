@@ -12,7 +12,13 @@ class NewCitySave(unittest.TestCase):
             with self.subTest(mode=mode), tempfile.TemporaryDirectory() as d:
                 s=html.decode()
                 self.assertIn("const wcGeoSaveController=wcNewCity?wcInstallGeoSave('"+mode+"'):null;",s)
-                self.assertIn('if(!activated)return;wcGeoSaveController?.checkpoint();e.stopImmediatePropagation();leave();', s)
+                # Pausing now preserves the New City session; checkpoint still precedes scene change.
+                if 'function wcGeoPause(){' in s:
+                    pause=s[s.index('function wcGeoPause(){'):s.index('function wcGeoResume(){')]
+                    self.assertIn('wcGeoSaveController?.checkpoint();',pause)
+                    self.assertLess(pause.index('wcGeoSaveController?.checkpoint();'),pause.index("scene='pause';"))
+                else:
+                    self.assertTrue('if(!activated)return;wcGeoSaveController?.checkpoint();e.stopImmediatePropagation();leave();' in s)
                 self.assertIn('if(persist)updateChoice();else if(expansion)expansion.avatar=',s)
                 start=next(line for line in s.splitlines() if line.startswith('function geoStart(saved=null,atSpawn=false)'))
                 # This function is emitted by the actual game server, including all map-specific logic.

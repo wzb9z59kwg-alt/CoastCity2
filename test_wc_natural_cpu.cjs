@@ -31,7 +31,8 @@ function makeHarness(source,kind){
  const ctx=vm.createContext({Math:M,console,wcLocalWorld:true,wcLocalNewCityActive:()=>true,wcLocalMetadata:map.meta,range:[-512,2560,-1024,4608],geoLife:new WeakMap(),colors,makeCar,D:(a,b)=>Math.hypot(a.x-b.x,a.z-b.z),clock:0,tiles:new Map(),overviewTiles:new Map(),wcLocalReserved:()=>false,blocked:()=>blocked,kind,enter(name){const old=phase;phase=name;count[name].calls++;return old;},exit(old){phase=old;},fixture:JSON.parse(JSON.stringify(map.tiles))});
  const names=['wcAssetHash','wcRoadDistance','wcLocalRoadSegments','wcLocalRoadMaskIndex','wcLocalRoadClearance','wcLocalJunctionIndex','wcLocalGridInsert','wcFacilityColliderGrid','wcLocalTileDecode','bbox','tileXY','tileBounds','need','inRing','inside','wcLocalHarborZone','wcLocalOnLand','wcLocalHeight','collides','geoClear','geoCarClear','wetAt'];
  const a=source.indexOf('function wcGeoSidewalkRoute'),b=source.indexOf('function wcGeoTick(dt,p)',a);assert(a>=0&&b>a);
- vm.runInContext(names.map(n=>pick(source,n)).join('\n')+'\n'+source.slice(a,b)+`
+ const terrainHelpers=source.includes('const wcLocalLandIndex=')?source.slice(source.indexOf('const wcLocalLandIndex='),source.indexOf('function wcLocalOnLand(')):'';
+ vm.runInContext(names.map(n=>pick(source,n)).join('\n')+'\n'+terrainHelpers+'\n'+source.slice(a,b)+`
  const WC_LOCAL_SIDEWALK=2,WC_LOCAL_CURB=.15,key=(x,y,z)=>z+'/'+x+'/'+y,within=(x,z)=>x>=range[0]&&x<=range[1]&&z>=range[2]&&z<=range[3],heightAt=(x,z)=>wcLocalHeight(need(x,z),x,z);
  // Core uses actual road masks/junctions, building and facility walls. Only
  // the pedestrian spawn routine is skipped (traffic selection is independent).

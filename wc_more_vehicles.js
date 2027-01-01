@@ -53,6 +53,17 @@ function wcMoreDeform(original,ext,key,state,textured){
  const v=new Float32Array(original),front=levels[0]/6,rear=levels[1]/6,left=levels[2]/6,right=levels[3]/6;
  const sm=(a,z,x)=>{const u=Math.max(0,Math.min(1,(x-a)/(z-a)));return u*u*(3-2*u);};
  const bias=(right-left)*.13;
+ // Deflated rubber has a folded/bulging sidewall rather than a uniformly
+ // shrunken tread floating above the ground. Keep original shared rim seam
+ // vertices anchored: they must still meet the rigid wheel after deformation.
+ const rimSeams=flat?new Set():null,wheelWidth=flat?[0,0,0,0]:null,rigidKnown=flat?[false,false,false,false]:null;
+ if(flat)for(let i=0;i<ext;i+=10){
+  const tag=original[i+9];if(tag<99)continue;
+  const x=original[i],back=tag>=199,index=(x<0?0:2)+(back?0:1);
+  if(!(flat&(1<<index)))continue;
+  wheelWidth[index]=Math.max(wheelWidth[index],Math.abs(x));
+  if(tag-(back?200:100)<=35){rigidKnown[index]=true;rimSeams.add(index+':'+x+':'+original[i+1]+':'+original[i+2]);}
+ }
  for(let i=0;i<v.length;i+=10){
   const x=original[i],y=original[i+1],z=original[i+2],tag=original[i+9];
   let X=x,Y=y,Z=z,bruise=0;
@@ -90,7 +101,16 @@ function wcMoreDeform(original,ext,key,state,textured){
    const back=tag>=199,index=(x<0?0:2)+(back?0:1),tire=(tag-(back?200:100))>35;
    if(tire&&(flat&(1<<index))){
     const hubZ=back?-1.34:1.34,dy=y-.355,dz=z-hubZ,r=Math.sqrt(dy*dy+dz*dz);
-    const collapse=sm(.19,.36,r)*.37;Y=.355+dy*(1-collapse);Z=hubZ+dz*(1-collapse);
+    if(r>.001&&!rimSeams.has(index+':'+x+':'+y+':'+z)){
+     // Preserve the outer tread/contact envelope at every spin angle.
+     // The sidewall folds/bulges sideways with a
+     // bounded extra width; the rigid rim/axle/body stay exactly in place.
+     // A few old compact meshes label every wheel vertex as rubber.
+     // Without a distinct rigid tag, leave their entire inner ring untouched
+     // and only bulge the outer sidewall band; no speculative rim deformation.
+     const bulge=.063*(rigidKnown[index]?sm(.14,.20,r)*(1-sm(.31,.345,r)):sm(.30,.315,r)*(1-sm(.33,.345,r)));
+     X=(x<0?-1:1)*Math.min(Math.abs(x)+bulge,wheelWidth[index]+.035);
+    }
    }
   }
   v[i]=X;v[i+1]=Y===y?Y:Math.max(.001,Y);v[i+2]=Z;

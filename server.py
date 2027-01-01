@@ -5967,6 +5967,9 @@ PEACEFUL_HTML=_wcInputGuard(PEACEFUL_HTML)
 from wc_geo_vehicle_access import apply as _wcGeoVehicleAccess
 HTML=_wcGeoVehicleAccess(HTML)
 PEACEFUL_HTML=_wcGeoVehicleAccess(PEACEFUL_HTML)
+from wc_geo_pause import apply as _wcGeoPause
+HTML=_wcGeoPause(HTML)
+PEACEFUL_HTML=_wcGeoPause(PEACEFUL_HTML)
 
 HTML_GZIP=gzip.compress(HTML,compresslevel=6,mtime=0)
 HTML_ETAG='"'+hashlib.sha256(HTML).hexdigest()+'"'
