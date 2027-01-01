@@ -12,7 +12,7 @@ a=s.index('function wcLethalWitness');b=s.index('function rememberPlayer',a);cod
 a=s.index('function wcPoliceVisualGuard');b=s.index('function wcGearState',a);code+=s[a:b]
 a=s.index('function wcNpcReactionPresentation');b=s.index('function wcNpcReactionDirection',a);code+=s[a:b]
 script='''const assert=require('node:assert/strict'),api=module.exports,wcNpcV2=api.createDirector(),wcNpcStates=api.NPCState;
-let people=[],guards=[],wanted=0,clock=1,weapon=2,player={x:0,z:0},geo=false,roomAt=null,authority=true,visible=true,reports=0;
+let people=[],guards=[],wanted=0,clock=1,weapon=2,player={x:0,z:0},geo=false,roomAt=null,scene='play',authority=true,visible=true,reports=0;
 const window={wcV3GeoActive:()=>geo};const cc91Sim=()=>authority,wcV2World=actors=>({actors,scope:1,visible:()=>visible});
 const wcNpcReactionCivilian=p=>people.includes(p)&&!guards.includes(p),wcNpcReactionLive=p=>wcNpcReactionCivilian(p)&&p.hp>0&&!p.dead&&!p.wcRagdoll,wcNpcReactionActive=()=>false;
 const wcV2Brain=p=>{const b=wcNpcV2.brain(p,clock);b.resetScope(1,clock);return b;},wcV2Say=(p,line)=>p.line=line,applyIncidentReport=()=>{reports++;wanted++;};

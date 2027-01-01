@@ -6130,6 +6130,8 @@ from wc_npc_reaction import apply as _wcNpcReaction
 HTML=_wcNpcReaction(HTML)
 from wc_police_presentation import apply as _wcPolicePresentation
 HTML=_wcPolicePresentation(HTML)
+from wc_geo_incident_context import apply as _wcGeoIncidentContext
+HTML=_wcGeoIncidentContext(HTML)
 
 from wc_geo_actor_cull import apply as _wcGeoActorCull
 HTML=_wcGeoActorCull(HTML)
