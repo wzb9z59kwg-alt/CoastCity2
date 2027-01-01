@@ -16,8 +16,8 @@ for(let i=0;i<121;i++){T+=1000/60;z+=9/60;R.render(m,actor,{speed:9,time:T/1000,
 for(let i=0;i<90;i++){T+=1000/60;R.render(m,actor,{speed:0,time:T/1000,normalWalk:true},[0,0,z,0,[1,1,1],0,0]);assert(mat.every(Number.isFinite));cnt++;}
 if(!id.startsWith('ref-')){leads.push({id,peak,drop,maxArmUp,minHandSeparation,maxArmLen});assert(peak<12&&drop<.075&&maxArmUp<.13&&minHandSeparation>.39&&maxArmLen<.001,JSON.stringify(leads));assert(!m.grip);}
 pen=Math.max(pen,maxPen);lengthErr=Math.max(lengthErr,maxLen);assert(maxPen<.026&&maxLen<.041,id+' '+maxPen+' '+maxLen);}
-const raw=read('motion.whv'),motion=R.decode(raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.byteLength)),clip=motion.meta.clips.find(c=>c.name==='jog');let drift=0,samples=0;
-for(const id of ['milo','niko','claude','ref-m19','ref-f17']){
+const raw=read('motion.whv'),motion=R.decode(raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.byteLength)),clips=motion.meta.clips;let drift=0,samples=0;
+for(const id of ['milo','niko','claude','ref-m19','ref-f17']){const clip=clips.find(c=>c.name===((['milo','niko','claude'].includes(id))?'heroJog':'jog'));
 let m;for(let k=0;k<200&&!m;k++){m=R.model(id,gl,{},A,U);await wait()}const rig=R.modelPivots(m),actor={seed:41};let h=2166136261;for(const k of '41')h=Math.imul(h^k.charCodeAt(0),16777619)>>>0;const start=id.startsWith('ref-')?(h%997)/997:.25;let prev=null,prevContact=[false,false],n=0;
 for(let i=0;i<481;i++){T+=1000/60;const z=i*5.7/60;R.render(m,actor,{speed:5.7,time:T/1000,normalWalk:true},[0,0,z,0,[1,1,1],0,0]);assert.equal(m.captureLocomotion,'jog');const phase=m.captureLocomotionPhase,contact=[0,1].map(k=>R.contactWeight(clip,phase,k)===1),feet=[11,17].map(j=>R.pivot(mat,j,rig[j])).map(p=>[p[0]*m.scale,p[2]*m.scale+z]);if(i>5&&prev)for(let k=0;k<2;k++)if(contact[k]&&prevContact[k]){drift=Math.max(drift,dist(feet[k],prev[k]));n++;}prev=feet;prevContact=contact;}assert(n>20,id);samples+=n;
 }assert(drift<.001,'planted foot drift '+drift);console.log('fully planted frames',samples,'max horizontal drift',drift);

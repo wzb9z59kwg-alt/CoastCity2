@@ -8,7 +8,7 @@ function dec(b){return R.decode(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteL
 function dist(a,b){return Math.hypot(...a.map((x,k)=>x-b[k]));}
 function soleMin(m,mat){let low=Infinity;const p=m.support;for(let i=0;i<p.length;i+=11){let y=0;for(let j=0;j<4;j++){let b=p[i+3+j],w=p[i+7+j];y+=w*(mat[b+1]*p[i]+mat[b+5]*p[i+1]+mat[b+9]*p[i+2]+mat[b+13]);}low=Math.min(low,y*m.scale);}return low;}
 
-assert.equal(clips.size,53);const c=clips.get('waitingCapture');assert(c.mocap.idleVariant&&c.duration===2&&c.frames===81&&c.mocap.contact.every(v=>v==='1'.repeat(81)));
+assert.equal(clips.size,60);const c=clips.get('waitingCapture');assert(c.mocap.idleVariant&&c.duration===2&&c.frames===81&&c.mocap.contact.every(v=>v==='1'.repeat(81)));
 const digest=require('node:crypto').createHash('sha256');for(const c of motion.meta.clips.slice(0,51)){digest.update(c.name);for(const [off,n] of [[c.offset,c.frames*288*4],[c.hand,c.frames*3*4]])digest.update(Buffer.from(motion.buffer,motion.base+off,n));}assert.equal(digest.digest('hex'),'56f8db2bb97b44353ae7cc08287946f89612852168e5c352ee47df25eb5b5a6f','51 prior source tracks byte-identical');
 const raw=new Float32Array(motion.buffer,motion.base+c.offset,c.frames*288);assert.deepEqual(raw.slice(0,288),raw.slice(-288));
 function diversity(id){let seed=2166136261;for(const k of String(id))seed=Math.imul(seed^k.charCodeAt(0),16777619)>>>0;return (seed%997)/997;}
