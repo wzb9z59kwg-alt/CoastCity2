@@ -14,3 +14,14 @@ The source capture windows below were retargeted to Wurst City's existing origin
 | BigSteps_FW | fastWalk 141–235 | [BigSteps_FW_skeleton.glb](https://huggingface.co/datasets/codepawl/100style-glb/resolve/main/skeleton/BigSteps_FW/BigSteps_FW_skeleton.glb) | `0ae1104fb910edd6872d67315741f2cf2cdd50d76e492912768d39ba91cdc50f` |
  
 The licensed actor locomotion is distinct from the original mesh assets, which retain their separate provenance. This patch is a locomotion update, **not** a claim of full body/face/finger motion capture or redesign of every action.
+
+## Captured start, stop and turning update
+
+The same 100STYLE CC BY 4.0 actor corpus supplies four non-looping transition captures. Start and stop windows have verified two-foot resting endpoints. The captured turn angles are **not** applied to game actor yaw; the source root translation and turning heading are removed before retargeting. The animation layer blends source body anticipation and smaller measured leg adjustment over the verified moving foot-contact gait, and eases the final stop using source contact frames. All previously published 39 pose/hand tracks remain byte-for-byte unchanged.
+
+| Source | Derived animation | Exact source | SHA256 |
+| --- | --- | --- | --- |
+| StartStop_FW | startMove frames 16638–16698; stopMove 14643–14703 | [StartStop_FW_skeleton.glb](https://huggingface.co/datasets/codepawl/100style-glb/resolve/main/skeleton/StartStop_FW/StartStop_FW_skeleton.glb) | `1177b84d592b863a152d126fefab558a88e11c53ae0033db0c57319b1cdf135b` |
+| Neutral_TR1 | turnRight frames 1836–1890 (+89.1°); turnLeft 3789–3843 (−90.4°) | [Neutral_TR1_skeleton.glb](https://huggingface.co/datasets/codepawl/100style-glb/resolve/main/skeleton/Neutral_TR1/Neutral_TR1_skeleton.glb) | `04d47069830e9c8d3414f2ed86cd23c79d438faabb6831e3e51bd8cd6e8a8e10` |
+
+**Upright locomotion correction:** the previously captured BigSteps_FW fastWalk track stays byte-identical in the asset for compatibility, but normal walking no longer selects it because its oversized steps caused excessive pelvis compression. Normal walking uses the licensed neutral actor walk at walking speeds, with a shorter physical stride cap. Per-rig idle pelvis calibration constrains extra downward compression; leg IK keeps the measured shoe targets and trims only unreachable horizontal reach. This is a presentation correction, not a change to actor movement, collision, elevation or any special action.

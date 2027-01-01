@@ -8,7 +8,7 @@ def readpack(p):
  raw=p.read_bytes() if p.is_file() else b"".join(p.with_name(p.name+f".part{i:02d}").read_bytes() for i in range(8));data=gzip.decompress(raw);magic,n=struct.unpack_from('<4sI',data);assert magic==b'WHV3';return json.loads(data[8:8+n]),memoryview(data)[8+n:]
 class HumanV3Tests(unittest.TestCase):
  def test_assets(self):
-  manifest=json.loads((ROOT/'human-v3/manifest.json').read_text());self.assertEqual(len(manifest['actors']),106);self.assertEqual(len(manifest['animations']),39)
+  manifest=json.loads((ROOT/'human-v3/manifest.json').read_text());self.assertEqual(len(manifest['actors']),106);self.assertEqual(len(manifest['animations']),43)
   self.assertEqual(sum(r['gender']=='female' for r in manifest['actors'] if r['id'].startswith('npc-')),51);self.assertEqual(sum(r['gender']=='male' for r in manifest['actors'] if r['id'].startswith('npc-')),51)
   for row in manifest['actors']:
    m,b=readpack(ROOT/'human-v3'/(row['id']+'.whv.gz'));total=0
@@ -18,7 +18,7 @@ class HumanV3Tests(unittest.TestCase):
     if p['texture']:self.assertTrue((ROOT/'human-v3'/p['texture']).is_file())
     total+=p['indices']//3
    self.assertEqual(total,row['triangles'])
-  m,b=readpack(ROOT/'human-v3/motion.whv.gz');self.assertEqual(m['joints'],18);self.assertEqual(len(m['clips']),39)
+  m,b=readpack(ROOT/'human-v3/motion.whv.gz');self.assertEqual(m['joints'],18);self.assertEqual(len(m['clips']),43)
   for c in m['clips']:
    self.assertLessEqual(c['offset']+c['frames']*18*16*4,len(b));self.assertLessEqual(c['hand']+c['frames']*12,len(b))
  def test_http_and_modes(self):
