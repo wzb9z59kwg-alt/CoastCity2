@@ -274,70 +274,76 @@
   {
     "key": "hyper",
     "lod": "near",
-    "source": "track-only-hypercar.glb",
-    "source_sha256": "852761d9bdead21ce40c8316b5a06b1cd356b134ee07a71ec7ad0840644b04bf",
-    "sourceTriangles": 19092,
-    "triangles": 12145,
+    "source": "ALIEEEN-Free-Bugatti-Chiron-Rhyflitzer-hyper.glb",
+    "source_sha256": "351c1013bc03d695ce944502c3c46e371fcf41705954b24c5f5d792ea78b3471",
+    "sourceTriangles": 30182,
+    "triangles": 12477,
     "glass": {
-      "41": 241,
-      "42": 298,
-      "43": 185,
-      "44": 191
+      "401": 232,
+      "402": 180,
+      "403": 199,
+      "404": 192
     },
-    "paint": 3793,
+    "paint": 1933,
     "wheelTriangles": {
-      "1": 913,
-      "2": 1129,
-      "3": 923,
-      "4": 1126
+      "4": 722,
+      "3": 717,
+      "2": 720,
+      "1": 720
     },
     "bounds": [
       [
-        -1.098,
+        -1.061,
         0.0,
-        -2.165
+        -2.15
       ],
       [
-        1.098,
-        1.2,
-        2.166
+        1.06,
+        1.158,
+        2.15
       ]
     ],
-    "gzip_bytes": 170115
+    "gzip_bytes": 145181,
+    "license": "CC BY 4.0",
+    "source_url": "https://sketchfab.com/3d-models/free-bugatti-chiron-374890e62c5a44e9a739ca638b6e0a18",
+    "derivative": "https://github.com/freaxnx01/game-rhyflitzer/blob/main/assets/hyper.glb"
   },
   {
     "key": "hyper",
     "lod": "mid",
-    "source": "track-only-hypercar.glb",
-    "source_sha256": "852761d9bdead21ce40c8316b5a06b1cd356b134ee07a71ec7ad0840644b04bf",
-    "sourceTriangles": 19092,
-    "triangles": 3267,
+    "source": "ALIEEEN-Free-Bugatti-Chiron-Rhyflitzer-hyper.glb",
+    "source_sha256": "351c1013bc03d695ce944502c3c46e371fcf41705954b24c5f5d792ea78b3471",
+    "sourceTriangles": 30182,
+    "triangles": 3685,
     "glass": {
-      "41": 105,
-      "42": 87,
-      "43": 65,
-      "44": 60
+      "401": 48,
+      "402": 74,
+      "403": 44,
+      "404": 48
     },
-    "paint": 906,
+    "paint": 1035,
     "wheelTriangles": {
-      "1": 319,
-      "2": 319,
-      "3": 339,
-      "4": 331
+      "4": 192,
+      "3": 184,
+      "2": 187,
+      "1": 193
     },
     "bounds": [
       [
-        -1.081,
-        0.002,
-        -2.157
+        -1.061,
+        0.0,
+        -2.15
       ],
       [
-        1.082,
-        1.196,
-        2.156
+        1.06,
+        1.158,
+        2.15
       ]
     ],
-    "gzip_bytes": 48358
+    "gzip_bytes": 40203,
+    "license": "CC BY 4.0",
+    "source_url": "https://sketchfab.com/3d-models/free-bugatti-chiron-374890e62c5a44e9a739ca638b6e0a18",
+    "derivative": "https://github.com/freaxnx01/game-rhyflitzer/blob/main/assets/hyper.glb"
   },
   {
     "key": "van",

@@ -193,8 +193,8 @@
   },
   {
     "key": "hyper",
-    "triangles": 3700,
-    "cabin_triangles": 1005,
+    "triangles": 3254,
+    "cabin_triangles": 431,
     "tags": [
       0,
       300,
@@ -209,19 +209,19 @@
     ],
     "bounds_mm": [
       [
-        -1087,
+        -1061,
         0,
         -2150
       ],
       [
-        1083,
-        1201,
-        2151
+        1060,
+        1158,
+        2150
       ]
     ],
-    "gzip_bytes": 70951,
-    "glass_candidates": 122,
-    "sha256": "1ea3ca61ee6559339757b7b820cd0575e0c16c799f6054668e2098d39c629342"
+    "gzip_bytes": 40839,
+    "glass_candidates": 214,
+    "sha256": "4bc6be1079b772584a5eae9d9b49b162a7cebf6184dd26728d27852921c7d394"
   },
   {
     "key": "van",

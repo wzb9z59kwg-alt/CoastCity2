@@ -15,7 +15,7 @@ from PIL import Image
 ROOT = Path(os.environ.get("WC_TEST_ASSETS", Path(__file__).parent))
 UV = np.dtype([("pos", "<i2", (3,)), ("normal", "i1", (3,)), ("uv", "<u2", (2,)), ("tag", "<u2")])
 CABIN = np.dtype([("pos", "<i2", (3,)), ("normal", "i1", (3,)), ("rgb", "u1", (3,)), ("tag", "<u2")])
-NEAR = {"sedan":19326,"suv":19136,"black":19940,"classic":19192,"luxury":19262,"sport":18376,"hyper":19092,"van":19518}
+NEAR = {r["key"]: r["triangles"] for r in json.loads((ROOT/"wc_texcar_manifest.json").read_text())["vehicles"]}
 MID = {r["key"]: r["triangles"] for r in json.loads((ROOT/"wc_texcar_mid_manifest.json").read_text())}
 
 class Rays:
@@ -84,8 +84,8 @@ def inspect(key,level,counts):
             a=Rays(pos,d)
             full=Rays(v["pos"].astype(float)*.001,d)
             seats=Rays(cabin["pos"].astype(float)*.001,d)
-            for y in np.linspace(.59,1.66,17):
-                for z in np.linspace(-1.3,1.05,19):
+            for y in (np.linspace(pos[:,:,1].min(),pos[:,:,1].max(),31) if key=="hyper" else np.linspace(.59,1.66,17)):
+                for z in (np.linspace(pos[:,:,2].min(),pos[:,:,2].max(),31) if key=="hyper" else np.linspace(-1.3,1.05,19)):
                     O=np.array([0,y,z])-d*4
                     ix,dist,u,w,det=a.hit(O)
                     valid=pane_pixels(panes,ix,u,w,im)

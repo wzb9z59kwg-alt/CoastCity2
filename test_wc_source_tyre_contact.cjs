@@ -3,7 +3,7 @@ const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),zlib
 // rotational contact checks only; collision, handling, wheel spin and assets
 // are deliberately unchanged.
 const root=process.env.WC_TEST_ASSETS||__dirname,src=process.env.WC_TEST_SOURCE||__dirname;
-const near={sedan:19326,suv:19136,black:19940,classic:19192,luxury:19262,sport:18376,hyper:19092,van:19518};
+const near=Object.fromEntries(JSON.parse(fs.readFileSync(path.join(root,'wc_texcar_manifest.json'),'utf8')).vehicles.map(v=>[v.key,v.triangles]));
 const mid=Object.fromEntries(JSON.parse(fs.readFileSync(path.join(root,'wc_texcar_mid_manifest.json'),'utf8')).map(o=>[o.key,o.triangles]));
 const files=[];
 for(const k of Object.keys(near))for(const level of ['near','mid','tiny']){

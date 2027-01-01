@@ -3,7 +3,7 @@ const wcCabinHumanBounds={"ref-f00":[[0.5057,1.3063,0.398,0.0614],[0.5666,1.3584
 // Passenger half-width entries use max actual near/far skinned carSeat bounds, with 2mm mesh reserve for the seven native rigs. Driver bounds unchanged.
 // [side, frontZ, rearZ, frontCushion, rearCushion, frontCeiling, rearCeiling, maxScale, halfWidth, minVisibleY]
 // Source mesh dimensions are in metres, measured from actual near UV cabin/roof geometry.
-const wcTrafficCabins={sedan:[.40,.065,-.65,.45,.44,1.23,1.20,.85,.285,.13],black:[.40,.065,-.65,.44,.43,1.23,1.20,.85,.285,.13],classic:[.40,.065,-.65,.42,.41,1.22,1.20,.84,.285,.12],luxury:[.40,.065,-.65,.50,.49,1.40,1.35,.90,.30,.15],suv:[.40,.065,-.65,.61,.59,1.67,1.66,.94,.32,.22],van:[.40,.065,-.65,.61,.59,1.69,1.68,.94,.32,.22],sport:[.34,.04,0,.39,.39,1.09,1.09,.75,.255,.10],hyper:[.34,.04,0,.39,.39,1.03,1.03,.72,.245,.10]};
+const wcTrafficCabins={sedan:[.40,.065,-.65,.45,.44,1.23,1.20,.85,.285,.13],black:[.40,.065,-.65,.44,.43,1.23,1.20,.85,.285,.13],classic:[.40,.065,-.65,.42,.41,1.22,1.20,.84,.285,.12],luxury:[.40,.065,-.65,.50,.49,1.40,1.35,.90,.30,.15],suv:[.40,.065,-.65,.61,.59,1.67,1.66,.94,.32,.22],van:[.40,.065,-.65,.61,.59,1.69,1.68,.94,.32,.22],sport:[.34,.04,0,.39,.39,1.09,1.09,.75,.255,.10],hyper:[.372,.126,0,.43,.43,1.10,1.10,.75,.245,.10]};
 const wcTrafficOccupantsCache=new WeakMap();let wcTrafficViewAt=-Infinity,wcTrafficViewCamera=null;
 function wcTrafficHash(text){let n=2166136261;for(const c of String(text))n=Math.imul(n^c.charCodeAt(0),16777619)>>>0;return n;}
 function wcTrafficCabinKey(c){const k=typeof wcMoreSourceKey==='function'?wcMoreSourceKey(c):null;return k&&wcTrafficCabins[k]?k:c.kind?'suv':'sedan';}

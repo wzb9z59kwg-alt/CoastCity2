@@ -25,7 +25,7 @@ for(const m of manifest){
   }
   for(const i of model.wcMoreRoofMask){assert(i<t*30);assert(v[i+9]===0&&v[i+19]===0&&v[i+29]===0);assert(input[i+9]>4.006&&input[i+9]<4.045);roofCount++;}
   for(let j=0;j<3;j++)assert(Math.abs(box[j+3]-box[j]-F.dimensions[j])<(level==='near'?.002:.070),m.key+' '+level+' fitted silhouette dimension '+j);
-  for(let j=0;j<4;j++){const row=F.wheels[j],w=wheels[j];assert(w.length>50);const box=[Infinity,Infinity,Infinity,-Infinity,-Infinity,-Infinity];for(const p of w)for(let k=0;k<3;k++){box[k]=Math.min(box[k],p[k]);box[k+3]=Math.max(box[k+3],p[k]);}for(let k=0;k<3;k++)assert(Math.abs((box[k]+box[k+3])*.5-row[k])<(level==='near'?.0015:.018),m.key+' '+level+' fitted actual wheel '+j+' axis '+k);
+  for(let j=0;j<4;j++){const row=F.wheels[j],w=wheels[j];assert(w.length>50);const box=[Infinity,Infinity,Infinity,-Infinity,-Infinity,-Infinity];for(const p of w)for(let k=0;k<3;k++){box[k]=Math.min(box[k],p[k]);box[k+3]=Math.max(box[k+3],p[k]);}for(let k=0;k<3;k++)assert(Math.abs((box[k]+box[k+3])*.5-(F.wheelBounds?(F.wheelBounds[j][0][k]+F.wheelBounds[j][1][k])*.5:row[k]))<(level==='near'?.0015:.018),m.key+' '+level+' fitted actual wheel '+j+' axis '+k);
    // Original source tyre is almost circular. Check real rolling contact
    // remains near its authored ground plane, using the exact GLSL pivot.
    for(let k=0;k<24;k++){const a=k*Math.PI/12,C=Math.cos(a),S=Math.sin(a),minY=Math.min(...w.map(p=>row[1]+(p[1]-row[1])*C-(p[2]-row[2])*S));maxRollLift=Math.max(maxRollLift,Math.abs(minY-box[1]));assert(Math.abs(minY-box[1])<.045,m.key+' rolling wheel separates from source ground '+minY);contacts++;}

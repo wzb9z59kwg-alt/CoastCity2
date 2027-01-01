@@ -302,53 +302,57 @@
     },
     {
       "key": "hyper",
-      "source": "track-only-hypercar.glb",
-      "sha256": "852761d9bdead21ce40c8316b5a06b1cd356b134ee07a71ec7ad0840644b04bf",
-      "triangles": 19092,
-      "cabin_triangles": 2389,
+      "source": "ALIEEEN-Free-Bugatti-Chiron-Rhyflitzer-hyper.glb",
+      "sha256": "351c1013bc03d695ce944502c3c46e371fcf41705954b24c5f5d792ea78b3471",
+      "triangles": 10923,
+      "cabin_triangles": 1554,
       "glass_candidate": {
-        "401": 238,
-        "402": 187,
-        "403": 153,
-        "404": 161
+        "403": 199,
+        "404": 192,
+        "401": 232,
+        "402": 180
       },
       "wheel_triangles": {
-        "1": 1649,
-        "2": 1637,
-        "3": 1315,
-        "4": 1387
+        "4": 722,
+        "3": 717,
+        "2": 720,
+        "1": 720
       },
-      "tyre_triangles": 2960,
-      "paint_pixel_fraction": 0.5472455024719238,
-      "glass_pixel_fraction": 0.03586935997009277,
+      "tyre_triangles": 432,
+      "paint_pixel_fraction": 0.125,
+      "glass_pixel_fraction": 0.0625,
       "bounds_mm": [
         [
-          -1085,
+          -1061,
           0,
           -2150
         ],
         [
-          1088,
-          1200,
+          1060,
+          1158,
           2150
         ]
       ],
       "cabin_bounds_mm": [
         [
-          -635,
-          250,
-          -375
+          -823,
+          192,
+          -1066
         ],
         [
-          635,
-          840,
-          975
+          816,
+          1124,
+          1053
         ]
       ],
-      "gzip_bytes": 296461,
-      "texture_bytes": 466170,
-      "texture_sha256": "5b29c9a3729148e7c4e3539d204dac6c65521b1979a40e55f5d001a961a7091e",
-      "mesh_sha256": "096042374458f452a701495e6db7cc96d3ae2445ca9d14dbe1edc16e77676442"
+      "gzip_bytes": 147035,
+      "texture_bytes": 364,
+      "texture_sha256": "e3450e849c87970c43e2587ad2d26897195bab6162ab78364070f1638a3a402d",
+      "mesh_sha256": "1eee0059d9a33f1f4216749ebdeddaf8ded4d3565ebcf36f11bffeeda9049e5c",
+      "license": "CC BY 4.0",
+      "author": "ALIEEEN",
+      "derivative": "https://github.com/freaxnx01/game-rhyflitzer/blob/main/assets/hyper.glb",
+      "source_url": "https://sketchfab.com/3d-models/free-bugatti-chiron-374890e62c5a44e9a739ca638b6e0a18"
     },
     {
       "key": "van",

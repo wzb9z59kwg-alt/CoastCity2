@@ -25,7 +25,7 @@ def apply(source):
    }catch(e){wcMoreFailures.set(key+'-mid',wcMoreTick+(e.message==='source texture cache budget'?180:1800));console.debug('Source UV mid fallback:',e.message);}
   }
  }
- return get('/assets/wc-morecar-'+key+'-'+level+'-v1.bin');""")
+ return get('/assets/wc-morecar-'+key+'-'+level+'-v1.bin'+(key==='hyper'&&typeof wcTexCarAssetRev!=='undefined'?'?v='+wcTexCarAssetRev[key]:''));""")
     # Upgrade legacy mid buffer when current player's near asset is ready, not from scratch for distant cars.
     one(b'function wcMorePump(){',b"""function wcTexCarQueueMid(key){
  const id=key+'-mid',v=wcMoreCache.get(id),own=typeof wcTexCarDriverKey==='function'&&wcTexCarDriverKey()===key;
@@ -48,6 +48,7 @@ function wcMorePump(){""")
  ok();
  }catch(e){fail(e);}};""")
     one(b'if(v){v.frame=wcMoreTick;wcMoreCache.delete(id);wcMoreCache.set(id,v);return v.model;}',b"if(v){v.frame=wcMoreTick;wcMoreCache.delete(id);wcMoreCache.set(id,v);if(level==='mid'&&!v.model.wcSourceTexture)wcTexCarQueueMid(key);return v.model;}")
+    one(b'</div><footer id="releaseGuideFooter">',b'<p class="wcAssetCredit"><b>Fahrzeugmodell Hyper:</b> &bdquo;Free Bugatti Chiron&ldquo; von <a href="https://sketchfab.com/ALIEEEN">ALIEEEN</a>, <a href="https://sketchfab.com/3d-models/free-bugatti-chiron-374890e62c5a44e9a739ca638b6e0a18">Originalmodell</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Abgeleitet von <a href="https://github.com/freaxnx01/game-rhyflitzer/blob/main/assets/hyper.LICENSE.md">Rhyflitzer</a>; neue Spiel-LODs, Lackmaterialien, Fahrzeugsitze und Radachsen.</p></div><footer id="releaseGuideFooter">')
     return source
 
 # Install this route before wc_texcar.ROUTE (which rejects unmatched /assets/wc-texcar- prefixes).

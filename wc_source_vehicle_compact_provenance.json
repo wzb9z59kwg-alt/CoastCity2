@@ -195,20 +195,20 @@
   {
     "key": "hyper",
     "lod": "tiny",
-    "derived_from": "wc_morecar_hyper_mid.bin.gz",
-    "source_sha256": "17af1d0a6c10f39fd94a0bb4c09d149d2e2391bd508999a676219e9f1964d59b",
-    "triangles": 1316,
-    "gzip_bytes": 14559,
+    "derived_from": "ALIEEEN-Free-Bugatti-Chiron-Rhyflitzer-hyper.glb",
+    "source_sha256": "351c1013bc03d695ce944502c3c46e371fcf41705954b24c5f5d792ea78b3471",
+    "triangles": 1293,
+    "gzip_bytes": 14668,
     "bounds": [
       [
-        -1081,
-        2,
-        -2153
+        -1037,
+        0,
+        -2150
       ],
       [
-        1079,
-        1196,
-        2156
+        1037,
+        1158,
+        2150
       ]
     ],
     "material_tags": [
@@ -218,12 +218,13 @@
       402,
       403,
       404,
-      500,
       10000,
       13548,
       20000,
       23548
-    ]
+    ],
+    "license": "CC BY 4.0",
+    "source_url": "https://sketchfab.com/3d-models/free-bugatti-chiron-374890e62c5a44e9a739ca638b6e0a18"
   },
   {
     "key": "van",

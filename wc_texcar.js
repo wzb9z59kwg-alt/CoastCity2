@@ -1,6 +1,6 @@
 // Original Mint CC0 near car mesh + source UV atlas; same 10-float Mesh stride.
 // C.xy is the original source UV; C.b=-1 is a source marker, negative magnitude encodes wear.
-const wcTexCarCounts={sedan:19326,suv:19136,black:19940,classic:19192,luxury:19262,sport:18376,hyper:19092,van:19518};
+const wcTexCarCounts={sedan:19326,suv:19136,black:19940,classic:19192,luxury:19262,sport:18376,hyper:10923,van:19518};
 const wcTexCarTextures=new Map();let wcTexCarSampler=null;
 function wcMoreCopySourceTexture(base,model){
  const ref=base?.wcSourceTexture;if(!ref)return model;
