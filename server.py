@@ -4348,7 +4348,9 @@ PEACEFUL_HTML=_wc_p3_materials(PEACEFUL_HTML)
 # Photo-referenced architecture, applied before the render pipeline is packed.
 def _wc_photo_architecture(source):
     js=Path(__file__).with_name('photorealism_architecture.js').read_bytes()
-    anchor=b'function cc77Architecture(b,o,col){'
+    # These pure architecture/vegetation helpers are shared by both render paths.
+    # Insert before the outer region builder, not inside its Classic-only scope.
+    anchor=b'function makeRegion('
     pairs=[
         (anchor,js+b'\n'+anchor),
         (b"if(h>5.3){for(let y=3.0;y<h-1.6;y+=3.0){for(let side of [-1,1]){let bx=x+side*w*.26;if(Math.abs(bx-x)<1.9)continue;b.box(bx,y,z+d*.5+.30,w*.25,.15,.57,stone);b.box(bx,y+.15,z+d*.5+.55,w*.25,.48,.06,metal);}}}",b"wcP3ClassicBalconies(b,o,col);"),
@@ -5480,6 +5482,18 @@ def _wc_frame_pressure(source):
     b=b'const scale=Math.max(wcResolutionFloor(preset),Math.min(1,Number.isFinite(resScale)?resScale:1)),fac='
     if source.count(a)!=1: raise RuntimeError('frame quality floor anchor')
     source=source.replace(a,b,1)
+    # The geographic IIFE owns the imported source, but both renderers and
+    # adaptive quality call these pure sizing helpers. Hoist the exact math
+    # into the outer classic scope so the geographic renderer can inherit it.
+    start=b'function wcResolutionFloor(preset){'
+    end=b'\nfunction wcLocalMassingDraw('
+    outer=b'function smoothstepReal('
+    if source.count(start)!=1 or source.count(end)!=1 or source.count(outer)!=1:raise RuntimeError('frame size scope anchor')
+    left=source.index(start);right=source.index(end,left)
+    size_helpers=source[left:right]
+    if size_helpers.count(b'function wcGeoRenderSize(')!=1 or size_helpers.count(b'function ' )!=2:raise RuntimeError('frame size scope helper')
+    source=source[:left]+source[right:]
+    source=source.replace(outer,size_helpers+b'\n'+outer,1)
     a=b'let cap=quality===3?2600:quality===2?1800:1250;let dpr=quality===3?Math.min(2.0,window.devicePixelRatio||1):quality===2?Math.min(1.45,window.devicePixelRatio||1):1;let factor=Math.min(dpr,cap/cv.clientWidth)*scale;let w=Math.max(1,Math.floor(cv.clientWidth*factor)),h=Math.max(1,Math.floor(cv.clientHeight*factor));'
     b=b'const [w,h]=wcGeoRenderSize(cv.clientWidth,cv.clientHeight,window.devicePixelRatio||1,quality,scale);'
     if source.count(a)!=1: raise RuntimeError('classic frame size anchor')
