@@ -9,7 +9,7 @@ function dist(a,b){return Math.hypot(...a.map((x,k)=>x-b[k]));}
 function soleMin(m,mat){let low=Infinity;const p=m.support;for(let i=0;i<p.length;i+=11){let y=0;for(let j=0;j<4;j++){let b=p[i+3+j],w=p[i+7+j];y+=w*(mat[b+1]*p[i]+mat[b+5]*p[i+1]+mat[b+9]*p[i+2]+mat[b+13]);}low=Math.min(low,y*m.scale);}return low;}
 // Actual runtime skeletal/shoe samples through the production renderer. The fixture
 // integrates the same jump and landing physics as the game, no network/physics changes.
-assert.equal(clips.size,52);
+assert.equal(clips.size,53);
 const digest=require('node:crypto').createHash('sha256');for(const c of motion.meta.clips.slice(0,43)){digest.update(c.name);for(const [off,n] of [[c.offset,c.frames*288*4],[c.hand,c.frames*3*4]])digest.update(Buffer.from(motion.buffer,motion.base+off,n));}assert.equal(digest.digest('hex'),'a22c5ece3f77418c21a081fd0219a8651a05c27b9fdb4883a78abf66efd6f83d','all 43 published motion and hand tracks must be preserved');
 for(const n of ['jumpCapture','landCapture'])assert(clips.get(n).mocap.action);
 const ro=[...new Set(Array.from({length:102},(_,i)=>R.referenceModelId('npc-'+String(i).padStart(3,'0'))))],roster=process.env.MOTION_QUICK?['milo','ref-f17','ref-m19']:['milo','niko','claude',...ro,'ref-p00','ref-p01','ref-p02'];

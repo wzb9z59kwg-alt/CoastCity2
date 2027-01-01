@@ -50,7 +50,7 @@ const WCHumanV3=(()=>{
  const lodPacks=new Map(),lodCache=new Map();
  const cache=new Map(),textures=new Map(),queue=[],identity=new WeakMap(),actorStates=new WeakMap();
  let motion=null,motionPromise=null,inflight=0,serial=0,gpu=null,failed=false;
- const get=path=>fetch(BASE+path+(path==='ref-lod.whv'?'?rev=20270101-native-rig2':path==='motion.whv'?'?rev=20270101-waiting1':''),{cache:'force-cache'}).then(r=>{if(!r.ok)throw Error('Human V3 HTTP '+r.status);return r.arrayBuffer()});
+ const get=path=>fetch(BASE+path+(path==='ref-lod.whv'?'?rev=20270101-native-rig2':path==='motion.whv'?'?rev=20270101-phone1':''),{cache:'force-cache'}).then(r=>{if(!r.ok)throw Error('Human V3 HTTP '+r.status);return r.arrayBuffer()});
  function init(gl,prog,A,U){
   if(gpu)return gpu;const loc=k=>gl.getUniformLocation(prog,k),attr=k=>gl.getAttribLocation(prog,k);
   gpu={gl,prog,A,U,uv:attr('wcHumanUV'),joint:attr('wcHumanJoint'),weight:attr('wcHumanWeight'),on:loc('wcHumanOn'),bones:loc('wcHumanBone[0]'),texOn:loc('wcHumanTexOn'),alpha:loc('wcHumanAlpha'),skin:loc('wcHumanSkin'),grip:loc('wcHumanGrip'),expression:loc('wcHumanExpression'),tex:loc('wcHumanTex')};
@@ -59,7 +59,7 @@ const WCHumanV3=(()=>{
  }
  function preload(){
   if(!motionPromise)motionPromise=get('motion.whv').then(decode).then(o=>{
-   if(o.meta.joints!==18||![37,39,43,45,46,47,48,50,51,52].includes(o.meta.clips.length))throw Error('Human V3 rig mismatch');
+   if(o.meta.joints!==18||![37,39,43,45,46,47,48,50,51,52,53].includes(o.meta.clips.length))throw Error('Human V3 rig mismatch');
    motion=new Map(o.meta.clips.map(c=>[c.name,{...c,mat:new Float32Array(o.buffer,o.base+c.offset,c.frames*18*16),hands:new Float32Array(o.buffer,o.base+c.hand,c.frames*3)}]));
    if(!clipNames.every(k=>motion.has(k)))throw Error('Human V3 missing animation');
   }).catch(e=>{failed=true;console.warn('Human V3 motion:',e);});
@@ -453,14 +453,14 @@ const WCHumanV3=(()=>{
   // offset. Wait for the original stop/recovery animation before selecting it.
   const waitingIdle=name==='idle'&&/^ref-[fm]/.test(m.name)&&diversity<.55&&motion.has('waitingCapture')&&(!st||st.name==='idle|waitingCapture'||st.name==='idle|idle'&&now-st.at>=1000);
   if(waitingIdle)value+=diversity*motion.get('waitingCapture').duration;
-  const socialClip=s.chatSpeaking?'chatSpeakCapture':'chatListenCapture',clipName=passengerIdle?'passengerIdleCapture':waitingIdle?'waitingCapture':!s.carry&&gaitName==='chat'&&!loop&&typeof s.chatSpeaking==='boolean'&&motion.has(socialClip)?socialClip:!s.carry&&gaitName==='wave'&&!loop&&motion.has('waveCapture')?'waveCapture':!s.carry&&gaitName==='dance_alt'&&motion.has('freestyleCapture')?'freestyleCapture':!s.carry&&gaitName==='dance'&&motion.has('twistCapture')?'twistCapture':!s.carry&&['jump','land'].includes(gaitName)&&motion.has(gaitName+'Capture')?gaitName+'Capture':walking&&motion.get('fastWalk')&&gaitName!=='sneak'?(s.speed>4.5?'run':s.speed>2.65?'jog':'walk'):gaitName,c=motion.get(clipName),key=name+'|'+clipName;
+  const socialClip=s.chatSpeaking?'chatSpeakCapture':'chatListenCapture',clipName=passengerIdle?'passengerIdleCapture':waitingIdle?'waitingCapture':!s.carry&&gaitName==='phone'&&loop&&!(s.speed>.22)&&motion.has('phoneCapture')?'phoneCapture':!s.carry&&gaitName==='chat'&&!loop&&typeof s.chatSpeaking==='boolean'&&motion.has(socialClip)?socialClip:!s.carry&&gaitName==='wave'&&!loop&&motion.has('waveCapture')?'waveCapture':!s.carry&&gaitName==='dance_alt'&&motion.has('freestyleCapture')?'freestyleCapture':!s.carry&&gaitName==='dance'&&motion.has('twistCapture')?'twistCapture':!s.carry&&['jump','land'].includes(gaitName)&&motion.has(gaitName+'Capture')?gaitName+'Capture':walking&&motion.get('fastWalk')&&gaitName!=='sneak'?(s.speed>4.5?'run':s.speed>2.65?'jog':'walk'):gaitName,c=motion.get(clipName),key=name+'|'+clipName;
   if(!st){st={name:key,at:now,diversity,mat:new Float32Array(288),prev:new Float32Array(288),hand:new Float32Array(3),previousHand:new Float32Array(3)};sample(name,value,loop,st.mat,st.hand,s.carry,m,clipName);actorStates.set(p,st);}
-  if(st.name!==key){st.fromCapturedAction=st.name.endsWith('Capture');st.danceTravel=null;st.name=key;st.at=now;st.prev.set(st.mat);st.previousHand.set(st.hand);st.sampleAt=-Infinity;}
+  if(st.name!==key){st.fromPhone=st.name.endsWith('|phoneCapture');st.fromCapturedAction=st.name.endsWith('Capture');st.danceTravel=null;st.name=key;st.at=now;st.prev.set(st.mat);st.previousHand.set(st.hand);st.sampleAt=-Infinity;}
   const trans=transitionPlan(st,s,where,now,gaitName,m),travel=locomotionPhase(st,s,where,now,clipName,m);if(walking)value=travel.phase*motion.get(clipName).duration;
   if(trans)st.smoothUntil=now+240;if(st.fromCapturedAction&&(walking||gaitName==='idle')&&now-st.at<160)st.smoothUntil=st.at+240;const recovery=!!(c?.mocap&&now<(st.smoothUntil||0)&&(walking||gaitName==='idle')),continuity=recovery&&st.footHistory?{history:st.footHistory,now,speed:s.speed||0,relaxPins:!walking&&(!trans||trans.weight<.2)}:null;
-  const capturedAction=!!c?.mocap?.action,capturedDance=!!c?.mocap?.dance,capturedGesture=!!c?.mocap?.gesture,capturedWaiting=!!c?.mocap?.idleVariant,actionRecovery=st.fromCapturedAction&&(walking||gaitName==='idle'),danceExit=st.fromCapturedAction&&['dance_alt','dance_macarena'].includes(gaitName),w=clamp((now-st.at)/(capturedDance||capturedWaiting?240:c?.mocap?.social?220:capturedGesture?130:capturedAction?(st.fromCapturedAction?65:100):160),0,1),t=w*w*(3-2*w),captureBlend=!!(danceExit||c?.mocap&&(walking||trans||recovery||capturedAction||actionRecovery||capturedDance||capturedGesture||capturedWaiting));
+  const capturedAction=!!c?.mocap?.action,capturedDance=!!c?.mocap?.dance,capturedGesture=!!c?.mocap?.gesture,capturedWaiting=!!c?.mocap?.idleVariant,capturedPhone=!!c?.mocap?.phone,actionRecovery=st.fromCapturedAction&&(walking||gaitName==='idle'),danceExit=st.fromCapturedAction&&['dance_alt','dance_macarena'].includes(gaitName),w=clamp((now-st.at)/(capturedPhone||st.fromPhone?280:capturedDance||capturedWaiting?240:c?.mocap?.social?220:capturedGesture?130:capturedAction?(st.fromCapturedAction?65:100):160),0,1),t=w*w*(3-2*w),captureBlend=!!(danceExit||c?.mocap&&(walking||trans||recovery||capturedAction||actionRecovery||capturedDance||capturedGesture||capturedWaiting||capturedPhone));
   // Prevent floating-point 30Hz boundary misses on the captured gesture and new rapid-footwork dance.
-  if(!m.lod||now-(st.sampleAt??-Infinity)>=1000/30-((capturedGesture||capturedWaiting||clipName==='freestyleCapture')?.05:0)){
+  if(!m.lod||now-(st.sampleAt??-Infinity)>=1000/30-((capturedGesture||capturedWaiting||capturedPhone||st.fromPhone&&w<1||clipName==='freestyleCapture')?.05:0)){
    sample(name,value,loop,st.mat,st.hand,s.carry,m,clipName);
    if(trans&&trans.weight>.0001){
     const tm=st.transitionMat??=new Float32Array(288),th=st.transitionHand??=new Float32Array(3);
@@ -470,7 +470,7 @@ const WCHumanV3=(()=>{
     blendRigPose(st.mat,tm,trans.weight,modelPivots(m),walking?.38:1);for(let i=0;i<3;i++)st.hand[i]+=(th[i]-st.hand[i])*trans.weight;
    }
    if(captureBlend&&w<1&&st.prev[15]!==0){blendRigPose(st.mat,st.prev,1-t,modelPivots(m));for(let i=0;i<3;i++)st.hand[i]=st.previousHand[i]*(1-t)+st.hand[i]*t;}
-   if(capturedDance||capturedGesture||capturedWaiting){
+   if(capturedDance||capturedGesture||capturedWaiting||capturedPhone){
     // The twist capture marks only low-speed stance portions; its real foot
     // pivots and lifted heel movement survive outside those captured contacts.
     const rig=modelPivots(m),leg=Math.hypot(...vsub(rig[10],rig[9]))+Math.hypot(...vsub(rig[11],rig[10]));
@@ -478,7 +478,7 @@ const WCHumanV3=(()=>{
     // Re-project onto the original model's fixed segment lengths, retaining wrist roll.
     for(const [h,k,f] of [[6,7,8],[12,13,14]]){const H=pivot(st.mat,h,rig[h]),K=pivot(st.mat,k,rig[k]),F=pivot(st.mat,f,rig[f]),N=vadd(H,vmul(unit3(vsub(K,H)),Math.hypot(...vsub(rig[k],rig[h])))),T=vadd(N,vmul(unit3(vsub(F,K)),Math.hypot(...vsub(rig[f],rig[k]))));fitAt(st.mat,h,H,vsub(K,H),vsub(N,H),rig);fitAt(st.mat,k,N,vsub(F,K),vsub(T,N),rig);setPivot(st.mat,f,T,rig);if(f===14)for(let k=0;k<3;k++)st.hand[k]+=T[k]-F[k];}
     const phase=capturedGesture?clamp(value,0,1):phase01(value/c.duration),stride=c.mocap.stride*clamp(leg/.868,.7,1.3),tr=st.danceTravel??={phase,stride,plants:[null,null],model:m.name};
-    if(tr.model!==m.name||!capturedWaiting&&phase<tr.phase&&tr.phase-phase>.5){tr.plants=[null,null];tr.model=m.name;}tr.phase=phase;tr.stride=stride;
+    if(tr.model!==m.name||!capturedWaiting&&!capturedPhone&&phase<tr.phase&&tr.phase-phase>.5){tr.plants=[null,null];tr.model=m.name;}tr.phase=phase;tr.stride=stride;
     const d=capturedLegs(st.mat,m,c,tr,where);st.hand[1]-=d;
     // Both feet may swivel while supporting the body. Align the lowest sole
     // to the actual ground, not the pelvis, retaining natural knee flexion.
@@ -496,7 +496,7 @@ const WCHumanV3=(()=>{
    st.sampleAt=now;
   }
   if(!captureBlend&&w<1&&st.prev[15]!==0){for(let i=0;i<288;i++)st.mat[i]=st.prev[i]*(1-t)+st.mat[i]*t;for(let i=0;i<3;i++)st.hand[i]=st.previousHand[i]*(1-t)+st.hand[i]*t;}
-  m.captureIdle=waitingIdle; m.captureTransition=trans?{clip:trans.clip,phase:trans.phase,weight:trans.weight}:null;
+  m.captureIdle=waitingIdle;m.capturePhone=capturedPhone; m.captureTransition=trans?{clip:trans.clip,phase:trans.phase,weight:trans.weight}:null;
   if(c?.mocap&&(walking||gaitName==='idle')){const [x,,z,a,size]=where,cos=Math.cos(a),sin=Math.sin(a),rig=modelPivots(m);st.footHistory={at:now,feet:[11,17].map(j=>{const p=pivot(st.mat,j,rig[j]),X=p[0]*size[0]*m.scale,Z=p[2]*size[2]*m.scale;return [x+cos*X+sin*Z,p[1]*size[1]*m.scale,z-sin*X+cos*Z];})};}else{st.footHistory=null;st.smoothUntil=0;}
   m.hand=Array.from(st.hand).map(v=>v*m.scale);
   // Blend the displayed prop on the same timeline as the pose.
