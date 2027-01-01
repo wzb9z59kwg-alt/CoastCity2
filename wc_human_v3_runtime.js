@@ -50,7 +50,7 @@ const WCHumanV3=(()=>{
  const lodPacks=new Map(),lodCache=new Map();
  const cache=new Map(),textures=new Map(),queue=[],identity=new WeakMap(),actorStates=new WeakMap();
  let motion=null,motionPromise=null,inflight=0,serial=0,gpu=null,failed=false;
- const get=path=>fetch(BASE+path+(path==='ref-lod.whv'?'?rev=20270101-native-rig2':path==='motion.whv'?'?rev=20270101-wave1':''),{cache:'force-cache'}).then(r=>{if(!r.ok)throw Error('Human V3 HTTP '+r.status);return r.arrayBuffer()});
+ const get=path=>fetch(BASE+path+(path==='ref-lod.whv'?'?rev=20270101-native-rig2':path==='motion.whv'?'?rev=20270101-freestyle1':''),{cache:'force-cache'}).then(r=>{if(!r.ok)throw Error('Human V3 HTTP '+r.status);return r.arrayBuffer()});
  function init(gl,prog,A,U){
   if(gpu)return gpu;const loc=k=>gl.getUniformLocation(prog,k),attr=k=>gl.getAttribLocation(prog,k);
   gpu={gl,prog,A,U,uv:attr('wcHumanUV'),joint:attr('wcHumanJoint'),weight:attr('wcHumanWeight'),on:loc('wcHumanOn'),bones:loc('wcHumanBone[0]'),texOn:loc('wcHumanTexOn'),alpha:loc('wcHumanAlpha'),skin:loc('wcHumanSkin'),grip:loc('wcHumanGrip'),expression:loc('wcHumanExpression'),tex:loc('wcHumanTex')};
@@ -59,7 +59,7 @@ const WCHumanV3=(()=>{
  }
  function preload(){
   if(!motionPromise)motionPromise=get('motion.whv').then(decode).then(o=>{
-   if(o.meta.joints!==18||![37,39,43,45,46,47].includes(o.meta.clips.length))throw Error('Human V3 rig mismatch');
+   if(o.meta.joints!==18||![37,39,43,45,46,47,48].includes(o.meta.clips.length))throw Error('Human V3 rig mismatch');
    motion=new Map(o.meta.clips.map(c=>[c.name,{...c,mat:new Float32Array(o.buffer,o.base+c.offset,c.frames*18*16),hands:new Float32Array(o.buffer,o.base+c.hand,c.frames*3)}]));
    if(!clipNames.every(k=>motion.has(k)))throw Error('Human V3 missing animation');
   }).catch(e=>{failed=true;console.warn('Human V3 motion:',e);});
@@ -444,14 +444,14 @@ const WCHumanV3=(()=>{
  function render(m,p,s,where){
   const g=gpu,{gl,A,U}=g,now=performance.now();let [name,value,loop]=choose(s);
   const gaitName=name.startsWith('carry')?name.slice(5).toLowerCase():name,walking=['walk','run','sneak'].includes(gaitName);
-  const clipName=!s.carry&&gaitName==='wave'&&!loop&&motion.has('waveCapture')?'waveCapture':!s.carry&&gaitName==='dance'&&motion.has('twistCapture')?'twistCapture':!s.carry&&['jump','land'].includes(gaitName)&&motion.has(gaitName+'Capture')?gaitName+'Capture':walking&&motion.get('fastWalk')&&gaitName!=='sneak'?(s.speed>4.5?'run':s.speed>2.65?'jog':'walk'):gaitName,c=motion.get(clipName),key=name+'|'+clipName;
+  const clipName=!s.carry&&gaitName==='wave'&&!loop&&motion.has('waveCapture')?'waveCapture':!s.carry&&gaitName==='dance_alt'&&motion.has('freestyleCapture')?'freestyleCapture':!s.carry&&gaitName==='dance'&&motion.has('twistCapture')?'twistCapture':!s.carry&&['jump','land'].includes(gaitName)&&motion.has(gaitName+'Capture')?gaitName+'Capture':walking&&motion.get('fastWalk')&&gaitName!=='sneak'?(s.speed>4.5?'run':s.speed>2.65?'jog':'walk'):gaitName,c=motion.get(clipName),key=name+'|'+clipName;
   let st=actorStates.get(p);if(!st){let diversity=.25;if(/^ref-|^npc-|^police-/.test(m.name)){let seed=2166136261;for(const k of String(p.identity?.seed??p.wcV2Seed??p.seed??p.id??npcId(p)))seed=Math.imul(seed^k.charCodeAt(0),16777619)>>>0;diversity=(seed%997)/997;}st={name:key,at:now,diversity,mat:new Float32Array(288),prev:new Float32Array(288),hand:new Float32Array(3),previousHand:new Float32Array(3)};sample(name,value,loop,st.mat,st.hand,s.carry,m,clipName);actorStates.set(p,st);}
   if(st.name!==key){st.fromCapturedAction=st.name.endsWith('Capture');st.danceTravel=null;st.name=key;st.at=now;st.prev.set(st.mat);st.previousHand.set(st.hand);st.sampleAt=-Infinity;}
   const trans=transitionPlan(st,s,where,now,gaitName,m),travel=locomotionPhase(st,s,where,now,clipName,m);if(walking)value=travel.phase*motion.get(clipName).duration;
   if(trans)st.smoothUntil=now+240;if(st.fromCapturedAction&&(walking||gaitName==='idle')&&now-st.at<160)st.smoothUntil=st.at+240;const recovery=!!(c?.mocap&&now<(st.smoothUntil||0)&&(walking||gaitName==='idle')),continuity=recovery&&st.footHistory?{history:st.footHistory,now,speed:s.speed||0,relaxPins:!walking&&(!trans||trans.weight<.2)}:null;
   const capturedAction=!!c?.mocap?.action,capturedDance=!!c?.mocap?.dance,capturedGesture=!!c?.mocap?.gesture,actionRecovery=st.fromCapturedAction&&(walking||gaitName==='idle'),danceExit=st.fromCapturedAction&&['dance_alt','dance_macarena'].includes(gaitName),w=clamp((now-st.at)/(capturedDance?240:capturedGesture?130:capturedAction?(st.fromCapturedAction?65:100):160),0,1),t=w*w*(3-2*w),captureBlend=!!(danceExit||c?.mocap&&(walking||trans||recovery||capturedAction||actionRecovery||capturedDance||capturedGesture));
-  // Prevent floating-point 30Hz boundary misses on the short captured gesture.
-  if(!m.lod||now-(st.sampleAt??-Infinity)>=1000/30-(capturedGesture?.05:0)){
+  // Prevent floating-point 30Hz boundary misses on the captured gesture and new rapid-footwork dance.
+  if(!m.lod||now-(st.sampleAt??-Infinity)>=1000/30-((capturedGesture||clipName==='freestyleCapture')?.05:0)){
    sample(name,value,loop,st.mat,st.hand,s.carry,m,clipName);
    if(trans&&trans.weight>.0001){
     const tm=st.transitionMat??=new Float32Array(288),th=st.transitionHand??=new Float32Array(3);
