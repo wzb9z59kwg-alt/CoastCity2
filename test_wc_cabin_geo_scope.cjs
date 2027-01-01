@@ -1,0 +1,16 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const source=fs.readFileSync(process.argv[2],'utf8');
+const cut=(a,b)=>{const i=source.indexOf(a),j=source.indexOf(b,i+a.length);assert(i>=0&&j>i);return source.slice(i,j);};
+const geo=source.indexOf('/* Crown City: SV Geographic World.');
+assert(geo>source.indexOf('function wcCabinRenderBody'));
+assert(source.indexOf('window.wcV3RenderLocalGeoRiders=function',geo)>geo);
+const car={},peer={vehicleId:'remote'},calls=[],ctx=vm.createContext({car,window:{wcV3GeoActive:()=>true},wcCabinMotionFrame:()=>({}),wcDrawCarOccupant:c=>calls.push(['driver',c]),wcCabinDrawSteering:c=>calls.push(['steer',c])});
+const outer=cut('function wcCabinRenderBody','function wcDrawCarOccupant');
+const bridge=cut('window.wcV3RenderLocalGeoRiders=function','function geoPeerInterpolation');
+assert(!outer.includes('geoDrawRiders(')&&!outer.includes('geoDrawOccupant(')&&!outer.includes('geoOwnVehicle'));
+vm.runInContext(outer+'\nthis.local=wcCabinRenderBody;this.remote=wcCabinRenderRemote;',ctx);
+vm.runInContext('(function(){const activated=true,geoOwnVehicle="local";const geoDrawRiders=(c,id)=>this.calls.push(["riders",c,id]),geoDrawOccupant=(c,row,i)=>this.calls.push(["occupant",c,row,i]);\n'+bridge+'\n}).call(this);',Object.assign(ctx,{calls}));
+ctx.local(car,0,0,0);ctx.remote(peer);
+assert.deepEqual(calls.map(x=>Array.from(x)),[['driver',car],['riders',car,'local'],['steer',car],['occupant',peer,peer,0],['riders',peer,'remote'],['steer',peer]]);
+assert.equal(ctx.geoOwnVehicle,undefined);assert.equal(ctx.geoDrawRiders,undefined);assert.equal(ctx.geoDrawOccupant,undefined);
+console.log('PASS actual emitted global cabin calls route to lexical private geo rendering only, exact local/remote occupants and steering, no leaked seat state');
