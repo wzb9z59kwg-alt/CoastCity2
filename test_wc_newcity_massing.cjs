@@ -1,5 +1,5 @@
 const fs=require('fs'),vm=require('vm'),assert=require('node:assert/strict');
-const src=fs.readFileSync(__dirname+'/wc_local_world.js','utf8'),start=src.indexOf('function wcLocalMassing(f)'),end=src.indexOf('function wcLocalBox',start);
+const src=fs.readFileSync(__dirname+'/wc_local_world.js','utf8'),start=src.indexOf('const WC_ARCH_FAMILIES'),end=src.indexOf('function wcLocalBox',start);
 const c=vm.createContext({});vm.runInContext(src.slice(start,end)+';this.parts=wcLocalMassing;',c);
 const layout=JSON.parse(fs.readFileSync(__dirname+'/wc_new_city_layout.json','utf8'));
 let podiums=0,towers=0;

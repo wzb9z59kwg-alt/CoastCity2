@@ -6,8 +6,8 @@ function wcLocalTileDecode(raw){
  const t={...raw,dem:null,water:[],parks:[],labels:[],meshes:[],buildings:[],roads:[]};
  const decode=r=>{const [a,b,w,kind]=r;return {points:[a.slice(0,2),b.slice(0,2)],heights:[a[2],b[2]],w,bridge:kind===1,airport:kind===2,water:false};};
  t.roads=raw.roads.map(decode);t.roadMask=(raw.roadMask||raw.roads).map(decode);
- for(const h of raw.houses){const [id,x,z,a,w,H,d,owned,added=false]=h,cs=Math.cos(a),sn=Math.sin(a),ring=[[-w/2,-d/2],[w/2,-d/2],[w/2,d/2],[-w/2,d/2]].map(([X,Z])=>[x+cs*X+sn*Z,z-sn*X+cs*Z]);
-  t.buildings.push({id,x,z,a,w,d,h:H,base:0,b:bbox(ring),rings:[ring],owned,added});
+ for(const h of raw.houses){const [id,x,z,a,w,H,d,owned,added=false,lotId,zone,assetProfile]=h,cs=Math.cos(a),sn=Math.sin(a),ring=[[-w/2,-d/2],[w/2,-d/2],[w/2,d/2],[-w/2,d/2]].map(([X,Z])=>[x+cs*X+sn*Z,z-sn*X+cs*Z]);
+  t.buildings.push({id,x,z,a,w,d,h:H,base:0,b:bbox(ring),rings:[ring],owned,added,lotId,zone,assetProfile});
  }return t;
 }
 function wcLocalHarborZone(x,z){const h=wcLocalMetadata?.landmarks?.harbor?.center;if(!h)return null;const X=x-h[0],Z=z-h[1];if((X/310)**2+(Z/200)**2>1)return null;return (X/215)**2+(Z/119)**2<1||(X>190&&Math.abs(Z)<49)?'water':'land';}
@@ -70,12 +70,45 @@ function wcLocalNewCityActive(){return wcLocalNewCityMode;}
 // A traditional streetwall podium makes taller downtown towers present the
 // approved 3–5-storey architectural scale at the pavement. Existing footprint,
 // registered door, full height and every lot identity remain unchanged.
+// The layout already defines land use per parcel. Preserve its identity through
+// streaming, and give these real parcels distinct architectural rhythms.
+const WC_ARCH_FAMILIES=[
+ // source, target bay width/height, roof/trim style
+ ['urban',2.45,3.05,'row'],['factory',2.75,3.20,'brick'],
+ ['urban',3.20,3.10,'stucco'],['factory',3.50,3.35,'shop'],
+ ['urban',2.80,3.00,'apartment'],['factory',4.15,3.55,'office'],
+ ['factory',3.90,3.80,'workshop'],['factory',4.65,4.35,'warehouse'],
+ ['urban',3.25,3.00,'coastal'],['urban',3.55,3.45,'hotel']
+];
+function wcArchitecturalStyle(f){
+ const p=f.assetProfile||'',z=f.zone||'';
+ const hash=(Math.imul(Math.round(f.x*1000),73856093)^Math.imul(Math.round(f.z*1000),19349663)^Math.imul((f.lotId??f.id)+1,83492791))>>>0;
+ let family;
+ if(p==='brick-house')family=1;
+ else if(p==='stucco-house')family=2;
+ else if(p==='townhouse'||p==='home')family=z==='coastal'?8:hash%3;
+ else if(p==='office')family=5;
+ else if(p==='hotel')family=9;
+ else if(p==='warehouse'||p==='harbor')family=7;
+ else if(p==='workshop'||p==='garage'||p==='race'||p==='bowling')family=6;
+ else if(z==='coastal')family=8;
+ else if(p==='apartment')family=4;
+ else if(z==='downtown'&&p==='shop')family=hash%5===0?5:3;
+ else if(p==='mixed-use')family=hash%2?3:4;
+ else if(z==='residential')family=hash%3;
+ else if(z==='industrial'||z==='port'||z==='airport')family=6+hash%2;
+ else family=hash%6;
+ const [source,bay,floor,trim]=WC_ARCH_FAMILIES[family],variant=(hash>>>7)%3,pattern=((hash>>>5)+Math.imul(f.lotId??0,5))%16;
+ // A shared set of real source meshes/textures, with different spans, floor
+ // heights, rhythm, trim and paint for each parcel. Never move a building.
+ return {family,source,bay:bay+[0,-.18,.24][(hash>>>13)%3],floor:floor+[0,-.12,.15][(hash>>>17)%3],variant,pattern,trim,code:family*3+variant+1};
+}
 function wcLocalMassing(f){
- const part={...f,y:0,podium:true};
+ const arch=wcArchitecturalStyle(f),part={...f,arch,y:0,podium:true};
  if(f.h<26||Math.min(f.w,f.d)<6.2)return [part];
  const base=Math.min(15,Math.max(9,Math.round(f.h*.29/3)*3));
  const setback=Math.min(1.25,Math.max(.45,Math.min(f.w,f.d)*.13));
- return [{...part,h:base},{...f,y:base,h:f.h-base,w:f.w-2*setback,d:f.d-2*setback,podium:false}];
+ return [{...part,h:base},{...f,arch,y:base,h:f.h-base,w:f.w-2*setback,d:f.d-2*setback,podium:false}];
 }
 // Authentic source-baked LOD for new-city only. Every tile is projected
 // from original CC0 Poly Haven wall + window geometry and source textures.
@@ -83,11 +116,12 @@ function wcLocalMassing(f){
 const wcTowerLODGPU=new Map();let wcTowerLODBytes=0;
 function wcTowerShape(o){
  if(o.shapeOverride)return o.shapeOverride;
+ if(o.arch)return wcArchShape(o);
  return [Math.max(1,Math.min(64,Math.round(o.w/3))),Math.max(1,Math.min(64,Math.round(o.d/3))),Math.max(1,Math.min(64,o.floors||Math.round(o.h/3)))];
 }
-function wcTowerSource(o){return o.source||(o.id%3===2?'factory':'urban');}
+function wcTowerSource(o){return o.source||o.arch?.source||(o.id%3===2?'factory':'urban');}
 function wcTowerSeed(o){return Number.isFinite(o.seed)?o.seed:typeof wcAssetHash==='function'?wcAssetHash(o.x||0,o.z||0,76):.37;}
-function wcTowerVariant(source,row,face,bay,seed){const k=(row*5+face*3+bay*7+Math.floor(seed*11))%3===0?1:0;return -48-(source==='factory'?2:0)-k;}
+function wcTowerVariant(source,row,face,bay,seed,arch){const k=wcArchAlt(arch,bay,row,face,seed)?1:0;return -48-(source==='factory'?2:0)-k;}
 // Medium distance façade relief: real source-derived frame mesh + exact
 // source-baked wall/glass projection. Only camera-facing fallback bays use it.
 // Existing near source and horizon budgets are independent and unchanged.
@@ -179,7 +213,7 @@ function wcMidReliefCost(o,shape,mask,lo,hi,entryFace=-1,entryBay=-1,compact=fal
  for(let f=0;f<4;f++)if(mask&(1<<f)){
   const nb=f%2?rows:cols;
   for(let r=lo;r<hi;r++)for(let j=0;j<nb;j++){
-   const tag=wcTowerVariant(source,r+off,f,j,seed),alt=tag===-49||tag===-51;
+   const tag=wcTowerVariant(source,r+off,f,j,seed,o.arch),alt=tag===-49||tag===-51;
    // 18 physical surround tris replacing 2 flat tris, plus real source frame.
    if(!(r===0&&f===entryFace&&j===entryBay))cost+=16+(compact?2:wcMidSource(source,alt).frames)+(j===0?4:0)+(j===nb-1?4:0);
    if(r===floors-1&&!o.noRoof)cost+=wcFacadeSource(source+'_whole_cornice').length/30;
@@ -218,11 +252,11 @@ function wcMidReliefPlan(o,eye){
 }
 function wcMidReliefBuffer(o,plan){
  const [cols,rows,floors]=plan.shape,source=wcTowerSource(o),seed=Math.floor(wcTowerSeed(o)*8)/8+.03125,off=o.floorOffset||0,
- key=[source,cols,rows,floors,Math.floor(seed*8),off,plan.mask,plan.lo,plan.hi,plan.compact?1:0,plan.depthX,plan.depthZ,plan.entryFace,plan.entryBay,o.noRoof?1:0].join(':');
+ key=[source,cols,rows,floors,Math.floor(seed*8),off,plan.mask,plan.lo,plan.hi,plan.compact?1:0,plan.depthX,plan.depthZ,plan.entryFace,plan.entryBay,o.noRoof?1:0,o.arch?.code||0,o.arch?.pattern||0].join(':');
  let mesh=wcMidFacadeGPU.get(key);
  if(mesh){wcMidFacadeGPU.delete(key);wcMidFacadeGPU.set(key,mesh);return mesh;}
  if(wcMidFacadeBuilds<=0)return null;wcMidFacadeBuilds--;
- const v=[];wcTowerLODEmit(v,{x:0,y:0,z:0,a:0,w:1,d:1,h:1,source,seed,floors,cols,rows,floorOffset:off,shapeOverride:[cols,rows,floors],relief:plan,noRoof:o.noRoof},false);
+ const v=[];wcTowerLODEmit(v,{x:0,y:0,z:0,a:0,w:1,d:1,h:1,source,seed,floors,cols,rows,floorOffset:off,shapeOverride:[cols,rows,floors],relief:plan,noRoof:o.noRoof,arch:o.arch},false);
  const a=new Float32Array(v),baseTris=4*(cols+rows)*floors+2,extra=a.length/30-baseTris;
  if(extra>plan.cost||extra>wcMidFacadeBudget)return null;
  const b=gl.createBuffer();if(!b)return null;gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,a,gl.STATIC_DRAW);bound=null;
@@ -242,12 +276,12 @@ function wcMidReliefDraw(o,col,eye){
 function wcTowerLODEmit(out,o,coarse=false){
  const [cols,rows,floors]=wcTowerShape(o),source=wcTowerSource(o),seed=Math.floor(wcTowerSeed(o)*8)/8+.03125,startFloor=o.floorOffset||0,c=Math.cos(o.a||0),s=Math.sin(o.a||0);
  const W=o.w,D=o.d,H=o.h,Y=o.y||0,X=o.x||0,Z=o.z||0;
- const push=(p,N,uv,tag)=>{const [x,y,z]=p,[nx,ny,nz]=N;out.push(X+c*x+s*z,Y+y,Z-s*x+c*z,c*nx+s*nz,ny,-s*nx+c*nz,...uv,tag);};
+ const push=(p,N,uv,tag)=>{const [x,y,z]=p,[nx,ny,nz]=N;out.push(X+c*x+s*z,Y+y,Z-s*x+c*z,c*nx+s*nz,ny,-s*nx+c*nz,...uv,wcArchTag(tag,o.arch));};
  // Per-bay triangles in visible individual towers avoid fract derivatives
  // across window seams; horizon batch is only 8 side tris per building part.
  for(let f=0;f<4;f++){
   const h=f*Math.PI/2,C=Math.cos(h),S=Math.sin(h),span=f%2?D:W,dep=f%2?W:D,nb=f%2?rows:cols,
-   half=Math.max(.02,dep/2-(o.shapeOverride?0:.012)),n=[S,0,C];
+   half=Math.max(.02,dep/2-(o.arch?(o.shapeOverride?.018:.10):(o.shapeOverride?0:.012))),n=[S,0,C];
   function point(t,y){return [S*half+C*t,y,C*half-S*t];}
   function face(lo,hi,y0,y1,U,V,mat,k,u0=0,v0=0){
    const a=point(lo,y0),b=point(hi,y0),d=point(hi,y1),e=point(lo,y1);
@@ -257,11 +291,11 @@ function wcTowerLODEmit(out,o,coarse=false){
   }
   const k=(seed+.073*f)%1;
   if(coarse){
-   face(-span/2,span/2,0,H,nb,floors,wcTowerVariant(source,startFloor,f,0,seed),k,0,-startFloor-floors);
+   face(-span/2,span/2,0,H,nb,floors,wcTowerVariant(source,startFloor,f,0,seed,o.arch),k,0,-startFloor-floors);
   }else{
    for(let r=0;r<floors;r++)for(let j=0;j<nb;j++){
     const lo=span*(j/nb-.5),hi=span*((j+1)/nb-.5),y0=H*r/floors,y1=H*(r+1)/floors;
-    const mat=wcTowerVariant(source,r+startFloor,f,j,seed),relief=o.relief;
+    const mat=wcTowerVariant(source,r+startFloor,f,j,seed,o.arch),relief=o.relief;
     if(relief&&(relief.mask&(1<<f))&&r>=relief.lo&&r<relief.hi)wcMidReliefBay({push,o,source,faceIndex:f,C,S,half,lo,hi,y0,y1,j,r,startFloor,k,mat,relief,faceBays:nb});
     else face(lo,hi,y0,y1,1,1,mat,k,j,-(startFloor+r+1));
    }
@@ -277,12 +311,12 @@ function wcTowerLODAppend(b,o,col,coarse=true){
 function wcTowerLODBuffer(o){
  const [cols,rows,floors]=wcTowerShape(o),source=wcTowerSource(o),
  seed=Math.floor(wcTowerSeed(o)*8)/8+.03125,off=(o.floorOffset||0)%18;
- const key=[source,cols,rows,floors,Math.floor(seed*8),off].join(':');
+ const key=[source,cols,rows,floors,Math.floor(seed*8),off,o.arch?.code||0,o.arch?.pattern||0].join(':');
  let mesh=wcTowerLODGPU.get(key);
  if(mesh){wcTowerLODGPU.delete(key);wcTowerLODGPU.set(key,mesh);return mesh;}
  // Build in normalized building-local coordinates; actual instance scale
  // retains exact old footprint, total height and source bay aspect.
- const v=[];wcTowerLODEmit(v,{x:0,y:0,z:0,a:0,w:1,d:1,h:1,source,seed,floors,cols,rows,floorOffset:off,shapeOverride:[cols,rows,floors]},false);
+ const v=[];wcTowerLODEmit(v,{x:0,y:0,z:0,a:0,w:1,d:1,h:1,source,seed,floors,cols,rows,floorOffset:off,shapeOverride:[cols,rows,floors],arch:o.arch},false);
  const a=new Float32Array(v),b=gl.createBuffer();if(!b)return null;
  gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,a,gl.STATIC_DRAW);bound=null;
  mesh={b,n:a.length/10,bytes:a.byteLength};wcTowerLODGPU.set(key,mesh);wcTowerLODBytes+=mesh.bytes;
@@ -1187,7 +1221,90 @@ function wcLocalNewCityShell(id,plain=false){
 }
 // Street-level architectural detail stays in the facade budget; upper floors
 // get properly sized 3m fallback windows and cheap roof silhouettes.
-let wcLocalRoofCap=null,wcLocalRoofVent=null;
+const wcArchDecorCache=new Map();let wcArchDecorBudget=0,wcArchDecorBuilds=0;
+function wcArchDecorBegin(){wcArchDecorBudget=quality>=3?7000:quality===2?4000:1800;wcArchDecorBuilds=quality>=3?4:quality===2?3:2;}
+function wcArchEntryFace(part){
+ return part.podium&&part.wcEntry&&Number.isFinite(part.wcEntry.a)?((Math.round((part.wcEntry.a-part.a)/(Math.PI/2))%4)+4)%4:-1;
+}
+function wcArchDecorGeometry(part){
+ const a=part.arch,[nx,nz,F]=wcTowerShape(part),fh=1/F,h=part.h,b=new Mesh(),f=a.family,v=a.variant,q=Math.floor(a.pattern/4);
+ // Architectural material colors: actual scanned brick or concrete (existing
+ // textures), not a checkerboard. Bands stay in the rendered/collision parcel.
+ const stone=f===5||f===7?[.34,.40,.43]:f===8?[.81,.80,.71]:f===1?[.62,.55,.44]:[.61,.59,.53],metal=[.22,.25,.26],roof=[.27,.28,.29];
+ const band=(y,height,colour=stone,mat=33.5,skip=-1)=>{
+  if(skip!==2)b.box(0,y,-.485,.966,height,.026,colour,mat);
+  if(skip!==0)b.box(0,y,.485,.966,height,.026,colour,mat);
+  if(skip!==3)b.box(-.485,y,0,.026,height,.944,colour,mat);
+  if(skip!==1)b.box(.485,y,0,.026,height,.944,colour,mat);
+ };
+ // A parapet profile rather than the same solid slab on every roof.
+ band(1-.024/h,(f===5||f===7?.13:f===2||f===8?.28:.19)/h,stone);
+ if(f===0||f===1||f===4||f===9)band(1-.20/h,.10/h,stone);
+ if(f===1||f===0||f===2){band(.18/h,.17/h,stone,33.5,wcArchEntryFace(part));}
+ if(f===5||f===7||f===6){
+  // Industrial/modern expressed beams and metal cladding rhythm. One/two
+  // actual bands per building instead of overdraw on every window.
+  band((F>1?fh:0.80),.13/h,metal,33.5);
+  if(F>3)band(Math.floor(F*.55)*fh,.10/h,metal,33.5);
+ }else if(f===3||f===9){
+  // A continuous stone fascia over ground-floor storefronts. Same entrance
+  // remains unobstructed; not a new walkable canopy or fake doorway.
+  band(Math.min(.96,fh-.10/h),.24/h,f===3?metal:stone);
+ }else if(f===4||f===8){
+  // Source window reveals receive slim raised horizontal sill bands, a
+  // different apartment/coastal facade rhythm from townhouse and workshop.
+  for(let r=1;r<Math.min(F,5);r+=2)band(r*fh+.07/h,.11/h,stone);
+  // Shallow French balconies protect the upper source window openings.
+  // The railing remains inside the building footprint and does not create
+  // a walkable ledge across the sidewalk. Keep sparsely repeated bays.
+  if(F>1&&part.podium)for(let r=1;r<Math.min(F,4);r++)for(let j=0;j<nx;j++){
+   if((j+r+a.pattern)%3!==0)continue;
+   const x=(j+.5)/nx-.5,w=.53/nx,y=r*fh+.26/h,height=.65/h,bar=.035/h;
+   for(const z of [-.487,.487]){
+    const depth=Math.min(.012,.065/part.d);
+    b.box(x,y,z,w,bar,depth,metal,33.7);
+    b.box(x,y+height,z,w,bar,depth,metal,33.7);
+    for(const k of [-.44,0,.44])b.box(x+k*w,y,z,.025/part.w,height,depth,metal,33.7);
+   }
+  }
+ }
+ // An inset vertical pilaster on each side creates row-house rhythm.
+ if(f===0||f===2||f===4||f===9){
+  const w=Math.min(.035,.22/part.w),d=Math.min(.035,.22/part.d);
+  for(const x of [-.47,.47])for(const z of [-.485,.485])b.box(x,0,z,w,1-.28/h,.026,stone,33.5);
+  for(const z of [-.47,.47])for(const x of [-.485,.485])b.box(x,0,z,.026,1-.28/h,d,stone,33.5);
+ }
+ // Four distinct low parapet/roofline profiles complement the window
+ // rhythms. All caps remain below the existing 0.34m rooftop allowance.
+ if(q===1){
+  for(const x of [-.435,.435])for(const z of [-.435,.435])b.box(x,1-.10/h,z,.085,.38/h,.085,stone,33.5);
+ }else if(q===2){
+  b.box(0,1,0,.62,.22/h,.22,roof,33.5);
+  b.box(0,1+.22/h,0,.65,.05/h,.25,metal,33.7);
+ }else if(q===3){
+  band(1-.12/h,.07/h,metal,33.7);
+  for(const x of [-.30,.30])b.box(x,1,0,.13,.24/h,.55,roof,33.5);
+ }
+ if(v===0&&(f===1||f===4||f===5||f===6||f===7)&&h>8&&q<2){
+  b.box(.18,1,.13,.22,.28/h,.22,roof,33.5);
+  b.box(.18,1+.28/h,.13,.25,.045/h,.25,metal,33.5);
+ }else if(v===1&&h>8&&q<2){
+  // Small actual skylight cap on an existing roof, not a new building story.
+  b.box(-.13,1,-.15,.22,.18/h,.28,roof,33.5);
+  b.box(-.13,1+.18/h,-.15,.24,.035/h,.30,metal,33.5);
+ }
+ return b;
+}
+function wcArchDecorDraw(part,dist){
+ if(!part.arch||dist>(quality>=3?68:quality===2?52:32)||wcArchDecorBudget<12)return;
+ const [nx,nz,F]=wcTowerShape(part),key=[part.arch.code,part.arch.pattern,part.podium?1:0,wcArchEntryFace(part),nx,nz,F,Math.round(part.h*4),Math.round(part.w*4),Math.round(part.d*4)].join(':');
+ let mesh=wcArchDecorCache.get(key);
+ if(!mesh){if(wcArchDecorBuilds<=0)return;wcArchDecorBuilds--;const b=wcArchDecorGeometry(part);if(b.v.length/30>wcArchDecorBudget)return;mesh=b.upload();wcArchDecorCache.set(key,mesh);
+  while(wcArchDecorCache.size>96){const [k,v]=wcArchDecorCache.entries().next().value;gl.deleteBuffer(v.b);if(bound===v)bound=null;wcArchDecorCache.delete(k);}
+ }else{wcArchDecorCache.delete(key);wcArchDecorCache.set(key,mesh);}
+ if(mesh.n/3>wcArchDecorBudget)return;wcArchDecorBudget-=mesh.n/3;
+ draw(mesh,part.x,part.y,part.z,part.a,white,[part.w,part.h,part.d]);
+}
 // Distance to the actual rotated wall/footprint, not the building centroid.
 // A wide building can be directly beside the player while its center is far away.
 function wcLocalFacadeDistance(f,eye){
@@ -1218,8 +1335,8 @@ function wcGeoRenderSize(cssW,cssH,rat,preset,resScale){
 function wcLocalMassingDraw(f,eye,shadow=false){
  const parts=wcLocalMassing(f),col=wcLocalPalette(f.id)[0],distance=wcLocalFacadeDistance(f,eye),centerDistance=Math.hypot(f.x-eye[0],f.z-eye[2]),detailEligible=!shadow&&wcLocalFacadeVisible(f,eye);let podiumDetailed=false;
  for(const part of parts){
-  const source=wcTowerSource(f),seed=wcTowerSeed(f),common={...part,source,seed},variant=Math.floor(wcAssetHash(f.x,f.z,41)*3);
-  const detail=detailEligible&&part.podium&&wcDrawFacade({w:part.w,d:part.d,h:part.h,source,a:f.a,col,deep:true,eye,entry:f.wcEntry,variant},f.x,part.y,f.z,distance);if(part.podium)podiumDetailed=detail;
+  const source=wcTowerSource(part),seed=wcTowerSeed(f),common={...part,source,seed},variant=part.arch.variant;
+  const detail=detailEligible&&part.podium&&wcDrawFacade({w:part.w,d:part.d,h:part.h,source,a:f.a,col,deep:true,eye,entry:f.wcEntry,variant,arch:part.arch},f.x,part.y,f.z,distance);if(part.podium)podiumDetailed=detail;
   if(shadow||detail){
    const inset=detail?1.02:.22;
    draw(wcLocalNewCityShell(f.id,true),part.x,part.y,part.z,part.a,col,[part.w-inset,part.h,part.d-inset]);
@@ -1229,7 +1346,7 @@ function wcLocalMassingDraw(f,eye,shadow=false){
    // nearby podium budgets on the top of a skyscraper.
    const F=wcTowerShape(part)[2],fh=part.h/F,N=Math.min(3,F),i=Math.max(0,Math.min(F-N,Math.floor((eye[1]-part.y)/fh)-1)),y=part.y+i*fh,h=N*fh;
    const d3=Math.hypot(wcLocalFacadeDistance(part,eye),eye[1]-(y+h*.5));
-   const high=wcDrawFacade({w:part.w,d:part.d,h,source,a:f.a,col,deep:true,eye,variant,noBase:i>0||part.y>0,noRoof:i+N<F},f.x,y,f.z,d3);
+   const high=wcDrawFacade({w:part.w,d:part.d,h,source,a:f.a,col,deep:true,eye,variant,arch:part.arch,floors:N,noBase:i>0||part.y>0,noRoof:i+N<F},f.x,y,f.z,d3);
    if(high){
     if(i>0)wcTowerLODDraw({...common,h:i*fh,floors:i},col);
     draw(wcLocalNewCityShell(f.id,true),part.x,y,part.z,part.a,col,[part.w-1.02,h,part.d-1.02]);
@@ -1240,14 +1357,7 @@ function wcLocalMassingDraw(f,eye,shadow=false){
    // source-baked wall/window meshes. No fake M2 checkerboard.
    if(!wcTowerLODDraw(common,col,detailEligible?eye:null))draw(wcLocalNewCityShell(f.id,true),part.x,part.y,part.z,part.a,col,[part.w-.22,part.h,part.d-.22]);if(part.podium&&wcMidFacadeLastDoorInset)podiumDetailed=true;
   }
-  if(!shadow&&centerDistance<75){
-   if(!wcLocalRoofCap){const b=new Mesh();b.box(0,0,0,1,.20,1,[.48,.46,.43],33.5);b.box(0,.20,0,.98,.12,.98,[.31,.32,.32],33.5);wcLocalRoofCap=b.upload();}
-   draw(wcLocalRoofCap,part.x,part.y+part.h-.08,part.z,part.a,white,[part.w,1,part.d]);
-   if(part.h>10&&Math.min(part.w,part.d)>5&&part===parts[parts.length-1]){
-    if(!wcLocalRoofVent){const b=new Mesh();b.box(0,0,0,1.35,.90,.92,[.43,.44,.43],33.7);b.box(0,.90,0,1.42,.09,.98,[.27,.28,.29],33.7);for(let z=-.34;z<=.35;z+=.10)b.box(.68,.42,z,.02,.25,.035,[.18,.19,.20],33.7);wcLocalRoofVent=b.upload();}
-    draw(wcLocalRoofVent,part.x,part.y+part.h+.23,part.z,part.a,white,unit);
-   }
-  }
+  if(!shadow&&detailEligible)wcArchDecorDraw(part,distance);
  }
  return podiumDetailed;
 }

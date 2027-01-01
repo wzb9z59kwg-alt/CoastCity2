@@ -5536,7 +5536,7 @@ def _wc_new_city_preview(source):
     one("wcLocalWorld?'WURST CITY · Freie Erkundung'".encode(),"wcNewCity?'NEUE STADT · Freie Erkundung (Vorschau)':wcLocalWorld?'WURST CITY · Freie Erkundung'".encode())
     one(b"if(!geoRequested){return;}\n",b"""if(!geoRequested){const btn=document.createElement('button');btn.textContent='NEUE STADT \xc2\xb7 ORIGINALMODELLE';btn.style.gridColumn='span 2';btn.onclick=()=>location.href='/?world=newcity'+(new URLSearchParams(location.search).get('offline')==='1'?'&offline=1':'');(document.querySelector('#menu .cc13actions')||document.getElementById('menu'))?.prepend(btn);const old=document.getElementById('free'),online=document.getElementById('onlineMenu');if(old)old.textContent='KLASSISCHE KARTE \xc2\xb7 FREIES SPIEL';if(online&&!online.disabled)online.textContent='ONLINE SPIELEN \xc2\xb7 KLASSIK';return;}\n""")
     one(b'let cap=quality===2?1700:1200,dpr=quality===2?Math.min(1.4,devicePixelRatio||1):1,fac=Math.min(dpr,cap/cv.clientWidth),w=Math.max(1,Math.floor(cv.clientWidth*fac)),h=Math.max(1,Math.floor(cv.clientHeight*fac));',b'const [w,h]=wcGeoRenderSize(cv.clientWidth,cv.clientHeight,devicePixelRatio||1,quality,scale);')
-    one(b"const wcP2Frame=wcP2Begin(c,w,h,false);",b"if(wcNewCity){wcFacadeBegin(c);}const wcP2Frame=wcP2Begin(c,w,h,false);")
+    one(b"const wcP2Frame=wcP2Begin(c,w,h,false);",b"if(wcNewCity){wcFacadeBegin(c);wcMidFacadeBegin();wcArchDecorBegin();}const wcP2Frame=wcP2Begin(c,w,h,false);")
     return source
 HTML=_wc_new_city_preview(HTML)
 PEACEFUL_HTML=_wc_new_city_preview(PEACEFUL_HTML)
@@ -5849,6 +5849,9 @@ def _wc_night_source_albedo(source):
     return source.replace(old,b"""vec3 wcFaceAlbedo=wcTexCar?wcTexCarSample.rgb*clamp(-C.b,.55,1.)*mix(vec3(1.),tint,clamp((.50-wcTexCarSample.a)/.375,0.,1.)):wcLeafBase*wcHumanPixel.rgb*(wcVehicleTint>.5&&M>2.5&&M<3.5?tint:vec3(1.));""",1)
 HTML=_wc_night_source_albedo(HTML)
 PEACEFUL_HTML=_wc_night_source_albedo(PEACEFUL_HTML)
+from wc_traffic_occupants import apply as _wcTrafficOccupants
+HTML=_wcTrafficOccupants(HTML)
+PEACEFUL_HTML=_wcTrafficOccupants(PEACEFUL_HTML)
 
 _IV_REV=hashlib.sha256(HTML+b'\0'+PEACEFUL_HTML+repr(_IV_SLOTS).encode()).hexdigest()[:20]
 HTML,_IV_MAIN_MODULE=_iv_pack_live(HTML,'main')

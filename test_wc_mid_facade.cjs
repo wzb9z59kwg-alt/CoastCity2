@@ -6,7 +6,7 @@ const gl={ARRAY_BUFFER:1,STATIC_DRAW:2,createBuffer(){calls.create++;return {}},
 function draw(m,x,y,z,a,t,sc){calls.draw.push({m,x,y,z,a,t,sc})}
 function wcAssetHash(x,z,i){return ((Math.sin(x*12.98+z*78.23+i*17.73)*43758.54)%1+1)%1}
 const c=vm.createContext({quality,bound,fps,white,gl,draw,atob,assert,console,wcAssetHash,calls});
-const local=fs.readFileSync(path.join(base,'wc_local_world.js'),'utf8'),tower=local.slice(local.indexOf('const wcTowerLODGPU'),local.indexOf('function wcLocalBox('));
+const local=fs.readFileSync(path.join(base,'wc_local_world.js'),'utf8'),tower=local.slice(local.indexOf('const WC_ARCH_FAMILIES'),local.indexOf('function wcLocalBox('));
 const source=fs.readFileSync(path.join(root,'wc_facade_data.js'),'utf8')+fs.readFileSync(path.join(root,'wc_facade_complete_data.js'),'utf8')+fs.readFileSync(path.join(base,'wc_facade_runtime.js'),'utf8')+tower;
 vm.runInContext(source+`
 let tests=0,totalExtra=0,maxExtra=0,actualSourceFrames=0;

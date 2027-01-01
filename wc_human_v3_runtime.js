@@ -50,7 +50,7 @@ const WCHumanV3=(()=>{
  const lodPacks=new Map(),lodCache=new Map();
  const cache=new Map(),textures=new Map(),queue=[],identity=new WeakMap(),actorStates=new WeakMap();
  let motion=null,motionPromise=null,inflight=0,serial=0,gpu=null,failed=false;
- const get=path=>fetch(BASE+path+(path==='ref-lod.whv'?'?rev=20270101-native-rig2':''),{cache:'force-cache'}).then(r=>{if(!r.ok)throw Error('Human V3 HTTP '+r.status);return r.arrayBuffer()});
+ const get=path=>fetch(BASE+path+(path==='ref-lod.whv'?'?rev=20270101-native-rig2':path==='motion.whv'?'?rev=20270101-mocap1':''),{cache:'force-cache'}).then(r=>{if(!r.ok)throw Error('Human V3 HTTP '+r.status);return r.arrayBuffer()});
  function init(gl,prog,A,U){
   if(gpu)return gpu;const loc=k=>gl.getUniformLocation(prog,k),attr=k=>gl.getAttribLocation(prog,k);
   gpu={gl,prog,A,U,uv:attr('wcHumanUV'),joint:attr('wcHumanJoint'),weight:attr('wcHumanWeight'),on:loc('wcHumanOn'),bones:loc('wcHumanBone[0]'),texOn:loc('wcHumanTexOn'),alpha:loc('wcHumanAlpha'),skin:loc('wcHumanSkin'),grip:loc('wcHumanGrip'),expression:loc('wcHumanExpression'),tex:loc('wcHumanTex')};
@@ -59,7 +59,7 @@ const WCHumanV3=(()=>{
  }
  function preload(){
   if(!motionPromise)motionPromise=get('motion.whv').then(decode).then(o=>{
-   if(o.meta.joints!==18||o.meta.clips.length!==37)throw Error('Human V3 rig mismatch');
+   if(o.meta.joints!==18||![37,39].includes(o.meta.clips.length))throw Error('Human V3 rig mismatch');
    motion=new Map(o.meta.clips.map(c=>[c.name,{...c,mat:new Float32Array(o.buffer,o.base+c.offset,c.frames*18*16),hands:new Float32Array(o.buffer,o.base+c.hand,c.frames*3)}]));
    if(!clipNames.every(k=>motion.has(k)))throw Error('Human V3 missing animation');
   }).catch(e=>{failed=true;console.warn('Human V3 motion:',e);});
@@ -145,17 +145,18 @@ const WCHumanV3=(()=>{
  function upload(o){
   const {gl}=gpu;
   if(!Array.isArray(o.meta.parts)||o.meta.parts.length>60||!o.meta.parts.length)throw Error('Human V3 parts');
-  const native=nativeMotion(o),parts=[],supportPoints=new Map(),female=!o.meta.lod&&(o.meta.id==='lina'||/^npc-0(?:[0-4][0-9]|50)$/.test(o.meta.id)||/^police-0(?:[01][0-9]|2[0-4])$/.test(o.meta.id));
+  const native=nativeMotion(o),parts=[],supportPoints=new Map(),handRest={8:[0,0,0,0],14:[0,0,0,0]},female=!o.meta.lod&&(o.meta.id==='lina'||/^npc-0(?:[0-4][0-9]|50)$/.test(o.meta.id)||/^police-0(?:[01][0-9]|2[0-4])$/.test(o.meta.id));
   try{for(const p of o.meta.parts){
    if(!Number.isInteger(p.vertices)||p.vertices<1||p.vertices>=65536||!Number.isInteger(p.indices)||p.indices%3||p.indices<3||p.offset<0||p.indexOffset<0||o.base+p.offset+p.vertices*32>o.buffer.byteLength||o.base+p.indexOffset+p.indices*2>o.buffer.byteLength)throw Error('Human V3 mesh bounds');
    const rawVertices=new Uint8Array(o.buffer,o.base+p.offset,p.vertices*32),vertices=female&&p.vertices===552&&parts.length===o.meta.parts.length-1?femaleEyes(rawVertices,o.meta.id):rawVertices,indices=new Uint16Array(o.buffer,o.base+p.indexOffset,p.indices);
    if(indices.some(v=>v>=p.vertices))throw Error('Human V3 index');
    collectSupport(vertices,supportPoints);
+   if(native){const d=new DataView(vertices.buffer,vertices.byteOffset,vertices.byteLength);for(let z=0;z<vertices.byteLength;z+=32){const j=d.getUint8(z+22),w=d.getUint8(z+26);if((j===8||j===14)&&w>180){const a=handRest[j];for(let k=0;k<3;k++)a[k]+=d.getFloat32(z+k*4,true);a[3]++;}}}
    const b=gl.createBuffer(),i=gl.createBuffer();if(!b||!i)throw Error('Human V3 GPU');
    gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,vertices,gl.STATIC_DRAW);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,i);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices,gl.STATIC_DRAW);
    parts.push({...p,b,i,skin:/^ref-[fmp]\d{2}$/.test(o.meta.id)?2:female&&parts.length===0?1:0,expression:o.meta.id==='milo'&&p.texture==='862a26e335e958b7.jpg'?[1,1.5686]:o.meta.id==='claude'&&parts.length===0?[-1,1.5601]:[0,0],tex:image(p.texture)});
   }}catch(e){for(const p of parts){gl.deleteBuffer(p.b);gl.deleteBuffer(p.i);}throw e;}
-  return {wcHumanV3:true,lod:!!o.meta.lod,name:o.meta.id,scale:o.meta.scale,clips:Object.fromEntries(clipNames.map(k=>[k,true])),gpu:{parts},support:new Float32Array([...supportPoints.values()].flat()),nativeMotion:native,hand:[.25,.95,.15],last:performance.now()};
+  return {wcHumanV3:true,lod:!!o.meta.lod,name:o.meta.id,scale:o.meta.scale,clips:Object.fromEntries(clipNames.map(k=>[k,true])),gpu:{parts},support:new Float32Array([...supportPoints.values()].flat()),nativeMotion:native,handRest,hand:[.25,.95,.15],last:performance.now()};
  }
  function evict(){
   const {gl}=gpu;
@@ -214,9 +215,9 @@ const WCHumanV3=(()=>{
   const r=[j===8?.5115:-.5115,.99985,.27425],i=j*16;
   return [0,1,2].map(k=>mat[i+k]*r[0]+mat[i+4+k]*r[1]+mat[i+8+k]*r[2]+mat[i+12+k]);
  }
- function sample(name,val,loop,mat,hand,carryId=1,model=null){
-  const carry=name.startsWith('carry'),baseName=carry?name.slice(5).toLowerCase():name;
-  const c=motion.get(baseName)||motion.get('idle'),native=!carry&&model?.nativeMotion?.clips.get(baseName),clip=native||c;
+ function sample(name,val,loop,mat,hand,carryId=1,model=null,override=null){
+  const carry=name.startsWith('carry'),baseName=override||(carry?name.slice(5).toLowerCase():name);
+  const c=motion.get(baseName)||motion.get('idle'),native=!c.mocap&&!carry&&model?.nativeMotion?.clips.get(baseName),clip=native||c;
   // The game gait controls spatial distance. Normalize using existing game cadence, then evaluate the source's native full cycle.
   const u=loop?((val/c.duration)%1+1)%1:clamp(val,0,1),f=u*(clip.frames-1),i=Math.floor(f),j=Math.min(clip.frames-1,i+1),t=f-i;
   for(let k=0;k<288;k++)mat[k]=clip.mat[i*288+k]*(1-t)+clip.mat[j*288+k]*t;
@@ -252,7 +253,7 @@ const WCHumanV3=(()=>{
    }
   }
   // Preserve all existing action clips via source-rest calibration instead of generic rest skinning.
-  if(model?.nativeMotion)applyNativeRetarget(mat,model.nativeMotion.retarget);
+  if(model?.nativeMotion){if(c.mocap&&!carry)nativeMocap(mat,model);else applyNativeRetarget(mat,model.nativeMotion.retarget);}
  }
  // Original rig pivots reconstructed from parent-child matrices, <0.6mm residual.
  const weightPivots=[[0,.9,0],[0,1.0966,-.0156],[0,1.5044,.015],null,null,null,[.1882,1.3995,.0213],[.3549,1.2082,.0196],[.4875,1.0815,.2071],[.1096,.9333,-.0038],[.1532,.5077,.0307],[.1963,.0724,.0187],[-.1881,1.3996,.0214],[-.3554,1.2088,.019],[-.4886,1.0822,.2069],[-.1096,.9333,-.0037],[-.1519,.5074,.0309],[-.1961,.0725,.0188]];
@@ -265,8 +266,8 @@ const WCHumanV3=(()=>{
   if(d<-.9999){const axis=unit3(cross3(a,Math.abs(a[0])<.9?[1,0,0]:[0,1,0]));return vsub(vmul(axis,2*dot3(axis,v)),v);}
   return vadd(v,vadd(cross3(c,v),vmul(cross3(c,cross3(c,v)),1/(1+d))));
  }
- function setPivot(mat,j,p){const o=j*16,q=weightPivots[j];for(let k=0;k<3;k++)mat[o+12+k]=p[k]-mat[o+k]*q[0]-mat[o+4+k]*q[1]-mat[o+8+k]*q[2];}
- function boneFit(mat,j,p,oldDir,newDir){const o=j*16;for(let i=0;i<3;i++){const c=o+i*4,r=rotateV([mat[c],mat[c+1],mat[c+2]],oldDir,newDir);mat.set(r,c);}ortho(mat,o);setPivot(mat,j,p);}
+ function setPivot(mat,j,p,rig=weightPivots){const o=j*16,q=rig[j];for(let k=0;k<3;k++)mat[o+12+k]=p[k]-mat[o+k]*q[0]-mat[o+4+k]*q[1]-mat[o+8+k]*q[2];}
+ function boneFit(mat,j,p,oldDir,newDir,rig=weightPivots){const o=j*16;for(let i=0;i<3;i++){const c=o+i*4,r=rotateV([mat[c],mat[c+1],mat[c+2]],oldDir,newDir);mat.set(r,c);}ortho(mat,o);setPivot(mat,j,p,rig);}
  function relaxedHands(mat){
   // The mesh's original palm points diagonally down/forward. Align that
   // anatomical longitudinal direction to the forearm, preserving its roll.
@@ -312,21 +313,92 @@ const WCHumanV3=(()=>{
    }setPivot(mat,f,T);
   }desired.shift=[sideWeight,-down,0];return desired;
  }
+  // Actual XSens-captured locomotion. The original source cycles contain pelvis,
+ // shoulder, and ankle roll; we only constrain measured contact frames to the
+ // world and adapt stride to the authoritative movement speed.
+ const capturedNames=new Set(['walk','fastWalk','jog','run']);
+ function modelPivots(m){
+  if(!m.nativeMotion)return weightPivots;
+  if(m.motionPivots)return m.motionPivots;
+  const r=m.nativeMotion.retarget;return m.motionPivots=Array.from({length:18},(_,j)=>{
+   const o=j*16,p=j*3,d=[r.positions[p]-r.idle[o+12],r.positions[p+1]-r.idle[o+13],r.positions[p+2]-r.idle[o+14]];
+   return [0,1,2].map(c=>r.idle[o+c*4]*d[0]+r.idle[o+c*4+1]*d[1]+r.idle[o+c*4+2]*d[2]);
+  });
+ }
+ function fitAt(mat,j,p,oldDir,newDir,rig){boneFit(mat,j,p,oldDir,newDir,rig);}
+ function nativeMocap(mat,m){
+  const rig=modelPivots(m),orig=Array.from({length:18},(_,j)=>weightPivots[j]?pivot(mat,j):null);
+  applyNativeRetarget(mat,m.nativeMotion.retarget);
+  // Match measured world-space segment directions on each actual native rig;
+  // the source's native lengths, mesh and textures are never replaced.
+  for(const [h,k,f] of [[6,7,8],[12,13,14],[9,10,11],[15,16,17]]){
+   const H=pivot(mat,h,rig[h]),K=pivot(mat,k,rig[k]),F=pivot(mat,f,rig[f]),u=unit3(vsub(orig[k],orig[h])),v=unit3(vsub(orig[f],orig[k])),N=vadd(H,vmul(u,Math.hypot(...vsub(rig[k],rig[h])))),T=vadd(N,vmul(v,Math.hypot(...vsub(rig[f],rig[k]))));
+   fitAt(mat,h,H,vsub(K,H),vsub(N,H),rig);fitAt(mat,k,N,vsub(F,K),vsub(T,N),rig);
+   if(h===6||h===12){const palm=m.handRest?.[f],rest=palm&&palm[3]>0?vsub(palm.slice(0,3).map(x=>x/palm[3]),rig[f]):null;if(rest&&Math.hypot(...rest)>.015){const o=k*16,w=f*16,dir=[0,1,2].map(j=>mat[o+j]*rest[0]+mat[o+4+j]*rest[1]+mat[o+8+j]*rest[2]);for(let c=0;c<3;c++){const a=o+c*4,rot=rotateV([mat[a],mat[a+1],mat[a+2]],dir,v);mat.set(rot,w+c*4);}ortho(mat,w);}}
+   setPivot(mat,f,T,rig);
+  }
+ }
+ function captureStride(m,c,speed){
+  const r=modelPivots(m),leg=Math.hypot(...vsub(r[10],r[9]))+Math.hypot(...vsub(r[11],r[10])),base=c.mocap.stride*clamp(leg/.868,.7,1.3),natural=base/c.duration;
+  // Game sprint speed is higher than this captured actor ran: lengthen the
+  // cycle before accelerating cadence, and respect original leg reach.
+  return c.name==='run'?clamp(base*(.8+.38*(speed/natural)),base*.95,Math.min(3.2,base*1.95)):
+   clamp(base*Math.sqrt(Math.max(.45,speed/natural)),base*.72,base*1.30);
+ }
+ function contactAt(c,phase,k){const v=c.mocap?.contact?.[k];return !!v&&v[Math.round(phase01(phase)*(v.length-1))]==='1';}
+ function contactWeight(c,phase,k){if(!contactAt(c,phase,k))return 0;const n=c.frames-1;let q=1;for(let i=1;i<=2;i++){if(!contactAt(c,phase-i/n,k)||!contactAt(c,phase+i/n,k)){q=i/3;break;}}return q;}
+ function matchedPhase(oldName,next,phase){
+  const o=motion.get(oldName),c=motion.get(next);if(!o?.mocap||!c?.mocap)return phase;
+  const b=[contactAt(o,phase,0),contactAt(o,phase,1)];let best=phase,score=10;
+  for(let i=0;i<c.frames-1;i++){const u=i/(c.frames-1),diff=Math.abs(u-phase),s=Math.min(diff,1-diff)+(contactAt(c,u,0)!==b[0]?.55:0)+(contactAt(c,u,1)!==b[1]?.55:0);if(s<score){score=s;best=u;}}
+  return best;
+ }
+ function capturedLegs(mat,m,c,travel,where){
+  const rig=modelPivots(m),[x,,z,a,size]=where,cos=Math.cos(a),sin=Math.sin(a),sx=size[0]*m.scale,sz=size[2]*m.scale,legs=[[9,10,11],[15,16,17]],desired=[],pins=travel.plants??=[null,null];
+  const leg=Math.hypot(...vsub(rig[10],rig[9]))+Math.hypot(...vsub(rig[11],rig[10])),base=c.mocap.stride*clamp(leg/.868,.7,1.3),stretch=clamp(travel.stride/base,.72,1.65);let down=0;
+  for(let i=0;i<2;i++){
+   const [h,k,f]=legs[i],H=pivot(mat,h,rig[h]),K=pivot(mat,k,rig[k]),F=pivot(mat,f,rig[f]),l1=Math.hypot(...vsub(rig[k],rig[h])),l2=Math.hypot(...vsub(rig[f],rig[k]));
+   let target=[F[0],F[1],clamp(F[2]*stretch,-.60,.60)],w=contactWeight(c,travel.phase,i);
+   if(w>0){
+    const X=target[0]*sx,Z=target[2]*sz;let pin=pins[i];
+    if(!pin)pin=pins[i]={x:x+cos*X+sin*Z,z:z-sin*X+cos*Z,phase:travel.phase};
+    const dx=pin.x-x,dz=pin.z-z,px=(cos*dx-sin*dz)/sx,pz=(sin*dx+cos*dz)/sz;
+    const ex=px-target[0],ez=pz-target[2],e=Math.hypot(ex,ez),limit=Math.min(1,.33/(e||1));target[0]+=ex*w*limit;target[2]+=ez*w*limit;if(e>.33){pin.x+=(x+cos*X+sin*Z-pin.x)*.18;pin.z+=(z-sin*X+cos*Z-pin.z)*.18;}
+    pin.phase=travel.phase;
+   }else pins[i]=null;
+   const d=vsub(target,H),maxL=l1+l2-.004,limit=Math.sqrt(Math.max(.01,maxL*maxL-d[0]*d[0]-d[2]*d[2]));
+   down=Math.max(down,H[1]-target[1]-limit);desired.push({target,H,K,F,l1,l2});
+  }
+  down=clamp(down,0,.135);
+  for(let j=0;j<18;j++)mat[j*16+13]-=down;
+  for(let i=0;i<2;i++){
+   const [h,k,f]=legs[i],d=desired[i],H=pivot(mat,h,rig[h]),K=pivot(mat,k,rig[k]),F=pivot(mat,f,rig[f]),delta=vsub(d.target,H),u=unit3(delta),l=clamp(Math.hypot(...delta),Math.abs(d.l1-d.l2)+.002,d.l1+d.l2-.002),T=vadd(H,vmul(u,l)),along=(d.l1*d.l1-d.l2*d.l2+l*l)/(2*l),bend=Math.sqrt(Math.max(0,d.l1*d.l1-along*along)),old=vsub(K,H),v=unit3(vsub(old,vmul(u,dot3(old,u))));
+   const N=vadd(H,vadd(vmul(u,along),vmul(v,bend)));fitAt(mat,h,H,vsub(K,H),vsub(N,H),rig);fitAt(mat,k,N,vsub(F,K),vsub(T,N),rig);setPivot(mat,f,T,rig);
+  }
+  return down;
+ }
  function locomotionPhase(st,s,where,now,name,m){
-  const [x,,z,a,size]=where,active=['walk','run','sneak'].includes(name),old=st.travel;
-  let stride=strideFor(s.speed||0,name==='run');
-  if(!old||old.model!==m.name){const phase=m.nativeMotion&&active?phase01((s.gait??s.time)/motion.get(name).duration):name==='run'?.86:.25;st.travel={x,z,a,at:now,phase,stride,model:m.name,active,name,plants:[null,null]};return st.travel;}
+  const [x,,z,a,size]=where,active=['walk','run','sneak','fastWalk','jog'].includes(name),old=st.travel,c=motion.get(name);
+  let stride=c?.mocap&&active?captureStride(m,c,s.speed||0):strideFor(s.speed||0,name==='run');
+  if(!old||old.model!==m.name){const phase=c?.mocap&&active?(st.diversity??.25):m.nativeMotion&&active?phase01((s.gait??s.time)/motion.get(name).duration):name==='run'?.86:.25;st.travel={x,z,a,at:now,phase,stride,model:m.name,active,name,plants:[null,null]};return st.travel;}
   const dt=(now-old.at)/1000,d=Math.hypot(x-old.x,z-old.z);
-  if(dt>0){if(old.name!==name){if(active&&old.active&&!m.nativeMotion){old.phase=phase01(old.phase+(name==='run'?.86:.25)-(old.name==='run'?.86:.25));}else if(active&&!old.active&&!m.nativeMotion){old.phase=name==='run'?.86:.25;}old.plants=[null,null];old.name=name;}if(dt<.5&&d<4&&active){old.stride+=(stride-old.stride)*Math.min(1,dt*7);old.phase=phase01(old.phase+d/Math.max(.15,old.stride*size[2]*m.scale));}else if(dt>=.5||d>=4){old.phase=name==='run'?.86:.25;old.stride=stride;old.plants=[null,null];}
+  if(dt>0){if(old.name!==name){if(active&&c?.mocap){old.phase=old.active?matchedPhase(old.name,name,old.phase):(st.diversity??old.phase);}else if(active&&old.active&&!m.nativeMotion){old.phase=phase01(old.phase+(name==='run'?.86:.25)-(old.name==='run'?.86:.25));}else if(active&&!old.active&&!m.nativeMotion){old.phase=name==='run'?.86:.25;}old.plants=[null,null];old.name=name;}if(dt<.5&&d<4&&active){old.stride+=(stride-old.stride)*Math.min(1,dt*7);old.phase=phase01(old.phase+d/Math.max(.15,old.stride*size[2]*m.scale));}else if(dt>=.5||d>=4){old.phase=c?.mocap?(st.diversity??.25):name==='run'?.86:.25;old.stride=stride;old.plants=[null,null];}
    old.x=x;old.z=z;old.a=a;old.at=now;old.active=active;
   }return old;
  }
  function render(m,p,s,where){
   const g=gpu,{gl,A,U}=g,now=performance.now();let [name,value,loop]=choose(s);
-  let st=actorStates.get(p);if(!st){st={name,at:now,mat:new Float32Array(288),prev:new Float32Array(288),hand:new Float32Array(3),previousHand:new Float32Array(3)};sample(name,value,loop,st.mat,st.hand,s.carry,m);actorStates.set(p,st);}
-  if(st.name!==name){st.name=name;st.at=now;st.prev.set(st.mat);st.previousHand.set(st.hand);st.sampleAt=-Infinity;}
-  const gaitName=name.startsWith('carry')?name.slice(5).toLowerCase():name,travel=locomotionPhase(st,s,where,now,gaitName,m),walking=['walk','run','sneak'].includes(gaitName);if(walking)value=travel.phase*motion.get(gaitName).duration;
-  if(!m.lod||now-(st.sampleAt??-Infinity)>=1000/30){sample(name,value,loop,st.mat,st.hand,s.carry,m);if(!m.nativeMotion){if(['walk','run','sneak','idle'].includes(name))relaxedHands(st.mat);if(walking){const r=weightLegs(st.mat,travel.phase,travel.stride,gaitName==='run',1,travel,where,m);for(let z=0;z<3;z++)st.hand[z]+=r.shift[z];}}st.sampleAt=now;}
+  const gaitName=name.startsWith('carry')?name.slice(5).toLowerCase():name,walking=['walk','run','sneak'].includes(gaitName);
+  const clipName=walking&&motion.get('fastWalk')&&gaitName!=='sneak'?(s.speed>4.5?'run':s.speed>2.65?'jog':s.speed>1.8?'fastWalk':'walk'):gaitName,c=motion.get(clipName),key=name+'|'+clipName;
+  let st=actorStates.get(p);if(!st){let diversity=.25;if(/^ref-|^npc-|^police-/.test(m.name)){let seed=2166136261;for(const k of String(p.identity?.seed??p.wcV2Seed??p.seed??p.id??npcId(p)))seed=Math.imul(seed^k.charCodeAt(0),16777619)>>>0;diversity=(seed%997)/997;}st={name:key,at:now,diversity,mat:new Float32Array(288),prev:new Float32Array(288),hand:new Float32Array(3),previousHand:new Float32Array(3)};sample(name,value,loop,st.mat,st.hand,s.carry,m,clipName);actorStates.set(p,st);}
+  if(st.name!==key){st.name=key;st.at=now;st.prev.set(st.mat);st.previousHand.set(st.hand);st.sampleAt=-Infinity;}
+  const travel=locomotionPhase(st,s,where,now,clipName,m);if(walking)value=travel.phase*motion.get(clipName).duration;
+  if(!m.lod||now-(st.sampleAt??-Infinity)>=1000/30){
+   sample(name,value,loop,st.mat,st.hand,s.carry,m,clipName);
+   if(c?.mocap&&walking){const d=capturedLegs(st.mat,m,c,travel,where);st.hand[1]-=d;}
+   else if(!m.nativeMotion&&!c?.mocap){if(['walk','run','sneak','idle'].includes(name))relaxedHands(st.mat);if(walking){const r=weightLegs(st.mat,travel.phase,travel.stride,gaitName==='run',1,travel,where,m);for(let z=0;z<3;z++)st.hand[z]+=r.shift[z];}}
+   st.sampleAt=now;
+  }
   const w=clamp((now-st.at)/160,0,1);if(w<1&&st.prev[15]!==0){const t=w*w*(3-2*w);for(let i=0;i<288;i++)st.mat[i]=st.prev[i]*(1-t)+st.mat[i]*t;for(let i=0;i<3;i++)st.hand[i]=st.previousHand[i]*(1-t)+st.hand[i]*t;}
   m.hand=Array.from(st.hand).map(v=>v*m.scale);
   // Blend the displayed prop on the same timeline as the pose.
@@ -348,6 +420,6 @@ const WCHumanV3=(()=>{
    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,v.i);gl.drawElements(gl.TRIANGLES,v.indices,gl.UNSIGNED_SHORT,0);
   }}finally{gl.uniform1f(g.on,0);gl.uniform1f(g.texOn,0);gl.uniform1f(g.alpha,0);gl.uniform1f(g.skin,0);gl.uniform1f(g.grip,0);gl.uniform2f(g.expression,0,0);for(const k of attr)gl.disableVertexAttribArray(k);gl.enableVertexAttribArray(A.c);gl.enableVertexAttribArray(A.m);}
  }
- return {choose,decode,model,lodModel,npcId,referenceModelId,render,nativeMotion,applyNativeBasis,applyNativeRetarget,collectSupport,shoeLift,worldY,carryAngles,carryRotate,femaleEyes,FEMALE_EYE_CENTERS,weightLegs,footPath,relaxedHands,locomotionPhase,pivot,strideFor};
+ return {choose,decode,model,lodModel,npcId,referenceModelId,render,nativeMotion,applyNativeBasis,applyNativeRetarget,collectSupport,shoeLift,worldY,carryAngles,carryRotate,femaleEyes,FEMALE_EYE_CENTERS,weightLegs,footPath,relaxedHands,locomotionPhase,pivot,strideFor,modelPivots,captureStride,contactAt,contactWeight,nativeMocap,capturedLegs};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=WCHumanV3;

@@ -9,7 +9,7 @@ class PhotoMaterials(unittest.TestCase):
    self.assertIn(b'roughness=mix(roughness,nr.b',page)
    self.assertIn(b'state.photoState==="photo"?(state.photoLevel||2):1',page)
    self.assertIn(b'wcDayGlass=vec3(.011,.016,.022)',page)
-   self.assertIn(b'bool wcSourceFace=(M<-40.5&&M>-47.5)||wcBakedFacade;',page)
+   self.assertIn(b'bool wcSourceFace=(wcBaseMaterial<-40.5&&wcBaseMaterial>-47.5)||wcBakedFacade;',page)
    self.assertIn(b'wcPhotoColor(C.xy,tile)',page)
    self.assertIn(b'wcFacConcrete',page)
    self.assertIn(b'if(ivMaterialsOn>5.5)',page)
