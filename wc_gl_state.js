@@ -2,6 +2,18 @@
 // transparent car panels and particles. getParameter/isEnabled synchronize
 // command buffers on some WebGL implementations. All mutations to these
 // states still go through their original native setters; no draw is changed.
+// Source-atlas residency is separate from cached state queries: any native
+// bind/delete (including postprocessing) updates or invalidates it.
+const wcGLSourceTextures=new WeakMap();
+function wcBindSourceTexture(g,slot,texture,restore=null){
+ const unit=g.TEXTURE0+slot,tracked=wcGLSourceTextures.get(g);
+ if(tracked?.resident(unit,texture)){
+  if(restore!==null&&g.getParameter(g.ACTIVE_TEXTURE)!==restore)g.activeTexture(restore);
+  return;
+ }
+ const previous=restore===null?g.getParameter(g.ACTIVE_TEXTURE):restore;
+ g.activeTexture(unit);g.bindTexture(g.TEXTURE_2D,texture);g.activeTexture(previous);
+}
 function wcInstallGLStateCache(context){
  const g=context;if(!g||typeof g.getParameter!=='function'||typeof g.isEnabled!=='function')return false;
  const native={},installed=[],values=new Map(),enabled=new Map(),linked=new WeakSet();
@@ -34,9 +46,27 @@ function wcInstallGLStateCache(context){
   wrap('pixelStorei',(p,v)=>{if(p===g.UNPACK_FLIP_Y_WEBGL||p===g.UNPACK_PREMULTIPLY_ALPHA_WEBGL){if(v===0||v===1||v===true||v===false)values.set(p,!!v);else values.delete(p);}});
   wrap('enable',p=>{if(flags.includes(p))enabled.set(p,true);});
   wrap('disable',p=>{if(flags.includes(p))enabled.set(p,false);});
+  // Track only actual source atlas units (human/car=6, foliage=7). All other
+  // textures remain native, including transient postprocess attachments.
+  const texUnits=new Set([g.TEXTURE0+6,g.TEXTURE0+7].filter(v=>v<g.TEXTURE0+limit)),texBindings=new Map(),ownedTextures=new WeakMap();
+  if(Number.isInteger(g.TEXTURE_2D)&&['createTexture','bindTexture','deleteTexture'].every(k=>typeof g[k]==='function')){
+   for(const name of ['createTexture','bindTexture','deleteTexture'])native[name]=g[name];
+   install('createTexture',function(){const t=native.createTexture.apply(this,arguments);if(live&&this===g&&t)ownedTextures.set(t,null);return t;});
+   wrap('bindTexture',(target,t)=>{
+    const active=values.get(g.ACTIVE_TEXTURE);
+    // An unsupported texture, mismatched target or unknown active unit
+    // must not establish residency. Native WebGL remains authoritative.
+    if(!Number.isInteger(active)){texBindings.clear();return;}
+    if(t&&ownedTextures.has(t)&&ownedTextures.get(t)===null&&[g.TEXTURE_2D,g.TEXTURE_CUBE_MAP,g.TEXTURE_3D,g.TEXTURE_2D_ARRAY].filter(Number.isInteger).includes(target))ownedTextures.set(t,target);
+    if(target!==g.TEXTURE_2D||!texUnits.has(active))return;
+    if(t===null||t&&ownedTextures.get(t)===target)texBindings.set(active,t);else texBindings.delete(active);
+   });
+   wrap('deleteTexture',t=>{if(t){ownedTextures.delete(t);for(const [unit,bound] of texBindings)if(t===bound)texBindings.delete(unit);}});
+   wcGLSourceTextures.set(g,{resident:(unit,t)=>live&&!!t&&ownedTextures.get(t)===g.TEXTURE_2D&&texBindings.get(unit)===t});
+  }
   // A restored context has reset WebGL state. Disable the cache permanently
   // on loss so the existing recovery path always queries the real context.
-  g.canvas?.addEventListener?.('webglcontextlost',()=>{live=false;values.clear();enabled.clear();},{once:true});
+  g.canvas?.addEventListener?.('webglcontextlost',()=>{live=false;values.clear();enabled.clear();texBindings.clear();wcGLSourceTextures.delete(g);},{once:true});
   return true;
- }catch(_){for(const [name,desc] of installed.reverse())try{if(desc)Object.defineProperty(g,name,desc);else delete g[name];}catch(__){}return false;}
+ }catch(_){wcGLSourceTextures.delete(g);for(const [name,desc] of installed.reverse())try{if(desc)Object.defineProperty(g,name,desc);else delete g[name];}catch(__){}return false;}
 }

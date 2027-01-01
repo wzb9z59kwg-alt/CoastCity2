@@ -14,7 +14,7 @@ function wcTexCarBind(m){
  // Character draw always rebinds its own texture to unit 6; source vehicle draw binds here.
  if(wcTexCarSampler===null)wcTexCarSampler=gl.getUniformLocation(prog,'wcHumanTex');
  gl.uniform1i(wcTexCarSampler,6);
- gl.activeTexture(gl.TEXTURE0+6);gl.bindTexture(gl.TEXTURE_2D,ref.texture);gl.activeTexture(gl.TEXTURE0);
+ if(typeof wcBindSourceTexture==='function')wcBindSourceTexture(gl,6,ref.texture,gl.TEXTURE0);else{gl.activeTexture(gl.TEXTURE0+6);gl.bindTexture(gl.TEXTURE_2D,ref.texture);gl.activeTexture(gl.TEXTURE0);}
  ref.frame=wcMoreTick;
 }
 function wcTexCarDamagePending(ref){

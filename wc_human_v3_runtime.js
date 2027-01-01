@@ -572,7 +572,7 @@ const WCHumanV3=(()=>{
    gl.vertexAttribPointer(A.p,3,gl.FLOAT,false,32,0);gl.vertexAttribPointer(A.n,3,gl.SHORT,true,32,12);
    gl.vertexAttribPointer(g.uv,2,gl.UNSIGNED_SHORT,true,32,18);gl.vertexAttribPointer(g.joint,4,gl.UNSIGNED_BYTE,false,32,22);gl.vertexAttribPointer(g.weight,4,gl.UNSIGNED_BYTE,true,32,26);
    gl.vertexAttrib3fv(A.c,v.color);gl.uniform1f(g.texOn,v.tex?.ready?1:0);gl.uniform1f(g.alpha,v.alpha?1:0);gl.uniform1f(g.skin,v.skin||0);gl.uniform2fv(g.expression,v.expression||[0,0]);
-   if(v.tex?.ready){gl.activeTexture(gl.TEXTURE0+6);gl.bindTexture(gl.TEXTURE_2D,v.tex.texture);gl.activeTexture(gl.TEXTURE0);}
+   if(v.tex?.ready){if(typeof wcBindSourceTexture==='function')wcBindSourceTexture(gl,6,v.tex.texture,gl.TEXTURE0);else{gl.activeTexture(gl.TEXTURE0+6);gl.bindTexture(gl.TEXTURE_2D,v.tex.texture);gl.activeTexture(gl.TEXTURE0);}}
    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,v.i);gl.drawElements(gl.TRIANGLES,v.indices,gl.UNSIGNED_SHORT,0);
   }}finally{gl.uniform1f(g.on,0);gl.uniform1f(g.texOn,0);gl.uniform1f(g.alpha,0);gl.uniform1f(g.skin,0);gl.uniform1f(g.grip,0);gl.uniform2f(g.expression,0,0);for(const k of attr)gl.disableVertexAttribArray(k);gl.enableVertexAttribArray(A.c);gl.enableVertexAttribArray(A.m);}
  }
