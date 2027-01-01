@@ -5971,6 +5971,9 @@ PEACEFUL_HTML=_wcGeoParkedWalk(PEACEFUL_HTML)
 from wc_geo_static_walk import apply as _wcGeoStaticWalk
 HTML=_wcGeoStaticWalk(HTML)
 PEACEFUL_HTML=_wcGeoStaticWalk(PEACEFUL_HTML)
+from wc_city_loops import apply as _wcCityLoops
+HTML=_wcCityLoops(HTML)
+PEACEFUL_HTML=_wcCityLoops(PEACEFUL_HTML)
 
 HTML_GZIP=gzip.compress(HTML,compresslevel=6,mtime=0)
 HTML_ETAG='"'+hashlib.sha256(HTML).hexdigest()+'"'
