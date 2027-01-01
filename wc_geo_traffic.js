@@ -1,8 +1,8 @@
 // V14 roads are stored in short, roughly 10–18 m pieces. The old 18 m
 // cut-off rejected every segment of the tested residential and downtown tiles.
-function wcGeoSidewalkRoute(t,q,n,forceSide=0){
+function wcGeoSidewalkRoute(t,q,n,forceSide=0,routeGrid=null){
  if(!wcLocalWorld)return null;
- if(wcLocalNewCityActive())return wcGeoSourceSidewalkRoute(t,q,n,forceSide);
+ if(wcLocalNewCityActive())return wcGeoSourceSidewalkRoute(t,q,n,forceSide,routeGrid);
  const {a,b,L,dir,w}=q;if(L<6||q.bridge||q.airport)return null;
  const ux=(b[0]-a[0])/L,uz=(b[1]-a[1])/L;
  let best=null,bestLen=0;
@@ -25,7 +25,7 @@ function wcGeoSidewalkRoute(t,q,n,forceSide=0){
 // static collider rings onto each candidate line, then remove intervals
 // that could intersect a .46m pedestrian disc. No per-frame route cost.
 // .02m static tolerance; actual authored unskipped 2m pavement slabs only.
-function wcGeoSourceSidewalkRoute(t,q,n,forceSide=0){
+function wcGeoSourceSidewalkRoute(t,q,n,forceSide=0,routeGrid=null){
  const {a,b,L,dir,w}=q;if(L<6||q.bridge||q.airport||typeof t.wcRoadMaskAt!=='function'||!t.grid)return null;
  const ux=(b[0]-a[0])/L,uz=(b[1]-a[1])/L,R=.48,inset=Math.min(1.6,L*.20),end=L-inset;
  if(end-inset<3)return null;
@@ -68,6 +68,19 @@ function wcGeoSourceSidewalkRoute(t,q,n,forceSide=0){
     if(Math.abs(dv)<1e-8){if(Math.abs(v0)>rad)continue;}
     else{A=(-rad-v0)/dv;B=(rad-v0)/dv;if(A>B)[A,B]=[B,A];A=Math.max(0,A);B=Math.min(1,B);if(A>B)continue;}
     const X=u0+(u1-u0)*A,Z=u0+(u1-u0)*B;blocked.push([Math.min(X,Z)-rad,Math.max(X,Z)+rad]);
+   }
+   // Each previously accepted normal patrol owns a .94m separation
+   // capsule (two .46m people + margin). Both can keep walking naturally,
+   // without centerline crossings or phase-dependent head-on clipping.
+   if(routeGrid){
+    seen.clear();const rad=.94;
+    for(let i=Math.floor(minX/16);i<=Math.floor(maxX/16);i++)for(let j=Math.floor(minZ/16);j<=Math.floor(maxZ/16);j++)for(const p of routeGrid.get(i+','+j)||[]){
+     if(seen.has(p))continue;seen.add(p);
+     const [u0,v0]=project(...p.a),[u1,v1]=project(...p.b),dv=v1-v0;let A=0,B=1;
+     if(Math.abs(dv)<1e-8){if(Math.abs(v0)>rad)continue;}
+     else{A=(-rad-v0)/dv;B=(rad-v0)/dv;if(A>B)[A,B]=[B,A];A=Math.max(0,A);B=Math.min(1,B);if(A>B)continue;}
+     const X=u0+(u1-u0)*A,Z=u0+(u1-u0)*B;blocked.push([Math.min(X,Z)-rad,Math.max(X,Z)+rad]);
+    }
    }
    blocked.sort((a,b)=>a[0]-b[0]);
    let head=lo;
@@ -333,13 +346,19 @@ function lifeFor(t){
   const cells=[...groups.values()].sort((a,b)=>wcAssetHash(a.mx,a.mz,314)-wcAssetHash(b.mx,b.mz,314)||a.key.localeCompare(b.key));
   for(const c of cells)c.items.sort((a,b)=>(b.q.L-a.q.L)*.15+a.seed-b.seed);
   const candidates=[];for(let i=0;i<Math.max(0,...cells.map(c=>c.items.length));i++)for(const c of cells)if(c.items[i])candidates.push(c.items[i]);
+  const routeGrid=new Map(),reservePedRoute=r=>{
+   const rad=.94,minX=Math.min(r.a[0],r.b[0])-rad,maxX=Math.max(r.a[0],r.b[0])+rad,minZ=Math.min(r.a[1],r.b[1])-rad,maxZ=Math.max(r.a[1],r.b[1])+rad;
+   for(let i=Math.floor(minX/16);i<=Math.floor(maxX/16);i++)for(let j=Math.floor(minZ/16);j<=Math.floor(maxZ/16);j++){
+    const key=i+','+j;if(!routeGrid.has(key))routeGrid.set(key,[]);routeGrid.get(key).push(r);
+   }
+  };
   const addPed=(q,seed,side=0)=>{
-   const r=wcGeoSidewalkRoute(t,q,seed>.5?1:0,side);if(!r||r.L<3.75||people.length>=ordinaryLimit)return false;
+   const r=wcGeoSidewalkRoute(t,q,seed>.5?1:0,side,routeGrid);if(!r||r.L<3.75||people.length>=ordinaryLimit)return false;
    const f=.24+.52*seed,x=r.a[0]+(r.b[0]-r.a[0])*f,z=r.a[1]+(r.b[1]-r.a[1])*f;
    if(people.some(p=>Math.hypot(p.x-x,p.z-z)<2.1))return false;
    const reverse=seed<.45,offset=r.L*(reverse?2-f:f),kind=Math.floor(seed*1009)%5;
    people.push({a0:r.a,b0:r.b,x,z,a:r.dir+(reverse?Math.PI:0),L:r.L,offset,phase:0,kind,civilian:true,hp:100,wcV2Seed:Math.abs(Math.floor(x*8191+z*131071))});
-   return r.side;
+   reservePedRoute(r);return r.side;
   };
   const addCar=(q,seed)=>{
    if(q.airport||traffic.length>=78)return false;
