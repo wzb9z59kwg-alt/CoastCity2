@@ -6116,6 +6116,8 @@ HTML=_wcGeoPoliceEvents(HTML)
 # Main-only existing civilian event reaction and natural route presentation.
 from wc_npc_reaction import apply as _wcNpcReaction
 HTML=_wcNpcReaction(HTML)
+from wc_police_presentation import apply as _wcPolicePresentation
+HTML=_wcPolicePresentation(HTML)
 
 # Revisions must describe the final emitted game, not just its early core.
 # Normalize only the explicitly replaceable live bodies, CSS and feature object
