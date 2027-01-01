@@ -6132,6 +6132,10 @@ HTML=_wcGeoPoliceEvents(HTML)
 from wc_npc_reaction import apply as _wcNpcReaction
 HTML=_wcNpcReaction(HTML)
 
+# Isolated visual test quarter: explicitly opt-in New City only.
+from wc_test_quarter import apply as _wcTestQuarter
+HTML=_wcTestQuarter(HTML)
+
 # Revisions must describe the final emitted game, not just its early core.
 # Normalize only the explicitly replaceable live bodies, CSS and feature object
 # when deriving compatibility. All late gameplay/menu/HUD adapters remain in
