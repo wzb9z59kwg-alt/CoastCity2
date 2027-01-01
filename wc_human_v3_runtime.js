@@ -231,9 +231,10 @@ const WCHumanV3=(()=>{
   return [0,1,2].map(k=>mat[i+k]*r[0]+mat[i+4+k]*r[1]+mat[i+8+k]*r[2]+mat[i+12+k]);
  }
  function modelMotion(name,m,unarmed=true){const id=unarmed&&['milo','niko','claude'].includes(m?.name)?'hero'+name[0].toUpperCase()+name.slice(1):null;return id&&motion.has(id)?motion.get(id):motion.get(name);}
+ const carryBodyClip=name=>['idle','walk','fastWalk','jog','run'].includes(name);
  function sample(name,val,loop,mat,hand,carryId=1,model=null,override=null){
   const carry=name.startsWith('carry'),baseName=override||(carry?name.slice(5).toLowerCase():name);
-  const c=modelMotion(baseName,model,!carry)||motion.get('idle'),native=!c.mocap&&!carry&&model?.nativeMotion?.clips.get(baseName),clip=native||c;
+  const c=modelMotion(baseName,model,!carry||carryBodyClip(baseName))||motion.get('idle'),native=!c.mocap&&!carry&&model?.nativeMotion?.clips.get(baseName),clip=native||c;
   // The game gait controls spatial distance. Normalize using existing game cadence, then evaluate the source's native full cycle.
   const u=loop?((val/c.duration)%1+1)%1:clamp(val,0,1),f=u*(clip.frames-1),i=Math.floor(f),j=Math.min(clip.frames-1,i+1),t=f-i;
   for(let k=0;k<288;k++)mat[k]=clip.mat[i*288+k]*(1-t)+clip.mat[j*288+k]*t;
@@ -241,6 +242,7 @@ const WCHumanV3=(()=>{
   for(let k=0;k<3;k++)hand[k]=c.hands[hi*3+k]*(1-ht)+c.hands[hj*3+k]*ht;
   if(native)return;
   if(carry){
+   const attachedBody=!!c.mocap?.heroNative&&carryBodyClip(baseName),rig=weightPivots,shoulders=attachedBody?[6,12].map(j=>pivot(mat,j,rig[j])):null;
    const clip=motion.get('aim'),off=(clip.frames-1)*288,h=(clip.frames-1)*3;
    const bob=mat[13]-clip.mat[off+13],a=carryAngles(true);
    const shift=[0,1.34,.04],post=[0,1.34+bob,.04];
@@ -252,6 +254,10 @@ const WCHumanV3=(()=>{
      for(let i=0;i<3;i++)mat[j0+k*4+i]=q[i]+(k===3?post[i]:0);
     }
    }
+   // Preserve the existing upper-limb pose as a group, but attach its shoulder
+   // midpoint to the new captured body rather than a fixed world-space rest.
+   if(shoulders){const center=vmul(vadd(...shoulders),.5),current=vmul(vadd(pivot(mat,6,rig[6]),pivot(mat,12,rig[12])),.5),delta=vsub(center,current);
+    for(const j of [6,7,8,12,13,14])for(let k=0;k<3;k++)mat[j*16+12+k]+=delta[k];}
   }
   // Cosmetic grip: keep the prop centered on the actual palm mesh, not the wrist joint.
   // This changes only drawing and skinning; all game input and hit logic stays unchanged.
@@ -359,10 +365,9 @@ const WCHumanV3=(()=>{
   // clip was present but unreachable, forcing moderately fast walkers to jog.
   // Distances, collision and input speed remain owned by physics.
   const speed=Math.max(0,Number(s.speed)||0);
-  if(s.carry)return speed>4.5?'run':speed>2.65?'jog':'walk';
   if(speed<1.38||(previous==='walk'&&speed<1.53))return 'walk';
   if(speed<2.65||(previous==='fastWalk'&&speed<2.80))return 'fastWalk';
-  if(speed<4.50||s.normalWalk&&!s.carry)return 'jog';
+  if(speed<4.50||s.normalWalk&&!s.carry||s.carry&&speed<=6.2)return 'jog';
   return 'run';
  }
  function captureStride(m,c,speed){
@@ -427,12 +432,12 @@ const WCHumanV3=(()=>{
   return down-rise;
  }
  function locomotionPhase(st,s,where,now,name,m){
-  const [x,,z,a,size]=where,active=['walk','run','sneak','fastWalk','jog'].includes(name),old=st.travel,c=modelMotion(name,m,!s.carry);
+  const [x,,z,a,size]=where,active=['walk','run','sneak','fastWalk','jog'].includes(name),old=st.travel,c=modelMotion(name,m,!s.carry||carryBodyClip(name));
   let stride=c?.mocap&&active?captureStride(m,c,s.speed||0):strideFor(s.speed||0,name==='run');
   if(s.normalWalk&&!s.carry&&(c?.name==='run'||c?.name==='jog'))stride*=.83;
   if(!old||old.model!==m.name){const phase=c?.mocap&&active?(st.diversity??.25):m.nativeMotion&&active?phase01((s.gait??s.time)/motion.get(name).duration):name==='run'?.86:.25;st.travel={x,z,a,at:now,phase,stride,model:m.name,active,name,plants:[null,null]};return st.travel;}
   const dt=(now-old.at)/1000,d=Math.hypot(x-old.x,z-old.z);
-  if(dt>0){if(old.name!==name){if(active&&c?.mocap){old.phase=old.active?matchedPhase(old.name,name,old.phase,m,!s.carry):(st.diversity??old.phase);}else if(active&&old.active&&!m.nativeMotion){old.phase=phase01(old.phase+(name==='run'?.86:.25)-(old.name==='run'?.86:.25));}else if(active&&!old.active&&!m.nativeMotion){old.phase=name==='run'?.86:.25;}old.plants=[null,null];old.name=name;}const pace=clamp(Number(s.speed)||0,0,15),maxTravel=Math.max(4,Math.min(18,(pace*1.35+.9)*Math.min(dt,3)+.25));
+  if(dt>0){if(old.name!==name){if(active&&c?.mocap){old.phase=old.active?matchedPhase(old.name,name,old.phase,m,!s.carry||carryBodyClip(name)):(st.diversity??old.phase);}else if(active&&old.active&&!m.nativeMotion){old.phase=phase01(old.phase+(name==='run'?.86:.25)-(old.name==='run'?.86:.25));}else if(active&&!old.active&&!m.nativeMotion){old.phase=name==='run'?.86:.25;}old.plants=[null,null];old.name=name;}const pace=clamp(Number(s.speed)||0,0,15),maxTravel=Math.max(4,Math.min(18,(pace*1.35+.9)*Math.min(dt,3)+.25));
    // Render gaps alone must not restart a walking clip at the same sample.
    // Preserve the measured world-distance phase on plausible slow frames,
    // but release a stale planted-foot anchor and never extrapolate teleports.
@@ -507,7 +512,7 @@ const WCHumanV3=(()=>{
   // offset. Wait for the original stop/recovery animation before selecting it.
   const waitingIdle=name==='idle'&&/^ref-[fm]/.test(m.name)&&diversity<.55&&motion.has('waitingCapture')&&(!st||st.name==='idle|waitingCapture'||st.name==='idle|idle'&&now-st.at>=1000);
   if(waitingIdle)value+=diversity*motion.get('waitingCapture').duration;
-  const socialClip=s.chatSpeaking?'chatSpeakCapture':'chatListenCapture',clipName=passengerIdle?'passengerIdleCapture':waitingIdle?'waitingCapture':!s.carry&&gaitName==='phone'&&loop&&!(s.speed>.22)&&motion.has('phoneCapture')?'phoneCapture':!s.carry&&gaitName==='chat'&&!loop&&typeof s.chatSpeaking==='boolean'&&motion.has(socialClip)?socialClip:!s.carry&&gaitName==='wave'&&!loop&&motion.has('waveCapture')?'waveCapture':!s.carry&&gaitName==='dance_alt'&&motion.has('freestyleCapture')?'freestyleCapture':!s.carry&&gaitName==='dance'&&motion.has('twistCapture')?'twistCapture':!s.carry&&['jump','land'].includes(gaitName)&&motion.has(gaitName+'Capture')?gaitName+'Capture':walking&&motion.get('fastWalk')&&gaitName!=='sneak'?capturedLocomotionClip(s,st?.name?.split('|')[1]):gaitName,c=modelMotion(clipName,m,!s.carry),key=name+'|'+clipName;
+  const socialClip=s.chatSpeaking?'chatSpeakCapture':'chatListenCapture',clipName=passengerIdle?'passengerIdleCapture':waitingIdle?'waitingCapture':!s.carry&&gaitName==='phone'&&loop&&!(s.speed>.22)&&motion.has('phoneCapture')?'phoneCapture':!s.carry&&gaitName==='chat'&&!loop&&typeof s.chatSpeaking==='boolean'&&motion.has(socialClip)?socialClip:!s.carry&&gaitName==='wave'&&!loop&&motion.has('waveCapture')?'waveCapture':!s.carry&&gaitName==='dance_alt'&&motion.has('freestyleCapture')?'freestyleCapture':!s.carry&&gaitName==='dance'&&motion.has('twistCapture')?'twistCapture':!s.carry&&['jump','land'].includes(gaitName)&&motion.has(gaitName+'Capture')?gaitName+'Capture':walking&&motion.get('fastWalk')&&gaitName!=='sneak'?capturedLocomotionClip(s,st?.name?.split('|')[1]):gaitName,c=modelMotion(clipName,m,!s.carry||name.startsWith('carry')&&carryBodyClip(clipName)),key=name+'|'+clipName;
   if(!st){st={name:key,at:now,diversity,mat:new Float32Array(288),prev:new Float32Array(288),hand:new Float32Array(3),previousHand:new Float32Array(3)};sample(name,value,loop,st.mat,st.hand,s.carry,m,clipName);actorStates.set(p,st);}
   if(st.name!==key){st.fromPhone=st.name.endsWith('|phoneCapture');st.fromCapturedAction=st.name.endsWith('Capture');st.danceTravel=null;st.name=key;st.at=now;st.prev.set(st.mat);st.previousHand.set(st.hand);st.sampleAt=-Infinity;}
   // The actual car-entry/board transition has already finished when the
@@ -556,6 +561,9 @@ const WCHumanV3=(()=>{
    else if(!m.nativeMotion&&!c?.mocap){if(['walk','run','sneak','idle'].includes(name))relaxedHands(st.mat);if(walking){const r=weightLegs(st.mat,travel.phase,travel.stride,gaitName==='run',1,travel,where,m);for(let z=0;z<3;z++)st.hand[z]+=r.shift[z];}}
    if(!s.carry&&name==='idle'&&!capturedWaiting){if(c?.mocap&&!c.mocap.heroNative&&!m.nativeMotion)relaxedHands(st.mat);uprightUpperBody(st.mat,st.hand,m,1,6);}
    if(st.normalMix>0&&!s.carry&&walking){uprightUpperBody(st.mat,st.hand,m,st.normalMix,11);if(!c?.mocap?.heroNative||clipName==='jog')naturalArmSwing(st.mat,st.hand,m,st,travel,st.normalMix,clipName);if(c?.mocap&&!c.mocap.heroNative&&!m.nativeMotion)relaxedHands(st.mat);}
+   // A carried decorative object does not require the walking body to lean
+   // differently. Keep the whole display rig and attachment moving together.
+   if(name.startsWith('carry')&&c?.mocap?.heroNative)uprightUpperBody(st.mat,st.hand,m,1,walking?11:6);
    st.sampleAt=now;
   }
   if(!captureBlend&&w<1&&st.prev[15]!==0){for(let i=0;i<288;i++)st.mat[i]=st.prev[i]*(1-t)+st.mat[i]*t;for(let i=0;i<3;i++)st.hand[i]=st.previousHand[i]*(1-t)+st.hand[i]*t;}
@@ -586,3 +594,4 @@ const WCHumanV3=(()=>{
  return {choose,decode,modelMotion,model,lodModel,npcId,referenceModelId,render,beginFrame,coldRemaining,nativeMotion,applyNativeBasis,applyNativeRetarget,collectSupport,shoeLift,worldY,carryAngles,carryRotate,femaleEyes,FEMALE_EYE_CENTERS,weightLegs,footPath,relaxedHands,locomotionPhase,pivot,strideFor,modelPivots,captureStride,capturedLocomotionClip,contactAt,contactWeight,nativeMocap,capturedLegs,transitionPlan,blendRigPose};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=WCHumanV3;
+
