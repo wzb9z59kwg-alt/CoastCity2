@@ -3893,6 +3893,7 @@ _CAVENTRA_SAVE_JS=r"""
 if(location.pathname!=='/'&&location.pathname!=='/index.html')return;
 if(new URLSearchParams(location.search).get('dot')==='1')return;
 if(typeof releasePack!=='function'||typeof releaseValid!=='function')return;
+ if(typeof releaseClassicSaveWorld==='function'&&!releaseClassicSaveWorld())return;
 const key='coast-city-save-v1',mirror=key+'-backup',app=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true||new URLSearchParams(location.search).get('app')==='1';
 let dbPromise,lastSavedAt=0,lastCash,writing=false;
 function valid(d){try{return releaseValid(d)&&Number.isFinite(d.stamp)}catch(_){return false}}
