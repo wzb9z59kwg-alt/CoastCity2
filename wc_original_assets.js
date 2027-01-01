@@ -264,19 +264,19 @@ function wcOriginalFallbackMesh(kind){
  const m=b.upload();bound=null;return wcOriginalFallback[kind]=m;
 }
 // Source leaf UV is encoded directly in C.rg, tag 35.18. Other models retain original RGB convention.
-var wcTreeLeafReady=false,wcTreeLeafAsked=false,wcTreeLeafTexture=null,wcTreeLeafProgram=null,wcTreeLeafOnLoc=null,wcTreeLeafTexLoc=null;
+var wcTreeLeafReady=false,wcTreeLeafAsked=false,wcTreeLeafRetryAt=0,wcTreeLeafAttempts=0,wcTreeLeafTexture=null,wcTreeLeafProgram=null,wcTreeLeafOnLoc=null,wcTreeLeafTexLoc=null;
 function wcTreeLeafBind(){
  if(typeof Image==='undefined'||!gl.getParameter)return false;
  const prog=gl.getParameter(gl.CURRENT_PROGRAM);
  if(!prog)return false;
  if(prog!==wcTreeLeafProgram){wcTreeLeafProgram=prog;wcTreeLeafOnLoc=gl.getUniformLocation(prog,'wcTreeLeafOn');wcTreeLeafTexLoc=gl.getUniformLocation(prog,'wcTreeLeafTex');}
  if(wcTreeLeafOnLoc===null||wcTreeLeafTexLoc===null)return false;
- if(!wcTreeLeafAsked){wcTreeLeafAsked=true;const im=new Image();
+ if(!wcTreeLeafAsked&&wcTreeLeafAttempts<4&&Date.now()>=wcTreeLeafRetryAt){wcTreeLeafAsked=true;wcTreeLeafAttempts++;const im=new Image();
   im.onload=()=>{const oldUnit=gl.getParameter(gl.ACTIVE_TEXTURE),oldFlip=gl.getParameter(gl.UNPACK_FLIP_Y_WEBGL);gl.activeTexture(gl.TEXTURE0+7);
    wcTreeLeafTexture=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,wcTreeLeafTexture);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);
    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,im);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.generateMipmap(gl.TEXTURE_2D);
    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,oldFlip);gl.activeTexture(oldUnit);wcTreeLeafReady=true;
-  };im.onerror=()=>console.warn('Wurst City leaf source texture unavailable');im.src='/assets/wc-foliage-v4.png';
+  };im.onerror=()=>{wcTreeLeafAsked=false;wcTreeLeafRetryAt=Date.now()+1500*(2**Math.max(0,wcTreeLeafAttempts-1));console.warn('Wurst City leaf source texture unavailable');};im.src='/assets/wc-foliage-v4.png';
  }
  gl.uniform1i(wcTreeLeafTexLoc,7);gl.uniform1f(wcTreeLeafOnLoc,wcTreeLeafReady?1:0);
  if(wcTreeLeafReady){const old=gl.getParameter(gl.ACTIVE_TEXTURE);gl.activeTexture(gl.TEXTURE0+7);gl.bindTexture(gl.TEXTURE_2D,wcTreeLeafTexture);gl.activeTexture(old);}

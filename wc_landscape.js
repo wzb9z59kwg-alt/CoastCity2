@@ -73,12 +73,13 @@ function wcSourceGrassPlant(b,x,y,z,ix,iz,step,decay,edge=false){
  return m.triangles;
 }
 function wcGrassPatch(b,X,Z,size,step,ground,sourceGrass=false){
- const count=Math.round(size/step),pitch=size/count;let blades=0;
+ const count=Math.round(size/step),pitch=size/count,baseX=Math.round(X/pitch),baseZ=Math.round(Z/pitch);let blades=0;
  for(let i=0;i<count;i++)for(let j=0;j<count;j++){
-  const ix=Math.round(X/pitch)+i,iz=Math.round(Z/pitch)+j,x=X+(i+.12+.76*wcGrassHash(ix,iz,0))*pitch,z=Z+(j+.12+.76*wcGrassHash(ix,iz,1))*pitch;
+  const ix=baseX+i,iz=baseZ+j,x=X+(i+.12+.76*wcGrassHash(ix,iz,0))*pitch,z=Z+(j+.12+.76*wcGrassHash(ix,iz,1))*pitch;
   const y=ground(x,z);if(y==null)continue;
-  const decay=wcGroundDecay(x,z),q=wcGrassHash(ix,iz,2),a=wcGrassHash(ix,iz,3)*Math.PI*2;
-  if(sourceGrass){const check=r=>[[r,0],[-r,0],[0,r],[0,-r],[r*.7,r*.7],[-r*.7,r*.7],[r*.7,-r*.7],[-r*.7,-r*.7]].every(([dx,dz])=>ground(x+dx,z+dz)!=null),edge=!check(.44);if(edge&&!check(.065))continue;wcSourceGrassPlant(b,x,y,z,ix,iz,step,decay,edge);blades++;continue;}
+  const decay=wcGroundDecay(x,z);
+  if(sourceGrass){const check=r=>{const d=r*.7;return ground(x+r,z)!=null&&ground(x-r,z)!=null&&ground(x,z+r)!=null&&ground(x,z-r)!=null&&ground(x+d,z+d)!=null&&ground(x-d,z+d)!=null&&ground(x+d,z-d)!=null&&ground(x-d,z-d)!=null;},edge=!check(.44);if(edge&&!check(.065))continue;wcSourceGrassPlant(b,x,y,z,ix,iz,step,decay,edge);blades++;continue;}
+  const q=wcGrassHash(ix,iz,2),a=wcGrassHash(ix,iz,3)*Math.PI*2;
   const h=(.075+q*.14)*(1-.31*decay),w=(.008+.006*wcGrassHash(ix,iz,4))*(step>.24?1.8:1);
   // Same world-space decay as the shader: darker, shorter and brown in wet/dead patches.
   const newcity=typeof location!=='undefined'&&new URLSearchParams(location.search).get('world')==='newcity';
@@ -99,14 +100,16 @@ function wcNewGrassStream(geo=false){
    if(local&&typeof owner==='string'&&typeof key==='string'){const old=new Set(owner.split('|')),next=new Set(key.split('|'));for(const [k,o] of chunks){const tile='14/'+Math.floor(o.i*size/512)+'/'+Math.floor(o.j*size/512);if(old.has(tile)!==next.has(tile)){dispose(o);chunks.delete(k);}}}
    else this.clear();owner=key;
   }
-  const sourceGrass=local&&typeof location!=='undefined'&&new URLSearchParams(location.search).get('world')==='newcity';
-  if(sourceGrass&&typeof wcTreeLeafBind==='function')wcTreeLeafBind();
+  const sourceRequested=local&&typeof location!=='undefined'&&new URLSearchParams(location.search).get('world')==='newcity';
+  // The fragment shader discards textured cards until the atlas is bound.
+  // Keep the original individually bent blade mesh visible until source cards are usable.
+  const sourceGrass=sourceRequested&&typeof wcTreeLeafBind==='function'&&wcTreeLeafBind();
   const radius=(!geo||local)?10:tier===1?20:28,near=10,need=[];
   const X=Math.floor(x/size),Z=Math.floor(z/size),R=Math.ceil(radius/size);
   const loaded=local?new Set(key.split('|')):null;
-  for(let i=X-R;i<=X+R;i++)for(let j=Z-R;j<=Z+R;j++){if(loaded&&!loaded.has('14/'+Math.floor(i*size/512)+'/'+Math.floor(j*size/512)))continue;const d=Math.hypot((i+.5)*size-x,(j+.5)*size-z);if(d>radius+size*.7)continue;const k=i+','+j,old=chunks.get(k),level=sourceGrass&&tier>=3&&d<3.6+(old?.level===2?1:0)?2:d<near+(old?.level===1?2:0)?1:0;need.push({k,i,j,d,level,old});}
+  for(let i=X-R;i<=X+R;i++)for(let j=Z-R;j<=Z+R;j++){if(loaded&&!loaded.has('14/'+Math.floor(i*size/512)+'/'+Math.floor(j*size/512)))continue;const d=Math.hypot((i+.5)*size-x,(j+.5)*size-z);if(d>radius+size*.7)continue;const k=i+','+j,old=chunks.get(k),level=sourceRequested&&tier>=3&&d<3.6+(old?.level===2?1:0)?2:d<near+(old?.level===1?2:0)?1:0;const step=level?(sourceGrass?(tier===1?.40:level===2?.34:.35):sourceRequested?(tier===1?.24:.18):local?(tier===1?.125:.085):tier===1?.15:.085):(sourceRequested&&!sourceGrass ? .25 : .36);const style=(sourceGrass?'source':'blade')+':'+step;need.push({k,i,j,d,level,old,step,style});}
   need.sort((a,b)=>a.d-b.d);let budget=(!geo||local)?(tier===1?1:2):tier===1?2:4;
-  for(const v of need){if(v.old?.level===v.level||budget<=0)continue;budget--;const b=new Mesh(),n=wcGrassPatch(b,v.i*size,v.j*size,size,v.level?(sourceGrass?(tier===1?.40:v.level===2?.34:.35):local?(tier===1?.125:.085):tier===1?.15:.085):.36,ground,sourceGrass);dispose(v.old);chunks.set(v.k,{level:v.level,i:v.i,j:v.j,mesh:n?b.upload():null});}
+  for(const v of need){if(v.old?.level===v.level&&v.old?.style===v.style||budget<=0)continue;budget--;const b=new Mesh(),n=wcGrassPatch(b,v.i*size,v.j*size,size,v.step,ground,sourceGrass);dispose(v.old);chunks.set(v.k,{level:v.level,style:v.style,i:v.i,j:v.j,mesh:n?b.upload():null});}
   for(const [k,o] of chunks){const d=Math.hypot((o.i+.5)*size-x,(o.j+.5)*size-z);if(d>radius+9){dispose(o);chunks.delete(k);}else if(d<=radius+size*.7&&o.mesh)draw(o.mesh);}
  }};
 }
