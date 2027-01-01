@@ -28,11 +28,24 @@ let wcCrashGlassProgram=null,wcCrashGlassUniform=null;
 const wcCrashGlassClear=new Float32Array(4);
 function wcVehicleDrawGlass(m,x,y,z,a,t,s,tilt,character,joints,roll,face){
  const blend=gl.isEnabled(gl.BLEND),depth=gl.getParameter(gl.DEPTH_WRITEMASK);
+ const src=gl.getParameter(gl.BLEND_SRC_RGB),dst=gl.getParameter(gl.BLEND_DST_RGB),sa=gl.getParameter(gl.BLEND_SRC_ALPHA),da=gl.getParameter(gl.BLEND_DST_ALPHA);
+ // Source near/mid pane shells have authored outward winding. Drawing their
+ // farther, back-facing surfaces before nearer fronts fixes source-over order
+ // without sorting vertices or changing source geometry, pane alpha or tint.
+ // Compact legacy glass stays a single draw.
+ const ordered=!!m.wcSourceTexture?.texture&&m.wcMoreLevel!=='tiny',cull=ordered&&gl.isEnabled(gl.CULL_FACE),mode=ordered?gl.getParameter(gl.CULL_FACE_MODE):null;
  if(wcCrashGlassProgram!==prog){wcCrashGlassProgram=prog;wcCrashGlassUniform=gl.getUniformLocation(prog,'wcCrashGlass');}
  if(wcCrashGlassUniform!==null)gl.uniform4fv(wcCrashGlassUniform,m.wcMoreGlassDamage||wcCrashGlassClear);
- gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
- try{wcVehicleRawDraw(m.wcGlass,x,y,z,a,[1,1,1],s,tilt,character,joints,roll,face);}
- finally{if(wcCrashGlassUniform!==null)gl.uniform4fv(wcCrashGlassUniform,wcCrashGlassClear);gl.depthMask(depth);if(!blend)gl.disable(gl.BLEND);}
+ const panel=()=>wcVehicleRawDraw(m.wcGlass,x,y,z,a,[1,1,1],s,tilt,character,joints,roll,face);
+ try{
+  gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
+  if(ordered){gl.enable(gl.CULL_FACE);gl.cullFace(gl.FRONT);panel();gl.cullFace(gl.BACK);}
+  panel();
+ }finally{
+  if(wcCrashGlassUniform!==null)gl.uniform4fv(wcCrashGlassUniform,wcCrashGlassClear);
+  if(ordered){gl.cullFace(mode);if(!cull)gl.disable(gl.CULL_FACE);}
+  gl.depthMask(depth);gl.blendFuncSeparate(src,dst,sa,da);if(!blend)gl.disable(gl.BLEND);
+ }
 }
 function wcDrawCarOccupant(c){
  if(c.wcDriverOut||!(c.mode==='traffic'||c===car))return;
