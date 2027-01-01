@@ -917,6 +917,19 @@ function wcLocalStreetDetails(roads,opts={}){
 }
 
 function wcLocalGridInsert(t,f){const b=f.b;for(let x=Math.floor(b[0]/32);x<=Math.floor(b[2]/32);x++)for(let z=Math.floor(b[1]/32);z<=Math.floor(b[3]/32);z++){const k=x+','+z;if(!t.grid.has(k))t.grid.set(k,[]);t.grid.get(k).push(f);}}
+// Preserve the previously authored furniture decisions (hydrants/bins)
+// against their old planning envelopes. Only after placements are complete,
+// replace the actual gameplay collision shape and update occupied grid cells.
+function wcLocalRealizeStreetTreeTrunks(t){
+ for(const [f,x,z,h] of t.wcPendingStreetTreeTrunks||[]){
+  const b=f.b;
+  for(let i=Math.floor(b[0]/32);i<=Math.floor(b[2]/32);i++)for(let j=Math.floor(b[1]/32);j<=Math.floor(b[3]/32);j++){
+   const k=i+','+j,L=t.grid.get(k);if(!L)continue;const n=L.indexOf(f);if(n>=0)L.splice(n,1);if(!L.length)t.grid.delete(k);
+  }
+  Object.assign(f,wcLocalTreeTrunk(x,z,h));wcLocalGridInsert(t,f);
+ }
+ t.wcPendingStreetTreeTrunks=null;
+}
 function wcLocalStreetTrees(t,props,near){
  const b=t.bounds,seen=new Map(),trees=[];const doorClear=(x,z)=>!near(x,z,3).some(f=>f.wcEntry&&Math.hypot(x-f.wcEntry.p.x,z-f.wcEntry.p.z)<1.25);
  for(const r of t.roads){if(r.bridge||r.airport||r.w<5||r.w>25)continue;const [A,B]=r.points,dx=B[0]-A[0],dz=B[1]-A[1],L=Math.hypot(dx,dz);if(L<9)continue;const ux=dx/L,uz=dz/L;
@@ -934,7 +947,7 @@ function wcLocalStreetTrees(t,props,near){
    }
    wcRegisterTree(props,x,y,z,q*5000,h);const tree={x,z,y,h,side};trees.push(tree);let key=X+','+Z;if(!seen.has(key))seen.set(key,[]);seen.get(key).push(tree);
    // Trunk only; leaves/crown must never create invisible walls or block the whole sidewalk.
-   const rad=.20,ring=Array.from({length:12},(_,i)=>[x+Math.cos(i*Math.PI/6)*rad,z+Math.sin(i*Math.PI/6)*rad]);wcLocalGridInsert(t,{base:0,b:[x-rad,z-rad,x+rad,z+rad],rings:[ring],wcTree:true});
+   const rad=.20,ring=Array.from({length:12},(_,i)=>[x+Math.cos(i*Math.PI/6)*rad,z+Math.sin(i*Math.PI/6)*rad]),f={base:0,b:[x-rad,z-rad,x+rad,z+rad],rings:[ring],wcTree:true};wcLocalGridInsert(t,f);if(wcLocalNewCityActive())(t.wcPendingStreetTreeTrunks||(t.wcPendingStreetTreeTrunks=[])).push([f,x,z,h]);
   }
  }
  return trees;
@@ -951,7 +964,7 @@ function wcLocalLandscapeTrees(t,props,near){
   if((t.wcRoadAt(x,z)||[]).some(r=>wcRoadDistance(x,z,r)<r.w/2+WC_LOCAL_SIDEWALK+5)||near(x,z,4).length||t.wcTrees.some(q=>Math.hypot(q.x-x,q.z-z)<9))continue;
   const h=5.1+wcGrassHash(i,j,58)*3.3,y=0;
   wcRegisterTree(props,x,y,z,seed*5000,h);const q={x,z,y,h,side:0};out.push(q);
-  const rad=.20,ring=Array.from({length:12},(_,i)=>[x+Math.cos(i*Math.PI/6)*rad,z+Math.sin(i*Math.PI/6)*rad]);wcLocalGridInsert(t,{base:0,b:[x-rad,z-rad,x+rad,z+rad],rings:[ring],wcTree:true});
+  const rad=.20,ring=Array.from({length:12},(_,i)=>[x+Math.cos(i*Math.PI/6)*rad,z+Math.sin(i*Math.PI/6)*rad]),f={base:0,b:[x-rad,z-rad,x+rad,z+rad],rings:[ring],wcTree:true};wcLocalGridInsert(t,f);if(wcLocalNewCityActive())(t.wcPendingStreetTreeTrunks||(t.wcPendingStreetTreeTrunks=[])).push([f,x,z,h]);
  }return out;
 }
 // Lamps belong on the road-facing edge of the sidewalk. Test the full
@@ -1074,6 +1087,20 @@ const WC_PARK_BENCH_SOURCE="lgOrAWcAAACBbEoxavyrAWcAAACBZk03avzAAWcAAACBeVE4lgOr
 // Central Park - designed for the opt-in newcity coordinates, never for Classic/V14.
 // The park surfaces are clipped into each load tile; prop ownership is by centre.
 const WC_PARK_BOUNDS=[-40,-88,15,-26],WC_PARK_GATE=[-40,-57],WC_PARK_C=[-12.5,-57];
+// Exact Poly Haven Tree Small 02 lower woody trunk source. This convex
+// projection contains the clipped source wood triangles from all five LODs
+// at local y=0..0.60m (+.008m tolerance), excluding the alpha leaf cards
+// and overhead branches. Scale and yaw match wcRegisterTree/render exactly;
+// one immutable 2D collision footprint does not change as LOD/quality changes.
+const WC_TREE_TRUNK_SPAN=4.556740760803223;
+const WC_TREE_TRUNK_HULL=[[.037542,-.120721],[-.028764,-.110673],[-.085563,-.055946],[-.090619,-.027170],[-.082064,.060035],[-.025093,.085887],[-.018612,.086708],[.039062,.088530],[.045504,.086992],[.142688,.037157],[.155308,-.010674],[.150398,-.045224],[.146493,-.055492],[.141929,-.065521],[.076612,-.106513],[.063159,-.113732]];
+function wcLocalTreeTrunk(x,z,h){
+ const s=h/WC_TREE_TRUNK_SPAN,A=wcAssetHash(x,z,8)*Math.PI*2,c=Math.cos(A),sn=Math.sin(A);
+ const ring=WC_TREE_TRUNK_HULL.map(([u,v])=>[x+s*(u*c+v*sn),z+s*(-u*sn+v*c)]);
+ const b=[Math.min(...ring.map(p=>p[0])),Math.min(...ring.map(p=>p[1])),Math.max(...ring.map(p=>p[0])),Math.max(...ring.map(p=>p[1]))];
+ return {base:0,b,rings:[ring]};
+}
+
 const WC_PARK_LOOP=Array.from({length:65},(_,i)=>{const a=i/64*Math.PI*2;return [WC_PARK_C[0]+19*Math.cos(a),WC_PARK_C[1]+24*Math.sin(a)];});
 const WC_PARK_PATHS=[{pts:WC_PARK_LOOP,w:2.55},{pts:[WC_PARK_GATE,[-37,-55.9],[-34,-55.8],[-31.5,-57],[-28,-58.1],[-25,-58.3],[-21,-57]],w:2.8},{pts:[[-5.0,-57],[.2,-55.9],[3.1,-54.4],[6,-54]],w:2.15}];
 const WC_PARK_TREES=[[-35,-77],[-26,-82],[-15,-85],[-3,-82],[9,-79],[10,-70],[-1,-68],[-22,-73],[-6,-72],[-35,-62],[-34,-46],[-30,-33],[-18,-35],[-9,-33],[5,-31],[11,-42],[10,-52],[.5,-45],[-19,-42],[-24,-46],[-1,-52]];
@@ -1152,7 +1179,7 @@ function wcNewCityCentralPark(t,props){
   const [x,z]=WC_PARK_TREES[i];if(!wcParkOwn(t,x,z)||wcParkPathAt(x,z,.65)||Math.hypot(x-WC_PARK_C[0],z-WC_PARK_C[1])<8.9)continue;
   const h=5.2+(i*7%11)*.27;
   wcRegisterTree(props,x,0,z,31+i,h);t.wcTrees.push({x,y:0,z,h,side:0});audit.trees++;
-  wcParkCollider(t,x,z,.22,.22,0,'tree');
+  wcLocalGridInsert(t,{...wcLocalTreeTrunk(x,z,h),wcPark:'tree'});
  }
  for(const [x,z,a] of WC_PARK_BENCHES){if(!wcParkOwn(t,x,z)||wcParkPathAt(x,z,.38)||Math.hypot(x-WC_PARK_C[0],z-WC_PARK_C[1])<9)continue;
   wcParkBench(props,x,z,a);wcParkCollider(t,x,z,.94,.33,a,'bench');audit.benches++;
@@ -1268,7 +1295,7 @@ function wcNewLunaGeometry(b){
  for(const z of [190,207,229,245])planter(164.1,z,1.25,1.0);
  for(const [i,z] of [187.9,206,230.9,243.6].entries()){
   const x=140.8,y=.02,h=4.60+i*.12;
-  wcRegisterTree(b,x,y,z,101+i,h);trees.push({x,y,z,h,side:0});hit(x,z,.36,.36);
+  wcRegisterTree(b,x,y,z,101+i,h);trees.push({x,y,z,h,side:0});solid.push({...wcLocalTreeTrunk(x,z,h),wcLuna:true});
  }
  return {solid,bounds:WC_LUNA_BOUNDS,trees,lamps,benches};
 }
@@ -1332,7 +1359,7 @@ function wcLocalBuild(t){
  wcGeoEntryGrid(t);t.grid=new Map();for(const f of t.buildings)wcLocalGridInsert(t,f);if(wcLocalNewCityActive())wcFacilityColliderGrid(t);
  const micro=wcLocalStreetDetails(t.roads.filter(r=>!r.airport),{surface:(x,z,on)=>wcLocalHeight(t,x,z),available:(x,z,on)=>x>b[0]+1&&x<b[2]-1&&z>b[1]+1&&z<b[3]-1&&wcLocalOnLand(t,x,z)&&!wcLocalReserved(x,z)&&!near(x,z,.1).some(f=>wcPointRing(x,z,f.rings[0]))&&(on?t.wcRoadAt(x,z).some(r=>wcRoadDistance(x,z,r)<r.w/2):t.wcRoadAt(x,z).some(r=>{const d=wcRoadDistance(x,z,r)-r.w/2;return d>.18&&d<1.8;}))});
  t.wcTrees=wcLocalStreetTrees(t,props,near);t.wcTrees.push(...wcLocalLandscapeTrees(t,props,near));t.wcLamps=wcLocalStreetLamps(t,props,near);t.wcHydrants=wcLocalHydrants(t,props,near);
- if(wcLocalNewCityActive()){wcNewCityCentralPark(t,props);wcNewLunaAddTile(t,props);wcNewCityTransferPlazas(t,props);}
+ if(wcLocalNewCityActive()){wcNewCityCentralPark(t,props);wcNewLunaAddTile(t,props);wcNewCityTransferPlazas(t,props);wcLocalRealizeStreetTreeTrunks(t);}
  // Source-only tree/furniture data; no duplicate ellipsoid far-tree mesh.
  t.wcTreeOriginal=props.wcOriginal||[];props.wcOriginal=[];
  for(const m of [ground,sea,roads,props])if(m.v.length||m.wcOriginal?.length)t.meshes.push(m.upload());t.meshes.push(...micro.chunks.map(q=>q.m));
