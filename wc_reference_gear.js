@@ -52,5 +52,5 @@ function wcRefThrownGear(old){
 
 // Art-only held prop readability. Scale around the existing animated attachment,
 // never actor body size, inventory logic, interaction bounds or simulation.
-const wcRefHeldVisualScale=[1,1.35,1.20,1.12,1.12,1.20];
+const wcRefHeldVisualScale=[1,1.72,1.42,1.32,1.34,1.42];
 function wcRefGearVisualSize(id,size){const q=wcRefHeldVisualScale[id]||1;return size.map(x=>x*q);}

@@ -13,6 +13,7 @@ const ctx=vm.createContext({console,Math,Number,ArrayBuffer,DataView,Float32Arra
  modelAt:()=>ctx.model,renderPose:()=>{},model:{wcHumanV3:true,gpu:{},hand:[.1,1.1,.2],wcPresentationLift:.25,carryMix:0},
 });
 const code=part('const wcRefGearAssets=','const carriedEquipment=')+
+ (source.includes('function wcActorVisualGear(')?part('function wcActorVisualGear(','function wcGearState('):'')+
  part('const carriedEquipment=(()=>{','function human(p,phase=0')+
  'const ccHandGear=[];'+part('function ccLoadoutOn(){','function ccBackMesh(')+
  part('function ccHandExtra(','function ccBackDraw(')+part('function ccHeld(','function showEquipment(')+

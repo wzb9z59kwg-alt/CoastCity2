@@ -5905,6 +5905,9 @@ def _wc_crown_visible_brand(data):
     return _cc49re.sub(rb'\b(?:wurst[ \t]+city|caventra[ \t]+city|coast[ \t]+city|caventra[ \t]+coast)(?:[ \t]+IV)?\b',
         lambda m:b'CROWN CITY: SV' if m.group(0).isupper() else b'Crown City: SV',data,flags=_cc49re.I)
 
+from wc_map_display import classic as _wcMapClassic
+HTML=_wcMapClassic(HTML)
+PEACEFUL_HTML=_wcMapClassic(PEACEFUL_HTML)
 _IV_REV=hashlib.sha256(HTML+b'\0'+PEACEFUL_HTML+repr(_IV_SLOTS).encode()+b'\0crown-city:sv:pedcontact-v1').hexdigest()[:20]
 HTML,_IV_MAIN_MODULE=_iv_pack_live(HTML,'main')
 PEACEFUL_HTML,_IV_PEACE_MODULE=_iv_pack_live(PEACEFUL_HTML,'peace')
@@ -5995,6 +5998,9 @@ PEACEFUL_HTML=_wcTileStreaming(PEACEFUL_HTML)
 from wc_geo_navigation import apply as _wcGeoNavigation
 HTML=_wcGeoNavigation(HTML)
 PEACEFUL_HTML=_wcGeoNavigation(PEACEFUL_HTML)
+from wc_map_display import geo as _wcMapGeo
+HTML=_wcMapGeo(HTML)
+PEACEFUL_HTML=_wcMapGeo(PEACEFUL_HTML)
 from wc_input_guard import apply as _wcInputGuard
 HTML=_wcInputGuard(HTML)
 PEACEFUL_HTML=_wcInputGuard(PEACEFUL_HTML)
@@ -6095,16 +6101,57 @@ PEACEFUL_HTML=_wcFrameRate(PEACEFUL_HTML)
 from wc_author_cars import apply as _wcAuthorCars,serve as _wcAuthorCarServe,FITS as _wcAuthorCarFits
 HTML=_wcAuthorCars(HTML)
 PEACEFUL_HTML=_wcAuthorCars(PEACEFUL_HTML)
+from wc_sv_plates import apply as _wcSVPlates
+HTML=_wcSVPlates(HTML)
+PEACEFUL_HTML=_wcSVPlates(PEACEFUL_HTML)
+from wc_author_exit import apply as _wcAuthorExit
+HTML=_wcAuthorExit(HTML)
+PEACEFUL_HTML=_wcAuthorExit(PEACEFUL_HTML)
 
 from wc_cold_uploads import apply as _wcColdUploads
 HTML=_wcColdUploads(HTML)
 PEACEFUL_HTML=_wcColdUploads(PEACEFUL_HTML)
+from wc_grass_distance import apply as _wcGrassDistance
+HTML=_wcGrassDistance(HTML)
+PEACEFUL_HTML=_wcGrassDistance(PEACEFUL_HTML)
 from wc_classic_startup_cpu import apply as _wcClassicStartupCPU
 HTML=_wcClassicStartupCPU(HTML)
 PEACEFUL_HTML=_wcClassicStartupCPU(PEACEFUL_HTML)
 from wc_classic_startup_textures import apply as _wcClassicStartupTextures
 HTML=_wcClassicStartupTextures(HTML)
 PEACEFUL_HTML=_wcClassicStartupTextures(PEACEFUL_HTML)
+from wc_player_car_contact import apply as _wcPlayerCarContact
+HTML=_wcPlayerCarContact(HTML)
+PEACEFUL_HTML=_wcPlayerCarContact(PEACEFUL_HTML)
+from wc_camera_cycle import apply as _wcCameraCycle
+HTML=_wcCameraCycle(HTML)
+PEACEFUL_HTML=_wcCameraCycle(PEACEFUL_HTML)
+from wc_geo_upload_queue import apply as _wcGeoUploadQueue
+HTML=_wcGeoUploadQueue(HTML)
+PEACEFUL_HTML=_wcGeoUploadQueue(PEACEFUL_HTML)
+
+# Main-only event vehicle adapter; peaceful edition has no dispatcher.
+from wc_geo_police_events import apply as _wcGeoPoliceEvents
+HTML=_wcGeoPoliceEvents(HTML)
+
+# Main-only existing civilian event reaction and natural route presentation.
+from wc_npc_reaction import apply as _wcNpcReaction
+HTML=_wcNpcReaction(HTML)
+from wc_police_presentation import apply as _wcPolicePresentation
+HTML=_wcPolicePresentation(HTML)
+from wc_geo_incident_context import apply as _wcGeoIncidentContext
+HTML=_wcGeoIncidentContext(HTML)
+
+from wc_geo_actor_cull import apply as _wcGeoActorCull
+HTML=_wcGeoActorCull(HTML)
+PEACEFUL_HTML=_wcGeoActorCull(PEACEFUL_HTML)
+
+from wc_camera_walls import apply as _wcCameraWalls
+HTML=_wcCameraWalls(HTML)
+PEACEFUL_HTML=_wcCameraWalls(PEACEFUL_HTML)
+from wc_geo_door_transition import apply as _wcGeoDoorTransition
+HTML=_wcGeoDoorTransition(HTML)
+PEACEFUL_HTML=_wcGeoDoorTransition(PEACEFUL_HTML)
 
 # Two deliberately separate editions on the existing service. Family code is
 # hardened before splitting and never shares the unrestricted engine paths.
@@ -6123,14 +6170,6 @@ _IV_MAIN_MODULE=_wcFullNamespace(_IV_MAIN_MODULE)
 _IV_PEACE_MODULE=_wcFullNamespace(_IV_PEACE_MODULE)
 _CAVENTRA_APP_SW=_wcFullNamespace(_CAVENTRA_APP_SW)
 CAVENTRA_APP_MANIFEST=_wcFullManifest(CAVENTRA_APP_MANIFEST)
-
-# Main-only event vehicle adapter; peaceful edition has no dispatcher.
-from wc_geo_police_events import apply as _wcGeoPoliceEvents
-HTML=_wcGeoPoliceEvents(HTML)
-
-# Main-only existing civilian event reaction and natural route presentation.
-from wc_npc_reaction import apply as _wcNpcReaction
-HTML=_wcNpcReaction(HTML)
 
 # Revisions must describe the final emitted game, not just its early core.
 # Normalize only the explicitly replaceable live bodies, CSS and feature object

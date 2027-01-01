@@ -47,13 +47,13 @@ vm.runInContext(`
  };`,c);
 const stream=c.streamTest();
 const leafVar=ast.body.find(n=>n.type==='VariableDeclaration'&&n.declarations.some(d=>d.id.name==='wcTreeLeafReady'));
-const leafFn=ast.body.find(n=>n.type==='FunctionDeclaration'&&n.id.name==='wcTreeLeafBind');assert(leafVar&&leafFn);
+const leafFn=ast.body.find(n=>n.type==='FunctionDeclaration'&&n.id.name==='wcTreeLeafBind');assert(leafVar&&leafFn);const requestHelpers=ast.body.filter(n=>n.type==='FunctionDeclaration'&&['wcTreeLeafRequest','wcStartupLeafFail'].includes(n.id.name)).map(n=>src.slice(n.start,n.end)).join('\n');
 const retry=vm.createContext({console:{warn(){}},Math,Date:{now:()=>time}});let time=0;
 vm.runInContext(`
  let requests=[],prog={},gl={CURRENT_PROGRAM:1,getParameter(k){return k===1?prog:0;},getUniformLocation(){return {};},uniform1i(){},uniform1f(){}};
  class Image{constructor(){requests.push(this);}set src(v){this.url=v;}}
- ${src.slice(leafVar.start,leafVar.end)}
- ${src.slice(leafFn.start,leafFn.end)}
+ var wcStartupLeafBusy=false;\n ${src.slice(leafVar.start,leafVar.end)}
+ ${requestHelpers}\n ${src.slice(leafFn.start,leafFn.end)}
  this.bind=wcTreeLeafBind;this.requests=requests;
 `,retry);
 assert.equal(retry.bind(),false);assert.equal(retry.requests.length,1);retry.requests[0].onerror();

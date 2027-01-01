@@ -15,5 +15,5 @@ def apply(source):
  one(b'physics=function(dt){if(!activated||roomAt)return oldPhysics(dt);clock+=dt;',b'physics=function(dt){if(!activated||roomAt){wcPoliceClear();return oldPhysics(dt);}clock+=dt;')
  one(b'damageCar(car,impact,other);damageCar(other,impact,car);car.v=0;break;',b'damageCar(car,impact,other);damageCar(other,impact,car);wcPoliceBumped(other);car.v=0;break;')
  one(b'function wcTrafficRoster(c,key){let roster=wcTrafficOccupantsCache.get(c);',b'function wcTrafficRoster(c,key){let roster=wcTrafficOccupantsCache.get(c);if(c.wcPoliceVehicle){if(!roster){roster=[{i:0,driver:true,wcPoliceIndex:c.wcPoliceIndex,wcV2Seed:c.wcPoliceIndex+203000,civilian:true}];wcTrafficOccupantsCache.set(c,roster);}return roster;}')
- one(b"if(c.wcDriverOut||!c.geoTraffic||c.mode!=='traffic'||c===car||!window.wcV3DrawCabinOccupant)return false;",b"if(c.wcDriverOut||!c.geoTraffic||(c.mode!=='traffic'&&!c.wcPoliceVehicle)||c===car||!window.wcV3DrawCabinOccupant)return false;")
+ one(b"if(c.wcDriverOut||(c.mode!=='traffic'&&!c.wcCabinApproachOccupied)||c===car||!window.wcV3DrawCabinOccupant)return false;",b"if(c.wcDriverOut||(c.mode!=='traffic'&&!c.wcPoliceVehicle&&!c.wcCabinApproachOccupied)||c===car||!window.wcV3DrawCabinOccupant)return false;")
  return source
