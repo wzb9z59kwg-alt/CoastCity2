@@ -64,7 +64,7 @@ function wcHumanRenderPose(m,x,y,z,a,size,tilt,character,joints,roll,face,own,p)
  else if(p.pushUntil>clock){state.other='push';state.otherPhase=1-clamp((p.pushUntil-clock)/.42,0,1);}
  else if(local&&wcPad.wall){state.other='climb';state.otherLoop=true;state.otherPhase=t;}
  else if(local&&animalGesture?.until>clock){state.other='pet';state.otherPhase=1-clamp((animalGesture.until-clock)/animalGesture.duration,0,1);}
- else if(p.chatUntil>clock){state.other='chat';state.otherLoop=true;state.otherPhase=t;}
+ else if(p.chatUntil>clock){state.other='chat';if(p.chatMate&&Number.isFinite(p.chatStart)&&(p.chatRole===0||p.chatRole===1)){const elapsed=Math.max(0,clock-p.chatStart),turn=Math.min(3,Math.floor(elapsed/3));state.chatSpeaking=turn%2===p.chatRole;state.otherLoop=false;state.otherPhase=clamp((elapsed-turn*3)/3,0,1);}else{state.otherLoop=true;state.otherPhase=t;}}
  else if(p.gesture?.until>clock){if(p.gesture.type==='wave'){state.other='wave';state.otherLoop=false;state.otherPhase=clamp(1-(p.gesture.until-clock)/1.8,0,1);}else{state.other='phone';state.otherLoop=true;state.otherPhase=t;}}
  else if(local&&phoneOpen){state.other='phone';state.otherLoop=true;state.otherPhase=t;}
  else if(p.meal){state.other='sip';state.otherLoop=true;state.otherPhase=t;}
