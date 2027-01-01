@@ -161,11 +161,20 @@ function wcArchitecturalStyle(f){
  return {family,source,bay:bay+[0,-.18,.24][(hash>>>13)%3],floor:floor+[0,-.12,.15][(hash>>>17)%3],variant,pattern,trim,code:family*3+variant+1};
 }
 function wcLocalMassing(f){
- const arch=wcArchitecturalStyle(f),part={...f,arch,y:0,podium:true};
- if(f.h<26||Math.min(f.w,f.d)<6.2)return [part];
- const base=Math.min(15,Math.max(9,Math.round(f.h*.29/3)*3));
- const setback=Math.min(1.25,Math.max(.45,Math.min(f.w,f.d)*.13));
- return [{...part,h:base},{...f,arch,y:base,h:f.h-base,w:f.w-2*setback,d:f.d-2*setback,podium:false}];
+ // The decoded lot is immutable once its entrance is assigned. Memoize its
+ // source style and podium geometry across shadow and normal draws, by lot
+ // identity (no retained entries after tile eviction). Entry/shape changes
+ // invalidate the record; pre-entry construction must not capture old doors.
+ const cache=wcLocalMassing.cache||(wcLocalMassing.cache=new WeakMap()),old=cache.get(f),p=old?.parts[0];
+ if(p&&Object.is(old.height,f.h)&&Object.is(p.x,f.x)&&Object.is(p.z,f.z)&&Object.is(p.a,f.a)&&Object.is(p.w,f.w)&&Object.is(p.d,f.d)&&p.id===f.id&&p.lotId===f.lotId&&p.zone===f.zone&&p.assetProfile===f.assetProfile&&p.wcEntry===f.wcEntry&&p.b===f.b&&p.rings===f.rings&&p.base===f.base&&p.owned===f.owned&&p.added===f.added)return old.parts;
+ const arch=wcArchitecturalStyle(f),part={...f,arch,y:0,podium:true};let parts=[part];
+ if(!(f.h<26||Math.min(f.w,f.d)<6.2)){
+  const base=Math.min(15,Math.max(9,Math.round(f.h*.29/3)*3));
+  const setback=Math.min(1.25,Math.max(.45,Math.min(f.w,f.d)*.13));
+  parts=[{...part,h:base},{...f,arch,y:base,h:f.h-base,w:f.w-2*setback,d:f.d-2*setback,podium:false}];
+ }
+ if(Object.prototype.hasOwnProperty.call(f,'wcEntry'))cache.set(f,{height:f.h,parts});
+ return parts;
 }
 // Authentic source-baked LOD for new-city only. Every tile is projected
 // from original CC0 Poly Haven wall + window geometry and source textures.

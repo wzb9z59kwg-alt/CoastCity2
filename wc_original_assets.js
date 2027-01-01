@@ -18,13 +18,16 @@ var wcSourceDecoded=new Map(),wcFurnitureBatchCache=new Map(),wcFurnitureBatchBy
 function wcOriginalVertices(a){
  const old=wcSourceDecoded.get(a.name);if(old)return old;
  const {dv,start}=wcOriginalPack;let vertices=new Float32Array(a.count*10),tags=[0,35.15,35.35,/^lamp(?:_|$)/.test(a.kind)?5.26:4.12,/^(lamp|bin|hydrant|bench)/.test(a.kind)?33.76:33.7,35.18,/^lamp(?:_|$)/.test(a.kind)?5.26:5];
- for(let i=0;i<a.count;i++){let p=start+a.offset+i*13,q=i*10;
+ // RGB is stored as bytes. Calculate the identical transfer for each of the
+ // 256 possible values once, in double precision before the final Float32 write.
+ const srgb=wcOriginalVertices.srgb||(wcOriginalVertices.srgb=Float64Array.from({length:256},(_,byte)=>{const lin=byte/255;return lin<=.0031308?12.92*lin:1.055*Math.pow(lin,1/2.4)-.055;}));
+ for(let i=0;i<a.count;i++){let p=start+a.offset+i*13,q=i*10;const tag=dv.getUint8(p+12);
   for(let k=0;k<3;k++){
    vertices[q+k]=dv.getUint16(p+k*2,true)*a.span[k]/65535-(k===1?0:a.span[k]*.5);
    vertices[q+3+k]=dv.getInt8(p+6+k)/127;
-   const lin=dv.getUint8(p+9+k)/255;vertices[q+6+k]=dv.getUint8(p+12)===5?lin:lin<=.0031308?12.92*lin:1.055*Math.pow(lin,1/2.4)-.055;
+   const byte=dv.getUint8(p+9+k);vertices[q+6+k]=tag===5?byte/255:srgb[byte];
   }
-  vertices[q+9]=tags[dv.getUint8(p+12)]||0;
+  vertices[q+9]=tags[tag]||0;
  }
  vertices=wcHouseVertices(a,vertices);
  if(a.kind!=='house')wcSourceDecoded.set(a.name,vertices);
