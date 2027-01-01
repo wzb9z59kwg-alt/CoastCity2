@@ -33,6 +33,17 @@ function wcRefGearDisplay(id,p){
  return valid(mesh)?mesh:valid(old)?old:null;
 }
 function wcRefGearMeshIs(mesh){return !!mesh?.wcSourceGear;}
+// Per-object decorative rest orientation about the existing animated attachment.
+// The operational animation, aiming, interaction and item state are untouched.
+const wcRefGearRestVisual=[[0,0],[.045,-.065],[-.045,.035],[.015,.075],[.08,-.10],[-.06,.12]];
+function wcRefGearRestAngles(id,angles,mix){const v=wcRefGearRestVisual[id]||wcRefGearRestVisual[0],q=Math.max(0,Math.min(1,mix||0));return [angles[0]+v[0]*q,angles[1]+v[1]*q];}
+// Same already licensed decorative prop in its held and world display passes.
+// This only chooses a visual mesh; item state and gameplay stay untouched.
+function wcRefHeldExtra(i,old){
+ if(i!==4)return old;
+ if(!wcRefGearModels.throw){wcRefGearLoad('throw');return old;}
+ const m=wcRefGearModels.throw;return m&&m.b&&Number.isFinite(m.n)&&m.n>0?m:old;
+}
 function wcRefThrownGear(old){
  if(quality<2)return old;
  if(!wcRefGearModels.throw){wcRefGearLoad('throw');return old;}

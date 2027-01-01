@@ -47,6 +47,25 @@ def apply(source):
  restP=mix(p,palm+(p-palm)*.68,curl*.65);
  }""")
     one('gl.uniform1f(g.grip,m.grip);','gl.uniform1f(g.grip,s.driving&&s.cabinSteering?.length===2?2:m.grip);')
+    # Only ordinary driving hand skin is kept out of the solid round rim. No
+    # changes to the existing bones, non-driving motions or other scene meshes.
+    one('uniform float wcHumanOn,wcHumanGrip;','uniform float wcHumanOn,wcHumanGrip;uniform vec4 wcSteerWheel;uniform vec2 wcSteerRim;')
+    one("grip:loc('wcHumanGrip'),","grip:loc('wcHumanGrip'),steerWheel:loc('wcSteerWheel'),steerRim:loc('wcSteerRim'),")
+    one('gl.uniform1f(g.grip,s.driving&&s.cabinSteering?.length===2?2:m.grip);','const steerGrip=Boolean(s.driving&&s.cabinWheel&&s.cabinSteering?.length===2);gl.uniform1f(g.grip,steerGrip?2:m.grip);if(steerGrip){const w=s.cabinWheel;gl.uniform4f(g.steerWheel,...w.center,w.major);gl.uniform2f(g.steerRim,w.tube,w.tilt);}')
+    one('vec3 q=rz(rx((h*vec4(restP,1.)).xyz*scale,bend.x),bend.y);',"""vec3 bodyP=(h*vec4(restP,1.)).xyz*scale;
+ if(wcHumanGrip>1.5&&handW>.001){
+  vec3 z=rx(bodyP-wcSteerWheel.xyz,-wcSteerRim.y);
+  float rxy=length(z.xy);
+  if(rxy>.0001){
+   vec3 rr=vec3(z.xy/rxy,0.),center=rr*wcSteerWheel.w;
+   vec2 delta=vec2(rxy-wcSteerWheel.w,z.z);float d=length(delta);
+   if(d<wcSteerRim.x+.003){
+    vec2 safe=(d>.00001?delta/d:vec2(1.,0.))*(wcSteerRim.x+.003);
+    bodyP=rx(center+rr*safe.x+vec3(0.,0.,safe.y),wcSteerRim.y)+wcSteerWheel.xyz;
+   }
+  }
+ }
+ vec3 q=rz(rx(bodyP,bend.x),bend.y);""")
     return source
 
 def apply_backend(source):
