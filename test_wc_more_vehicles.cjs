@@ -27,8 +27,8 @@ for(const n of ['black','classic','luxury','sport','hyper','van','sedan','suv'])
 for(const [n,id] of [['luxury','coast-luxury'],['sport','coast-lambo'],['hyper','coast-bolide']]){context.reset();assert.equal(context.pick({x:1,z:4,ownedId:id}),models[n+'-near']);assert.equal(context.pick({x:45,z:4,ownedId:id}),models[n+'-mid']);}
 const a={x:2,z:5,kind:0,ownedId:'midnight'},b={x:3,z:5,kind:0,ownedId:'harbor'},c={x:6,z:5,kind:0,ownedId:'coast-lambo'},f={x:150,z:2,kind:0,ownedId:'midnight'};
 context.reset();assert.equal(context.pick(a),models['black-near']);assert.equal(context.pick(b),models['classic-near']);assert.equal(context.pick(c),models['sport-mid']);assert.equal(context.pick(f),models['black-tiny']);context.player(c);assert.equal(context.pick(c),models['sport-near']);
-c.damaged=true;context.damageBudget();const dent=context.pick(c);assert(dent&&dent.wcMoreDamaged&&dent.wcMoreKey==='sport'&&dent.wcMoreLevel==='tiny','immediate compact source damage');
-assert.equal(idle.length,1,'near source damage queued outside the render call');assert.equal(context.pick(c),dent,'compact damage cache reuse');
+c.damaged=true;context.damageBudget();const dent=context.pick(c);assert.equal(dent,models['sport-near'],'player detailed source stays until deferred damage completes');
+assert.equal(idle.length,1,'near source damage queued outside the render call');assert.equal(context.pick(c),dent,'detailed source remains until damage completes');
 idle.shift()();const rich=context.pick(c);assert(rich.wcMoreDamaged&&rich.wcMoreLevel==='near','idle job supplies detailed damaged original');assert.equal(context.pick(c),rich,'detailed damaged source cache reuse');c.damaged=false;context.entry(c);assert.equal(context.pick(c),null);
 context.reset();context.fps(20);assert.equal(context.pick({x:45,z:0,ownedId:'midnight'}),models['black-tiny']);
 const r={x:1,z:1,kind:0,mpId:'person1234',t:[0,0,0]};let key=context.variant(r);r.t=[.99,.99,.99];assert.equal(context.variant(r),key);assert.equal(context.variant({...r}),key);

@@ -4,7 +4,7 @@
 const fs=require('node:fs'),vm=require('node:vm'),cp=require('node:child_process'),assert=require('node:assert/strict');
 const patch=["function geoCarClear(c,x,z,a){for(let side of [-1,0,1])for(let f of [-1,0,1]){const xx=x+Math.cos(a)*side*c.w*.48+Math.sin(a)*f*c.d*.48,zz=z-Math.sin(a)*side*c.w*.48+Math.cos(a)*f*c.d*.48;if(!geoClear(xx,zz))return false;}return true;}","function geoCarClear(c,x,z,a){const C=Math.cos(a),S=Math.sin(a);for(let side of [-1,0,1])for(let f of [-1,0,1]){const xx=x+C*side*c.w*.48+S*f*c.d*.48,zz=z-S*side*c.w*.48+C*f*c.d*.48;if(!geoClear(xx,zz))return false;}return true;}"];
 const source=process.argv[2]?fs.readFileSync(process.argv[2],'utf8'):cp.execFileSync('python',['-B','-c',"import contextlib,io,re,sys;exec('with contextlib.redirect_stdout(io.StringIO()):\\n import server');m=[s for s in re.findall(rb'<script(?: [^>]*)?>(.*?)</script>',server.HTML,re.S) if b'class Mesh{' in s];sys.stdout.buffer.write(m[0] if m else server._IV_MAIN_MODULE)"],{maxBuffer:24*1024*1024}).toString();
-assert.equal(source.split(patch[1]).length,2,'actual hoisted function missing or duplicate');
+const start=source.indexOf('function geoCarClear(c,x,z,a){'),end=source.indexOf('const oldPhysics=physics',start);assert(start>=0&&end>start,'actual installed function missing');const current=source.slice(start,end).trim();assert(current.includes(patch[1].slice('function geoCarClear(c,x,z,a){'.length,-1)),'legacy/AI probe body changed');
 const actual=JSON.parse(cp.execFileSync('python',['-B','-c',`import json
 from wc_new_city_tiles import world
 from wc_expansion_landmarks import AIR_PATH,HARBOR_PATH,rounded_path,subdivide
@@ -21,11 +21,11 @@ const routes=actual.map(([a,b,w,kind])=>({a,b,w,source:false}));for(const points
 function harness(code){
  const calls={sin:0,cos:0,checks:0};let points=[],block=0;
  const M=Object.create(Math);M.sin=a=>{calls.sin++;return Math.sin(a)};M.cos=a=>{calls.cos++;return Math.cos(a)};
- const c=vm.createContext({Math:M,geoClear:(x,z)=>{points.push([x,z]);calls.checks++;return !block||points.length<block;}});
+ const c=vm.createContext({Math:M,wcGeoSourceCollisionActive:()=>false,geoClear:(x,z)=>{points.push([x,z]);calls.checks++;return !block||points.length<block;}});
  vm.runInContext(code+'\nthis.run=geoCarClear;',c);
  return {calls,run(car,x,z,a,stop){points=[];block=stop;const ok=c.run(car,x,z,a);return {ok,points};}};
 }
-const old=harness(patch[0]),next=harness(patch[1]);
+const old=harness(patch[0]),next=harness(current);
 let cases=0,probes=0,blockedCases=0;
 function check(car,x,z,a,stop){
  const A=old.run(car,x,z,a,stop),B=next.run(car,x,z,a,stop);

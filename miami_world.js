@@ -83,7 +83,76 @@ function collides(x,z){if(!within(x,z))return true;const tile=need(x,z);if(!tile
 function wetAt(x,z){const tile=need(x,z);return !!tile&&tile.water.some(f=>x>=f.b[0]&&x<=f.b[2]&&z>=f.b[1]&&z<=f.b[3]&&inside(x,z,f.rings));}
 function nearRoad(x,z){const tile=need(x,z);if(!tile)return false;for(const r of tile.roads)if(!r.water){for(let i=1;i<r.points.length;i++){const a=r.points[i-1],b=r.points[i],dx=b[0]-a[0],dz=b[1]-a[1],t=clampG(((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz||1),0,1);if(Math.hypot(x-a[0]-t*dx,z-a[1]-t*dz)<r.w/2)return true;}}return false;}
 function geoClear(x,z){return !collides(x,z);}
-function geoCarClear(c,x,z,a){const C=Math.cos(a),S=Math.sin(a);for(let side of [-1,0,1])for(let f of [-1,0,1]){const xx=x+C*side*c.w*.48+S*f*c.d*.48,zz=z-S*side*c.w*.48+C*f*c.d*.48;if(!geoClear(xx,zz))return false;}return true;}
+// Convex footprints in metres extracted from every original near UV exterior.
+// Unlike nine isolated samples, a narrow lamp or tree anywhere under the shell
+// is detected. No synthetic invisible square extends beyond the source hull.
+const wcGeoCarHullMM={"sedan":[[-1088,487],[-1070,-1515],[-1065,-1617],[-1064,-1625],[-1063,-1632],[-1061,-1645],[-1055,-1661],[-826,-1938],[-797,-1971],[-768,-1993],[-720,-2022],[-688,-2041],[-619,-2069],[-540,-2093],[-469,-2109],[-408,-2120],[-344,-2130],[-219,-2143],[-136,-2148],[-25,-2150],[101,-2149],[161,-2147],[238,-2142],[279,-2138],[342,-2131],[424,-2118],[488,-2106],[536,-2095],[619,-2073],[697,-2036],[730,-2015],[773,-1986],[789,-1973],[812,-1953],[1058,-1659],[1060,-1650],[1063,-1618],[1069,-1480],[1070,-1370],[1081,513],[1068,1542],[1064,1636],[1059,1650],[1053,1665],[811,1917],[808,1920],[757,1967],[690,2009],[617,2049],[555,2080],[457,2114],[384,2130],[281,2143],[186,2147],[108,2149],[12,2150],[-9,2150],[-110,2149],[-191,2146],[-351,2135],[-393,2126],[-415,2120],[-467,2103],[-542,2076],[-599,2054],[-663,2022],[-733,1980],[-807,1917],[-1042,1676],[-1058,1654],[-1064,1625],[-1070,1511],[-1088,509]],"suv":[[-1088,547],[-1068,-1622],[-1064,-1653],[-1052,-1673],[-865,-1963],[-842,-1986],[-826,-1997],[-793,-2019],[-730,-2052],[-674,-2074],[-582,-2098],[-511,-2111],[-439,-2123],[-366,-2131],[-327,-2135],[-203,-2143],[-149,-2146],[-91,-2148],[-43,-2149],[40,-2150],[182,-2145],[265,-2139],[360,-2132],[483,-2116],[533,-2108],[622,-2088],[694,-2065],[774,-2027],[825,-1993],[856,-1966],[860,-1962],[1061,-1663],[1063,-1660],[1069,-1638],[1085,532],[1069,1625],[1068,1645],[1054,1673],[945,1823],[918,1857],[862,1915],[734,1995],[539,2115],[512,2129],[435,2137],[327,2143],[230,2147],[63,2149],[-21,2150],[-214,2145],[-311,2141],[-400,2134],[-504,2123],[-543,2109],[-664,2041],[-854,1925],[-876,1904],[-921,1851],[-1057,1670],[-1069,1638]],"black":[[-1088,443],[-1070,-1629],[-1069,-1646],[-1067,-1663],[-1064,-1674],[-873,-1940],[-844,-1979],[-840,-1983],[-790,-2024],[-721,-2058],[-702,-2065],[-639,-2088],[-636,-2089],[-577,-2106],[-560,-2110],[-517,-2119],[-487,-2124],[-389,-2137],[-324,-2142],[-254,-2146],[-159,-2149],[-81,-2150],[79,-2150],[216,-2147],[309,-2142],[418,-2133],[515,-2119],[552,-2111],[599,-2099],[654,-2083],[701,-2067],[776,-2033],[821,-2001],[844,-1978],[861,-1958],[1059,-1677],[1069,-1656],[1077,449],[1068,1550],[1067,1591],[1065,1622],[1062,1654],[1053,1690],[873,1900],[858,1917],[811,1946],[694,2012],[559,2081],[465,2117],[414,2131],[335,2139],[260,2143],[38,2148],[-94,2150],[-291,2143],[-372,2138],[-422,2131],[-462,2120],[-584,2076],[-766,1977],[-807,1952],[-851,1921],[-1048,1695],[-1055,1683],[-1062,1651],[-1068,1622],[-1069,1601]],"classic":[[-1088,485],[-1070,-1574],[-1069,-1635],[-1005,-2002],[-997,-2041],[-986,-2076],[-975,-2092],[-954,-2113],[-928,-2122],[-909,-2124],[-226,-2145],[-158,-2147],[-53,-2150],[37,-2150],[160,-2147],[272,-2144],[914,-2123],[927,-2121],[951,-2115],[962,-2109],[975,-2098],[989,-2073],[1004,-2010],[1061,-1650],[1062,-1619],[1070,-1003],[1088,488],[1067,1619],[1008,2040],[1002,2067],[992,2077],[955,2086],[891,2094],[826,2101],[758,2108],[619,2122],[536,2128],[449,2133],[91,2149],[32,2150],[-67,2149],[-158,2148],[-271,2142],[-502,2129],[-600,2122],[-876,2096],[-948,2088],[-978,2084],[-998,2073],[-1003,2062],[-1008,2034],[-1066,1643],[-1068,1611]],"luxury":[[-1088,621],[-1070,-1320],[-1068,-1501],[-1067,-1551],[-1065,-1610],[-1059,-1645],[-1047,-1664],[-1033,-1685],[-836,-1979],[-819,-2001],[-806,-2017],[-773,-2042],[-723,-2066],[-668,-2085],[-631,-2094],[-569,-2108],[-473,-2122],[-355,-2136],[-251,-2143],[-161,-2147],[-127,-2148],[-22,-2150],[130,-2149],[247,-2144],[414,-2130],[504,-2118],[578,-2106],[645,-2092],[671,-2085],[701,-2074],[746,-2057],[786,-2035],[798,-2027],[826,-1999],[1055,-1660],[1067,-1577],[1070,-1508],[1088,611],[1069,1402],[1060,1579],[1058,1601],[1051,1639],[1043,1672],[879,1906],[840,1961],[828,1968],[819,1973],[769,2000],[694,2038],[625,2061],[544,2084],[454,2104],[373,2118],[219,2139],[136,2145],[-22,2150],[-138,2146],[-227,2140],[-305,2130],[-369,2121],[-436,2108],[-579,2076],[-638,2057],[-711,2028],[-771,1999],[-799,1983],[-836,1961],[-1033,1691],[-1056,1599],[-1067,1471],[-1069,1401]],"sport":[[-1088,346],[-1067,-1586],[-1065,-1648],[-1061,-1674],[-1057,-1688],[-1052,-1695],[-743,-2019],[-721,-2038],[-689,-2061],[-660,-2076],[-633,-2087],[-533,-2117],[-463,-2130],[-421,-2135],[-377,-2139],[-267,-2144],[-132,-2149],[-20,-2150],[22,-2150],[161,-2148],[397,-2136],[432,-2133],[507,-2120],[576,-2104],[646,-2082],[679,-2067],[724,-2037],[758,-2004],[1056,-1693],[1064,-1644],[1066,-1628],[1067,-1611],[1068,-1571],[1069,-1520],[1070,-1427],[1080,352],[1070,1385],[1062,1654],[1059,1665],[1041,1683],[462,2080],[418,2108],[198,2135],[135,2142],[62,2148],[-19,2150],[-83,2148],[-416,2118],[-445,2099],[-1030,1690],[-1055,1671],[-1067,1652],[-1069,1622]],"hyper":[[-1085,-866],[-1068,-1973],[-1066,-2010],[-1062,-2070],[-1059,-2083],[-1055,-2093],[-303,-2140],[-176,-2147],[-59,-2150],[50,-2150],[128,-2149],[200,-2147],[329,-2140],[1052,-2095],[1060,-2088],[1063,-2067],[1066,-2026],[1068,-1934],[1087,-928],[1088,-860],[1070,1526],[1069,1646],[1040,1868],[1013,1927],[1009,1932],[974,1963],[926,1987],[657,2093],[550,2132],[537,2136],[482,2143],[-477,2150],[-529,2141],[-593,2120],[-678,2087],[-839,2022],[-915,1991],[-974,1965],[-993,1949],[-1017,1921],[-1027,1897],[-1032,1875],[-1042,1823],[-1065,1675],[-1067,1662],[-1069,1642],[-1070,1580],[-1084,-634]],"van":[[-1088,673],[-1070,-1543],[-1069,-1598],[-1067,-1659],[-1065,-1673],[-1057,-1685],[-809,-2009],[-761,-2056],[-720,-2083],[-695,-2092],[-664,-2103],[-651,-2106],[-606,-2116],[-540,-2126],[-473,-2134],[-418,-2139],[-348,-2144],[-285,-2146],[-218,-2148],[-177,-2149],[-84,-2150],[153,-2150],[319,-2146],[438,-2137],[496,-2132],[564,-2123],[597,-2118],[654,-2107],[664,-2104],[701,-2091],[740,-2073],[773,-2047],[777,-2043],[829,-1985],[1057,-1686],[1064,-1676],[1067,-1652],[1068,-1639],[1070,-1397],[1087,672],[1067,1670],[1061,1682],[782,2000],[735,2039],[691,2070],[647,2093],[581,2119],[484,2139],[334,2145],[144,2150],[-21,2150],[-154,2148],[-279,2146],[-488,2138],[-532,2130],[-548,2127],[-581,2118],[-649,2090],[-717,2052],[-774,2003],[-1056,1688],[-1065,1676],[-1067,1658],[-1068,1632]]};
+const wcGeoCarHull=Object.fromEntries(Object.entries(wcGeoCarHullMM).map(([k,p])=>[k,p.map(q=>q.map(v=>v*.001))]));
+function wcGeoPlayerHull(c,x,z,a){
+ const h=typeof wcMoreSourceKey==='function'&&c.geoOwned!=='tank'&&c.geoOwned!=='flyer'?wcGeoCarHull[wcMoreSourceKey(c)]:null;
+ const ring=h||[[-c.w*.5,-c.d*.5],[c.w*.5,-c.d*.5],[c.w*.5,c.d*.5],[-c.w*.5,c.d*.5]],C=Math.cos(a),S=Math.sin(a);
+ return ring.map(p=>[x+C*p[0]+S*p[1],z-S*p[0]+C*p[1]]);
+}
+function wcGeoHullBox(p){const b=[Infinity,Infinity,-Infinity,-Infinity];for(const q of p){b[0]=Math.min(b[0],q[0]);b[1]=Math.min(b[1],q[1]);b[2]=Math.max(b[2],q[0]);b[3]=Math.max(b[3],q[1]);}return b;}
+function wcGeoBoxOverlap(a,b){return a[0]<b[2]&&b[0]<a[2]&&a[1]<b[3]&&b[1]<a[3];}
+function wcGeoOverlapArea(ring,clip){
+ let out=ring;
+ for(let i=0;i<clip.length&&out.length;i++){
+  const a=clip[i],b=clip[(i+1)%clip.length],dx=b[0]-a[0],dz=b[1]-a[1],side=p=>dx*(p[1]-a[1])-dz*(p[0]-a[0]),next=[];
+  let p=out[out.length-1],s=side(p);
+  for(const q of out){const t=side(q);if((s>=0)!==(t>=0)){const f=s/(s-t);next.push([p[0]+(q[0]-p[0])*f,p[1]+(q[1]-p[1])*f]);}if(t>=0)next.push(q);p=q;s=t;}
+  out=next;
+ }
+ if(out.length<3)return 0;
+ // Translate first to avoid cancellation at distant coordinates.
+ const o=out[0];let area=0;for(let i=1;i<out.length-1;i++)area+=(out[i][0]-o[0])*(out[i+1][1]-o[1])-(out[i][1]-o[1])*(out[i+1][0]-o[0]);
+ return Math.abs(area)*.5;
+}
+function wcGeoStaticHitArea(f,poly){let area=wcGeoOverlapArea(f.rings[0],poly);for(let i=1;i<f.rings.length;i++)area-=wcGeoOverlapArea(f.rings[i],poly);return Math.max(0,area);}
+function wcGeoPlayerCarContacts(c,x,z,a){
+ const p=wcGeoPlayerHull(c,x,z,a),b=wcGeoHullBox(p),tilesSeen=new Set(),seen=new Set(),hits=new Map();
+ for(const [xx,zz] of [[x,z],[b[0],b[1]],[b[0],b[3]],[b[2],b[1]],[b[2],b[3]]]){
+  if(!within(xx,zz))continue;const t=need(xx,zz);if(t)tilesSeen.add(t);
+ }
+ for(const tile of tilesSeen)for(let i=Math.floor(b[0]/32);i<=Math.floor(b[2]/32);i++)for(let j=Math.floor(b[1]/32);j<=Math.floor(b[3]/32);j++)for(const f of tile.grid.get(i+','+j)||[]){
+  if(seen.has(f))continue;seen.add(f);if(f.base>=2||!f.rings?.length||!wcGeoBoxOverlap(b,f.b))continue;
+  const area=wcGeoStaticHitArea(f,p);if(area>1e-6)hits.set(f,area);
+ }
+ return hits;
+}
+function wcGeoSourceCollisionActive(c){return c===car&&typeof wcLocalNewCityActive==='function'&&wcLocalNewCityActive()&&c.geoOwned!=='tank'&&c.geoOwned!=='flyer';}
+function wcGeoPlayerCarLoaded(c,x,z,a){
+ if(!wcGeoSourceCollisionActive(c))return geoFootprint(c,x,z,a,(xx,zz)=>within(xx,zz)&&!!need(xx,zz));
+ return wcGeoPlayerHull(c,x,z,a).every(([xx,zz])=>within(xx,zz)&&!!need(xx,zz))&&!!need(x,z);
+}
+function wcGeoPlayerCarClear(c,x,z,a){
+ if(!wcGeoSourceCollisionActive(c))return geoCarClear(c,x,z,a);
+ const next=wcGeoPlayerCarContacts(c,x,z,a);if(!next.size)return true;
+ const previous=wcGeoPlayerCarContacts(c,c.x,c.z,c.a);
+ // An already-overlapping saved/spawned vehicle must be allowed to back out
+ // but may not deepen an existing overlap or enter another obstacle.
+ for(const [f,area] of next)if(area>=(previous.get(f)||0)-1e-7)return false;
+ return true;
+}
+function wcGeoPlayerVehicleContact(c,x,z,a){
+ if(!wcGeoSourceCollisionActive(c))return cars.find(o=>o!==c&&D(o,{x,z})<3.2&&boxHit(x,z,.9,o));
+ const p=wcGeoPlayerHull(c,x,z,a),b=wcGeoHullBox(p);let prev=null;
+ for(const o of cars){
+  if(o===c||Math.abs(o.x-x)>6||Math.abs(o.z-z)>6)continue;
+  const q=wcGeoPlayerHull(o,o.x,o.z,o.a);if(!wcGeoBoxOverlap(b,wcGeoHullBox(q)))continue;
+  const area=wcGeoOverlapArea(q,p);if(area<=1e-6)continue;
+  prev=prev||wcGeoPlayerHull(c,c.x,c.z,c.a);
+  if(area>=wcGeoOverlapArea(q,prev)-1e-7)return o;
+ }
+ return null;
+}
+function geoCarClear(c,x,z,a){
+ if(wcGeoSourceCollisionActive(c)){
+  for(const [xx,zz] of wcGeoPlayerHull(c,x,z,a))if(!within(xx,zz)||!need(xx,zz))return false;
+  return !wcGeoPlayerCarContacts(c,x,z,a).size;
+ }
+ const C=Math.cos(a),S=Math.sin(a);for(let side of [-1,0,1])for(let f of [-1,0,1]){const xx=x+C*side*c.w*.48+S*f*c.d*.48,zz=z-S*side*c.w*.48+C*f*c.d*.48;if(!geoClear(xx,zz))return false;}return true;
+}
 const oldPhysics=physics,oldRender=render,oldDrawMap=drawMap,oldRelease=releaseTick,oldHud=hud;
 function geoStart(){if(!readyGeo)return;let start=spawn.slice();const tile=need(...spawn);let score=Infinity;for(const road of tile.roads){if(road.water||road.w<4)continue;for(let i=1;i<road.points.length;i++){const a=road.points[i-1],b=road.points[i],dx=b[0]-a[0],dz=b[1]-a[1],t=clampG(((spawn[0]-a[0])*dx+(spawn[1]-a[1])*dz)/(dx*dx+dz*dz||1),0,1),x=a[0]+t*dx,z=a[1]+t*dz,d=Math.hypot(x-spawn[0],z-spawn[1]);if(d<score&&!collides(x,z)&&!wetAt(x,z)){score=d;start=[x,z];}}}activated=true;free=true;releaseStarted=true;scene='play';roomAt=null;race=null;outdoor=null;car=null;player={x:start[0],z:start[1],a:0,gait:0};yaw=0;pitch=.28;way=null;route=[];routeKey='';cash=accountProfile?.coins??10000;hp=100;clock=0;wanted=0;weapon=0;aim=false;cars=[];people=[];guards=[];geoCar=null;for(const road of tile.roads){if(road.water||road.w<5)continue;for(let i=1;i<road.points.length;i++){const a=road.points[i-1],b=road.points[i],dx=b[0]-a[0],dz=b[1]-a[1],L=Math.hypot(dx,dz);if(L<8)continue;const t=clampG(((player.x-a[0])*dx+(player.z-a[1])*dz)/(L*L),.1,.9),heading=Math.atan2(dx,dz);for(const side of [-1,1]){const x=a[0]+t*dx-dz/L*side*1.6,z=a[1]+t*dz+dx/L*side*1.6,c=makeCar(x,z,heading);if(D(c,player)>25||wetAt(x,z)||!geoCarClear(c,x,z,heading))continue;if(!geoCar||D(c,player)<D(geoCar,player))geoCar=c;}}}if(geoCar){geoCar.kind=0;geoCar.mode='park';cars.push(geoCar);}geoLastSafe={x:player.x,z:player.z,a:player.a};geoFlight=false;flightHeight=flightTarget=0;geoInitPlaces();geoInitRamps();resetInput();menu.style.display='none';$g('hud').style.display='block';$g('onlinePanel').style.display='none';notice('ECHTES MIAMI · Freie Erkundung');}
 soloButton.onclick=()=>{leave();geoStart();};

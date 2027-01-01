@@ -13,7 +13,7 @@ let n=0,deleted=[];
 class Mesh{constructor(){this.v=[];}box(){}ell(){}}
 const workerJobs=[];
 const worker={onmessage:null,onerror:null,postMessage(d){workerJobs.push(d);},terminate(){}};
-const fixture={Mesh,Math,Float32Array,DataView,console,gl:{deleteBuffer:b=>deleted.push(b)},bound:null,quality:1,fps:15,car:null,
+const fixture={Mesh,Math,Float32Array,DataView,console,wcOriginalEye:[0,1.8,0],vehicleEntry:null,roomAt:null,wcRefCarNear:new Set(),gl:{deleteBuffer:b=>deleted.push(b)},bound:null,quality:1,fps:15,car:null,
  damageLevels:c=>[0,0,0,0],wcCabinDetail(){},wcVehicleUpload:b=>({b:++n,wcGlass:{b:++n},cc99Vertices:new Float32Array(b.v)}),
  wcMoreCopySourceTexture:(base,model)=>{if(base.wcSourceTexture)model.wcSourceTexture=base.wcSourceTexture;return model;},
  setTimeout:()=>1,clearTimeout(){},requestIdleCallback:f=>f()};
@@ -22,7 +22,7 @@ vm.runInContext(source+`
 wcMoreGetDamageWorker=()=>workerFixture;
 this.api={
  pick:wcMoreDamageModel,state:wcMoreDamageState,cache:wcMoreDamageCache,bases:wcMoreCache,wanted:wcMoreDamageWanted,
- key:wcMoreDamageKey,store:wcMoreDamageStore,deform:wcMoreDeform,
+ key:wcMoreDamageKey,store:wcMoreDamageStore,deform:wcMoreDeform, choose:wcMoreVehicleModel, get:wcMoreGet, fetchWanted:wcMoreWanted,
  old:c=>typeof wcMoreLastDamage==='undefined'?undefined:wcMoreLastDamage.get(c),
  reset:()=>{wcMoreDamageCache.clear();wcMoreCache.clear();wcMoreDamageWanted.clear();wcMoreDamageBytes=0;wcMoreDamageBusy=false;wcMoreTick=0;wcMoreDamageBuilds=1;},
  budget:n=>{wcMoreDamageBuilds=n;},frame:n=>{wcMoreTick=n;},evict:wcMoreEvictDamage,
@@ -83,3 +83,19 @@ finish();check(c,near,old,'late earlier result must not replace current state');
 c.panelDamage[0]=55;c.panelDamage[1]=18;check(c,near,final,'third pending state');assert.equal(workerJobs.length,1);c.panelDamage=[0,0,0,0];check(c,near,near,'repair while worker pending');finish();c.panelDamage[0]=11;check(c,near,near,'late result after repair cannot bring old dents back');assert(!A.old(c));
 // Clean selection/physics fields remain controlled by original state only.
 assert.equal(near.wcMoreLevel,'near');assert.equal(tiny.wcMoreLevel,'tiny');console.log('PASS actual',types,'source vehicle types,',vert,'original tiny vertices; lowest preserved dent',minDent.toFixed(3),'m; repeated crashes, low FPS, cache/LOD/UV, repair, model switch, late async result (CPU renderer-policy regression, not live FPS).');
+
+// Driver source detail and deformation must not get stuck at tiny LOD on slow devices.
+for(const [k,id] of [['black','midnight'],['classic','harbor'],['luxury','coast-luxury'],['sport','coast-lambo'],['hyper','coast-bolide'],['van','coast-van'],['sedan','coast-sedan'],['suv','coast-suv']]){
+ A.reset();A.fetchWanted.clear();workerJobs.length=0;ctx.quality=1;ctx.fps=12;let own={...make(),x:0,z:0,ownedId:id,kind:k==='van'||k==='suv'?1:0};ctx.car=own;
+ // Exact model keys can be chosen by established stable source identity;
+ // inject representation directly to isolate player damage on every asset.
+ const base=sourceModel(k,'mid',true),small=sourceModel(k,'tiny');A.bases.set(k+'-tiny',{model:small,frame:0});
+ for(let f=0;f<6;f++)A.wanted.set('traffic'+f,{priority:1,frame:f});
+ assert.equal(A.pick(own,base),base,k+' slow driver must retain actual mid body');assert.equal(workerJobs.length,1);
+ finish();const d=A.pick(own,base);assert(d.wcMoreDamaged&&d.wcMoreLevel==='mid'&&crush(base,d)>.1);
+ own.panelDamage[0]=0;assert.equal(A.pick(own,base),base);
+}
+A.reset();A.fetchWanted.clear();ctx.car={x:0,z:0,ownedId:'midnight'};ctx.quality=1;ctx.fps=12;
+const detailed=sourceModel('black','mid',true),compact=sourceModel('black','tiny');A.bases.set('black-tiny',{model:compact,frame:0});A.bases.set('black-mid',{model:detailed,frame:0});assert.equal(A.choose(ctx.car),detailed);
+for(let f=0;f<16;f++)A.fetchWanted.set('traffic'+f,{priority:1,frame:f});A.get('hyper','mid',10);A.get('hyper','mid',1);assert.equal(A.fetchWanted.size,16);assert.equal(A.fetchWanted.get('hyper-mid').priority,10);
+console.log('PASS all eight damaged player UV-mid bodies at 12 FPS; repair, priority queue and full source body selection');
