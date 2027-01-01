@@ -30,12 +30,12 @@ for(const p of process.argv.slice(2)){
  assert(bs>=0&&be>bs&&ls>=0&&le>ls&&ds>=0&&de>ds,'actual installed deformation, body pose and lamp overlay functions');
  let model=null,draws=[],levels=[0,0,0,0],n=0;
  const lamp={kind:'lamp'};
- class Mesh{constructor(){this.v=[];}box(){}upload(){return lamp;}}
+ class Mesh{constructor(){this.v=[];}ell(x,y,z,rx,ry,rz){assert(rx<=.075&&ry<=.025&&rz<=.010,"compact rounded source light, no floating block");}upload(){return lamp;}}
  const ctx=vm.createContext({Math,Float32Array,Mesh,clock:2,performance:{now:()=>1000},extra:{lights:true,signal:2},car:null,vehicleEntry:null,unit:[1,1,1],actor:()=>({}),D:()=>0,
  damageLevels:()=>levels,wcDrawCarOccupant:()=>{},wcCabinRenderBody:()=>{},modelForCar:()=>model,cc95CarSink:o=>o.sink||0,cc94Lift:o=>o.lift||0,cc94Roll:o=>o.landingRoll||0,cc93Smoke:()=>{},
  clamp:(x,a,b)=>Math.max(a,Math.min(b,x)),mix:(a,b,t)=>a+(b-a)*t,draw:(...args)=>draws.push(args),
  wcVehicleUpload:b=>({b:++n,wcGlass:{b:++n},cc99Vertices:new Float32Array(b.v)}),wcMoreCopySourceTexture:(base,m)=>{if(base.wcSourceTexture)m.wcSourceTexture=base.wcSourceTexture;return m;}});
- vm.runInContext(js.slice(js.indexOf('const wcMoreSourceFits='),js.indexOf('const wcMoreSpecial='))+js.slice(ds,de)+js.slice(ls,le)+js.slice(bs,be)+'\nthis.paint=ivBase_drawCarDamage;this.makeDamage=wcMoreBuildDamage;this.deform=wcMoreDeform;this.marker=typeof wcMoreDamageLampPoint===\'function\'?wcMoreDamageLampPoint:null;',ctx);
+ vm.runInContext(js.slice(js.indexOf('const wcMoreSourceFits='),js.indexOf('const wcMoreSpecial='))+js.slice(ds,de)+js.slice(ls,le)+js.slice(bs,be)+'\nthis.paint=ivBase_drawCarDamage;this.lamps=extraDrawCar;this.makeDamage=wcMoreBuildDamage;this.deform=wcMoreDeform;this.marker=typeof wcMoreDamageLampPoint===\'function\'?wcMoreDamageLampPoint:null;',ctx);
  // A small non-degenerate source-marker triangle exercises the exact existing
  // deformation field independently of the cache helper and renderer code.
  function expectedLocal(a,key,damage){
@@ -61,6 +61,9 @@ for(const p of process.argv.slice(2)){
   const o={x:5,z:7,a:.83,v:-3,t:[.15,.42,.71],braking:true,cc77Susp:{v:-3,p:0,r:0,t:1000}};
   // Original healthy appearance exactly unchanged.
   model=base;render(o,null,source.k);
+  // The actual source lens remains visible in daylight; traffic cosmetic
+  // headlight emitters are enabled only in darkness/rain, not white cubes.
+  ctx.car=null;ctx.SUN=[0,.8,0];ctx.rainMode=0;const traffic={...o,mode:'traffic'};draws=[];ctx.lamps(traffic,0,0,0,model);const day=draws.filter(a=>a[0]===lamp).length;ctx.SUN=[0,.05,0];draws=[];ctx.lamps(traffic,0,0,0,model);assert.equal(draws.filter(a=>a[0]===lamp).length,day+2);ctx.SUN=undefined;
   const frontState={levels:[3,0,0,0],flat:0,burn:false};model=ctx.makeDamage(base,frontState);const damagedHash=sha(model.cc99Vertices);
   render(o,frontState.levels,source.k);
   assert(ctx.marker,'actual marker cache helper installed');

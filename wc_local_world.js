@@ -386,7 +386,10 @@ function wcTowerLODBuffer(o){
  const a=new Float32Array(v),b=gl.createBuffer();if(!b)return null;
  gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,a,gl.STATIC_DRAW);bound=null;
  mesh={b,n:a.length/10,bytes:a.byteLength};wcTowerLODGPU.set(key,mesh);wcTowerLODBytes+=mesh.bytes;
- while(wcTowerLODGPU.size>48||(wcTowerLODBytes>8000000&&wcTowerLODGPU.size>1)){
+ // Thousands of small, normalized source facade variants can fit inside the
+ // existing 8 MB budget. Avoid cycling through the same visible variant keys
+ // each frame merely because the previous entry count was 48.
+ while(wcTowerLODGPU.size>512||(wcTowerLODBytes>8000000&&wcTowerLODGPU.size>1)){
   const [k,v]=wcTowerLODGPU.entries().next().value;gl.deleteBuffer(v.b);if(bound===v)bound=null;wcTowerLODBytes-=v.bytes;wcTowerLODGPU.delete(k);
  }
  return mesh;

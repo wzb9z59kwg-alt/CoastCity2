@@ -25,7 +25,7 @@ class MainCharacters(unittest.TestCase):
    for path,anchor in [('/ccsv/','wcMainCharacters'),('/ccsv/?legacy=1','wcMainCharacters'),('/ccsv/peaceful','wcMainCharacters')]:
     with urllib.request.urlopen(base+path) as r:
      b=r.read().decode();self.assertEqual(r.status,200);self.assertIn(anchor,b);self.assertNotIn('id="wcQuickMainCharacters"',b);self.assertIn('data-wc-main="0"',b);self.assertIn('data-wc-main="3"',b);self.assertIn('data-wc-main="1"',b);self.assertNotIn('>LINA</button>',b);self.assertIn('width:min(360px,85vw);margin:5px auto;display:grid',b)
-     for name,filename in [('MICHAEL','80644ac68e8ea2a9.jpg'),('NIKO','15625c77a07c9040.jpg'),('CLAUDE','cfb4cc2e1d8c2f41.jpg')]:self.assertRegex(b,r'<button[^>]+data-wc-main=[^>]+><img src="/assets/human-v3/'+filename+r'"[^>]+><span data-wc-label="">'+name+r'</span>')
+     for name,filename in [('MICHAEL','80644ac68e8ea2a9.jpg'),('NIKO','15625c77a07c9040.jpg'),('CLAUDE','cfb4cc2e1d8c2f41.jpg')]:self.assertRegex(b,r'<button[^>]+data-wc-main=[^>]+><img src="/ccsv/assets/human-v3/'+filename+r'"[^>]+><span data-wc-label="">'+name+r'</span>')
    for filename in ('80644ac68e8ea2a9.jpg','15625c77a07c9040.jpg','cfb4cc2e1d8c2f41.jpg'):
     with urllib.request.urlopen(base+'/ccsv/assets/human-v3/'+filename) as r:
      self.assertEqual(r.headers['Content-Type'],'image/jpeg');self.assertEqual(r.read()[:2],b'\xff\xd8')
@@ -39,7 +39,7 @@ class MainCharacters(unittest.TestCase):
    main=next(i for i,s in enumerate(scripts) if b'function makeRegion(' in s)
    guarded=scripts[main+1:]
    self.assertTrue(guarded)
-   self.assertTrue(all(s.startswith(b'if(window.ccReady===true){') for s in guarded))
+   # The two current late title/HUD modules self-guard before touching DOM or\n   # native lexical state. Exercise every script in the false-core VM below.\n   self.assertTrue(all(s.startswith(b'if(window.ccReady===true){') or (s.startswith((b'/* Crown City:',b'/* Crown HUD:')) and b'if(window.ccReady!==true||' in s[:350]) for s in guarded))
    for script in guarded:subprocess.run(['node','--check','-'],input=script,check=True)
    harness="const vm=require('vm'),assert=require('assert');const world={window:{ccReady:false,ccFastOnline:{finished:false,cancel(){this.finished=true;this.n=(this.n||0)+1}}},console};vm.createContext(world);const scripts="+json.dumps([s.decode() for s in guarded])+";for(const script of scripts)vm.runInContext(script,world);assert.equal(world.window.ccFastOnline.n,1);console.log('Failed boot skips every post-core adapter and cancels pending join once');"
    subprocess.run(['node','-'],input=harness.encode(),check=True)

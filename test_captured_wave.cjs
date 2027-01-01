@@ -8,7 +8,7 @@ function dec(b){return R.decode(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteL
 function dist(a,b){return Math.hypot(...a.map((x,k)=>x-b[k]));}
 function soleMin(m,mat){let low=Infinity;const p=m.support;for(let i=0;i<p.length;i+=11){let y=0;for(let j=0;j<4;j++){let b=p[i+3+j],w=p[i+7+j];y+=w*(mat[b+1]*p[i]+mat[b+5]*p[i+1]+mat[b+9]*p[i+2]+mat[b+13]);}low=Math.min(low,y*m.scale);}return low;}
 // Production runtime fixture; one-shot timing and exact previous source bytes.
-assert.equal(clips.size,53);const c=clips.get('waveCapture'),D=c.duration;assert.equal(D,1.8);assert(c.mocap.gesture&&c.mocap.contact.every(v=>v.length===c.frames&&v.includes('1')));
+assert.equal(clips.size,60);const c=clips.get('waveCapture'),D=c.duration;assert.equal(D,1.8);assert(c.mocap.gesture&&c.mocap.contact.every(v=>v.length===c.frames&&v.includes('1')));
 const digest=require('node:crypto').createHash('sha256');for(const c of motion.meta.clips.slice(0,46)){digest.update(c.name);for(const [off,n] of [[c.offset,c.frames*288*4],[c.hand,c.frames*3*4]])digest.update(Buffer.from(motion.buffer,motion.base+off,n));}assert.equal(digest.digest('hex'),'599cbb67b28bc6f3cc22593c4cac86f634dc0ce1b803fa6880f9cb64787fd111','46 existing motions preserved');
 const src=new Float32Array(motion.buffer,motion.base+c.offset,c.frames*288);assert.notDeepEqual(src.slice(0,288),src.slice(-288),'one-shot gesture must not artificially loop');assert(src.every(Number.isFinite));
 assert.deepEqual(R.choose({other:'wave',otherPhase:0,time:42,otherLoop:false}),['wave',0,false]);

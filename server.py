@@ -6081,7 +6081,30 @@ PEACEFUL_HTML=_wcCrownMenu(PEACEFUL_HTML)
 
 from wc_crown_hud import apply as _wcCrownHUD
 HTML=_wcCrownHUD(HTML)
+from wc_geo_visual_camera import apply as _wcGeoVisualCamera
+HTML=_wcGeoVisualCamera(HTML)
 PEACEFUL_HTML=_wcCrownHUD(PEACEFUL_HTML)
+from wc_gl_state import apply as _wcGLState
+HTML=_wcGLState(HTML)
+PEACEFUL_HTML=_wcGLState(PEACEFUL_HTML)
+from wc_frame_rate import apply as _wcFrameRate
+HTML=_wcFrameRate(HTML)
+PEACEFUL_HTML=_wcFrameRate(PEACEFUL_HTML)
+
+# Repair step 1: suspend old automobile visuals and interactions (both modes).
+from wc_author_cars import apply as _wcAuthorCars,serve as _wcAuthorCarServe,FITS as _wcAuthorCarFits
+HTML=_wcAuthorCars(HTML)
+PEACEFUL_HTML=_wcAuthorCars(PEACEFUL_HTML)
+
+from wc_cold_uploads import apply as _wcColdUploads
+HTML=_wcColdUploads(HTML)
+PEACEFUL_HTML=_wcColdUploads(PEACEFUL_HTML)
+from wc_classic_startup_cpu import apply as _wcClassicStartupCPU
+HTML=_wcClassicStartupCPU(HTML)
+PEACEFUL_HTML=_wcClassicStartupCPU(PEACEFUL_HTML)
+from wc_classic_startup_textures import apply as _wcClassicStartupTextures
+HTML=_wcClassicStartupTextures(HTML)
+PEACEFUL_HTML=_wcClassicStartupTextures(PEACEFUL_HTML)
 
 # Two deliberately separate editions on the existing service. Family code is
 # hardened before splitting and never shares the unrestricted engine paths.
@@ -6100,6 +6123,14 @@ _IV_MAIN_MODULE=_wcFullNamespace(_IV_MAIN_MODULE)
 _IV_PEACE_MODULE=_wcFullNamespace(_IV_PEACE_MODULE)
 _CAVENTRA_APP_SW=_wcFullNamespace(_CAVENTRA_APP_SW)
 CAVENTRA_APP_MANIFEST=_wcFullManifest(CAVENTRA_APP_MANIFEST)
+
+# Main-only event vehicle adapter; peaceful edition has no dispatcher.
+from wc_geo_police_events import apply as _wcGeoPoliceEvents
+HTML=_wcGeoPoliceEvents(HTML)
+
+# Main-only existing civilian event reaction and natural route presentation.
+from wc_npc_reaction import apply as _wcNpcReaction
+HTML=_wcNpcReaction(HTML)
 
 # Revisions must describe the final emitted game, not just its early core.
 # Normalize only the explicitly replaceable live bodies, CSS and feature object
@@ -6231,6 +6262,7 @@ def num(v,lo,hi,default=0):
 def txt(v,n): return v[:n] if isinstance(v,str) else ''
 def color(v): return [num(x,0,1,.5) for x in v] if isinstance(v,list) and len(v)==3 else [.18,.52,.78]
 def car(d):
+    return None  # automobile assets intentionally removed for repair
     if not isinstance(d,dict) or not txt(d.get('id'),29): return None
     return dict(airY=num(d.get('airY'),0,100),airPitch=num(d.get('airPitch'),-100,100),airRoll=num(d.get('airRoll'),-100,100),id=txt(d['id'],29),sport=d.get('sport') if d.get('sport') in ('starter','sunset','midnight','sand','coast-lambo','coast-bolide','coast-luxury') else '',x=num(d.get('x'),-5200,5200),z=num(d.get('z'),-5200,5200),a=num(d.get('a'),-1e6,1e6)%(2*math.pi),v=num(d.get('v'),-200,200),kind=int(num(d.get('kind'),0,1)),t=color(d.get('t')),damage=num(d.get('damage'),0,100),panels=[num(x,0,100) for x in d.get('panels',[])[:4]] if isinstance(d.get('panels'),list) and len(d['panels'])==4 else [0]*4,driver=int(num(d.get('driver'),0,MAX_PLAYERS)))
 LOOK_LIMITS={'skin':5,'hair':6,'shirt':8,'pants':5}
@@ -6247,7 +6279,8 @@ def clean_look(d):
         if isinstance(v,str) and v in options:out[k]=v
     return out
 def state(d):
-    d=d if isinstance(d,dict) else {}
+    d=d.copy() if isinstance(d,dict) else {}
+    d.update(car=False,seat="foot",carId="",seatIndex=-1,drive=None)
     return dict(name=txt(d.get('name'),20),x=num(d.get('x'),-5200,5200),z=num(d.get('z'),-5200,5200),a=num(d.get('a'),-1e6,1e6)%(2*math.pi),region=int(num(d.get('region'),0,3)),visible=d.get('visible') is True,car=d.get('car') is True,kind=int(num(d.get('kind'),0,1)),color=color(d.get('color')),phase=num(d.get('phase'),-1e7,1e7),room=txt(d.get('room'),120),seat=d.get('seat') if d.get('seat') in ('driver','passenger','foot') else 'foot',carId=txt(d.get('carId'),29),seatIndex=int(num(d.get('seatIndex'),-1,3,-1)),hp=num(d.get('hp'),0,500,500),dead=d.get('dead') is True,weapon=int(num(d.get('weapon'),0,5)),meal=d.get('meal') is True,look=clean_look(d.get('look')),avatar=int(num(d.get('avatar'),0,6)),dance=num(d.get('dance'),0,12.001),humanDanceStyle=int(num(d.get('humanDanceStyle'),0,2)),ivAiming=d.get('ivAiming') is True,ivMoveSpeed=num(d.get('ivMoveSpeed'),0,15),drive=car(d.get('drive')))
 def tidy(now):
     global LEADER,WORLD,NAV
@@ -6338,6 +6371,7 @@ def seat_request(token,p,d,now):
         for k,r in list(SEAT_BOOK.items()):
             if r['token']==token and k[:2]==(region,cid):del SEAT_BOOK[k]
         return 200,{'ok':True}
+    if d.get('op')=='board':return 409,{'error':'Automodelle voruebergehend entfernt'}
     if not cid or d.get('op')!='board':return 400,{'error':'Ungültiger Sitzplatz.'}
     s=latest_player(p)
     if s['region']!=region or s['dead'] or s['room'] or s['seat']!='foot':return 409,{'error':'Du musst neben dem Auto stehen.'}
@@ -6620,7 +6654,7 @@ def _miami_request_seat(r,d,now):
     if math.hypot(dx,dz)>9 or abs(driver['v'])>3 or driver['alt']>.5:
         return 409,{'error':'Das Auto muss in deiner Nähe stehen.'}
     taken={p['seatIndex'] for p in MIAMI_PLAYERS.values() if p['vehicleId']==vehicle_id}
-    capacity=2 if driver.get('carModel') in ('sport','hyper') else 4
+    capacity=int(_wcAuthorCarFits.get(driver.get('carModel'),{}).get('seatCount',2 if driver.get('carModel') in ('sport','hyper') else 4))
     idx=next((i for i in range(1,capacity) if i not in taken),None)
     if idx is None:return 409,{'error':f'Auto voll ({capacity}/{capacity}).'}
     r.update(seat='passenger',seatIndex=idx,vehicleId=vehicle_id,drive=False,seen=now)
@@ -6662,6 +6696,7 @@ def miami_process(action,d):
             del MIAMI_PLAYERS[token]
             _miami_sync_riders()
             return 200,{'ok':True}
+        if action=='seat' and d.get('op')=='board':return 409,{'error':'Automodelle voruebergehend entfernt'}
         if action=='seat':return _miami_request_seat(r,d,now)
         if action!='state':return 404,{'error':'Unbekannte Aktion'}
         if now-r['last']<.06:return 429,{'error':'Zu viele Anfragen'}
@@ -6669,14 +6704,14 @@ def miami_process(action,d):
         avatar=d.get('avatar')
         if type(avatar) is int and avatar in (3,4,6):r['avatar']=avatar
         if r['seat']!='passenger':
-            driving=d.get('drive') is True
+            driving=False  # no road vehicles until replacement assets
             if driving and r['seat']!='driver':
                 r.update(seat='driver',seatIndex=0,vehicleId=secrets.token_hex(12),carModel=None,carTint=None)
             elif not driving and r['seat']=='driver':
                 _miami_detach(r)
             if driving:
                 model=d.get('carModel');tint=d.get('carTint')
-                if type(model) is str and model in ('sedan','suv','black','classic','luxury','sport','hyper','van'):r['carModel']=model
+                if type(model) is str and model in (*_wcAuthorCarFits,'sedan','suv','black','classic','luxury','sport','hyper','van'):r['carModel']=model
                 if isinstance(tint,list) and len(tint)==3 and all(type(v) in (int,float) and math.isfinite(v) for v in tint):r['carTint']=[max(0.,min(1.,float(v))) for v in tint]
             r.update(lon=miami_number(d.get('lon'),-80.42,-79.96,r['lon']),lat=miami_number(d.get('lat'),25.58,26.06,r['lat']),heading=miami_number(d.get('heading'),0,360,r['heading']),v=miami_number(d.get('v'),-10,40,0),drive=driving,alt=miami_number(d.get('alt'),0,250,0) if driving else 0)
         _miami_sync_riders()
@@ -6864,17 +6899,9 @@ class Handler(BaseHTTPRequestHandler):
             try:self.wfile.write(data)
             except (BrokenPipeError,ConnectionResetError):pass
             return
-        if path in ('/assets/wc-reference-sedan-v1.bin','/assets/wc-reference-suv-v1.bin'):
-            name='sedan' if 'sedan' in path else 'suv'
-            p=Path(__file__).with_name('wc_reference_'+name+'.bin.gz')
-            if not p.is_file():return self.respond(503,{'error':'Reference vehicle asset missing'})
-            data=p.read_bytes()
-            self.send_response(200);self.send_header('Content-Type','application/octet-stream');self.send_header('Content-Encoding','gzip')
-            self.send_header('Content-Length',str(len(data)));self.send_header('Cache-Control','private, max-age=31536000, immutable')
-            self.send_header('X-Content-Type-Options','nosniff');self.end_headers()
-            try:self.wfile.write(data)
-            except (BrokenPipeError,ConnectionResetError):pass
-            return
+        if path.startswith('/assets/wc-newcar-'):return _wcAuthorCarServe(self,path)
+        if path.startswith(('/assets/wc-reference-sedan-','/assets/wc-reference-suv-','/assets/wc-morecar-','/assets/wc-texcar-')):
+            return self.respond(410,{'error':'Automodelle voruebergehend entfernt'})
         if path=='/assets/wc-foliage-v4.png':
             p=Path(__file__).with_name('wc_foliage_v4.png')
             if not p.is_file():return self.respond(503,{'error':'Foliage source texture missing'})
@@ -6897,48 +6924,6 @@ class Handler(BaseHTTPRequestHandler):
             if not p.is_file():return self.respond(503,{'error':'Reference prop asset missing'})
             data=p.read_bytes()
             self.send_response(200);self.send_header('Content-Type','application/octet-stream');self.send_header('Content-Encoding','gzip')
-            self.send_header('Content-Length',str(len(data)));self.send_header('Cache-Control','private, max-age=31536000, immutable')
-            self.send_header('X-Content-Type-Options','nosniff');self.end_headers()
-            try:self.wfile.write(data)
-            except (BrokenPipeError,ConnectionResetError):pass
-            return
-        if path.startswith('/assets/wc-morecar-'):
-            import re
-            match=re.fullmatch(r'/assets/wc-morecar-(black|classic|luxury|sport|hyper|van|sedan|suv)-(near|mid|tiny)-v1\.bin',path)
-            if not match:return self.respond(404,{'error':'Vehicle asset not found'})
-            p=Path(__file__).with_name(('wc_reference_'+match.group(1) if match.group(1) in ('sedan','suv') and match.group(2)=='near' else 'wc_morecar_'+match.group(1)+'_'+match.group(2))+'.bin.gz')
-            if not p.is_file():return self.respond(503,{'error':'Vehicle source asset missing'})
-            data=p.read_bytes()
-            self.send_response(200);self.send_header('Content-Type','application/octet-stream');self.send_header('Content-Encoding','gzip')
-            self.send_header('Content-Length',str(len(data)));self.send_header('Cache-Control','private, max-age=31536000, immutable')
-            self.send_header('X-Content-Type-Options','nosniff');self.end_headers()
-            try:self.wfile.write(data)
-            except (BrokenPipeError,ConnectionResetError):pass
-            return
-        if path.startswith('/assets/wc-texcar-') and path.endswith('-mid-v1.bin'):
-            import re
-            match=re.fullmatch(r'/assets/wc-texcar-(black|classic|luxury|sport|hyper|van|sedan|suv)-mid-v1\.bin',path)
-            if not match:return self.respond(404,{'error':'Original UV car mid asset not found'})
-            p=Path(__file__).with_name('wc_texcar_'+match.group(1)+'_mid.bin.gz')
-            if not p.is_file():return self.respond(503,{'error':'Original UV car mid asset missing'})
-            data=p.read_bytes()
-            self.send_response(200);self.send_header('Content-Type','application/octet-stream');self.send_header('Content-Encoding','gzip')
-            self.send_header('Content-Length',str(len(data)));self.send_header('Cache-Control','private, max-age=31536000, immutable')
-            self.send_header('X-Content-Type-Options','nosniff');self.end_headers()
-            try:self.wfile.write(data)
-            except (BrokenPipeError,ConnectionResetError):pass
-            return
-        if path.startswith('/assets/wc-texcar-'):
-            import re
-            match=re.fullmatch(r'/assets/wc-texcar-(black|classic|luxury|sport|hyper|van|sedan|suv)(-near)?-v1\.(webp|bin)',path)
-            if not match or (match.group(2) is not None)!=(match.group(3)=='bin'):
-                return self.respond(404,{'error':'Original UV car asset not found'})
-            key=match.group(1);binary=match.group(3)=='bin'
-            p=Path(__file__).with_name('wc_texcar_'+key+('_near.bin.gz' if binary else '.webp'))
-            if not p.is_file():return self.respond(503,{'error':'Original UV source asset missing'})
-            data=p.read_bytes()
-            self.send_response(200);self.send_header('Content-Type','application/octet-stream' if binary else 'image/webp')
-            if binary:self.send_header('Content-Encoding','gzip')
             self.send_header('Content-Length',str(len(data)));self.send_header('Cache-Control','private, max-age=31536000, immutable')
             self.send_header('X-Content-Type-Options','nosniff');self.end_headers()
             try:self.wfile.write(data)
@@ -7141,6 +7126,11 @@ def _edition_get(self):
         original=path.replace('/assets/wurst-family-menu/','/assets/crown-menu-v1/',1)
         if original in _CROWN_MENU_ASSETS:return _wcCrownMenuAsset(self,original)
         return self.respond(404,{'error':'Bild nicht verfügbar.'})
+    # Keep neutral CC BY source credits available in the family edition without
+    # exposing Crown branding or any full-edition navigation.
+    if path=='/assets/wc-newcar-credits.txt':
+        credits=(Path(__file__).parent/'wc_author_car_credits.txt').read_bytes().replace(b'Crown City: SV',b'WURST CITY')
+        return _wcFamilyRespond(self,_wcEditionHeaders(credits),'text/plain; charset=utf-8')
     # Shared neutral render assets only. No full engine, gear, Crown menu,
     # multiplayer, unrestricted world/preview, chat, or administrative route.
     if path.startswith('/assets/') and _cc49re.fullmatch(r'/assets/[a-zA-Z0-9._/-]+',path) and '..' not in path and not _cc49re.search(r'(?:crown-menu|wc-refprop|weapon|gear|muzzle|gun|rifle|pistol|bullet|explosion|crashvoice)',path,_cc49re.I):
@@ -7279,6 +7269,10 @@ def _release_http():
         if _cc49re.search(rb'Crown City|CC :SV|CROWN CITY|/ccsv(?:/|\x27|\x22)|/assets/crown-menu-v1/',b):return False
         for path in ['/online','/launch','/dot','/dot-map','/developer','/api/iv/live','/api/iv/accelerator','/iv-live/main-'+_IV_REV+'.mjs','/assets/crown-menu-v1/background.jpeg','/assets/wc-refprop-pistol-v1.bin']+list(_IV_ENGINE_PATHS):
             if request(path,family=True)[0]!=404:return False
+        st,h,b=request('/assets/wc-newcar-credits.txt',family=True)
+        if st!=200 or b'Crown City' in b or b'CC BY 4.0' not in b or h.get('x-wurst-peaceful')!='1':return False
+        st,h,b=request('/assets/wc-newcar-credits.txt')
+        if st!=200 or b'CC BY 4.0' not in b:return False
         for path in ('/api/join','/api/state','/api/motion','/api/seat','/api/admin-cheat','/api/dot/join'):
             if request(path,method='POST',headers={'Content-Type':'application/json'},body=b'{}',family=True)[0]!=403:return False
         for path,data in _FAMILY_ENGINE_ASSETS.items():

@@ -104,9 +104,9 @@ function wcCabinDrawSteering(c,frame){
 }
 function wcCabinRenderBody(c,lift,pitch,roll){
  const frame=wcCabinMotionFrame(c,lift,pitch,roll);
- wcDrawCarOccupant(c);if(c===car&&window.wcV3GeoActive?.())geoDrawRiders(c,geoOwnVehicle);
+ wcDrawCarOccupant(c);if(c===car&&window.wcV3GeoActive?.())window.wcV3RenderLocalGeoRiders?.(c);
  wcCabinDrawSteering(c,frame);
 }
 function wcCabinRenderRemote(c){
- const frame=wcCabinMotionFrame(c,0,0,0);geoDrawOccupant(c,c,0);geoDrawRiders(c,c.vehicleId);wcCabinDrawSteering(c,frame);
+ const frame=wcCabinMotionFrame(c,0,0,0);window.wcV3RenderRemoteGeoCabin?.(c);wcCabinDrawSteering(c,frame);
 }
