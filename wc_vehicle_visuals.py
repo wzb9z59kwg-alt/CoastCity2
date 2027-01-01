@@ -27,15 +27,15 @@ def apply(source):
     # the exact body pose (lift, pitch, roll), not drawn at ground height.
     replace(b'draw(m.door,p.x,0,p.z,o.a-vehicleEntry.open*1.35,o.t);}else {const st=',b'draw(m.door,p.x,0,p.z,o.a-vehicleEntry.open*1.35,o.t);extraDrawCar(o);}else {const st=')
     replace(b'draw(model,o.x,(o.airY||0)+cc95CarSink(o)+cc94Lift(o),o.z,o.a,o.cc93Wreck===2?[.055,.052,.049]:o.t,unit,(o.airPitch||0)+(o.airborne||o.loop?0:st.p-.035*k*Math.sin(k*9)),[0,0,0,0],[0,0,0,0],(o.airRoll||0)+(o.airborne||o.loop?0:st.r)+cc94Roll(o));}extraDrawCar(o);',b'''const wcBodyY=(o.airY||0)+cc95CarSink(o)+cc94Lift(o),wcBodyPitch=(o.airPitch||0)+(o.airborne||o.loop?0:st.p-.035*k*Math.sin(k*9)),wcBodyRoll=(o.airRoll||0)+(o.airborne||o.loop?0:st.r)+cc94Roll(o);
-draw(model,o.x,wcBodyY,o.z,o.a,o.cc93Wreck===2?[.055,.052,.049]:o.t,unit,wcBodyPitch,[0,0,0,0],[0,0,0,0],wcBodyRoll);extraDrawCar(o,wcBodyY,wcBodyPitch,wcBodyRoll);}''')
+draw(model,o.x,wcBodyY,o.z,o.a,o.cc93Wreck===2?[.055,.052,.049]:o.t,unit,wcBodyPitch,[0,0,0,0],[0,0,0,0],wcBodyRoll);extraDrawCar(o,wcBodyY,wcBodyPitch,wcBodyRoll,model);}''')
     replace(b'function extraDrawCar(o){if(o.cc93Wreck===2)return;',b'''// Match the existing vertex shader's rz(rx(local,pitch),roll), then ry(yaw).
 function wcVehicleLampPoint(o,x,y,z,lift,pitch,roll){
  const sp=Math.sin(pitch),cp=Math.cos(pitch),sr=Math.sin(roll),cr=Math.cos(roll);
  const Y=cp*y-sp*z,Z=sp*y+cp*z,X=cr*x-sr*Y;
  const P=carLightPoint(o,X,Z);return {x:P.x,y:lift+sr*x+cr*Y,z:P.z};
 }
-function extraDrawCar(o,lift=0,pitch=0,roll=0){if(o.cc93Wreck===2)return;''')
-    replace(b'let p=carLightPoint(o,side,z);draw(extraLamp,p.x,h,p.z,o.a,color,size);',b'let p=wcVehicleLampPoint(o,side,h,z,lift,pitch,roll);draw(extraLamp,p.x,p.y,p.z,o.a,color,size,pitch,undefined,undefined,roll);')
+function extraDrawCar(o,lift=0,pitch=0,roll=0,model=null){if(o.cc93Wreck===2)return;''')
+    replace(b'let p=carLightPoint(o,side,z);draw(extraLamp,p.x,h,p.z,o.a,color,size);',b'const q=model?.wcMoreLampLevels?wcMoreDamageLampPoint(model,side,h,z):null;let p=wcVehicleLampPoint(o,q?q[0]:side,q?q[1]:h,q?q[2]:z,lift,pitch,roll);draw(extraLamp,p.x,p.y,p.z,o.a,color,size,pitch,undefined,undefined,roll);')
     replace(b"for(const key of ['coast-lambo','coast-bolide'])",b"for(const key of ['coast-lambo','coast-bolide','coast-luxury'])")
     replace(b'art.innerHTML=bolide?',b'''art.innerHTML=key==='coast-luxury'?'<svg viewBox="0 0 220 70" width="100%"><path d="M8 49L16 32L56 30L68 16L150 16L174 31L208 33L214 53L8 53Z" fill="#404650"/><path d="M70 18H149L169 31H60Z" fill="#97aebe"/><path d="M200 34H210V48H200Z" fill="#ccc"/><circle cx="49" cy="53" r="13" fill="#181a20" stroke="#b3b6bc" stroke-width="4"/><circle cx="174" cy="53" r="13" fill="#181a20" stroke="#b3b6bc" stroke-width="4"/></svg>':bolide?''')
     return source
