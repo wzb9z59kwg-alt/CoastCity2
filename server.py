@@ -6086,6 +6086,10 @@ def _wc_crown_game_title(data):
 HTML=_wc_crown_game_title(HTML)
 PEACEFUL_HTML=_wc_crown_game_title(PEACEFUL_HTML)
 
+from wc_crown_menu import apply as _wcCrownMenu,ASSETS as _CROWN_MENU_ASSETS,serve as _wcCrownMenuAsset
+HTML=_wcCrownMenu(HTML)
+PEACEFUL_HTML=_wcCrownMenu(PEACEFUL_HTML)
+
 
 HTML_GZIP=gzip.compress(HTML,compresslevel=6,mtime=0)
 HTML_ETAG='"'+hashlib.sha256(HTML).hexdigest()+'"'
@@ -6855,6 +6859,7 @@ class Handler(BaseHTTPRequestHandler):
             p=Path(__file__).with_name('wc_original_assets.pack.gz')
             if not p.is_file():return self.respond(503,{'error':'Original asset pack missing'})
             return self.respond(200,gzip.decompress(p.read_bytes()),'application/octet-stream')
+        if path in _CROWN_MENU_ASSETS:return _wcCrownMenuAsset(self,path)
         if path.startswith('/assets/human-v3/'):
             import re
             name=path.removeprefix('/assets/human-v3/')
