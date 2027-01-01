@@ -61,6 +61,19 @@ class LivingHumanNPC{
 function createDirector(){
  const eventBus=new CityEventBus(),brains=new WeakMap();let serial=0,lastReport=-Infinity,reportScope=null;
  function brain(p,now=0){let b=brains.get(p);if(!b){const seed=p.wcV2Seed??p.identity?.id??Math.abs(Math.trunc(p.x*17+p.z*31+(p.kind||0)*53));b=new LivingHumanNPC("npc:"+(++serial),seed,now);brains.set(p,b);}return b;}
+ const everydayGreetings=Object.freeze(["Hallo!","Guten Tag!","Hey, alles klar?","Na, wie geht's?","Schönen Tag noch!","Hi, mach's gut!"]);
+ const everydayPairs=Object.freeze([
+  ["Gehst du noch zum Hafen?","Ja, später vielleicht."],
+  ["Warst du heute schon im Zentrum?","Nein, ich bleibe erstmal hier."],
+  ["Kommst du gerade von der Arbeit?","Ja, ich bin auf dem Heimweg."],
+  ["Na, wie läuft dein Tag?","Ganz gut, danke!"],
+  ["Lust auf einen Kaffee?","Klingt gut, gerne."],
+  ["Hast du morgen Zeit?","Meld dich einfach bei mir."],
+  ["Hey, lange nicht gesehen!","Stimmt, schön dich zu sehen!"],
+  ["Ich muss gleich weiter.","Alles klar, bis später!"]
+ ]);
+ // Stable person variation; conversations can vary on the next encounter.
+ function dialoguePick(b,rows,now){const id=Number(b.id.split(':').pop())||0;return rows[((id+Math.floor(now/24))%rows.length+rows.length)%rows.length];}
  function say(p,line,w){if(w.say)w.say(p,line);}
  const includes=(w,p)=>w.actorSet?w.actorSet.has(p):w.actors.includes(p);
  function valid(p,w){return finitePos(p)&&!p.dead&&p.hp>0&&!p.cc91Remote&&includes(w,p);}
@@ -99,13 +112,13 @@ function createDirector(){
    b.nextActivity=now+1.5+traits.sociability;
    if(traits.empathy>.7){const q=helpTarget(p,w);if(q){b.enter(NPCState.HELP_VICTIM,now,6,q);say(p,"Alles in Ordnung? Ich helfe!",w);}}
    if(b.state===NPCState.WANDER&&!b.playerSeen&&!w.playerInCar&&dist(p,w.player)<7.5&&(!w.visible||w.visible(p,w.player))){
-    b.playerSeen=true;b.remember("jannick",0,"SAW_SAUSAGE",now);
-    if(traits.curiosity>.55){b.enter(NPCState.OBSERVE_EVENT,now,2.7,w.player);say(p,"Ist das etwa eine laufende Bratwurst?",w);}
+    b.playerSeen=true;b.remember("jannick",0,"SAW_PLAYER",now);
+    if(traits.curiosity>.55){b.enter(NPCState.OBSERVE_EVENT,now,2.7,w.player);say(p,dialoguePick(b,everydayGreetings,now),w);}
    }
    if(b.state===NPCState.WANDER&&w.social&&traits.sociability>.62&&now>=b.socialCooldown){
     const q=w.actors.find(q=>q!==p&&valid(q,w)&&!w.busy?.(q)&&dist(q,p)>.85&&dist(q,p)<2.5);
     if(q){const other=brain(q,now);other.resetScope(w.scope,now);if(other.state===NPCState.WANDER&&now>=other.socialCooldown){
-      b.enter(NPCState.SOCIALIZE,now,3.8,q);other.enter(NPCState.SOCIALIZE,now,3.8,p);b.socialCooldown=other.socialCooldown=now+24;p.gesture={type:"wave",until:now+1.1,wcV2:true};q.gesture={type:"wave",until:now+1.1,wcV2:true};say(p,b.playerSeen?"Hast du die laufende Bratwurst gesehen?":"Schönen Tag noch!",w);say(q,"Hallo!",w);
+      b.enter(NPCState.SOCIALIZE,now,3.8,q);other.enter(NPCState.SOCIALIZE,now,3.8,p);b.socialCooldown=other.socialCooldown=now+24;p.gesture={type:"wave",until:now+1.1,wcV2:true};q.gesture={type:"wave",until:now+1.1,wcV2:true};const lines=dialoguePick(b,everydayPairs,now);say(p,lines[0],w);say(q,lines[1],w);
     }}
    }
    if(b.state===NPCState.WANDER&&w.prop&&traits.curiosity>.65){const prop=w.prop(p);if(finitePos(prop)&&dist(p,prop)<3){b.enter(NPCState.INTERACT_PROP,now,2.2,prop);}}
