@@ -5983,6 +5983,9 @@ PEACEFUL_HTML=_wcGeoBuildingAccess(PEACEFUL_HTML)
 from wc_geo_passenger_camera import apply as _wcGeoPassengerCamera
 HTML=_wcGeoPassengerCamera(HTML)
 PEACEFUL_HTML=_wcGeoPassengerCamera(PEACEFUL_HTML)
+from wc_geo_parked_walk import apply as _wcGeoParkedWalk
+HTML=_wcGeoParkedWalk(HTML)
+PEACEFUL_HTML=_wcGeoParkedWalk(PEACEFUL_HTML)
 
 HTML_GZIP=gzip.compress(HTML,compresslevel=6,mtime=0)
 HTML_ETAG='"'+hashlib.sha256(HTML).hexdigest()+'"'

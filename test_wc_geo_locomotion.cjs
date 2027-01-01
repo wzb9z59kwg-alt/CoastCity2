@@ -5,7 +5,7 @@ function movement(opts={}){
  const player={x:0,z:0,a:0,gait:0,walkSpeed:0},input={x:opts.x??0,y:opts.y??1,fire:false},pad={sprint:!!opts.sprint};let old=0;
  const sandbox={
   physics:null,activated:opts.active!==false,roomAt:null,clock:0,wcGeoTick(){},tickFX(){},geoRide:null,flightHeight:0,flightTarget:0,geoFlight:false,
-  car:null,player,input,wcPad:pad,wcNewCity:opts.newCity!==false,keys:new Set(),wheelOpen:false,jump:0,jv:0,aim:false,yaw:0,walkPhase:0,TAU:Math.PI*2,
+  car:null,cars:[],player,input,wcPad:pad,wcNewCity:opts.newCity!==false,keys:new Set(),wheelOpen:false,jump:0,jv:0,aim:false,yaw:0,walkPhase:0,TAU:Math.PI*2,
   geoSwim:()=>!!opts.swim,geoClear:opts.clear||(()=>true),geoDry:()=>!opts.swim,geoLastSafe:null,
   wcPlayerImpact:()=>false,peers:new Map(),clampG:(v,a,b)=>Math.max(a,Math.min(v,b)),turn:(a,b)=>b,oldPhysics:()=>old++,
  };
