@@ -1339,7 +1339,7 @@ function wcFacilityColliderGrid(t){
 }
 
 function wcLocalBuild(t){
- const ground=new Mesh(),sea=new Mesh(),roads=new Mesh(),props=new Mesh(),far=new Mesh(),b=t.bounds;
+ const ground=new Mesh(),sea=new Mesh(),roads=new Mesh(),props=new Mesh(),far=new Mesh(),b=t.bounds,farLots=[];
  sea.floor(b[0],b[1],b[2],b[3],-1,[.08,.32,.43],7);
  for(const p of (t.renderLand||t.land))poly(ground,[p],0,[.34,.46,.25],6);
  if(wcLocalNewCityActive())for(const p of (t.accessPlazas||[]))poly(ground,[p],.025,[.55,.53,.49],9.6);
@@ -1351,7 +1351,7 @@ function wcLocalBuild(t){
  t.wcAccessAudit={houses:0,entrances:0,blocked:0};
  for(const f of t.buildings){if(!f.owned)continue;t.wcAccessAudit.houses++;
   const col=wcLocalPalette(f.id)[0];
-  if(wcLocalNewCityActive()){for(const part of wcLocalMassing(f))wcLocalBox(far,part,col);}else wcLocalBox(far,f,col);const edges=wcRectEdges(f),clear=(x,z)=>wcLocalOnLand(t,x,z)&&wcLocalRoadClearance(t,x,z)>=.15&&!near(x,z,.35).some(o=>o!==f&&wcPointRing(x,z,o.rings[0]));
+  if(wcLocalNewCityActive()){const first=far.v.length/10;for(const part of wcLocalMassing(f))wcLocalBox(far,part,col);farLots.push({f,first,count:far.v.length/10-first});}else wcLocalBox(far,f,col);const edges=wcRectEdges(f),clear=(x,z)=>wcLocalOnLand(t,x,z)&&wcLocalRoadClearance(t,x,z)>=.15&&!near(x,z,.35).some(o=>o!==f&&wcPointRing(x,z,o.rings[0]));
   const e=wcChooseEntry(edges,tangent(f.x,f.z),clear,f.a);f.wcEntry=e;
   if(e)t.wcAccessAudit.entrances++;else t.wcAccessAudit.blocked++;
  }
@@ -1363,7 +1363,7 @@ function wcLocalBuild(t){
  // Source-only tree/furniture data; no duplicate ellipsoid far-tree mesh.
  t.wcTreeOriginal=props.wcOriginal||[];props.wcOriginal=[];
  for(const m of [ground,sea,roads,props])if(m.v.length||m.wcOriginal?.length)t.meshes.push(m.upload());t.meshes.push(...micro.chunks.map(q=>q.m));
- if(far.v.length){const m=far.upload();m.wcLocalFar=true;t.meshes.push(m);}
+ if(far.v.length){const m=far.upload();m.wcLocalFar=true;if(farLots.length)m.wcFarLots=farLots;t.meshes.push(m);}
  // Grass always uses the same road, sidewalk, building and water mask as this tile.
  t.wcGround=(x,z)=>wcLocalGrassGround(t,x,z);
 }
@@ -1549,13 +1549,38 @@ function wcLocalMassingDraw(f,eye,shadow=false,metrics=null){
  }
  return podiumDetailed;
 }
+// Each original lot is rendered by exactly one opaque representation. The old
+// per-fragment distance clip cut different facade planes (and overlapped after
+// a draw-loop refactor), leaving holes and competing roofs at the LOD boundary.
+// Consecutive far lots retain a shared static GPU buffer: no rebuilding or new
+// vertices and only contiguous vertex ranges are submitted.
+function wcLocalFarRanges(m,near){
+ const ranges=[];let first=-1,count=0;
+ function flush(){if(count)ranges.push({first,count});first=-1;count=0;}
+ for(const r of m.wcFarLots){
+  if(near.has(r.f)){flush();continue;}
+  if(first<0){first=r.first;count=r.count;}
+  else if(first+count===r.first)count+=r.count;
+  else{flush();first=r.first;count=r.count;}
+ }
+ flush();return ranges;
+}
+function wcLocalFarDraw(m,near){
+ if(!near.size){draw(m);return;}
+ for(const r of wcLocalFarRanges(m,near))draw({b:m.b,n:r.count,wcFirst:r.first});
+}
 function wcLocalDrawTile(t,eye,shadow=false){
- const newCity=wcLocalNewCityActive();
- for(const m of t.meshes){if(m.wcFacility&&shadow&&(eye[0]<t.bounds[0]-100||eye[0]>t.bounds[2]+100||eye[2]<t.bounds[1]-100||eye[2]>t.bounds[3]+100))continue;if(m.wcLocalTreeFar){continue;}else if(m.wcLocalFar){cc45Range(-94,132);draw(m);cc45Range();}else draw(m);}
+ const newCity=wcLocalNewCityActive(),wholeLots=newCity&&!shadow&&t.meshes.some(m=>m.wcLocalFar&&m.wcFarLots);
+ const rows=shadow?null:wcLocalOrderedBuildings(t,eye,newCity);
+ // Reuse measured rotated-footprint distances. Keep the existing detailed
+ // instance ceiling (145m centroid), choose it only for walls within the
+ // previous 113m transition. The entire building/roof then uses that LOD.
+ const detailedLots=wholeLots?new Set(rows.filter(row=>row.facadeDistance<113).map(row=>row.f)):null;
+ for(const m of t.meshes){if(m.wcFacility&&shadow&&(eye[0]<t.bounds[0]-100||eye[0]>t.bounds[2]+100||eye[2]<t.bounds[1]-100||eye[2]>t.bounds[3]+100))continue;if(m.wcLocalTreeFar){continue;}else if(m.wcLocalFar){if(wholeLots&&m.wcFarLots){cc45Range();wcLocalFarDraw(m,detailedLots);}else{cc45Range(-94,132);draw(m);cc45Range();}}else draw(m);}
  wcFurnitureDrawTile(t,eye,shadow);
  if(shadow){cc45Range(94,132);for(const f of t.buildings){if(!f.owned||Math.hypot(f.x-eye[0],f.z-eye[2])>145)continue;if(newCity){wcLocalMassingDraw(f,eye,true);continue;}const a=wcLocalMetadata.assets[f.id],near=Math.hypot(f.x-eye[0],f.z-eye[2])<(quality===1?42:80),m=near?wcLocalAssetCache.get('detail/'+f.id)?.mesh:wcLocalAssetCache.get('model/'+f.id)?.mesh;if(m)draw(m,f.x,0,f.z,f.a,white,[f.w/a[2],f.h/a[3],f.d/a[4]]);else draw(wcLocalClosedShell(f.id),f.x,0,f.z,f.a,white,[f.w,f.h,f.d]);}cc45Range();return;}
- cc45Range(94,132);
- for(const row of wcLocalOrderedBuildings(t,eye,newCity)){const {f,dist}=row;
+ if(wholeLots)cc45Range();else cc45Range(94,132);
+ for(const row of rows){const {f,dist}=row;if(wholeLots&&!detailedLots.has(f))continue;
   if(newCity){const detailed=wcLocalMassingDraw(f,eye,false,row);if(f.wcEntry&&dist<40){if(!wcLocalNewCityDoor){const b=new Mesh();b.v.push(...wcFacadeDoor(1.38).v);wcLocalNewCityDoor=b.upload();}const e=f.wcEntry,offset=detailed?.18:0;draw(wcLocalNewCityDoor,e.x-Math.sin(e.a)*offset,0,e.z-Math.cos(e.a)*offset,e.a,white,unit);}continue;}
   const a=wcLocalMetadata.assets[f.id],near=dist<(quality===1?42:80);
   const full=near&&wcLocalMetadata.detailModels?.includes(f.id)?wcLocalAsset(f.id,true):null;
