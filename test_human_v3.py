@@ -8,7 +8,7 @@ def readpack(p):
  raw=p.read_bytes() if p.is_file() else b"".join(p.with_name(p.name+f".part{i:02d}").read_bytes() for i in range(8));data=gzip.decompress(raw);magic,n=struct.unpack_from('<4sI',data);assert magic==b'WHV3';return json.loads(data[8:8+n]),memoryview(data)[8+n:]
 class HumanV3Tests(unittest.TestCase):
  def test_assets(self):
-  manifest=json.loads((ROOT/'human-v3/manifest.json').read_text());self.assertEqual(len(manifest['actors']),106);self.assertEqual(len(manifest['animations']),43)
+  manifest=json.loads((ROOT/'human-v3/manifest.json').read_text());self.assertEqual(len(manifest['actors']),106);self.assertEqual(len(manifest['animations']),45)
   self.assertEqual(sum(r['gender']=='female' for r in manifest['actors'] if r['id'].startswith('npc-')),51);self.assertEqual(sum(r['gender']=='male' for r in manifest['actors'] if r['id'].startswith('npc-')),51)
   for row in manifest['actors']:
    m,b=readpack(ROOT/'human-v3'/(row['id']+'.whv.gz'));total=0
@@ -18,7 +18,7 @@ class HumanV3Tests(unittest.TestCase):
     if p['texture']:self.assertTrue((ROOT/'human-v3'/p['texture']).is_file())
     total+=p['indices']//3
    self.assertEqual(total,row['triangles'])
-  m,b=readpack(ROOT/'human-v3/motion.whv.gz');self.assertEqual(m['joints'],18);self.assertEqual(len(m['clips']),43)
+  m,b=readpack(ROOT/'human-v3/motion.whv.gz');self.assertEqual(m['joints'],18);self.assertEqual(len(m['clips']),45)
   for c in m['clips']:
    self.assertLessEqual(c['offset']+c['frames']*18*16*4,len(b));self.assertLessEqual(c['hand']+c['frames']*12,len(b))
  def test_http_and_modes(self):
@@ -33,6 +33,17 @@ class HumanV3Tests(unittest.TestCase):
     with urllib.request.urlopen(base+p) as r:self.assertEqual(r.status,200);self.assertGreater(len(r.read()),5000)
    self.assertEqual(server.state({'avatar':3,'dance':11.5,'humanDanceStyle':2})['humanDanceStyle'],2)
    self.assertEqual(server.state({'humanDanceStyle':99})['humanDanceStyle'],2)
+  finally:h.shutdown();h.server_close()
+ def test_captured_jump_http_cache_and_modes(self):
+  h=ThreadingHTTPServer(('127.0.0.1',0),server.Handler);threading.Thread(target=h.serve_forever,daemon=True).start();base='http://127.0.0.1:'+str(h.server_port)
+  try:
+   for mode,timer in [('/?legacy=1',b'.32'),('/peaceful',b'.24')]:
+    with urllib.request.urlopen(base+mode) as r:
+     page=r.read();self.assertTrue(b'?rev=20270101-jumpland1' in page,mode);self.assertTrue(b'(player.landingUntil-clock)/wcHumanLandingDuration' in page,mode);self.assertTrue(b'const wcHumanLandingDuration='+timer+b';' in page,mode);self.assertTrue(b'player.landingUntil=clock+'+timer+b';' in page,mode);self.assertTrue(b'jump+=jv*dt;jv-=10*dt' in page,mode)
+   pack=(ROOT/'human-v3/motion.whv.gz').read_bytes();url=base+'/assets/human-v3/motion.whv?rev=20270101-jumpland1'
+   with urllib.request.urlopen(urllib.request.Request(url,headers={'Accept-Encoding':'gzip'})) as r:
+    self.assertEqual(r.headers['Content-Encoding'],'gzip');self.assertIn('immutable',r.headers['Cache-Control']);self.assertEqual(r.read(),pack)
+   with urllib.request.urlopen(url) as r:self.assertEqual(r.read(),gzip.decompress(pack))
   finally:h.shutdown();h.server_close()
  def test_js_syntax(self):
   import tempfile

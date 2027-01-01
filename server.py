@@ -5177,7 +5177,9 @@ varying mediump vec2 wcHumanTexUV;uniform sampler2D wcHumanTex;uniform float wcH
     }
     vec3 outc=mix(col,haze,clamp(fog,0.,1.));''')
     # Embed the modules into the character scope so existing motion/vehicle/gear controls remain unchanged.
-    one('let jannick=null;',Path(__file__).with_name('wc_human_v3_runtime.js').read_text()+'\n'+Path(__file__).with_name('wc_human_v3_bridge.js').read_text()+'\n'+Path(__file__).with_name('wc_lead_profiles.js').read_text()+'\n'+Path(__file__).with_name('wc_lead_bridge.js').read_text()+'\nlet jannick=null;')
+    # Each mode retains its original gameplay landing timer (.32 main, .24 peaceful).
+    landing_seconds='.32' if b'player.landingUntil=clock+.32;' in source else '.24'
+    one('let jannick=null;',Path(__file__).with_name('wc_human_v3_runtime.js').read_text()+'\nconst wcHumanLandingDuration='+landing_seconds+';\n'+Path(__file__).with_name('wc_human_v3_bridge.js').read_text()+'\n'+Path(__file__).with_name('wc_lead_profiles.js').read_text()+'\n'+Path(__file__).with_name('wc_lead_bridge.js').read_text()+'\nlet jannick=null;')
     one('function modelAt(i){if(i!==3)return null;return jannick||(jannick=makeJannick());}',"function modelAt(i){if(i===0)return WCHumanV3.model('niko',gl,prog,A,U);if(i===1)return WCHumanV3.model('claude',gl,prog,A,U);if(i===3)return WCHumanV3.model('milo',gl,prog,A,U);return null;}")
     one("const names=['','','','Jannick, das Würstchen'];","const names=['Niko','Claude','','Michael'];")
     one("selection=localStorage.getItem('ccchar-choice')==='-1'?-1:3;","const saved=window.wcPendingMainCharacter??localStorage.getItem('ccchar-choice');selection=['0','1','3'].includes(String(saved))?Number(saved):3;")
