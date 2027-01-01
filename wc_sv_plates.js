@@ -4,7 +4,7 @@
 const wcSVPlateOwners=new Map(),wcSVPlateUsed=new Set(),wcSVPlateObjects=new WeakMap();
 function wcSVPlateFor(c){
  let number=wcSVPlateObjects.get(c);
- const persistent=c.ownedId?'owned:'+c.ownedId:c.vehicleId?'geo:'+c.vehicleId:c.mpId?'mp:'+c.mpId:null;
+ const profile=typeof window!=='undefined'?window.wcV3AvatarCode?.()||0:0,persistent=c.vehicleId?'geo:'+c.vehicleId:c.ownedId?'owned:'+profile+':'+c.ownedId:c.mpId?'mp:'+c.mpId:null;
  if(number){if(persistent&&!wcSVPlateOwners.has(persistent))wcSVPlateOwners.set(persistent,number);return number;}
  if(persistent&&wcSVPlateOwners.has(persistent)){number=wcSVPlateOwners.get(persistent);wcSVPlateObjects.set(c,number);return number;}
  const stored=Number(c.wcSVPlate),key=persistent||[c.wcSourceModel||'',Math.round(c.x*100),Math.round(c.z*100),Math.round((c.a||0)*1000)].join('|');
@@ -26,10 +26,10 @@ function wcSVPlateTag(b,key,level){
   for(let i=0;i<3;i++){const a=at+i*10;b.v[a+6]=uv[i*2];b.v[a+7]=uv[i*2+1];b.v[a+8]=.25;b.v[a+9]=38.125;}
  }
 }
-let wcSVPlateUniforms=null,wcSVPlateLast=-1;
+let wcSVPlateUniforms=null,wcSVPlateProgram=null,wcSVPlateLast=-1;
 function wcSVPlateBind(m){
  if(!m.wcSVPlate)return;
- if(!wcSVPlateUniforms)wcSVPlateUniforms=[gl.getUniformLocation(prog,'wcSVPlateDigits'),gl.getUniformLocation(prog,'wcSVPlateLast')];
+ if(!wcSVPlateUniforms||wcSVPlateProgram!==prog){wcSVPlateProgram=prog;wcSVPlateLast=-1;wcSVPlateUniforms=[gl.getUniformLocation(prog,'wcSVPlateDigits'),gl.getUniformLocation(prog,'wcSVPlateLast')];}
  const n=m.wcSVPlate;if(wcSVPlateLast===n)return;wcSVPlateLast=n;
  gl.uniform4f(wcSVPlateUniforms[0],Math.floor(n/10000)%10,Math.floor(n/1000)%10,Math.floor(n/100)%10,Math.floor(n/10)%10);
  gl.uniform1f(wcSVPlateUniforms[1],n%10);

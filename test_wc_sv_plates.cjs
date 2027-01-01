@@ -9,6 +9,7 @@ for(let i=0;i<8000;i++){let c={x:1,z:2,a:0,wcSourceModel:'fastback'};let n=q.pla
 for(let i=0;i<100;i++){let c={x:i,z:1,a:0,vehicleId:'geo-'+i};let n=q.plate(c);assert(!seen.has(n));seen.add(n);assert.equal(q.plate({vehicleId:c.vehicleId,x:i+50,z:9}),n);}
 let own={ownedId:'owned123',x:0,z:0};let n=q.plate(own);assert.equal(q.plate({ownedId:'owned123',x:10,z:200}),n);
 q.bind({wcSVPlate:62736});q.bind({wcSVPlate:62736});q.bind({wcSVPlate:12345});assert.deepEqual(glcalls,[['wcSVPlateDigits',6,2,7,3],['wcSVPlateLast',6],['wcSVPlateDigits',1,2,3,4],['wcSVPlateLast',5]]);
+q.prog={reloaded:true};q.bind({wcSVPlate:12345});assert.equal(glcalls.length,6);q.window={wcV3AvatarCode:()=>4};const other=q.plate({ownedId:'owned123',x:10,z:200});assert.notEqual(other,n);assert.equal(q.plate({ownedId:'owned123',x:9,z:8}),other);
 let marked=0,tris=0,models=0,faces=0;
 for(const [k,r] of Object.entries(reg)){
  assert(geo[k]);for(const l of ['near','mid','tiny']){
