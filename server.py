@@ -6081,6 +6081,8 @@ PEACEFUL_HTML=_wcCrownMenu(PEACEFUL_HTML)
 
 from wc_crown_hud import apply as _wcCrownHUD
 HTML=_wcCrownHUD(HTML)
+from wc_geo_visual_camera import apply as _wcGeoVisualCamera
+HTML=_wcGeoVisualCamera(HTML)
 PEACEFUL_HTML=_wcCrownHUD(PEACEFUL_HTML)
 from wc_gl_state import apply as _wcGLState
 HTML=_wcGLState(HTML)
