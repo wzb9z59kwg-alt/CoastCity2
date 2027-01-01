@@ -102,53 +102,57 @@
     },
     {
       "key": "black",
-      "source": "black-car.glb",
-      "sha256": "5f0a7fccf08cdfa35b48d1b51a0a6f57fe38ad8f80576364ba95efca139f35cc",
-      "triangles": 19940,
-      "cabin_triangles": 3823,
+      "source": "popit228fm-Chevrolet-Caprice-Classic-Sedan-Rhyflitzer-bulldog.glb",
+      "sha256": "4c10356cb5ad32ca9f23c22358c42b2d429a4d195617e0c1fe28e0faef5297e8",
+      "triangles": 9568,
+      "cabin_triangles": 3145,
       "glass_candidate": {
-        "401": 312,
-        "402": 515,
-        "403": 441,
-        "404": 381
+        "404": 8,
+        "403": 8,
+        "401": 24,
+        "402": 16
       },
       "wheel_triangles": {
-        "1": 2058,
-        "2": 1968,
-        "3": 2163,
-        "4": 2348
+        "4": 1509,
+        "3": 1509,
+        "2": 1509,
+        "1": 1509
       },
-      "tyre_triangles": 4667,
-      "paint_pixel_fraction": 0.4973311424255371,
-      "glass_pixel_fraction": 0.09759187698364258,
+      "tyre_triangles": 2496,
+      "paint_pixel_fraction": 0.0625,
+      "glass_pixel_fraction": 0.0625,
       "bounds_mm": [
         [
-          -1088,
+          -1070,
           0,
           -2150
         ],
         [
-          1077,
-          1320,
+          1070,
+          1252,
           2150
         ]
       ],
       "cabin_bounds_mm": [
         [
-          -715,
-          300,
-          -895
+          -640,
+          311,
+          -794
         ],
         [
-          715,
-          960,
-          975
+          668,
+          1088,
+          751
         ]
       ],
-      "gzip_bytes": 297009,
-      "texture_bytes": 366446,
-      "texture_sha256": "53e0b4478d6ff372fd804d6a6f36825361e29ebd6899cf9d8ed226fd444641b3",
-      "mesh_sha256": "247a7640c4b9b5f8b28d2b9f7d2a42c6ee496bd9cc5a8229a132276c68c82a1e"
+      "gzip_bytes": 133170,
+      "texture_bytes": 358,
+      "texture_sha256": "e463757e1298dfd81c37168a2a04687997ddfa87ee617816afb8e41ae625a54f",
+      "mesh_sha256": "2a6138480a8a5f085e724bb47e554139434160b291b01f09b094ae203ce5e553",
+      "license": "CC BY 4.0",
+      "author": "popit228fm",
+      "derivative": "https://github.com/freaxnx01/game-rhyflitzer/blob/main/assets/bulldog.glb",
+      "source_url": "https://sketchfab.com/3d-models/chevrolet-caprice-classic-sedan-96200ce146014b858e2b284c123bbe42"
     },
     {
       "key": "classic",
@@ -202,153 +206,161 @@
     },
     {
       "key": "luxury",
-      "source": "bronze-luxury-sedan.glb",
-      "sha256": "cc96985386637e07ca06fef13e640313c16c4a31f980fa76c8a1be21d2f3a4f1",
-      "triangles": 19262,
-      "cabin_triangles": 3823,
+      "source": "flagship-luxury-saloon.glb",
+      "sha256": "b26332322d32b570dee152165ac3c25f293bd4a8d4c72fedd4c71b35bffef9ec",
+      "triangles": 19923,
+      "cabin_triangles": 32,
       "glass_candidate": {
-        "401": 409,
-        "402": 300,
-        "403": 209,
-        "404": 307
+        "401": 63,
+        "402": 54,
+        "404": 69,
+        "403": 70
       },
       "wheel_triangles": {
-        "1": 1934,
-        "2": 1829,
-        "3": 1802,
-        "4": 1817
+        "4": 902,
+        "3": 902,
+        "2": 902,
+        "1": 902
       },
-      "tyre_triangles": 3441,
-      "paint_pixel_fraction": 0.5470147132873535,
-      "glass_pixel_fraction": 0.06405282020568848,
+      "tyre_triangles": 1052,
+      "paint_pixel_fraction": 0.21776962280273438,
+      "glass_pixel_fraction": 3.4332275390625e-05,
       "bounds_mm": [
         [
-          -1088,
-          0,
+          -1070,
+          2,
           -2150
         ],
         [
-          1088,
-          1490,
+          1070,
+          1284,
           2150
         ]
       ],
       "cabin_bounds_mm": [
         [
-          -715,
-          320,
-          -898
+          -749,
+          141,
+          -1057
         ],
         [
-          715,
-          1100,
-          975
+          749,
+          593,
+          -896
         ]
       ],
-      "gzip_bytes": 290724,
-      "texture_bytes": 322122,
-      "texture_sha256": "688318f46047a70956cc0db7960a2592a3ab522c61f3670727a578d2d49d352f",
-      "mesh_sha256": "f65d289917df344f13548b190dd3783cf165b586dbc7a6c89b661b2c48ca7372"
+      "gzip_bytes": 309235,
+      "texture_bytes": 169618,
+      "texture_sha256": "d40a82d1419d6a625d6911fee6c6556fa17d2d1c3fd321b18ce4d5e4043980d1",
+      "mesh_sha256": "46af0a3f3cc61ccef2a45585ea3d528c47c17eef31b614a62a3f826debf5d6a6"
     },
     {
       "key": "sport",
-      "source": "yellow-sports-car.glb",
-      "sha256": "99a56f9c7df5acc4f39b818258110789d3751725075c6c0f24bd9f8f0581a4fb",
-      "triangles": 18376,
-      "cabin_triangles": 2389,
+      "source": "hartwelkisaka-McLaren-P1-Rhyflitzer-mclaren.glb",
+      "sha256": "1466e7a463744033b926ad780056bc192267da9a11460c241250474d918ea5db",
+      "triangles": 16811,
+      "cabin_triangles": 1867,
       "glass_candidate": {
-        "401": 242,
-        "402": 215,
-        "403": 140,
-        "404": 109
+        "402": 22,
+        "401": 69,
+        "403": 52,
+        "404": 55
       },
       "wheel_triangles": {
-        "1": 1712,
-        "2": 1840,
-        "3": 1612,
-        "4": 1940
+        "4": 627,
+        "3": 663,
+        "2": 685,
+        "1": 709
       },
-      "tyre_triangles": 3276,
-      "paint_pixel_fraction": 0.2770984172821045,
-      "glass_pixel_fraction": 0.05391263961791992,
+      "tyre_triangles": 522,
+      "paint_pixel_fraction": 0.0625,
+      "glass_pixel_fraction": 0.0625,
       "bounds_mm": [
         [
-          -1088,
+          -1070,
           0,
           -2150
         ],
         [
-          1080,
-          1190,
+          1070,
+          1103,
           2150
         ]
       ],
       "cabin_bounds_mm": [
         [
-          -635,
-          250,
-          -415
+          -691,
+          135,
+          -327
         ],
         [
-          635,
-          900,
-          975
+          691,
+          1044,
+          1071
         ]
       ],
-      "gzip_bytes": 271655,
-      "texture_bytes": 238084,
-      "texture_sha256": "72ca52d7cdc536f14bb08be2da73ec6a626d8a11e86ece6463700666c6f200ee",
-      "mesh_sha256": "8b6949d85b4262e1263c5b8be5389ef78e3e1dae8af7e12fceb36481673de86e"
+      "gzip_bytes": 235938,
+      "texture_bytes": 350,
+      "texture_sha256": "3ff9e696c9e7d8e0745e3a3b4245aeceef0697986af9436c2e23fb5f4f25a423",
+      "mesh_sha256": "c3494f983b9cefab0c95b809579373eb3db3b274cf83791e0569ace726c02ba7",
+      "license": "CC BY 4.0",
+      "author": "hartwelkisaka",
+      "derivative": "https://github.com/freaxnx01/game-rhyflitzer/blob/main/assets/mclaren.glb",
+      "source_url": "https://sketchfab.com/3d-models/mclaren-p1-e791b5aee5c6497c83994f4e5f1db84b"
     },
     {
       "key": "hyper",
-      "source": "track-only-hypercar.glb",
-      "sha256": "852761d9bdead21ce40c8316b5a06b1cd356b134ee07a71ec7ad0840644b04bf",
-      "triangles": 19092,
-      "cabin_triangles": 2389,
+      "source": "ALIEEEN-Free-Bugatti-Chiron-Rhyflitzer-hyper.glb",
+      "sha256": "351c1013bc03d695ce944502c3c46e371fcf41705954b24c5f5d792ea78b3471",
+      "triangles": 10699,
+      "cabin_triangles": 1554,
       "glass_candidate": {
-        "401": 238,
-        "402": 187,
-        "403": 153,
-        "404": 161
+        "403": 199,
+        "404": 192,
+        "401": 232,
+        "402": 180
       },
       "wheel_triangles": {
-        "1": 1649,
-        "2": 1637,
-        "3": 1315,
-        "4": 1387
+        "4": 722,
+        "3": 717,
+        "2": 720,
+        "1": 720
       },
-      "tyre_triangles": 2960,
-      "paint_pixel_fraction": 0.5472455024719238,
-      "glass_pixel_fraction": 0.03586935997009277,
+      "tyre_triangles": 432,
+      "paint_pixel_fraction": 0.125,
+      "glass_pixel_fraction": 0.0625,
       "bounds_mm": [
         [
-          -1085,
+          -1061,
           0,
           -2150
         ],
         [
-          1088,
-          1200,
+          1060,
+          1158,
           2150
         ]
       ],
       "cabin_bounds_mm": [
         [
-          -635,
-          250,
-          -375
+          -823,
+          192,
+          -1066
         ],
         [
-          635,
-          840,
-          975
+          816,
+          1124,
+          1053
         ]
       ],
-      "gzip_bytes": 296461,
-      "texture_bytes": 466170,
-      "texture_sha256": "5b29c9a3729148e7c4e3539d204dac6c65521b1979a40e55f5d001a961a7091e",
-      "mesh_sha256": "096042374458f452a701495e6db7cc96d3ae2445ca9d14dbe1edc16e77676442"
+      "gzip_bytes": 144288,
+      "texture_bytes": 364,
+      "texture_sha256": "e3450e849c87970c43e2587ad2d26897195bab6162ab78364070f1638a3a402d",
+      "mesh_sha256": "cb840e8e50408116f97dde315364ba975840c0f47f37c473a12fa1b50cb00b58",
+      "license": "CC BY 4.0",
+      "author": "ALIEEEN",
+      "derivative": "https://github.com/freaxnx01/game-rhyflitzer/blob/main/assets/hyper.glb",
+      "source_url": "https://sketchfab.com/3d-models/free-bugatti-chiron-374890e62c5a44e9a739ca638b6e0a18"
     },
     {
       "key": "van",

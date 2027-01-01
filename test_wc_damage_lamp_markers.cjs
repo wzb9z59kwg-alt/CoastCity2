@@ -2,7 +2,7 @@ const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),zlib
 // Test exact emitted body/overlay draws using actual original packed source
 // car meshes. CPU draw/geometry regression, not live GPU pixels.
 const root=process.env.WC_TEST_ASSETS||__dirname;
-const near={sedan:19326,suv:19136,black:19940,classic:19192,luxury:19262,sport:18376,hyper:19092,van:19518};
+const near=Object.fromEntries(JSON.parse(fs.readFileSync(path.join(root,'wc_texcar_manifest.json'),'utf8')).vehicles.map(v=>[v.key,v.triangles]));
 const mid=Object.fromEntries(JSON.parse(fs.readFileSync(path.join(root,'wc_texcar_mid_manifest.json'),'utf8')).map(o=>[o.key,o.triangles]));
 const files=[];
 for(const k of Object.keys(near))for(const level of ['near','mid','tiny']){
@@ -32,7 +32,7 @@ for(const p of process.argv.slice(2)){
  const lamp={kind:'lamp'};
  class Mesh{constructor(){this.v=[];}box(){}upload(){return lamp;}}
  const ctx=vm.createContext({Math,Float32Array,Mesh,clock:2,performance:{now:()=>1000},extra:{lights:true,signal:2},car:null,vehicleEntry:null,unit:[1,1,1],actor:()=>({}),D:()=>0,
- damageLevels:()=>levels,wcDrawCarOccupant:()=>{},modelForCar:()=>model,cc95CarSink:o=>o.sink||0,cc94Lift:o=>o.lift||0,cc94Roll:o=>o.landingRoll||0,cc93Smoke:()=>{},
+ damageLevels:()=>levels,wcDrawCarOccupant:()=>{},wcCabinRenderBody:()=>{},modelForCar:()=>model,cc95CarSink:o=>o.sink||0,cc94Lift:o=>o.lift||0,cc94Roll:o=>o.landingRoll||0,cc93Smoke:()=>{},
  clamp:(x,a,b)=>Math.max(a,Math.min(b,x)),mix:(a,b,t)=>a+(b-a)*t,draw:(...args)=>draws.push(args),
  wcVehicleUpload:b=>({b:++n,wcGlass:{b:++n},cc99Vertices:new Float32Array(b.v)}),wcMoreCopySourceTexture:(base,m)=>{if(base.wcSourceTexture)m.wcSourceTexture=base.wcSourceTexture;return m;}});
  vm.runInContext(js.slice(js.indexOf('const wcMoreSourceFits='),js.indexOf('const wcMoreSpecial='))+js.slice(ds,de)+js.slice(ls,le)+js.slice(bs,be)+'\nthis.paint=ivBase_drawCarDamage;this.makeDamage=wcMoreBuildDamage;this.deform=wcMoreDeform;this.marker=typeof wcMoreDamageLampPoint===\'function\'?wcMoreDamageLampPoint:null;',ctx);
@@ -50,7 +50,7 @@ for(const p of process.argv.slice(2)){
   const lamps=draws.filter(a=>a[0]===lamp);assert.equal(lamps.length,10,'existing braking/reverse/head/hazard lamp count');
   const pose=[c[1],c[2],c[3],c[4],c[7]||0,c[10]||0];
   for(let i=0;i<anchors.length;i++){
-   let local=damage?expectedLocal(anchors[i],key,damage):anchors[i];if(model.wcMoreFit){const f=model.wcMoreFit.body;local=[local[0]*f[0]+f[2],local[1]*f[1],local[2]];}const world=worldPoint(local,pose);
+   const name=i<2?"LampHead":i<4?"LampTail":i<6?null:"Amber",a=anchors[i],src=name&&model.wcMoreFit?.lamps?.[name]?.[(a[0]<0?-1:1)+":"+(a[2]>0?1:-1)],point=src||a;let local=damage?expectedLocal(point,key,damage):point;if(model.wcMoreFit){const f=model.wcMoreFit.body;local=[local[0]*f[0]+f[2],local[1]*f[1],local[2]];}const world=worldPoint(local,pose);
    for(let j=0;j<3;j++)close(lamps[i][j+1],world[j],key+' actual displayed damaged lamp marker '+i+' xyz'+j);
    close(lamps[i][7]||0,pose[4],'lamp tilt');close(lamps[i][10]||0,pose[5],'lamp roll');
    anchorCases++;
@@ -71,7 +71,7 @@ for(const p of process.argv.slice(2)){
   frontState.levels[0]=6;o.panelDamage=[55,0,0,0];assert.equal(model.wcMoreLampLevels[0],3);
   Object.assign(o,{airY:.40,airPitch:.20,airRoll:.05,airborne:true});render(o,[3,0,0,0],source.k);
   assert(sha(model.cc99Vertices)===damagedHash,'marker generation never edits damaged source geometry');
-  assert.equal(model.wcMoreLampMarkers.size,10,'ten marker positions cached');
+  assert.equal(model.wcMoreLampMarkers.size,source.k==='sport'?7:['black','luxury'].includes(source.k)?9:source.k==='hyper'?11:10,'ten displayed marker positions plus separate generic Hyper test anchor cached');
   for(let i=0;i<50;i++)ctx.marker(model,i*.01,.45,2.18);
   assert(model.wcMoreLampMarkers.size<=12,'bounded marker cache');
   // Rear + side dents, source sidewall-only flat and full repair.

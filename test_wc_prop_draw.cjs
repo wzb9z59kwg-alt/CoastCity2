@@ -6,7 +6,7 @@ let draws=[],uploads=0;
 const ctx=vm.createContext({console,Math,Number,ArrayBuffer,DataView,Float32Array,Promise,location:{pathname:mode==='peace'?'/peaceful':'/'},
  bound:null,white:[1,1,1],unit:[1,1,1],quality:2,wcOriginalEye:[0,0,0],player:{x:0,z:0},weapon:0,car:null,vehicleEntry:null,mpDead:false,
  active:()=>true,cc49DancePhase:()=>0,clamp:(v,a,b)=>Math.max(a,Math.min(v,b)),gestureAmount:0,selection:0,failed:false,window:{},
- WCHumanV3:{carryAngles:()=>[0,0],carryRotate:v=>v},handPosition:m=>m.hand,effectMesh:()=>{throw Error('not a visual test path')},
+ WCHumanV3:{carryAngles:()=>[0,0],carryRotate(v,a){const [x,y,z]=v,[p,r]=a,c=Math.cos(p),s=Math.sin(p),u=Math.cos(r),w=Math.sin(r),Y=c*y-s*z,Z=s*y+c*z;return [u*x+w*Z,Y,-w*x+u*Z];}},handPosition:m=>m.hand,effectMesh:()=>{throw Error('not a visual test path')},
  draw:(...args)=>draws.push(args),
  fetch:()=>new Promise(()=>{}),
  Mesh:class {constructor(){this.v=[];}box(){this.v.push(...Array(30).fill(0));}ell(){this.v.push(...Array(30).fill(0));}upload(){return {b:{i:++uploads},n:this.v.length/10};}},
@@ -41,6 +41,22 @@ for(const [id,key] of [[1,'pistol'],[3,'long']]){
  if(mode==='main')assert.strictEqual(draws[0][0],vm.runInContext('wcRefGearModels["'+key+'"].wcCarryMesh',ctx));
  vm.runInContext('wcRefGearModels["'+key+'"].wcCarryMesh=null',ctx);check(id,'malformed optional');
  if(mode==='main')assert.strictEqual(draws[0][0],vm.runInContext('carriedEquipment['+id+'].wcCarryMesh',ctx));
+}
+if(mode==='main'){
+ const bytes=zlib.gunzipSync(fs.readFileSync('wc_refprop_throw.bin.gz'));
+ ctx.asset=bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength);
+ vm.runInContext('wcRefGearModels.throw=wcRefGearDecode(asset,"throw")',ctx);
+ check(4,'existing licensed visual');assert.strictEqual(draws[0][0],vm.runInContext('wcRefGearModels.throw',ctx));
+ vm.runInContext('wcRefGearModels.throw=null',ctx);check(4,'fallback retained');
+ assert.strictEqual(draws[0][0],vm.runInContext('ccHandGear[4]',ctx));
+}
+if(mode==='main'){
+ ctx.model.carryMix=1;let rests=new Set();
+ for(let i=1;i<=5;i++){ctx.weapon=i;ctx.gestureAmount=0;check(i,'distinct decorative rest');rests.add(JSON.stringify([draws[0][4],draws[0][7]]));
+  const [,x,y,z,yaw,,size,pitch]=draws[0],root=i<4?ctx.WCHumanV3.carryRotate([.265*size[0],.82*size[1],.055*size[2]],[pitch,yaw]):[0,0,0];
+  assert(Math.hypot(x+root[0]-(10+.1),y+root[1]-(2+.25+1.1*.8),z+root[2]-(20+.2))<1e-8,'same animated attachment under visual rotation and nonuniform actor scale');
+  ctx.gestureAmount=1;check(i,'original active pose');assert.equal(draws[0][4],0);assert.equal(draws[0][7]||0,0);}
+ assert.equal(rests.size,5);ctx.gestureAmount=0;ctx.model.carryMix=0;
 }
 for(let i=1;i<=5;i++){ctx.weapon=i;ctx.car={};draws.length=0;ctx.window.ccCharPlayerDraw({});assert.equal(draws.length,0);ctx.car=null;}
 console.log(mode,'all five display categories, source asset arrival/failure, empty hand and seated gate pass');

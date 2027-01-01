@@ -1,7 +1,7 @@
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),zlib=require('node:zlib'),assert=require('node:assert/strict'),crypto=require('node:crypto');
 // Actual installed body and lamp render functions, with a CPU draw spy. Verify
 // rigid pose alignment for all original source car variants/LODs, not GPU pixels.
-const root=process.env.WC_TEST_ASSETS||__dirname,uv={sedan:19326,suv:19136,black:19940,classic:19192,luxury:19262,sport:18376,hyper:19092,van:19518};
+const root=process.env.WC_TEST_ASSETS||__dirname,uv=Object.fromEntries(JSON.parse(fs.readFileSync(path.join(root,'wc_texcar_manifest.json'),'utf8')).vehicles.map(v=>[v.key,v.triangles]));
 const assets=[];for(const k of Object.keys(uv))for(const level of ['tiny','mid','near']){
  const file=level==='tiny'?'wc_morecar_'+k+'_tiny.bin.gz':'wc_texcar_'+k+'_'+level+'.bin.gz',bytes=zlib.gunzipSync(fs.readFileSync(path.join(root,file)));
  assert(bytes.length>1000);assets.push({key:k,level,bytes,sha:crypto.createHash('sha256').update(bytes).digest('hex')});
@@ -24,7 +24,7 @@ for(const p of process.argv.slice(2)){
  const lamp={kind:'lamp'};
  class Mesh{box(){}upload(){return lamp;}}
  const ctx=vm.createContext({Math,Mesh,clock,performance:{now:()=>now},extra:{lights:true,signal:2},car:null,vehicleEntry:null,unit:[1,1,1],actor:()=>({}),D:()=>distance,
- damageLevels:()=>levels,wcDrawCarOccupant:()=>{},modelForCar:()=>model,cc95CarSink:o=>o.sink||0,cc94Lift:o=>o.lift||0,cc94Roll:o=>o.landingRoll||0,cc93Smoke:()=>{},
+ damageLevels:()=>levels,wcDrawCarOccupant:()=>{},wcCabinRenderBody:()=>{},modelForCar:()=>model,cc95CarSink:o=>o.sink||0,cc94Lift:o=>o.lift||0,cc94Roll:o=>o.landingRoll||0,cc93Smoke:()=>{},
  clamp:(x,a,b)=>Math.max(a,Math.min(b,x)),mix:(a,b,t)=>a+(b-a)*t,draw:(...args)=>draws.push(args)});
  vm.runInContext(js.slice(lampStart,lampEnd)+js.slice(bodyStart,bodyEnd)+'\nthis.paintCar=ivBase_drawCarDamage;',ctx);
  const lamps=()=>draws.filter(x=>x[0]===lamp);

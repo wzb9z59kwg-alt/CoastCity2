@@ -6,7 +6,7 @@ for(const path of process.argv.slice(2)){
  assert(src.includes('sourceWheel=wcWheelFitOn>.5&&wcWheelSteer.z>.5'));
  assert(src.includes('vec3 w=rx(p-hub,spin)+hub;vec3 wn=rx(n,spin);if(!back)'));
  assert(src.includes('float steer=sourceWheel?(p.x<0.?wcWheelSteer.x:wcWheelSteer.y):wheel.y'));
- assert(src.includes('window.coastCity63.drawWheels(o,()=>draw(wcMoreVehicleModel(o)'));
+ assert(src.includes('window.coastCity63.drawWheels(o,()=>{wcCabinRenderRemote(o);draw(wcMoreVehicleModel(o)'));
  assert(src.includes('drawCarDamage=function(o){return drawWheels(o,()=>baseCar(o));}'));
  let now=0,uniform={};const gl={getUniformLocation:(_,n)=>n,uniform2f:(n,...v)=>uniform[n]=v,uniform4fv:(n,v)=>uniform[n]=Array.from(v),uniform3f:(n,...v)=>uniform[n]=v};
  const cx=vm.createContext({console,Math,Float32Array,gl,prog:{},performance:{now:()=>now},window:{},car:null,dummy:null,TAU:Math.PI*2,clamp:(v,a,b)=>Math.max(a,Math.min(b,v)),wcMoreSourceKey:o=>o.key});

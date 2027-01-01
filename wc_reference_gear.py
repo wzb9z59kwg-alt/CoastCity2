@@ -11,7 +11,7 @@ def apply(source):
     one(b'draw(carriedEquipment[armed],p.x,h,p.z,a,white,bodyScale,0,',b'draw(wcRefGearFor(armed,p),p.x,h,p.z,a,white,bodyScale,0,')
     # Keep visual attachments in the same display transform as the character body.
     one(b'function showEquipment(m,p,x,y,z,a,amount,elapsed,drawFn){',b'function showEquipment(m,p,x,y,z,a,amount,elapsed,drawFn,size=unit){')
-    one(b'const tx=x+c*(h[0]-pivot[0])+q*(h[2]-pivot[2]),tz=z-q*(h[0]-pivot[0])+c*(h[2]-pivot[2]);',b'const tx=x+c*(h[0]-pivot[0])*size[0]+q*(h[2]-pivot[2])*size[2],tz=z-q*(h[0]-pivot[0])*size[0]+c*(h[2]-pivot[2])*size[2];const attachmentY=y+(m?.wcPresentationLift||0)+(h[1]-pivot[1])*size[1],visual=wcRefGearDisplay(equipped,p);if(!visual)return;')
+    one(b'const tx=x+c*(h[0]-pivot[0])+q*(h[2]-pivot[2]),tz=z-q*(h[0]-pivot[0])+c*(h[2]-pivot[2]);',b'const tx=x+c*(h[0]*size[0]-pivot[0])+q*(h[2]*size[2]-pivot[2]),tz=z-q*(h[0]*size[0]-pivot[0])+c*(h[2]*size[2]-pivot[2]);const attachmentY=y+(m?.wcPresentationLift||0)+h[1]*size[1]-pivot[1],visual=wcRefGearDisplay(equipped,p);if(!visual)return;')
     one(b'drawFn(carriedEquipment[equipped].wcCarryMesh,tx,y+h[1]-pivot[1],tz,a+angles[1],white,unit,angles[0]',b'drawFn(visual,tx,attachmentY,tz,a+angles[1],white,size,angles[0]')
     one(b'own?performance.now()-recoilAt:Infinity,oldDraw);',b'own?performance.now()-recoilAt:Infinity,oldDraw,size);')
     one(b'y+h[1]*size[1],z-q*h[0]*size[0]',b'y+(m?.wcPresentationLift||0)+h[1]*size[1],z-q*h[0]*size[0]')
@@ -22,6 +22,9 @@ def apply(source):
     else if(held>=4&&held<=5)ccHandExtra(held,visualModel,x,y,z,a,size,gestureAmount,draw);
    }''')
     one(b'ccLoadoutOn()&&carriedEquipment.includes(mesh)',b'ccLoadoutOn()&&(carriedEquipment.includes(mesh)||wcRefGearMeshIs(mesh))')
+    one(b'const pivot=WCHumanV3.carryRotate([.265,.82,.055],angles);',b'const pivot=WCHumanV3.carryRotate([.265*size[0],.82*size[1],.055*size[2]],angles);')
+    one(b'const carryMix=clamp(m?.carryMix||0,0,1),angles=WCHumanV3.carryAngles(!!m?.wcHumanV3).map(v=>v*carryMix);',b'const carryMix=clamp(m?.carryMix||0,0,1),angles=wcRefGearRestAngles(equipped,WCHumanV3.carryAngles(!!m?.wcHumanV3).map(v=>v*carryMix),amount>.5?0:carryMix);')
+    one(b'drawFn(ccHandGear[i],x+c*h[0]*size[0]+q*h[2]*size[2],y+(m?.wcPresentationLift||0)+h[1]*size[1],z-q*h[0]*size[0]+c*h[2]*size[2],a,white,size);',b'const decorative=wcRefGearRestAngles(i,[0,0],amount>.5?0:1);drawFn(wcRefHeldExtra(i,ccHandGear[i]),x+c*h[0]*size[0]+q*h[2]*size[2],y+(m?.wcPresentationLift||0)+h[1]*size[1],z-q*h[0]*size[0]+c*h[2]*size[2],a+decorative[1],white,size,decorative[0]);')
     one(b'draw(m.grenade,g.x,g.y,g.z,now*.008);',b'draw(wcRefThrownGear(m.grenade),g.x,g.y,g.z,now*.008);')
     return source
 

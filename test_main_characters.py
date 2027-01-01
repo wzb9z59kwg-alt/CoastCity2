@@ -22,14 +22,14 @@ class MainCharacters(unittest.TestCase):
  def test_routes(self):
   http=ThreadingHTTPServer(('127.0.0.1',0),server.Handler);threading.Thread(target=http.serve_forever,daemon=True).start();base=f'http://127.0.0.1:{http.server_port}'
   try:
-   for path,anchor in [('/','wcMainCharacters'),('/?legacy=1','wcMainCharacters'),('/peaceful','wcMainCharacters')]:
+   for path,anchor in [('/ccsv/','wcMainCharacters'),('/ccsv/?legacy=1','wcMainCharacters'),('/ccsv/peaceful','wcMainCharacters')]:
     with urllib.request.urlopen(base+path) as r:
      b=r.read().decode();self.assertEqual(r.status,200);self.assertIn(anchor,b);self.assertNotIn('id="wcQuickMainCharacters"',b);self.assertIn('data-wc-main="0"',b);self.assertIn('data-wc-main="3"',b);self.assertIn('data-wc-main="1"',b);self.assertNotIn('>LINA</button>',b);self.assertIn('width:min(360px,85vw);margin:5px auto;display:grid',b)
      for name,filename in [('MICHAEL','80644ac68e8ea2a9.jpg'),('NIKO','15625c77a07c9040.jpg'),('CLAUDE','cfb4cc2e1d8c2f41.jpg')]:self.assertRegex(b,r'<button[^>]+data-wc-main=[^>]+><img src="/assets/human-v3/'+filename+r'"[^>]+><span data-wc-label="">'+name+r'</span>')
    for filename in ('80644ac68e8ea2a9.jpg','15625c77a07c9040.jpg','cfb4cc2e1d8c2f41.jpg'):
-    with urllib.request.urlopen(base+'/assets/human-v3/'+filename) as r:
+    with urllib.request.urlopen(base+'/ccsv/assets/human-v3/'+filename) as r:
      self.assertEqual(r.headers['Content-Type'],'image/jpeg');self.assertEqual(r.read()[:2],b'\xff\xd8')
-   req=urllib.request.Request(base+'/assets/human-v3/lina.whv',headers={'Accept-Encoding':'gzip'})
+   req=urllib.request.Request(base+'/ccsv/assets/human-v3/lina.whv',headers={'Accept-Encoding':'gzip'})
    with urllib.request.urlopen(req) as r:
     self.assertEqual(r.headers['Content-Encoding'],'gzip');self.assertEqual(gzip.decompress(r.read())[:4],b'WHV3')
   finally:http.shutdown();http.server_close()

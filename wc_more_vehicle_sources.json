@@ -2,70 +2,76 @@
   {
     "key": "black",
     "lod": "near",
-    "source": "black-car.glb",
-    "source_sha256": "5f0a7fccf08cdfa35b48d1b51a0a6f57fe38ad8f80576364ba95efca139f35cc",
-    "sourceTriangles": 19940,
-    "triangles": 11667,
+    "source": "popit228fm-Chevrolet-Caprice-Classic-Sedan-Rhyflitzer-bulldog.glb",
+    "source_sha256": "4c10356cb5ad32ca9f23c22358c42b2d429a4d195617e0c1fe28e0faef5297e8",
+    "sourceTriangles": 16923,
+    "triangles": 12713,
     "glass": {
-      "41": 209,
-      "42": 401,
-      "43": 245,
-      "44": 225
+      "401": 24,
+      "402": 16,
+      "403": 8,
+      "404": 8
     },
-    "paint": 3295,
+    "paint": 2316,
     "wheelTriangles": {
-      "1": 1190,
-      "2": 1220,
-      "3": 1207,
-      "4": 1210
+      "4": 1509,
+      "3": 1509,
+      "2": 1509,
+      "1": 1509
     },
     "bounds": [
       [
-        -1.088,
+        -1.07,
         0.0,
         -2.15
       ],
       [
-        1.077,
-        1.32,
+        1.07,
+        1.252,
         2.15
       ]
     ],
-    "gzip_bytes": 131713
+    "gzip_bytes": 131704,
+    "license": "CC BY 4.0",
+    "source_url": "https://sketchfab.com/3d-models/chevrolet-caprice-classic-sedan-96200ce146014b858e2b284c123bbe42",
+    "derivative": "https://github.com/freaxnx01/game-rhyflitzer/blob/main/assets/bulldog.glb"
   },
   {
     "key": "black",
     "lod": "mid",
-    "source": "black-car.glb",
-    "source_sha256": "5f0a7fccf08cdfa35b48d1b51a0a6f57fe38ad8f80576364ba95efca139f35cc",
-    "sourceTriangles": 19940,
-    "triangles": 2455,
+    "source": "popit228fm-Chevrolet-Caprice-Classic-Sedan-Rhyflitzer-bulldog.glb",
+    "source_sha256": "4c10356cb5ad32ca9f23c22358c42b2d429a4d195617e0c1fe28e0faef5297e8",
+    "sourceTriangles": 16923,
+    "triangles": 3088,
     "glass": {
-      "41": 63,
-      "42": 111,
-      "43": 50,
-      "44": 43
+      "401": 24,
+      "402": 16,
+      "403": 8,
+      "404": 8
     },
-    "paint": 751,
+    "paint": 448,
     "wheelTriangles": {
-      "1": 231,
-      "2": 236,
-      "3": 231,
-      "4": 248
+      "4": 416,
+      "3": 416,
+      "2": 416,
+      "1": 416
     },
     "bounds": [
       [
-        -1.084,
-        0.001,
-        -2.13
+        -1.07,
+        0.0,
+        -2.15
       ],
       [
-        1.079,
-        1.319,
-        2.108
+        1.07,
+        1.252,
+        2.15
       ]
     ],
-    "gzip_bytes": 30459
+    "gzip_bytes": 36044,
+    "license": "CC BY 4.0",
+    "source_url": "https://sketchfab.com/3d-models/chevrolet-caprice-classic-sedan-96200ce146014b858e2b284c123bbe42",
+    "derivative": "https://github.com/freaxnx01/game-rhyflitzer/blob/main/assets/bulldog.glb"
   },
   {
     "key": "classic",
@@ -141,33 +147,33 @@
     "source": "bronze-luxury-sedan.glb",
     "source_sha256": "cc96985386637e07ca06fef13e640313c16c4a31f980fa76c8a1be21d2f3a4f1",
     "sourceTriangles": 19262,
-    "triangles": 11785,
+    "triangles": 19955,
     "glass": {
-      "41": 393,
-      "42": 370,
-      "43": 265,
-      "44": 263
+      "401": 63,
+      "402": 54,
+      "403": 70,
+      "404": 69
     },
-    "paint": 2919,
+    "paint": 5339,
     "wheelTriangles": {
-      "1": 1160,
-      "2": 1242,
-      "3": 1107,
-      "4": 1202
+      "4": 902,
+      "3": 902,
+      "2": 902,
+      "1": 902
     },
     "bounds": [
       [
-        -1.084,
-        0.0,
+        -1.07,
+        0.002,
         -2.15
       ],
       [
-        1.083,
-        1.49,
+        1.07,
+        1.284,
         2.15
       ]
     ],
-    "gzip_bytes": 163522
+    "gzip_bytes": 235230
   },
   {
     "key": "luxury",
@@ -175,169 +181,181 @@
     "source": "bronze-luxury-sedan.glb",
     "source_sha256": "cc96985386637e07ca06fef13e640313c16c4a31f980fa76c8a1be21d2f3a4f1",
     "sourceTriangles": 19262,
-    "triangles": 2548,
+    "triangles": 4652,
     "glass": {
-      "41": 115,
-      "42": 87,
-      "43": 55,
-      "44": 50
+      "401": 63,
+      "402": 54,
+      "403": 70,
+      "404": 69
     },
-    "paint": 632,
+    "paint": 1004,
     "wheelTriangles": {
-      "1": 243,
-      "2": 263,
-      "3": 252,
-      "4": 283
+      "4": 233,
+      "3": 233,
+      "2": 233,
+      "1": 233
     },
     "bounds": [
       [
-        -1.093,
-        0.009,
-        -2.128
+        -1.07,
+        0.002,
+        -2.15
       ],
       [
-        1.095,
-        1.49,
-        2.142
+        1.07,
+        1.284,
+        2.15
       ]
     ],
-    "gzip_bytes": 38616
+    "gzip_bytes": 59705
   },
   {
     "key": "sport",
     "lod": "near",
-    "source": "yellow-sports-car.glb",
-    "source_sha256": "99a56f9c7df5acc4f39b818258110789d3751725075c6c0f24bd9f8f0581a4fb",
-    "sourceTriangles": 18376,
-    "triangles": 11515,
+    "source": "hartwelkisaka-McLaren-P1-Rhyflitzer-mclaren.glb",
+    "source_sha256": "1466e7a463744033b926ad780056bc192267da9a11460c241250474d918ea5db",
+    "sourceTriangles": 28188,
+    "triangles": 18678,
     "glass": {
-      "41": 292,
-      "42": 247,
-      "43": 138,
-      "44": 129
+      "401": 69,
+      "402": 22,
+      "403": 52,
+      "404": 55
     },
-    "paint": 2526,
+    "paint": 3139,
     "wheelTriangles": {
-      "1": 1074,
-      "2": 1091,
-      "3": 1157,
-      "4": 1123
+      "4": 627,
+      "3": 663,
+      "2": 685,
+      "1": 709
     },
     "bounds": [
       [
-        -1.092,
+        -1.07,
         0.0,
         -2.15
       ],
       [
-        1.09,
-        1.19,
-        2.148
+        1.07,
+        1.103,
+        2.15
       ]
     ],
-    "gzip_bytes": 163352
+    "gzip_bytes": 233480,
+    "license": "CC BY 4.0",
+    "source_url": "https://sketchfab.com/3d-models/mclaren-p1-e791b5aee5c6497c83994f4e5f1db84b",
+    "derivative": "https://github.com/freaxnx01/game-rhyflitzer/blob/main/assets/mclaren.glb"
   },
   {
     "key": "sport",
     "lod": "mid",
-    "source": "yellow-sports-car.glb",
-    "source_sha256": "99a56f9c7df5acc4f39b818258110789d3751725075c6c0f24bd9f8f0581a4fb",
-    "sourceTriangles": 18376,
-    "triangles": 3347,
+    "source": "hartwelkisaka-McLaren-P1-Rhyflitzer-mclaren.glb",
+    "source_sha256": "1466e7a463744033b926ad780056bc192267da9a11460c241250474d918ea5db",
+    "sourceTriangles": 28188,
+    "triangles": 5797,
     "glass": {
-      "41": 113,
-      "42": 115,
-      "43": 40,
-      "44": 41
+      "401": 69,
+      "402": 22,
+      "403": 52,
+      "404": 55
     },
-    "paint": 661,
+    "paint": 1310,
     "wheelTriangles": {
-      "1": 374,
-      "2": 348,
-      "3": 391,
-      "4": 367
+      "4": 215,
+      "3": 203,
+      "2": 221,
+      "1": 235
     },
     "bounds": [
       [
-        -1.067,
-        0.002,
-        -2.145
+        -1.07,
+        0.0,
+        -2.15
       ],
       [
-        1.068,
-        1.189,
-        2.143
+        1.07,
+        1.103,
+        2.15
       ]
     ],
-    "gzip_bytes": 50590
+    "gzip_bytes": 73226,
+    "license": "CC BY 4.0",
+    "source_url": "https://sketchfab.com/3d-models/mclaren-p1-e791b5aee5c6497c83994f4e5f1db84b",
+    "derivative": "https://github.com/freaxnx01/game-rhyflitzer/blob/main/assets/mclaren.glb"
   },
   {
     "key": "hyper",
     "lod": "near",
-    "source": "track-only-hypercar.glb",
-    "source_sha256": "852761d9bdead21ce40c8316b5a06b1cd356b134ee07a71ec7ad0840644b04bf",
-    "sourceTriangles": 19092,
-    "triangles": 12145,
+    "source": "ALIEEEN-Free-Bugatti-Chiron-Rhyflitzer-hyper.glb",
+    "source_sha256": "351c1013bc03d695ce944502c3c46e371fcf41705954b24c5f5d792ea78b3471",
+    "sourceTriangles": 30182,
+    "triangles": 12253,
     "glass": {
-      "41": 241,
-      "42": 298,
-      "43": 185,
-      "44": 191
+      "401": 232,
+      "402": 180,
+      "403": 199,
+      "404": 192
     },
-    "paint": 3793,
+    "paint": 1933,
     "wheelTriangles": {
-      "1": 913,
-      "2": 1129,
-      "3": 923,
-      "4": 1126
+      "4": 722,
+      "3": 717,
+      "2": 720,
+      "1": 720
     },
     "bounds": [
       [
-        -1.098,
+        -1.061,
         0.0,
-        -2.165
+        -2.15
       ],
       [
-        1.098,
-        1.2,
-        2.166
+        1.06,
+        1.158,
+        2.15
       ]
     ],
-    "gzip_bytes": 170115
+    "gzip_bytes": 142537,
+    "license": "CC BY 4.0",
+    "source_url": "https://sketchfab.com/3d-models/free-bugatti-chiron-374890e62c5a44e9a739ca638b6e0a18",
+    "derivative": "https://github.com/freaxnx01/game-rhyflitzer/blob/main/assets/hyper.glb"
   },
   {
     "key": "hyper",
     "lod": "mid",
-    "source": "track-only-hypercar.glb",
-    "source_sha256": "852761d9bdead21ce40c8316b5a06b1cd356b134ee07a71ec7ad0840644b04bf",
-    "sourceTriangles": 19092,
-    "triangles": 3267,
+    "source": "ALIEEEN-Free-Bugatti-Chiron-Rhyflitzer-hyper.glb",
+    "source_sha256": "351c1013bc03d695ce944502c3c46e371fcf41705954b24c5f5d792ea78b3471",
+    "sourceTriangles": 30182,
+    "triangles": 3675,
     "glass": {
-      "41": 105,
-      "42": 87,
-      "43": 65,
-      "44": 60
+      "401": 48,
+      "402": 74,
+      "403": 44,
+      "404": 48
     },
-    "paint": 906,
+    "paint": 1035,
     "wheelTriangles": {
-      "1": 319,
-      "2": 319,
-      "3": 339,
-      "4": 331
+      "4": 192,
+      "3": 184,
+      "2": 187,
+      "1": 193
     },
     "bounds": [
       [
-        -1.081,
-        0.002,
-        -2.157
+        -1.061,
+        0.0,
+        -2.15
       ],
       [
-        1.082,
-        1.196,
-        2.156
+        1.06,
+        1.158,
+        2.15
       ]
     ],
-    "gzip_bytes": 48358
+    "gzip_bytes": 40081,
+    "license": "CC BY 4.0",
+    "source_url": "https://sketchfab.com/3d-models/free-bugatti-chiron-374890e62c5a44e9a739ca638b6e0a18",
+    "derivative": "https://github.com/freaxnx01/game-rhyflitzer/blob/main/assets/hyper.glb"
   },
   {
     "key": "van",

@@ -2577,11 +2577,11 @@ function ivRevertLive(){
  ivLiveFns=old.logic;ivSheet.textContent=old.css;
  ivInstall(old.features,old.rev);
  ivStationCache=null;ivLastMetro=-Infinity;
- notice('Update gestoppt · bisherige Version aktiv');
+ console.warn('Live update reverted; previous version retained');
 }
 function ivUseLive(mod,rev){
  if(mod.api!==2||mod.rev!==rev||mod.mode!==ivLiveMode||mod.shell!==ivLiveShell){
-  ivRejected=rev;notice('Neue Spielversion beim nächsten Öffnen · Partie läuft weiter');return;
+  ivRejected=rev;return false;
  }
  if(typeof mod.css!=='string'||!mod.logic||!ivLiveNames.every(k=>typeof mod.logic[k]==='function'))throw Error('Live functions');
  const previous={features:ivFeatures,rev:ivRevision,logic:ivLiveFns,css:ivSheet.textContent};
@@ -2594,34 +2594,13 @@ function ivUseLive(mod,rev){
   if(stars){delete stars.dataset.level;stars.replaceChildren();ivWantedHUD(wanted)}
   if(ivTrip)ivRideLabel();
   if(mapOpen)drawMap($('map'),false);
-  if(ivRevision===rev&&scene==='play')notice('Aktualisierung übernommen');
- }catch(e){if(ivRevision===rev)ivRevertLive()}
+  return ivRevision===rev;
+ }catch(e){if(ivRevision===rev)ivRevertLive();return false}
 }
-async function ivRefresh(rev){
- if(document.hidden||ivLoading||(rev&&rev===ivRejected)||rev===ivRevision||Date.now()<ivRetry)return;
- ivLoading=true;
- try{
-  if(!rev){
-   const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),7000);
-   try{
-    const r=await fetch('/api/iv/live',{cache:'no-store',signal:ctl.signal});
-    if(!r.ok)return;
-    rev=(await r.json()).rev;
-   }finally{clearTimeout(timer)}
-  }
-  if(rev===ivRevision||rev===ivRejected||typeof rev!=='string'||!/^[a-f0-9]{20}$/.test(rev))return;
-  const mod=await import('/iv-live/'+ivLiveMode+'-'+rev+'.mjs?try='+ivRetry);
-  ivUseLive(mod,rev);ivRetry=0;
- }catch(e){ivRetry=Date.now()+15000}
- finally{ivLoading=false}
-}
+__WC_AUTO_UPDATE__
 function ivDrawMarkers(...args){
  try{ivFeatures.markers(...args)}catch(e){ivRevertLive();ivRetry=Date.now()+60000}
 }
-setInterval(()=>{ivRefresh()},5000);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)ivRefresh()});
-window.addEventListener('pageshow',e=>{if(e.persisted)ivRefresh()});
-window.addEventListener('online',()=>ivRefresh());
 async function ivRestoreLobby(epoch){
  if(dot3D||!onlineSession||epoch!==onlineEpoch)return false;
  try{
@@ -2644,7 +2623,7 @@ def _iv_live(source):
         nonlocal source
         if source.count(a.encode())!=1: raise RuntimeError('Live anchor '+a[:45])
         source=source.replace(a.encode(),b.encode(),1)
-    js=_IV_HOT.replace('__FEATURES__',_IV_FEATURES).replace('__REV__',_IV_REV)
+    js=_IV_HOT.replace('__FEATURES__',_IV_FEATURES).replace('__REV__',_IV_REV).replace('__WC_AUTO_UPDATE__',Path(__file__).with_name('wc_live_updates.js').read_text(encoding='utf-8'))
     edit('init(true);render();ccChatSetup();dotSetup();',js+'\ninit(true);render();ccChatSetup();ivInstall(ivBaseFeatures,ivRevision);dotSetup();')
     edit('ccChatReceive(q);owFails=0;', 'ccChatReceive(q);if(q.live&&q.live!==ivRevision)ivRefresh(q.live);owFails=0;')
     edit('ccChatToggle.hidden=!mpConnected();', "ccChatToggle.hidden=!mpConnected()||mapOpen||phoneOpen||(!dot3D&&scene!=='play');")
@@ -3852,6 +3831,7 @@ _IV_SLOTS = {
     'ivFinishExposure':'function ivFinishFrame(', 'ivFinishFrame':'function render('
 }
 
+_IV_LIVE_NEUTRAL={}
 def _iv_pack_live(data,mode):
     source=data.decode()
     parts=[]
@@ -3878,6 +3858,7 @@ def _iv_pack_live(data,mode):
     shell=shell.replace('<style>'+css+'</style>','<style></style>',1).replace(_IV_FEATURES,'__features__',1)
     signature=hashlib.sha256(shell.encode()+b'\0crown-city:sv:pedcontact-v1').hexdigest()[:24]
     names=[p[2] for p in parts]
+    _IV_LIVE_NEUTRAL[mode]={'signature':signature,'css':css,'bodies':['function ivBase_'+body[len('function '):] for _,_,name,body in parts]}
     logic=',\n'.join(name+':'+body for _,_,name,body in parts)
     module=('export const api=2, shell='+json.dumps(signature)+', mode='+json.dumps(mode)+
             ', rev='+json.dumps(_IV_REV)+', css='+json.dumps(css)+', logic={\n'+logic+
@@ -4646,6 +4627,57 @@ PEACEFUL_HTML=_wc_phase2_patch(PEACEFUL_HTML)
 HTML=_wc_landscape_patch(HTML)
 PEACEFUL_HTML=_wc_landscape_patch(PEACEFUL_HTML)
 
+# Complete city horizon, continuous streaming, fine urban props and dual-resolution sun shadows.
+def _wc_city_continuity_patch(source):
+    def rep(old,new):
+        nonlocal source
+        if source.count(old)!=1: raise RuntimeError('Continuity anchor '+repr(old[:110])+': '+str(source.count(old)))
+        source=source.replace(old,new,1)
+    def span(start,end,new):
+        nonlocal source
+        a=source.index(start);z=source.index(end,a)
+        source=source[:a]+new+b'\n'+source[z:]
+    js=Path(__file__).with_name('wc_city_continuity.js').read_bytes()
+    rep(b'class Mesh{',js+b'\nclass Mesh{')
+    # Complementary dither: matching near geometry and low-detail buildings cover one another.
+    rep(b'float vis=1.-smoothstep(cc45Fade.x,cc45Fade.y,length(P.xz-eye.xz));float pattern=fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))));if(vis<=pattern)discard;',b'float vis=1.-smoothstep(abs(cc45Fade.x),cc45Fade.y,length(P.xz-eye.xz));float pattern=fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))));if(cc45Fade.x<0.){if(pattern<vis)discard;}else if(vis<=pattern)discard;')
+    rep(b'const cityShadows=shadeMesh.upload(),wcGround=wcClassicGround(',b'''const wcStreetNear=wcSpatialBuildings(blocks.filter(o=>o.w>1&&o.d>1),wcRectBounds),wcMicro=wcStreetDetails(roads,{available:(x,z,onRoad)=>(region!==0||cc34Land(x,z))&&!wcStreetNear(x,z,.1).some(o=>boxHit(x,z,.13,o))&&(onRoad?roadDist(x,z)<.06:roadDist(x,z)>.25&&roadDist(x,z)<1.70)&&!airportReserved(x,z,.1)&&!parkReserved(x,z,.1)&&!beachReserved(x,z,.1)});detailChunks.push(...wcMicro.chunks);const wcHorizon=wcHorizonBuild(blocks),cityShadows=shadeMesh.upload(),wcGround=wcClassicGround(''')
+    rep(b'return {wcGround,wcGapCount,wcHouseAudit,',b'return {wcHorizon,wcStreetDetailCount:wcMicro.count,wcGround,wcGapCount,wcHouseAudit,')
+    rep(b'...old.detailChunks.map(c=>c.m),...old.shops',b'...old.detailChunks.map(c=>c.m),...(old.wcHorizon||[]).map(c=>c.m),...old.shops')
+    rep(b'{const r=cc37DrawDistance();for(let o of chunks){if(o.farScenery||o.allEntries){cc45Range();draw(o.m);continue;}const far=r+(o.skyline?125:o.cc37Suburb?40:0);if(!cc45Chunk(o,c,far,100))continue;cc45Range(Math.max(80,far-85),far);draw(o.m);}cc45Range();}',b'{const r=cc37DrawDistance(),start=Math.max(92,r-48),end=r+28;wcDrawHorizon(regionWorld,c,r);for(let o of chunks){if(o.farScenery||o.allEntries){cc45Range();draw(o.m);continue;}if(!cc45Chunk(o,c,end,110))continue;cc45Range(start,end);draw(o.m);}cc45Range();}')
+    # Match distance clipping to true world visibility, then haze unobtrusively into the sky.
+    rep(b'f=scene===\'flight\'?2300:650;',b'f=scene===\'flight\'?2300:1050;')
+    rep(b'uniform float light;uniform float fogFar;',b'uniform float light;uniform float fogFar,wcStreamHorizon;')
+    rep(b'float sunAmt=pow(max(0.,dot(normalize(P-eye),sunDirection)),6.);',b'if(interiorLight<.5){float horizonLimit=wcStreamHorizon>0.?wcStreamHorizon:950.;fog=max(fog,smoothstep(max(8.,horizonLimit*.56),horizonLimit,length(P.xz-eye.xz)));}float sunAmt=pow(max(0.,dot(normalize(P-eye),sunDirection)),6.);')
+    rep(b'vec3 outc=mix(col,haze,clamp(fog,0.,.94));',b'vec3 outc=mix(col,haze,clamp(fog,0.,1.));')
+    rep(b"'shadowVP','shadowOn','shadowPass','interiorLight','sunDirection','wcLamp[0]']",b"'shadowVP','shadowOn','shadowPass','interiorLight','sunDirection','wcLamp[0]','wcNearShadowTex','wcNearShadowVP','wcNearShadowTexel','wcNearShadowOn','wcFarShadowSpan','wcStreamHorizon']")
+    # Earlier priority and retention of visible tiles. Slow data sources fade into sky, never a fabricated city.
+    span(b'function stream(x,z){',b'async function pump(){',br'''function stream(x,z){if(!template)return;let [tx,ty]=tileXY(x,z,14),v=car?.v||0,a=car?.a||yaw||0;
+ const plan=wcStreamPlan(tx,ty,x,z,Math.sin(a)*v*7,Math.cos(a)*v*7,tileBounds),desired=new Set(plan.map(q=>q.k)),priority=new Map(plan.map(q=>[q.k,q.priority]));
+ for(const q of plan)enqueue(q.tx,q.ty,14);
+ for(let i=requests.length-1;i>=0;i--)if(requests[i].z===14&&!desired.has(requests[i].k))requests.splice(i,1);
+ requests.sort((a,b)=>(a.z===14?priority.get(a.k)??10000:20000)-(b.z===14?priority.get(b.k)??10000:20000));
+ if(mapOpen||overviewTiles.size===0){const u=tileXY(range[0],range[2],11),v=tileXY(range[1],range[3],11);for(let i=u[0];i<=v[0];i++)for(let j=u[1];j<=v[1];j++)enqueue(i,j,11);}
+ pump();
+ const ready=plan.every(q=>tiles.has(q.k));
+ for(const [k,t] of tiles){if(desired.has(k))continue;const d=Math.max(Math.abs(t.tx-tx),Math.abs(t.ty-ty));if((ready&&d>1)||(tiles.size>16&&d>2)){wcFacilityCancelTile(t);wcFurnitureDisposeTile(t);for(const m of t.meshes){if(bound===m)bound=null;gl.deleteBuffer(m.b);}tiles.delete(k);}}
+}''')
+    rep(b'gl.uniform1f(U.fogFar,600);',b'gl.uniform1f(U.fogFar,650);const [wcTx,wcTy]=tileXY(c.e[0],c.e[2],14);gl.uniform1f(U.wcStreamHorizon,wcLoadedViewDistance(c.e[0],c.e[2],wcTx,wcTy,(X,Z)=>tiles.has(key(X,Z,14)),tileBounds));')
+    rep(b'let realShadows=prepareShadows(c,inside||scene===\'airbrief\'||scene===\'boarding\');',b'gl.uniform1f(U.wcStreamHorizon,0);let realShadows=prepareShadows(c,inside||scene===\'airbrief\'||scene===\'boarding\');')
+    rep(b'if(p.x<b[0]-700||p.x>b[2]+700||p.z<b[1]-700||p.z>b[3]+700)continue;',b'if(p.x<b[0]-1050||p.x>b[2]+1050||p.z<b[1]-1050||p.z>b[3]+1050)continue;')
+    # Apply the same street details to every downloaded tile; avoid neighbouring-tile duplicates.
+    rep(b'tile.wcGround=wcGeoGround(tile,tile.meshes);bound=null;',b'''tile.wcGround=wcGeoGround(tile,tile.meshes);const wcDetailRoad=wcRoadLocal(wcRoadSegments(tile.roads)),wcDetailNear=wcSpatialBuildings(tile.buildings,f=>f.b),wcTileMicro=wcStreetDetails(tile.roads,{surface:(x,z,onRoad)=>onRoad?.026:.009,available:(x,z,onRoad)=>x>tile.bounds[0]+1&&x<tile.bounds[2]-1&&z>tile.bounds[1]+1&&z<tile.bounds[3]-1&&!waterFeature(tile,x,z)&&!wcDetailNear(x,z,.2).some(f=>inside(x,z,f.rings))&&(onRoad?wcDetailRoad(x,z).some(r=>wcRoadDistance(x,z,r)<r.w/2):wcDetailRoad(x,z).reduce((d,r)=>Math.min(d,wcRoadDistance(x,z,r)-r.w/2),Infinity)>.15&&wcDetailRoad(x,z).some(r=>wcRoadDistance(x,z,r)<r.w/2+1.05))});tile.wcDetailCount=wcTileMicro.count;tile.meshes.push(...wcTileMicro.chunks.map(o=>o.m));bound=null;''')
+    # Replace square PCF with a circular filter and real two-resolution cascades.
+    span(b'float sunVisibility(vec3 p,vec3 n){',b'float hash2(vec2 v)',Path(__file__).with_name('wc_soft_shadows.glsl').read_bytes())
+    rep(b'function initShadow(){try{const size=cc44Backend.modern?2048:1536,tex=',b'function initShadow(requested=0){try{const size=requested||(cc44Backend.modern?2048:1536),tex=')
+    span(b'function prepareShadows(c,inside,world=null){',b'shadowGPU=preciseFragments',Path(__file__).with_name('wc_soft_shadows.js').read_bytes())
+    # P2 can allocate post-processing textures on unit 5 after shadow preparation.
+    rep(b'const wcP2Frame=wcP2Begin(c,w,h,inside);',b'const wcP2Frame=wcP2Begin(c,w,h,inside);wcBindNearShadowTexture();')
+    rep(b'const wcP2Frame=wcP2Begin(c,w,h,false);',b'const wcP2Frame=wcP2Begin(c,w,h,false);wcBindNearShadowTexture();')
+    return source
+HTML=_wc_city_continuity_patch(HTML)
+PEACEFUL_HTML=_wc_city_continuity_patch(PEACEFUL_HTML)
+
 # Selected engine runtime integration, after all legacy patch anchors have been applied.
 def _wc_selected_engine(source):
     names=('engine_world_runtime.js','engine_asset_runtime.js','engine_geometry_runtime.js',
@@ -5112,7 +5144,7 @@ varying mediump vec2 wcHumanTexUV;uniform sampler2D wcHumanTex;uniform float wcH
  vec4 wcHumanPixel=vec4(1.);if(wcHumanTexOn>.5){wcHumanPixel=texture2D(wcHumanTex,wcHumanTexUV);if(wcHumanAlpha>.5&&wcHumanPixel.a<.45)discard;}
  if(shadowPass<.5&&cc45Fade.y>0.)''')
     one('vec3 col=C,n=normalize(N);','vec3 col=C*wcHumanPixel.rgb,n=normalize(N);')
-    one('vec3 outc=mix(col,haze,clamp(fog,0.,.94));', '''if(wcHumanSkin>1.5&&wcHumanTexOn>.5){
+    one('vec3 outc=mix(col,haze,clamp(fog,0.,1.));', '''if(wcHumanSkin>1.5&&wcHumanTexOn>.5){
      // Source photographs include material colors across skin and clothes. Use neutral daylight fill
      // without tinting individual complexions or bleaching clothing, preserve directional shadow.
      float daylight=clamp(light,0.,1.);float lit=max(0.,dot(n,normalize(sunDirection)));
@@ -5127,7 +5159,7 @@ varying mediump vec2 wcHumanTexUV;uniform sampler2D wcHumanTex;uniform float wcH
      vec3 fill=complexion*soft*mix(vec3(.30,.34,.41),vec3(1.),daylight);
      col=mix(col,max(col,fill),.65);
     }
-    vec3 outc=mix(col,haze,clamp(fog,0.,.94));''')
+    vec3 outc=mix(col,haze,clamp(fog,0.,1.));''')
     # Embed the modules into the character scope so existing motion/vehicle/gear controls remain unchanged.
     # Each mode retains its original gameplay landing timer (.32 main, .24 peaceful).
     landing_seconds='.32' if b'player.landingUntil=clock+.32;' in source else '.24'
@@ -5733,14 +5765,6 @@ def _wc_reference_daylight(source):
 HTML=_wc_reference_daylight(HTML)
 PEACEFUL_HTML=_wc_reference_daylight(PEACEFUL_HTML)
 
-# Production's earlier tile eviction path still disposes source LOD cell caches.
-def _wc_furniture_production_dispose(source):
-    a=b'for(const m of t.meshes){if(bound===m)bound=null;gl.deleteBuffer(m.b);}tiles.delete(k);'
-    if source.count(a)!=1:raise RuntimeError('source furniture dispose production anchor')
-    return source.replace(a,b'wcFacilityCancelTile(t);wcFurnitureDisposeTile(t);'+a,1)
-HTML=_wc_furniture_production_dispose(HTML)
-PEACEFUL_HTML=_wc_furniture_production_dispose(PEACEFUL_HTML)
-
 # Street fixture lights: broad soft pool and physical direct illumination,
 # taking day/night from the same clock as the world rather than ambient floor.
 def _wc_street_night_lighting(source):
@@ -6055,6 +6079,88 @@ from wc_crown_menu import apply as _wcCrownMenu,ASSETS as _CROWN_MENU_ASSETS,ser
 HTML=_wcCrownMenu(HTML)
 PEACEFUL_HTML=_wcCrownMenu(PEACEFUL_HTML)
 
+from wc_crown_hud import apply as _wcCrownHUD
+HTML=_wcCrownHUD(HTML)
+PEACEFUL_HTML=_wcCrownHUD(PEACEFUL_HTML)
+
+# Two deliberately separate editions on the existing service. Family code is
+# hardened before splitting and never shares the unrestricted engine paths.
+from wc_editions import PREFIX as _CCSV_PREFIX, full_namespace as _wcFullNamespace, full_manifest as _wcFullManifest, family_manifest as _wcFamilyManifest, family_split as _wcFamilySplit, body_headers as _wcEditionHeaders, family_respond as _wcFamilyRespond, family_query as _wcFamilyQuery, FAMILY_SW as _WC_FAMILY_SW, FAMILY_INFO as _WC_FAMILY_INFO
+from wc_family_client import apply as _wcFamilyClient
+_FAMILY_FULL_HTML=_wcFamilyClient(PEACEFUL_HTML).replace(b'/assets/crown-menu-v1/',b'/assets/wurst-family-menu/').replace(b'Crown City live updates',b'Wurst City live updates').replace(b'Crown City: title presentation',b'Wurst City: title presentation')
+_FAMILY_START_HTML,_FAMILY_ENGINE_ASSETS=_wcFamilySplit(_FAMILY_FULL_HTML)
+_FAMILY_FULL_PAYLOAD=_wcEditionHeaders(_FAMILY_FULL_HTML)
+_FAMILY_START_PAYLOAD=_wcEditionHeaders(_FAMILY_START_HTML)
+_FAMILY_ENGINE_PAYLOADS={p:_wcEditionHeaders(data[0]) for p,data in _FAMILY_ENGINE_ASSETS.items()}
+HTML=_wcFullNamespace(HTML)
+PEACEFUL_HTML=_wcFullNamespace(PEACEFUL_HTML)
+_IV_FEATURES=_wcFullNamespace(_IV_FEATURES.encode()).decode()
+_IV_MODULE=_wcFullNamespace(_IV_MODULE)
+_IV_MAIN_MODULE=_wcFullNamespace(_IV_MAIN_MODULE)
+_IV_PEACE_MODULE=_wcFullNamespace(_IV_PEACE_MODULE)
+_CAVENTRA_APP_SW=_wcFullNamespace(_CAVENTRA_APP_SW)
+CAVENTRA_APP_MANIFEST=_wcFullManifest(CAVENTRA_APP_MANIFEST)
+
+# Revisions must describe the final emitted game, not just its early core.
+# Normalize only the explicitly replaceable live bodies, CSS and feature object
+# when deriving compatibility. All late gameplay/menu/HUD adapters remain in
+# the signature; if a late patch changed a captured body, retain it too.
+def _wc_live_assets_digest(root):
+    # Stream actual runtime data (including split geometry and source textures);
+    # bounded 1 MiB chunks avoid keeping hundreds of MB resident on Render.
+    suffixes={'.jpg','.jpeg','.png','.webp','.avif','.dds','.ktx','.ktx2','.glb','.gltf','.pack','.ccpack','.gz','.json','.bin','.whv','.ogg','.mp3','.wav','.m4a'}
+    def asset(p):
+        return p.is_file() and (p.suffix.lower() in suffixes or bool(_cc49re.fullmatch(r'\.part[0-9]+',p.suffix.lower())))
+    paths={p for p in root.iterdir() if asset(p)}
+    for directory in ('assets','city-expansion','human-v3','mount-packs','packs'):
+        folder=root/directory
+        if folder.is_dir():paths.update(p for p in folder.rglob('*') if asset(p))
+    for name in ('wc_new_city_tiles.py','wc_world_data.py','facility_walls_backend.py','living_metropolis_shops.py','wc_texcar_mid.py'):
+        p=root/name
+        if p.is_file():paths.add(p)
+    digest=hashlib.sha256();total=0
+    for p in sorted(paths,key=lambda p:p.relative_to(root).as_posix()):
+        digest.update(p.relative_to(root).as_posix().encode());digest.update(b'\0')
+        part=hashlib.sha256()
+        with p.open('rb') as file:
+            while True:
+                block=file.read(1024*1024)
+                if not block:break
+                part.update(block);total+=len(block)
+        digest.update(part.digest())
+    print('Live update asset identity: '+str(len(paths))+' files, '+str(round(total/1048576,1))+' MiB streamed',flush=True)
+    return digest.digest()
+_wc_live_assets=_wc_live_assets_digest(Path(__file__).parent)
+
+def _wc_final_live_identity(mode,source,module,old_revision):
+    neutral=_IV_LIVE_NEUTRAL[mode]
+    old_shell=neutral['signature'].encode()
+    normalized=source.replace(old_revision,b'__FINAL_REV__').replace(old_shell,b'__FINAL_SHELL__')
+    for body in neutral['bodies']:
+        visible=_wcFullNamespace(_wc_crown_visible_brand(body.encode()))
+        if normalized.count(visible)==1:
+            normalized=normalized.replace(visible,b'/* replaceable live function */',1)
+    # First style is the existing live CSS; later injected styles intentionally
+    # stay in the compatibility identity.
+    css=_wcFullNamespace(_wc_crown_visible_brand(neutral['css'].encode()))
+    tag=b'<style>'+css+b'</style>'
+    if normalized.count(tag)==1:normalized=normalized.replace(tag,b'<style></style>',1)
+    features=_IV_FEATURES.encode()
+    if normalized.count(features)==1:normalized=normalized.replace(features,b'__features__',1)
+    signature=hashlib.sha256(_wc_live_assets+b'\0'+normalized).hexdigest()[:24].encode()
+    if source.count(old_shell)!=1 or module.count(old_shell)!=1:raise RuntimeError('Live shell signature anchor')
+    return source.replace(old_shell,signature,1),module.replace(old_shell,signature,1)
+
+_iv_provisional=_IV_REV.encode()
+HTML,_IV_MAIN_MODULE=_wc_final_live_identity('main',HTML,_IV_MAIN_MODULE,_iv_provisional)
+PEACEFUL_HTML,_IV_PEACE_MODULE=_wc_final_live_identity('peace',PEACEFUL_HTML,_IV_PEACE_MODULE,_iv_provisional)
+_IV_REV=hashlib.sha256(b'\0'.join((HTML,PEACEFUL_HTML,_IV_MAIN_MODULE,_IV_PEACE_MODULE,_IV_MODULE,_wc_live_assets))).hexdigest()[:20]
+_iv_final=_IV_REV.encode()
+HTML=HTML.replace(_iv_provisional,_iv_final)
+PEACEFUL_HTML=PEACEFUL_HTML.replace(_iv_provisional,_iv_final)
+_IV_MAIN_MODULE=_IV_MAIN_MODULE.replace(_iv_provisional,_iv_final)
+_IV_PEACE_MODULE=_IV_PEACE_MODULE.replace(_iv_provisional,_iv_final)
+_IV_MODULE=_IV_MODULE.replace(_iv_provisional,_iv_final)
 
 HTML_GZIP=gzip.compress(HTML,compresslevel=6,mtime=0)
 HTML_ETAG='"'+hashlib.sha256(HTML).hexdigest()+'"'
@@ -6091,10 +6197,27 @@ def _iv_split_start(source):
     source=source.replace(anchor,"<style>#bootmsg{gap:12px!important;background:radial-gradient(ellipse at 70% 0,#29465b,#0c1521 70%)!important}#bootmsg h2{font-size:clamp(25px,6vw,48px)!important;letter-spacing:.07em;margin:0 12px!important;text-align:center}#ccQuickMenu,#ccQuickJoin{width:min(360px,85vw);display:grid;gap:10px}#ccQuickMenu button,#ccQuickJoin button,#ccQuickName{border:1px solid #6b879b;border-radius:12px;background:#1f3448;color:#f4f9ff;padding:14px;font:800 16px system-ui;min-height:48px;touch-action:manipulation}#ccQuickMenu button:first-child,#ccQuickJoin button[type=submit]{background:#75dfc5;color:#09221e}#ccQuickMenu button:disabled,#ccQuickJoin button:disabled{opacity:.55}#bootdetail:empty{display:none!important}#ccQuickJoin[hidden],#ccQuickMenu[hidden],#ccQuickContinue[hidden]{display:none!important}#ccQuickName{user-select:text;-webkit-user-select:text;width:100%;box-sizing:border-box}</style><div id=\"ccQuickMenu\"><button type=\"button\" data-target=\"onlineMenu\">ONLINE</button><button type=\"button\" data-target=\"releaseContinue\" id=\"ccQuickContinue\" hidden>SPIELSTAND LADEN</button><button type=\"button\" data-target=\"free\">FREIES SPIEL</button></div><form id=\"ccQuickJoin\" hidden><label for=\"ccQuickName\">Dein Spielname</label><input id=\"ccQuickName\" required minlength=\"2\" maxlength=\"20\" autocomplete=\"off\"><button type=\"submit\">OK</button><button type=\"button\" id=\"ccQuickBack\">Zurück</button></form><script>\n(()=>{let selected=null,submitted=false;const box=document.getElementById('ccQuickMenu'),detail=document.getElementById('bootdetail'),form=document.getElementById('ccQuickJoin'),name=document.getElementById('ccQuickName');if(!box||!detail||!form)return;\ntry{const saved=localStorage.getItem('coast-city-save-v1')||localStorage.getItem('coast-city-save-v1-backup');document.getElementById('ccQuickContinue').hidden=!saved;name.value=localStorage.getItem('cc12-player-name')||''}catch(_){}\nconst warm=()=>window.ccWarmOnline?.()||fetch('/api/iv/accelerator',{cache:'no-store'}).catch(()=>{});\nwarm();\nbox.addEventListener('click',e=>{const b=e.target.closest('button[data-target]');if(!b)return;selected=b.dataset.target;if(selected==='onlineMenu'){selected=null;box.hidden=true;warm();window.wcAccountPrompt().then(account=>{if(!account){box.hidden=false;return}selected='onlineMenu';name.value=account.name;form.hidden=false;form.requestSubmit()});return}for(const btn of box.querySelectorAll('button'))btn.disabled=true;detail.textContent='Ausgewählt: '+b.textContent+' …';});\ndocument.getElementById('ccQuickBack').onclick=()=>{selected=null;box.hidden=false;form.hidden=true;detail.textContent='';};\nform.onsubmit=e=>{e.preventDefault();if(submitted)return;try{const fast=window.ccPrepareOnline(name.value);submitted=true;for(const btn of form.querySelectorAll('button'))btn.disabled=true;name.disabled=true;detail.textContent='Verbinde mit Caventra City …';fast.promise.then(r=>{if(r.data)detail.textContent='Server verbunden · Spiel wird vorbereitet';else if(r.error){detail.textContent=r.error;fast.cancel();submitted=false;if(r.status===403){window.wcAccountSession=null;form.hidden=true;box.hidden=false;selected=null}name.disabled=false;for(const btn of form.querySelectorAll('button'))btn.disabled=false;}});if(window.ccReady&&window.ccRunPreparedOnline)window.ccRunPreparedOnline();}catch(err){detail.textContent=err.message}};\ndocument.addEventListener('DOMContentLoaded',()=>{if(!window.ccReady){for(const btn of box.querySelectorAll('button'))btn.disabled=false;return}if(submitted){window.ccRunPreparedOnline?.();return}const target=selected&&document.getElementById(selected);if(target){if(selected==='onlineMenu'){target.click();const input=document.querySelector('#onlinePanel input:not([hidden])');if(input&&name.value)input.value=name.value;return}if(target.hidden&&selected==='releaseContinue')return;setTimeout(()=>target.click(),0)}},{once:true});\n})();\n</script>".encode('utf-8')+anchor,1)
     return source,paths
 START_HTML,_IV_ENGINE_PATHS=_iv_split_start(HTML)
-START_HTML=_wc_crown_visible_brand(START_HTML)
+START_HTML=_wcFullNamespace(_wc_crown_visible_brand(START_HTML))
 START_GZIP=gzip.compress(START_HTML,compresslevel=6,mtime=0)
 START_ETAG='"'+hashlib.sha256(START_HTML).hexdigest()+'"'
 START_GZIP_ETAG='"'+hashlib.sha256(START_GZIP).hexdigest()+'"'
+
+# Same-origin update manifest: exact final module/shell bytes after all brand
+# and gameplay adapters, plus the content-addressed split engine file list.
+def _wc_live_module_info(mode,module):
+    prefix=rb'^export const api=2, shell="([a-f0-9]{24})", mode="'+mode.encode()+rb'", rev="'+_IV_REV.encode()+rb'"'
+    match=_cc49re.match(prefix,module)
+    if not match:raise RuntimeError('Live update module identity mismatch')
+    return {'shell':match[1].decode(),'sha256':hashlib.sha256(module).hexdigest(),'bytes':len(module),'path':_CCSV_PREFIX+'/iv-live/'+mode+'-'+_IV_REV+'.mjs'}
+_WC_LIVE_UPDATE_INFO={
+    'rev':_IV_REV,
+    'modes':{'main':_wc_live_module_info('main',_IV_MAIN_MODULE),'peace':_wc_live_module_info('peace',_IV_PEACE_MODULE)},
+    'enginePaths':[_CCSV_PREFIX+p for p in _IV_ENGINE_PATHS],
+    'shells':{
+        'main':{'path':_CCSV_PREFIX+'/?app=1','sha256':hashlib.sha256(START_HTML).hexdigest(),'etags':[START_ETAG,START_GZIP_ETAG]},
+        'peace':{'path':_CCSV_PREFIX+'/peaceful','sha256':hashlib.sha256(PEACEFUL_HTML).hexdigest(),'etags':[PEACEFUL_ETAG,PEACEFUL_GZIP_ETAG]},
+    },
+}
 
 LOCK=threading.Lock(); PLAYERS={}; MAX_PLAYERS=30; TTL=60
 WORLD=None; LEADER=None; NAV=None; CHAT=[]; CHAT_ID=0
@@ -6693,14 +6816,14 @@ class Handler(BaseHTTPRequestHandler):
             with LOCK:
                 tidy(time.monotonic())
                 available=len(PLAYERS)<MAX_PLAYERS
-            return self.respond(200,{'ok':True,'revision':_IV_REV,'targetMs':2000,'hasSpace':available,'joinPath':'/api/iv/accelerator/join','phase':'prepared'})
+            return self.respond(200,{'ok':True,'revision':_IV_REV,'targetMs':2000,'hasSpace':available,'joinPath':_CCSV_PREFIX+'/api/iv/accelerator/join','phase':'prepared'})
         if path in _IV_ENGINE_ASSETS:return self.game_html(asset=path)
         if path in ('/online','/online/','/fast-online','/fast-online/'):
             return self.respond(200,CAVENTRA_ONLINE_PAGE,'text/html; charset=utf-8')
         if path in ('/launch','/launch/'):
             return self.respond(200,CAVENTRA_LAUNCH_PAGE,'text/html; charset=utf-8')
         if path=='/api/iv/launch':
-            return self.respond(200,{'revision':_IV_REV,'shellEtags':[START_ETAG,START_GZIP_ETAG],'gzipBytes':len(START_GZIP)+sum(len(_IV_ENGINE_ASSETS[p][1]) for p in _IV_ENGINE_PATHS),'enginePaths':_IV_ENGINE_PATHS,'cacheAllowed':not bool(os.environ.get('LOBBY_PASSWORD',''))})
+            return self.respond(200,{'revision':_IV_REV,'shellEtags':[START_ETAG,START_GZIP_ETAG],'gzipBytes':len(START_GZIP)+sum(len(_IV_ENGINE_ASSETS[p][1]) for p in _IV_ENGINE_PATHS),'enginePaths':[_CCSV_PREFIX+p for p in _IV_ENGINE_PATHS],'cacheAllowed':not bool(os.environ.get('LOBBY_PASSWORD',''))})
         if path in ('/release','/release/'):
             return self.respond(200,CAVENTRA_RELEASE_PAGE,'text/html; charset=utf-8')
         if path=='/api/iv/release':return self.respond(200,_release_report())
@@ -6712,7 +6835,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.respond(200,_CAVENTRA_APP_SW,'text/javascript; charset=utf-8')
         for _app_size,_app_icon in _CAVENTRA_APP_ICONS.items():
             if path=='/app-icon-%d.png'%_app_size:return self.respond(200,_app_icon,'image/png')
-        if path=='/api/iv/live':return self.respond(200,{'rev':_IV_REV})
+        if path=='/api/iv/live':return self.respond(200,dict(_WC_LIVE_UPDATE_INFO,cacheAllowed=not bool(os.environ.get('LOBBY_PASSWORD',''))))
         if path=='/iv-live/main-'+_IV_REV+'.mjs':return self.respond(200,_IV_MAIN_MODULE,'text/javascript; charset=utf-8')
         if path=='/iv-live/peace-'+_IV_REV+'.mjs':return self.respond(200,_IV_PEACE_MODULE,'text/javascript; charset=utf-8')
         if path=='/iv-live/'+_IV_REV+'.mjs':return self.respond(200,_IV_MODULE,'text/javascript; charset=utf-8')
@@ -6867,7 +6990,7 @@ class Handler(BaseHTTPRequestHandler):
         if path in ('/miami','/miami/','/miami.html'):return self.respond(200,Path(__file__).with_name('miami.html').read_bytes(),'text/html; charset=utf-8')
         if path=='/robots.txt':return self.respond(200,"User-agent: *\nAllow: /\nDisallow: /api/\nSitemap: https://caventra-coast-iv.onrender.com/sitemap.xml\n".encode('utf-8'),'text/plain; charset=utf-8')
         if path=='/sitemap.xml':return self.respond(200,"<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\"><url><loc>https://caventra-coast-iv.onrender.com/</loc></url><url><loc>https://caventra-coast-iv.onrender.com/spielinfo</loc></url></urlset>\n".encode('utf-8'),'application/xml; charset=utf-8')
-        if path in ('/spielinfo','/spielinfo/'):return self.respond(200,_wc_crown_visible_brand("<!doctype html>\n<html lang=\"de\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>Caventra City – Deine Stadt. Deine Regeln.</title><meta name=\"description\" content=\"Willkommen in Caventra City, einem Open-World-Spiel, in dem du selbst entscheidest, wie du deine Geschichte schreibst.\"><meta name=\"robots\" content=\"index,follow,max-snippet:-1\"><link rel=\"canonical\" href=\"https://caventra-coast-iv.onrender.com/spielinfo\"><meta property=\"og:type\" content=\"website\"><meta property=\"og:title\" content=\"Caventra City – Deine Stadt. Deine Regeln.\"><meta property=\"og:description\" content=\"Willkommen in Caventra City, einem Open-World-Spiel, in dem du selbst entscheidest, wie du deine Geschichte schreibst.\"><meta property=\"og:url\" content=\"https://caventra-coast-iv.onrender.com/spielinfo\"><meta property=\"og:site_name\" content=\"Caventra City\"><meta name=\"twitter:card\" content=\"summary\"><meta name=\"author\" content=\"Theo Zorbas\">\n<style>\n*{box-sizing:border-box}body{margin:0;background:#101b27;color:#edf4fa;font:16px/1.65 system-ui,sans-serif}main{max-width:800px;margin:auto;padding:36px 22px 60px}header{border-bottom:1px solid #53677a;padding-bottom:24px}h1{font-size:clamp(34px,7vw,64px);line-height:1.1;margin:8px 0 16px}h2{font-size:23px;margin-top:30px}a{color:#a8defa}.play{display:inline-block;background:#a5e6ca;color:#10271f;border-radius:10px;padding:12px 20px;text-decoration:none;font-weight:700}small,footer{color:#aabfce}footer{margin-top:32px;border-top:1px solid #53677a;padding-top:16px}li{margin:6px 0}\nh1{overflow-wrap:anywhere;text-wrap:balance}li::marker,strong{color:#a5e6ca}</style>\n<script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"VideoGame\",\"name\":\"Caventra City\",\"alternateName\":\"Coast City OneWorld\",\"url\":\"https://caventra-coast-iv.onrender.com/\",\"description\":\"Willkommen in Caventra City, einem Open-World-Spiel, in dem du selbst entscheidest, wie du deine Geschichte schreibst.\",\"genre\":[\"Open World\",\"Action\",\"Driving\"],\"gamePlatform\":\"Web browser\",\"inLanguage\":\"de\",\"isAccessibleForFree\":true,\"applicationCategory\":\"GameApplication\",\"operatingSystem\":\"Web browser\",\"offers\":{\"@type\":\"Offer\",\"price\":\"0\",\"priceCurrency\":\"EUR\",\"url\":\"https://caventra-coast-iv.onrender.com/\"},\"creator\":{\"@type\":\"Person\",\"name\":\"Theo Zorbas\"}}</script>\n</head><body><main><header><h1>Caventra City – Deine Stadt. Deine Regeln.</h1><p>Willkommen in Caventra City, einem Open-World-Spiel, in dem du selbst entscheidest, wie du deine Geschichte schreibst.</p></header>\n<section><h2>Über das Spiel</h2>\n<p>Caventra City ist ein 3D-Open-World-Actionspiel, das eine frei erkundbare Spielwelt mit actionreichen Missionen, Fahrzeugen und realistischen Elementen verbindet. Als Spieler kannst du dich frei durch die Stadt bewegen, verschiedene Aktivitäten ausführen, Geld verdienen und deinen eigenen Weg bestimmen.</p>\n<p>Erkunde eine riesige, lebendige Spielwelt mit modernen Städten, beeindruckenden Landschaften, Flughäfen, Geschäften und zahlreichen Fahrzeugen. Erlebe spannende Missionen, rasante Verfolgungsjagden und entdecke versteckte Orte.</p></section>\n<section><h2>Spielfunktionen</h2><ul>\n<li><strong>Open World:</strong> Eine frei erkundbare und abwechslungsreiche 3D-Spielwelt.</li>\n<li><strong>Online-Modus:</strong> Erkunde die Spielwelt gemeinsam mit deinen Freunden.</li>\n<li><strong>Fahrzeuge:</strong> Fahre und kaufe verschiedene Fahrzeuge.</li>\n<li><strong>Wirtschaftssystem:</strong> Verdiene Geld und nutze es für deine persönlichen Ziele.</li>\n<li><strong>Action:</strong> Erlebe spannende Herausforderungen und Verfolgungsjagden.</li>\n<li><strong>Spielerische Freiheit:</strong> Entscheide selbst, was du wann und wo machen möchtest.</li>\n</ul></section>\n<section><h2>Entwicklung und Zukunft</h2>\n<p>Caventra City steht für Freiheit, Action, Realismus und ein einzigartiges Spielerlebnis. Das Spiel wird kontinuierlich weiterentwickelt, um die Grafik, die Spielphysik, die Spielmechaniken und die Spielwelt immer weiter zu verbessern.</p>\n<p>Ziel ist es, eine immersive und abwechslungsreiche Spielwelt zu erschaffen, in der jeder Spieler sein eigenes Abenteuer erleben kann.</p></section>\n<footer><p>Entwickelt von Theo Zorbas.</p>\n<p>Eine Stadt. Unzählige Möglichkeiten. Deine Geschichte beginnt hier.</p>\n<p><strong>WELCOME TO Caventra City.</strong></p><a class=\"play\" href=\"/\">Zur Spielseite</a></footer></main></body></html>".encode('utf-8')),'text/html; charset=utf-8')
+        if path in ('/spielinfo','/spielinfo/'):return self.respond(200,_wcFullNamespace(_wc_crown_visible_brand("<!doctype html>\n<html lang=\"de\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>Caventra City – Deine Stadt. Deine Regeln.</title><meta name=\"description\" content=\"Willkommen in Caventra City, einem Open-World-Spiel, in dem du selbst entscheidest, wie du deine Geschichte schreibst.\"><meta name=\"robots\" content=\"index,follow,max-snippet:-1\"><link rel=\"canonical\" href=\"https://caventra-coast-iv.onrender.com/spielinfo\"><meta property=\"og:type\" content=\"website\"><meta property=\"og:title\" content=\"Caventra City – Deine Stadt. Deine Regeln.\"><meta property=\"og:description\" content=\"Willkommen in Caventra City, einem Open-World-Spiel, in dem du selbst entscheidest, wie du deine Geschichte schreibst.\"><meta property=\"og:url\" content=\"https://caventra-coast-iv.onrender.com/spielinfo\"><meta property=\"og:site_name\" content=\"Caventra City\"><meta name=\"twitter:card\" content=\"summary\"><meta name=\"author\" content=\"Theo Zorbas\">\n<style>\n*{box-sizing:border-box}body{margin:0;background:#101b27;color:#edf4fa;font:16px/1.65 system-ui,sans-serif}main{max-width:800px;margin:auto;padding:36px 22px 60px}header{border-bottom:1px solid #53677a;padding-bottom:24px}h1{font-size:clamp(34px,7vw,64px);line-height:1.1;margin:8px 0 16px}h2{font-size:23px;margin-top:30px}a{color:#a8defa}.play{display:inline-block;background:#a5e6ca;color:#10271f;border-radius:10px;padding:12px 20px;text-decoration:none;font-weight:700}small,footer{color:#aabfce}footer{margin-top:32px;border-top:1px solid #53677a;padding-top:16px}li{margin:6px 0}\nh1{overflow-wrap:anywhere;text-wrap:balance}li::marker,strong{color:#a5e6ca}</style>\n<script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"VideoGame\",\"name\":\"Caventra City\",\"alternateName\":\"Coast City OneWorld\",\"url\":\"https://caventra-coast-iv.onrender.com/\",\"description\":\"Willkommen in Caventra City, einem Open-World-Spiel, in dem du selbst entscheidest, wie du deine Geschichte schreibst.\",\"genre\":[\"Open World\",\"Action\",\"Driving\"],\"gamePlatform\":\"Web browser\",\"inLanguage\":\"de\",\"isAccessibleForFree\":true,\"applicationCategory\":\"GameApplication\",\"operatingSystem\":\"Web browser\",\"offers\":{\"@type\":\"Offer\",\"price\":\"0\",\"priceCurrency\":\"EUR\",\"url\":\"https://caventra-coast-iv.onrender.com/\"},\"creator\":{\"@type\":\"Person\",\"name\":\"Theo Zorbas\"}}</script>\n</head><body><main><header><h1>Caventra City – Deine Stadt. Deine Regeln.</h1><p>Willkommen in Caventra City, einem Open-World-Spiel, in dem du selbst entscheidest, wie du deine Geschichte schreibst.</p></header>\n<section><h2>Über das Spiel</h2>\n<p>Caventra City ist ein 3D-Open-World-Actionspiel, das eine frei erkundbare Spielwelt mit actionreichen Missionen, Fahrzeugen und realistischen Elementen verbindet. Als Spieler kannst du dich frei durch die Stadt bewegen, verschiedene Aktivitäten ausführen, Geld verdienen und deinen eigenen Weg bestimmen.</p>\n<p>Erkunde eine riesige, lebendige Spielwelt mit modernen Städten, beeindruckenden Landschaften, Flughäfen, Geschäften und zahlreichen Fahrzeugen. Erlebe spannende Missionen, rasante Verfolgungsjagden und entdecke versteckte Orte.</p></section>\n<section><h2>Spielfunktionen</h2><ul>\n<li><strong>Open World:</strong> Eine frei erkundbare und abwechslungsreiche 3D-Spielwelt.</li>\n<li><strong>Online-Modus:</strong> Erkunde die Spielwelt gemeinsam mit deinen Freunden.</li>\n<li><strong>Fahrzeuge:</strong> Fahre und kaufe verschiedene Fahrzeuge.</li>\n<li><strong>Wirtschaftssystem:</strong> Verdiene Geld und nutze es für deine persönlichen Ziele.</li>\n<li><strong>Action:</strong> Erlebe spannende Herausforderungen und Verfolgungsjagden.</li>\n<li><strong>Spielerische Freiheit:</strong> Entscheide selbst, was du wann und wo machen möchtest.</li>\n</ul></section>\n<section><h2>Entwicklung und Zukunft</h2>\n<p>Caventra City steht für Freiheit, Action, Realismus und ein einzigartiges Spielerlebnis. Das Spiel wird kontinuierlich weiterentwickelt, um die Grafik, die Spielphysik, die Spielmechaniken und die Spielwelt immer weiter zu verbessern.</p>\n<p>Ziel ist es, eine immersive und abwechslungsreiche Spielwelt zu erschaffen, in der jeder Spieler sein eigenes Abenteuer erleben kann.</p></section>\n<footer><p>Entwickelt von Theo Zorbas.</p>\n<p>Eine Stadt. Unzählige Möglichkeiten. Deine Geschichte beginnt hier.</p>\n<p><strong>WELCOME TO Caventra City.</strong></p><a class=\"play\" href=\"/\">Zur Spielseite</a></footer></main></body></html>".encode('utf-8'))),'text/html; charset=utf-8')
         if path in ('/peaceful','/peaceful/'):self.game_html(peaceful=True)
         elif path in ('/','/index.html','/dot','/dot/'):
             query=self.path.partition('?')[2]
@@ -6955,6 +7078,95 @@ CAVENTRA_ONLINE_PAGE=_wc_crown_visible_brand(CAVENTRA_ONLINE_PAGE)
 CAVENTRA_LAUNCH_PAGE=_wc_crown_visible_brand(CAVENTRA_LAUNCH_PAGE)
 CAVENTRA_RELEASE_PAGE=_wc_crown_visible_brand(CAVENTRA_RELEASE_PAGE)
 
+
+# Prefix stripping applies only to the explicitly requested Crown namespace;
+# every other route is a fail-closed family allowlist.
+_edition_full_get=Handler.do_GET
+_edition_full_post=Handler.do_POST
+_edition_send_header=Handler.send_header
+
+def _ccsv_send_header(self,key,value):
+    if key.lower()=='location' and getattr(self,'_ccsv_full_route',False) and isinstance(value,str) and value.startswith('/') and not value.startswith('//') and not value.startswith(_CCSV_PREFIX+'/'):
+        value=_CCSV_PREFIX+value
+    return _edition_send_header(self,key,value)
+
+def _edition_redirect(self,location):
+    self.send_response(302);self.send_header('Location',location);self.send_header('Cache-Control','no-store');self.send_header('Content-Length','0');self.end_headers()
+
+def _edition_enter_full(self):
+    url=urllib.parse.urlsplit(self.path)
+    if not url.path.startswith(_CCSV_PREFIX+'/'):return None
+    old=self.path;self.path=url.path[len(_CCSV_PREFIX):]+('?' + url.query if url.query else '')
+    self._ccsv_full_route=True
+    return old
+
+def _edition_leave_full(self,old):
+    self.path=old;self._ccsv_full_route=False
+
+def _edition_get(self):
+    url=urllib.parse.urlsplit(self.path)
+    if url.path==_CCSV_PREFIX:
+        return _edition_redirect(self,_CCSV_PREFIX+'/'+('?' + url.query if url.query else ''))
+    old=_edition_enter_full(self)
+    if old is not None:
+        try:return _edition_full_get(self)
+        finally:_edition_leave_full(self,old)
+    if not self.allowed():return
+    path=url.path
+    if path in ('/','/index.html','/peaceful/','/peaceful.html','/peaceful'):
+        q=_wcFamilyQuery(url.query)
+        target='/peaceful'+('?' + q if q else '')
+        if path!='/peaceful' or url.query!=q:return _edition_redirect(self,target)
+        payload=_FAMILY_FULL_PAYLOAD if 'legacy=1' in q or os.environ.get('WC_OFFLINE')=='1' else _FAMILY_START_PAYLOAD
+        return _wcFamilyRespond(self,payload,'text/html; charset=utf-8')
+    if path in _FAMILY_ENGINE_PAYLOADS:
+        return _wcFamilyRespond(self,_FAMILY_ENGINE_PAYLOADS[path],'text/javascript; charset=utf-8',True)
+    if path=='/health':
+        return self.respond(200,{'ok':True,'edition':'peaceful','maxPlayers':1})
+    if path=='/app.webmanifest':
+        return self.respond(200,json.dumps(_wcFamilyManifest()).encode(),'application/manifest+json; charset=utf-8')
+    if path=='/app-sw.js':
+        return self.respond(200,_WC_FAMILY_SW,'text/javascript; charset=utf-8')
+    if path in ('/app-icon-180.png','/app-icon-192.png','/app-icon-512.png'):
+        return _edition_full_get(self)
+    if path in ('/spielinfo','/spielinfo/'):
+        return _wcFamilyRespond(self,_wcEditionHeaders(_WC_FAMILY_INFO),'text/html; charset=utf-8')
+    if path=='/robots.txt':
+        return self.respond(200,b'User-agent: *\nAllow: /peaceful\n','text/plain; charset=utf-8')
+    if path=='/sitemap.xml':
+        return self.respond(200,b'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://wurst-city.onrender.com/peaceful</loc></url></urlset>','application/xml; charset=utf-8')
+    # The existing neutral city/portrait artwork is served with an edition-local
+    # alias, never a Crown-labelled URL in the family client.
+    if path.startswith('/assets/wurst-family-menu/'):
+        original=path.replace('/assets/wurst-family-menu/','/assets/crown-menu-v1/',1)
+        if original in _CROWN_MENU_ASSETS:return _wcCrownMenuAsset(self,original)
+        return self.respond(404,{'error':'Bild nicht verfügbar.'})
+    # Shared neutral render assets only. No full engine, gear, Crown menu,
+    # multiplayer, unrestricted world/preview, chat, or administrative route.
+    if path.startswith('/assets/') and _cc49re.fullmatch(r'/assets/[a-zA-Z0-9._/-]+',path) and '..' not in path and not _cc49re.search(r'(?:crown-menu|wc-refprop|weapon|gear|muzzle|gun|rifle|pistol|bullet|explosion|crashvoice)',path,_cc49re.I):
+        return _edition_full_get(self)
+    return self.respond(404,{'error':'In dieser Ausgabe nicht verfügbar.'})
+
+def _edition_post(self):
+    old=_edition_enter_full(self)
+    if old is not None:
+        try:return _edition_full_post(self)
+        finally:_edition_leave_full(self,old)
+    if not self.allowed():return
+    return self.respond(403,{'error':'Diese Ausgabe ist ein Einzelspiel.'})
+
+Handler.send_header=_ccsv_send_header
+Handler.do_GET=_edition_get
+Handler.do_POST=_edition_post
+
+# Full auxiliary pages follow the same explicit prefix.
+_IDEA_DEVELOPER_HTML=_wcFullNamespace(_IDEA_DEVELOPER_HTML)
+DOT_HTML=_wcFullNamespace(DOT_HTML)
+CAVENTRA_TEST_LAB_HTML=_wcFullNamespace(CAVENTRA_TEST_LAB_HTML)
+CAVENTRA_ONLINE_PAGE=_wcFullNamespace(CAVENTRA_ONLINE_PAGE)
+CAVENTRA_LAUNCH_PAGE=_wcFullNamespace(CAVENTRA_LAUNCH_PAGE)
+CAVENTRA_RELEASE_PAGE=_wcFullNamespace(CAVENTRA_RELEASE_PAGE)
+
 # Release gate: static integrity tests run during Render's existing import
 # build command; read-only HTTP integration tests run before public bind.
 _RELEASE_CHECKS=[]
@@ -6972,7 +7184,7 @@ def _release_check(name, detail, test, critical=True):
 
 def _release_static():
     _release_check('Spiel-HTML','Hauptspiel und friedliche Version sind vollständige HTML-Dokumente.',
-        lambda: all(len(x)>100000 and b'</body>' in x.lower() and b'<!doctype html' in x[:200].lower() for x in (HTML,PEACEFUL_HTML)))
+        lambda: all(len(x)>100000 and b'</body>' in x.lower() and b'<!doctype html' in x[:200].lower() for x in (HTML,PEACEFUL_HTML,_FAMILY_FULL_HTML)))
     _release_check('Komprimierung','Gzip-Daten entsprechen exakt beiden Spielversionen.',
         lambda: gzip.decompress(HTML_GZIP)==HTML and gzip.decompress(PEACEFUL_GZIP)==PEACEFUL_HTML)
     _release_check('Cache-Integrität','ETags stimmen mit dem Inhalt der vier Varianten überein.',
@@ -6980,7 +7192,7 @@ def _release_static():
     _release_check('Live-Update-Version','Revisions-ID und beide Live-Module stimmen überein.',
         lambda: len(_IV_REV)==20 and all(c in '0123456789abcdef' for c in _IV_REV) and all(_IV_REV.encode() in x and b'export const api=2' in x for x in (_IV_MAIN_MODULE,_IV_PEACE_MODULE)))
     _release_check('App-Startdateien','Manifest, Service Worker und App-Symbole sind vorhanden.',
-        lambda: CAVENTRA_APP_MANIFEST.get('display')=='standalone' and CAVENTRA_APP_MANIFEST.get('start_url')=='/?app=1' and b'addEventListener' in _CAVENTRA_APP_SW and all(_CAVENTRA_APP_ICONS.get(n,b'').startswith(bytes.fromhex('89504e470d0a1a0a')) for n in (180,192,512)))
+        lambda: CAVENTRA_APP_MANIFEST.get('display')=='standalone' and CAVENTRA_APP_MANIFEST.get('start_url')=='/ccsv/?app=1' and b'addEventListener' in _CAVENTRA_APP_SW and all(_CAVENTRA_APP_ICONS.get(n,b'').startswith(bytes.fromhex('89504e470d0a1a0a')) for n in (180,192,512)))
     _release_check('Charakterpaket','Datei für zusätzliche 3D-Charaktere ist vorhanden.',
         lambda: Path(__file__).with_name('characters.ccpack').is_file(),critical=False)
 
@@ -6991,13 +7203,14 @@ def _release_report():
 
 def _release_online_script(fragment,postboot=False):
     """Check exact startup script bytes, including their delivery and boot guard."""
+    fragment=_wcFullNamespace(fragment)
     if not fragment.startswith(b'<script>') or not fragment.endswith(b'</script>'):return False
     if not postboot:
         return HTML.count(fragment)==1 and START_HTML.count(fragment)==1
     body=fragment[len(b'<script>'):-len(b'</script>')]
     guarded=b'if(window.ccReady===true){\n'+body+b'\n}\n'
     path='/engine/'+hashlib.sha256(guarded).hexdigest()+'.js'
-    tag=('<script defer src="'+path+'"></script>').encode()
+    tag=('<script defer src="'+_CCSV_PREFIX+path+'"></script>').encode()
     return (HTML.count(b'<script>'+guarded+b'</script>')==1
         and _IV_ENGINE_PATHS.count(path)==1
         and path in _IV_ENGINE_ASSETS and _IV_ENGINE_ASSETS[path][0]==guarded
@@ -7011,7 +7224,8 @@ def _release_http():
     probe=LobbyServer(('127.0.0.1',0),_ProbeHandler)
     thread=threading.Thread(target=probe.serve_forever,daemon=True)
     thread.start()
-    def request(path,method='GET',headers=None,body=None):
+    def request(path,method='GET',headers=None,body=None,family=False):
+        if not family:path=_CCSV_PREFIX+path
         h=dict(headers or {})
         password=os.environ.get('LOBBY_PASSWORD','')
         if password: h['Authorization']='Basic '+base64.b64encode(('release:'+password).encode()).decode()
@@ -7053,6 +7267,25 @@ def _release_http():
         _ONLINE_JOIN_BENCHMARK.update({'samplesMs':timings,'maxMs':max(timings),'targetMs':2000,'scope':'loopback HTTP join only; no rendering or internet'})
         print('Caventra IV join benchmark: '+json.dumps(_ONLINE_JOIN_BENCHMARK),flush=True)
         return True
+    def family_isolated():
+        for path in ('/','/?world=newcity&dot=1','/peaceful?world=miami'):
+            st,h,b=request(path,family=True)
+            if st!=302 or h.get('location')!='/peaceful':return False
+        st,h,b=request('/peaceful',family=True)
+        if st!=200 or b!=_FAMILY_START_HTML or h.get('x-wurst-peaceful')!='1':return False
+        if b'connect-src' not in h.get('content-security-policy','').encode():return False
+        st,h,b=request('/peaceful?legacy=1',family=True)
+        if st!=200 or b!=_FAMILY_FULL_HTML:return False
+        if _cc49re.search(rb'Crown City|CC :SV|CROWN CITY|/ccsv(?:/|\x27|\x22)|/assets/crown-menu-v1/',b):return False
+        for path in ['/online','/launch','/dot','/dot-map','/developer','/api/iv/live','/api/iv/accelerator','/iv-live/main-'+_IV_REV+'.mjs','/assets/crown-menu-v1/background.jpeg','/assets/wc-refprop-pistol-v1.bin']+list(_IV_ENGINE_PATHS):
+            if request(path,family=True)[0]!=404:return False
+        for path in ('/api/join','/api/state','/api/motion','/api/seat','/api/admin-cheat','/api/dot/join'):
+            if request(path,method='POST',headers={'Content-Type':'application/json'},body=b'{}',family=True)[0]!=403:return False
+        for path,data in _FAMILY_ENGINE_ASSETS.items():
+            st,h,b=request(path,family=True)
+            if st!=200 or b!=data[0] or h.get('x-wurst-peaceful')!='1':return False
+            if request(path)[0]!=404:return False
+        return True
     def health():
         status,h,b=request('/health')
         d=json.loads(b)
@@ -7066,7 +7299,9 @@ def _release_http():
         return request('/',headers={'Accept-Encoding':'gzip','If-None-Match':h.get('etag','')})[0]==304
     def live():
         status,h,b=request('/api/iv/live')
-        if status!=200 or json.loads(b).get('rev')!=_IV_REV:return False
+        if status!=200:return False
+        info=json.loads(b)
+        if info!=dict(_WC_LIVE_UPDATE_INFO,cacheAllowed=not bool(os.environ.get('LOBBY_PASSWORD',''))):return False
         for mode,expected in (('main',_IV_MAIN_MODULE),('peace',_IV_PEACE_MODULE)):
             st,hd,body=request('/iv-live/'+mode+'-'+_IV_REV+'.mjs')
             if st!=200 or 'javascript' not in hd.get('content-type','') or body!=expected:return False
@@ -7096,7 +7331,7 @@ def _release_http():
             _release_check('Fast Launch','Startzentrale und aktuelle Cache-Revision sind erreichbar.',
                 lambda: request('/launch')[0]==200 and json.loads(request('/api/iv/launch')[2]).get('shellEtags')==[START_ETAG,START_GZIP_ETAG])
             _release_check('Online Express','Online-Startseite und beide Schnellbeitritt-Skripte sind vorhanden.',
-                lambda: request('/online')[0]==200 and _release_online_script(_FAST_ONLINE_EARLY) and _release_online_script(_FAST_ONLINE_LATE,postboot=True))
+                lambda: family_isolated() and request('/online')[0]==200 and _release_online_script(_FAST_ONLINE_EARLY) and _release_online_script(_FAST_ONLINE_LATE,postboot=True))
             _release_check('Normaler Online-Beitritt','Zeitmessung und integrierter Schnellbeitritt sind im normalen Spiel vorhanden.',lambda: _release_online_script(_NATIVE_ONLINE_TIMING,postboot=True) and b'window.ccNativeOnlineStart=performance.now()' in HTML)
             _release_check('Multiplayer-Beitritt','Drei echte lokale Beitritte, Wiederholungen und Abmeldungen funktionieren.',join_benchmark)
             _release_check('Online Accelerator','Automatische Startverbindung und früher Namensdialog sind vorhanden.',lambda: request('/api/iv/accelerator')[0]==200 and b'ccQuickJoin' in START_HTML and b'ccPrepareOnline' in START_HTML)

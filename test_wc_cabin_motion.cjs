@@ -12,7 +12,7 @@ vm.runInContext('(()=>{const WCHumanV3=R;'+cabinBridge+'})();',cx);delete cx.R;
 assert.equal(vm.runInContext('typeof WCHumanV3',cx),'undefined','runtime must not be global');
 assert.equal(typeof cx.window.wcV3RenderCabin,'function');
 let code=part('const wcMoreSourceFits=','function wcMoreWheelFitRow(')+part('const wcCabinHumanBounds=','const wcTrafficOccupantsCache=')+part('const wcGeoLeadCabinBounds=','function wcTrafficCabinView(')+part('function carLightPoint(','function signalSides(')+part('function wcVehicleLampPoint(','function extraDrawCar(')+part('const wcCabinMotionFrames=','function wcDrawCarOccupant(');
-vm.runInContext(code+'\nthis.fit=wcTrafficCabinFit;this.frame=wcCabinMotionFrame;this.seat=wcCabinMotionSeat;this.state=wcCabinSteeringState;this.targets=wcCabinSteeringPose;this.orientation=wcCabinWheelOrientation;this.rx=wcCabinRx;this.ry=wcCabinRy;this.rz=wcCabinRz;this.keys=Object.keys(wcTrafficCabins);this.bodyfit=wcMoreBodyFitPoint;this.skin=wcCabinMotionSkin;',cx);
+vm.runInContext(code+'\nthis.fit=wcTrafficCabinFit;this.frame=wcCabinMotionFrame;this.seat=wcCabinMotionSeat;this.state=wcCabinSteeringState;this.targets=wcCabinSteeringPose;this.orientation=wcCabinWheelOrientation;this.rx=wcCabinRx;this.ry=wcCabinRy;this.rz=wcCabinRz;this.keys=Object.keys(wcTrafficCabins);this.bodyfit=wcMoreBodyFitPoint;this.sourcefit=wcMoreVehicleFit;this.skin=wcCabinMotionSkin;',cx);
 const tiny=JSON.parse(part('const wcMoreTinyCabinBank=',';\n// WC_TINY_SOURCE_CABINS_END').slice('const wcMoreTinyCabinBank='.length));cx.wcMoreTinyCabinBank=tiny;
 function dist(a,b){return Math.hypot(...a.map((v,k)=>v-b[k]));}
 function actualPalm(m,w){const o=w*16,src=m.handRest?.[w],p=src&&src[3]>0?src.slice(0,3).map(v=>v/src[3]):[w===8?.5115:-.5115,.99985,.27425];return [0,1,2].map(k=>mat[o+k]*p[0]+mat[o+4+k]*p[1]+mat[o+8+k]*p[2]+mat[o+12+k]);}
@@ -21,9 +21,9 @@ function actualPalm(m,w){const o=w*16,src=m.handRest?.[w],p=src&&src[3]>0?src.sl
  for(const key of cx.keys)for(let i=0;i<(['sport','hyper'].includes(key)?2:4);i++){
  const f=cx.fit(key,m,{i}),row={seed:42},c={x:22,z:31,a:.7,s:0},driver=i===0;
  for(const steer of [-.5,0,.5])for(const [pitch,roll] of [[0,0],[.4,.8],[-1.2,2.4],[.2,Math.PI]]){
- c.s=steer;const floor=cx.bodyfit(key,0,tiny[key].floor*.001,0)[1];const w=cx.state(c,key),frame=cx.frame(c,3,pitch,roll),where=cx.seat(c,f),state={time:T/1000,seated:true,driving:driver,cabinFootLift:f.footLift};
+ c.s=steer;const originalFloor=cx.bodyfit(key,0,(cx.sourcefit(key)?.sourceFloor??tiny[key].floor)*.001,0)[1];const w=cx.state(c,key),frame=cx.frame(c,3,pitch,roll),where=cx.seat(c,f),state={time:T/1000,seated:true,driving:driver,cabinFootLift:f.footLift};
  if(!driver){state.carPose='carSeat';state.action=0;}
- T+=200;assert(cx.skin(m,row,c,f,state,key));assert.equal(drawGrip,driver?2:0);poses++;
+ T+=200;assert(cx.skin(m,row,c,f,state,key));assert.equal(drawGrip,driver?2:0);poses++;const floor=driver?f.y+state.cabinFloor*f.size[1]*m.scale-.012:originalFloor;
  assert(mat.every(Number.isFinite)&&pose.every(Number.isFinite));assert(dist(bend,[pitch,roll])<1e-8);
  assert(dist([pose[0],pose[1]-.19,pose[2]],[where[0],where[1],where[2]])<1e-7);
  const tr=v=>cx.ry(cx.rz(cx.rx(v,pitch),roll),c.a),p=tr([f.x,f.y,f.z]);maxWorld=Math.max(maxWorld,dist([p[0]+c.x,p[1]+3,p[2]+c.z],[where[0],where[1],where[2]]));

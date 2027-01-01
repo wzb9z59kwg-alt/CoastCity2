@@ -65,8 +65,8 @@
   },
   {
     "key": "black",
-    "triangles": 3699,
-    "cabin_triangles": 959,
+    "triangles": 2459,
+    "cabin_triangles": 629,
     "tags": [
       0,
       300,
@@ -81,19 +81,19 @@
     ],
     "bounds_mm": [
       [
-        -1091,
+        -1070,
         0,
-        -2148
+        -2150
       ],
       [
-        1076,
-        1320,
-        2151
+        1070,
+        1252,
+        2150
       ]
     ],
-    "gzip_bytes": 67287,
-    "glass_candidates": 190,
-    "sha256": "8c8fc4f6ae13e8887accee4b66c36638a186a9fa46486a898e1f7127ccdee2f3"
+    "gzip_bytes": 36345,
+    "glass_candidates": 56,
+    "sha256": "13a0bdc33eaf1a52c2fb25df893b509adb271e5a4a818df0dbecb8aeac75302a"
   },
   {
     "key": "classic",
@@ -129,8 +129,8 @@
   },
   {
     "key": "luxury",
-    "triangles": 3699,
-    "cabin_triangles": 1113,
+    "triangles": 4642,
+    "cabin_triangles": 10,
     "tags": [
       0,
       300,
@@ -145,56 +145,24 @@
     ],
     "bounds_mm": [
       [
-        -1087,
-        0,
+        -1070,
+        2,
         -2150
       ],
       [
-        1090,
-        1492,
-        2146
-      ]
-    ],
-    "gzip_bytes": 68537,
-    "glass_candidates": 132,
-    "sha256": "bd7c7f8cb60ce12d1f8dc8ea5de8d5d472a4604edc079aeedf913346bf74e97c"
-  },
-  {
-    "key": "sport",
-    "triangles": 3700,
-    "cabin_triangles": 1127,
-    "tags": [
-      0,
-      300,
-      401,
-      402,
-      403,
-      404,
-      10000,
-      13548,
-      20000,
-      23548
-    ],
-    "bounds_mm": [
-      [
-        -1087,
-        0,
-        -2149
-      ],
-      [
-        1083,
-        1191,
+        1070,
+        1284,
         2150
       ]
     ],
-    "gzip_bytes": 69911,
-    "glass_candidates": 96,
-    "sha256": "be0d04732e316c2d98d310d0370930ea98d9ed764ef3e8d913faa4203fba2a43"
+    "gzip_bytes": 75091,
+    "glass_candidates": 256,
+    "sha256": "b5de1ffb9831907a2a1ab388c11b912d14e5e9362ec08338ae34a05a59948539"
   },
   {
-    "key": "hyper",
-    "triangles": 3700,
-    "cabin_triangles": 1005,
+    "key": "sport",
+    "triangles": 5353,
+    "cabin_triangles": 444,
     "tags": [
       0,
       300,
@@ -209,19 +177,51 @@
     ],
     "bounds_mm": [
       [
-        -1087,
+        -1070,
         0,
         -2150
       ],
       [
-        1083,
-        1201,
-        2151
+        1070,
+        1103,
+        2150
       ]
     ],
-    "gzip_bytes": 70951,
-    "glass_candidates": 122,
-    "sha256": "1ea3ca61ee6559339757b7b820cd0575e0c16c799f6054668e2098d39c629342"
+    "gzip_bytes": 73911,
+    "glass_candidates": 198,
+    "sha256": "45366a3b30690dc8090d0b24470272ce8a71617921a51c8dbdaacd4dac85c1fd"
+  },
+  {
+    "key": "hyper",
+    "triangles": 3244,
+    "cabin_triangles": 431,
+    "tags": [
+      0,
+      300,
+      401,
+      402,
+      403,
+      404,
+      10000,
+      13548,
+      20000,
+      23548
+    ],
+    "bounds_mm": [
+      [
+        -1061,
+        0,
+        -2150
+      ],
+      [
+        1060,
+        1158,
+        2150
+      ]
+    ],
+    "gzip_bytes": 40712,
+    "glass_candidates": 214,
+    "sha256": "c5eeeeaca3c2fb3eae8fbf662d2b2f8e2582b2e75db300c88301376e43f66255"
   },
   {
     "key": "van",

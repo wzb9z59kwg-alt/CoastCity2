@@ -10,7 +10,7 @@ class OnlineReleaseScript(unittest.TestCase):
    self.assertTrue(server._release_online_script(fragment,postboot=True))
    self.assertFalse(server._release_online_script(fragment))
    self.assertFalse(server._release_online_script(fragment.replace(b'window.',b'globalThis.',1),postboot=True))
-   body=fragment[len(b'<script>'):-len(b'</script>')]
+   body=server._wcFullNamespace(fragment)[len(b'<script>'):-len(b'</script>')]
    guarded=b'if(window.ccReady===true){\n'+body+b'\n}\n'
    path='/engine/'+hashlib.sha256(guarded).hexdigest()+'.js'
    saved=server._IV_ENGINE_ASSETS[path]

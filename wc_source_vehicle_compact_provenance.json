@@ -67,20 +67,20 @@
   {
     "key": "black",
     "lod": "tiny",
-    "derived_from": "wc_morecar_black_mid.bin.gz",
-    "source_sha256": "82412446bc38b7c77c9b74a303cbd43dfb5995e691e8ec6c88ba2a9e3d4cf587",
-    "triangles": 1282,
-    "gzip_bytes": 12577,
+    "derived_from": "popit228fm-Chevrolet-Caprice-Classic-Sedan-Rhyflitzer-bulldog.glb",
+    "source_sha256": "4c10356cb5ad32ca9f23c22358c42b2d429a4d195617e0c1fe28e0faef5297e8",
+    "triangles": 1086,
+    "gzip_bytes": 12598,
     "bounds": [
       [
-        -1053,
-        1,
-        -2130
+        -1070,
+        0,
+        -2150
       ],
       [
-        1079,
-        1319,
-        2108
+        1070,
+        1252,
+        2150
       ]
     ],
     "material_tags": [
@@ -90,9 +90,13 @@
       402,
       403,
       404,
+      10000,
       13548,
+      20000,
       23548
-    ]
+    ],
+    "license": "CC BY 4.0",
+    "source_url": "https://sketchfab.com/3d-models/chevrolet-caprice-classic-sedan-96200ce146014b858e2b284c123bbe42"
   },
   {
     "key": "classic",
@@ -131,18 +135,18 @@
     "lod": "tiny",
     "derived_from": "wc_morecar_luxury_mid.bin.gz",
     "source_sha256": "589a4d20487942939a2883e2086692e3c7706a60184936c661458442cbb23fd0",
-    "triangles": 1329,
-    "gzip_bytes": 14759,
+    "triangles": 1052,
+    "gzip_bytes": 14511,
     "bounds": [
       [
-        -1055,
-        15,
-        -2128
+        -1070,
+        2,
+        -2150
       ],
       [
-        1095,
-        1490,
-        2142
+        1070,
+        1284,
+        2150
       ]
     ],
     "material_tags": [
@@ -152,7 +156,6 @@
       402,
       403,
       404,
-      500,
       10000,
       13548,
       20000,
@@ -162,20 +165,20 @@
   {
     "key": "sport",
     "lod": "tiny",
-    "derived_from": "wc_morecar_sport_mid.bin.gz",
-    "source_sha256": "aedebd06a57eab0fa85bc4aa46912bf86dfd95b829278e2a6d81d79f3621de70",
-    "triangles": 1364,
-    "gzip_bytes": 14844,
+    "derived_from": "hartwelkisaka-McLaren-P1-Rhyflitzer-mclaren.glb",
+    "source_sha256": "1466e7a463744033b926ad780056bc192267da9a11460c241250474d918ea5db",
+    "triangles": 1349,
+    "gzip_bytes": 15524,
     "bounds": [
       [
-        -1065,
-        6,
-        -2145
+        -1070,
+        0,
+        -2150
       ],
       [
-        1068,
-        1189,
-        2143
+        1070,
+        1103,
+        2150
       ]
     ],
     "material_tags": [
@@ -185,30 +188,31 @@
       402,
       403,
       404,
-      500,
       10000,
       13548,
       20000,
       23548
-    ]
+    ],
+    "license": "CC BY 4.0",
+    "source_url": "https://sketchfab.com/3d-models/mclaren-p1-e791b5aee5c6497c83994f4e5f1db84b"
   },
   {
     "key": "hyper",
     "lod": "tiny",
-    "derived_from": "wc_morecar_hyper_mid.bin.gz",
-    "source_sha256": "17af1d0a6c10f39fd94a0bb4c09d149d2e2391bd508999a676219e9f1964d59b",
-    "triangles": 1316,
-    "gzip_bytes": 14559,
+    "derived_from": "ALIEEEN-Free-Bugatti-Chiron-Rhyflitzer-hyper.glb",
+    "source_sha256": "351c1013bc03d695ce944502c3c46e371fcf41705954b24c5f5d792ea78b3471",
+    "triangles": 1293,
+    "gzip_bytes": 14668,
     "bounds": [
       [
-        -1081,
-        2,
-        -2153
+        -1037,
+        0,
+        -2150
       ],
       [
-        1079,
-        1196,
-        2156
+        1037,
+        1158,
+        2150
       ]
     ],
     "material_tags": [
@@ -218,12 +222,13 @@
       402,
       403,
       404,
-      500,
       10000,
       13548,
       20000,
       23548
-    ]
+    ],
+    "license": "CC BY 4.0",
+    "source_url": "https://sketchfab.com/3d-models/free-bugatti-chiron-374890e62c5a44e9a739ca638b6e0a18"
   },
   {
     "key": "van",

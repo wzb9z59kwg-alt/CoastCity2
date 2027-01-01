@@ -36,9 +36,23 @@ function wcHouseSideMesh(meta){
  }
  return b;
 }
+function wcHouseServiceMesh(meta){
+ const b=new Mesh(),planes=wcMeasuredWalls[meta.name];if(!planes)return b;
+ const q=wcAssetHash(meta.span[0],meta.span[1],19),pipe=q>.5?[.46,.47,.45]:[.30,.32,.32],clampCol=[.53,.54,.52];
+ for(const index of [0,2]){const [plane,lo,hi,bottom,top]=planes[index],sign=index===0?1:-1,z=plane+sign*.075,x=hi-.24;
+  if(top-bottom<2.8)continue;
+  // Slim metal rainwater downpipe at wall end, brackets at storey height, outlet elbow.
+  b.box(x,bottom+.14,z,.082,top-bottom-.29,.085,pipe,33.7);
+  for(let y=bottom+.55;y<top-.25;y+=2.6){b.box(x,y,z,.114,.05,.11,clampCol,33.7);b.box(x,y-.025,z-sign*.065,.15,.10,.065,pipe,33.7);}
+  b.box(x,bottom+.08,z+sign*.065,.095,.15,.15,pipe,33.7);
+  b.box((lo+hi)/2,top-.10,z,hi-lo,.084,.13,pipe,33.7);
+  if(top-bottom>6){b.box(lo+.34,bottom+.38,z,.28,.48,.125,[.62,.62,.56],33.5);b.box(lo+.34,bottom+.52,z+sign*.074,.20,.18,.018,[.29,.31,.31],33.7);}
+ }
+ return b;
+}
 function wcHouseVertices(meta,original){
  if(meta.kind!=='house')return original;
- wcRepairNormals(original);const sides=wcHouseSideMesh(meta).v;
+ wcRepairNormals(original);const sides=wcHouseSideMesh(meta).v,details=wcHouseServiceMesh(meta).v;sides.push(...details);
  if(!sides.length)return original;const merged=new Float32Array(original.length+sides.length);merged.set(original);merged.set(sides,original.length);return merged;
 }
 function wcEntranceDecoration(width=1.38){
@@ -49,6 +63,13 @@ function wcEntranceDecoration(width=1.38){
  b.box(w*.36,1.03,.185,.07,.07,.15,metal,33.7);b.box(w*.36-.07,1.04,.26,.16,.045,.045,metal,33.7);
  b.box(0,2.33,.16,w+.32,.105,.36,[.67,.65,.60],33.5);
  b.box(-w*.5-.16,2.05,.17,.13,.19,.16,[.86,.79,.60],5);
+ // Recessed call button, speaker slots, mailbox, weathered entrance mat.
+ b.box(w*.5+.15,1.15,.09,.15,.32,.075,[.46,.49,.48],33.7);
+ for(let j=0;j<4;j++)b.box(w*.5+.15,1.36+j*.018,.132,.095,.009,.012,[.12,.14,.14],0);
+ b.box(w*.5+.15,1.20,.135,.055,.05,.022,[.15,.17,.17],33.7);
+ b.box(-w*.5-.17,1.12,.10,.20,.27,.15,[.42,.44,.42],33.7);
+ b.box(-w*.5-.17,1.27,.181,.14,.028,.012,[.10,.11,.11],0);
+ b.box(0,.012,.39,w*.72,.012,.28,[.26,.24,.21],0);
  return b;
 }
 let wcDoorModel=null;
