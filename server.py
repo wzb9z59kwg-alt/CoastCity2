@@ -5852,6 +5852,9 @@ PEACEFUL_HTML=_wc_night_source_albedo(PEACEFUL_HTML)
 from wc_traffic_occupants import apply as _wcTrafficOccupants
 HTML=_wcTrafficOccupants(HTML)
 PEACEFUL_HTML=_wcTrafficOccupants(PEACEFUL_HTML)
+from wc_geo_vehicle_visuals import apply as _wcGeoVehicleVisuals
+HTML=_wcGeoVehicleVisuals(HTML)
+PEACEFUL_HTML=_wcGeoVehicleVisuals(PEACEFUL_HTML)
 
 _IV_REV=hashlib.sha256(HTML+b'\0'+PEACEFUL_HTML+repr(_IV_SLOTS).encode()).hexdigest()[:20]
 HTML,_IV_MAIN_MODULE=_iv_pack_live(HTML,'main')
@@ -6341,7 +6344,7 @@ def _miami_driver(vehicle_id):
     return next((r for r in MIAMI_PLAYERS.values() if r['seat']=='driver' and r['vehicleId']==vehicle_id),None) if vehicle_id else None
 
 def _miami_detach(r):
-    r.update(seat='foot',seatIndex=-1,vehicleId='',drive=False,alt=0,v=0)
+    r.update(seat='foot',seatIndex=-1,vehicleId='',drive=False,alt=0,v=0,carModel=None,carTint=None)
 
 def _miami_sync_riders():
     for r in MIAMI_PLAYERS.values():
@@ -6353,7 +6356,7 @@ def _miami_sync_riders():
             r.update({k:driver[k] for k in ('lon','lat','heading','v','alt')})
 
 def _miami_public(r):
-    return {k:r[k] for k in ('slot','name','lon','lat','heading','v','drive','alt','seat','seatIndex','vehicleId')}
+    return {k:r[k] for k in ('slot','name','lon','lat','heading','v','drive','alt','seat','seatIndex','vehicleId')} | {'avatar':r.get('avatar'),'carModel':r.get('carModel') if r['seat']=='driver' else None,'carTint':r.get('carTint') if r['seat']=='driver' else None}
 
 def _miami_request_seat(r,d,now):
     if d.get('op')=='leave':
@@ -6423,12 +6426,18 @@ def miami_process(action,d):
         if action!='state':return 404,{'error':'Unbekannte Aktion'}
         if now-r['last']<.06:return 429,{'error':'Zu viele Anfragen'}
         r['seen']=r['last']=now
+        avatar=d.get('avatar')
+        if type(avatar) is int and avatar in (3,4,6):r['avatar']=avatar
         if r['seat']!='passenger':
             driving=d.get('drive') is True
             if driving and r['seat']!='driver':
-                r.update(seat='driver',seatIndex=0,vehicleId=secrets.token_hex(12))
+                r.update(seat='driver',seatIndex=0,vehicleId=secrets.token_hex(12),carModel=None,carTint=None)
             elif not driving and r['seat']=='driver':
                 _miami_detach(r)
+            if driving:
+                model=d.get('carModel');tint=d.get('carTint')
+                if type(model) is str and model in ('sedan','suv','black','classic','luxury','sport','hyper','van'):r['carModel']=model
+                if isinstance(tint,list) and len(tint)==3 and all(type(v) in (int,float) and math.isfinite(v) for v in tint):r['carTint']=[max(0.,min(1.,float(v))) for v in tint]
             r.update(lon=miami_number(d.get('lon'),-80.42,-79.96,r['lon']),lat=miami_number(d.get('lat'),25.58,26.06,r['lat']),heading=miami_number(d.get('heading'),0,360,r['heading']),v=miami_number(d.get('v'),-10,40,0),drive=driving,alt=miami_number(d.get('alt'),0,250,0) if driving else 0)
         _miami_sync_riders()
         peers=[_miami_public(q) for t,q in MIAMI_PLAYERS.items() if t!=token]

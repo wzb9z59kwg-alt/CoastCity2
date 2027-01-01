@@ -1038,7 +1038,7 @@ const WC_LUNA_GREEN=[[139,185.8,142,209],[162,186,165,208],[143,202,147,208],[14
 function wcNewLunaGrassAt(x,z){return WC_LUNA_GREEN.some(b=>x>=b[0]&&x<=b[2]&&z>=b[1]&&z<=b[3]);}
 function wcNewLunaGeometry(b){
  const C={concrete:[.47,.45,.40],pave:[.52,.49,.43],wood:[.37,.23,.13],metal:[.22,.25,.27],steel:[.57,.60,.63],navy:[.09,.20,.27],red:[.59,.18,.11],cream:[.81,.73,.60],grass:[.28,.41,.19],black:[.07,.08,.08],flower:[.58,.22,.28],warm:[.98,.65,.25],blue:[.28,.66,.96],teal:[.27,.79,.71]};
- const solid=[];
+ const solid=[],trees=[],lamps=[],benches=[];
  const hit=(x,z,w,d)=>{solid.push({base:0,b:[x-w/2,z-d/2,x+w/2,z+d/2],rings:[[[x-w/2,z-d/2],[x+w/2,z-d/2],[x+w/2,z+d/2],[x-w/2,z+d/2]]],wcLuna:true});};
  const box=(x,y,z,w,h,d,c,m=0,s=false)=>{b.box(x,y,z,w,h,d,c,m);if(s)hit(x,z,w,d);};
  const floor=(x,z,X,Z,y,c,m=33.5)=>b.floor(x,z,X,Z,y,c,m);
@@ -1117,25 +1117,36 @@ function wcNewLunaGeometry(b){
  box(157.8,.77,224.9,12.3,.09,.09,C.metal);hit(157.8,224.9,12.3,.1);box(157.8,.77,243.2,12.3,.09,.09,C.metal);hit(157.8,243.2,12.3,.1);
  // Promenade seating, lamp poles, planters and original trees where terrain is green.
  for(const z of [193.0,205.0,218.9,231.7,244.4]){
-  const x=168.5;for(const zz of [z-.75,z+.75])box(x,.02,zz,.42,.45,.17,C.metal,0,true);
-  box(x,.46,z,.5,.09,1.91,C.wood,33.5);box(x+.28,.62,z,.10,.49,1.91,C.wood,33.5);hit(x,z,.55,1.91);
+  const x=168.5,a=Math.PI/2;
+  // Same actual 1.91 × .55m seat/collision envelope and two support colliders.
+  // Source bench extends along local X, so rotate along the boardwalk.
+  wcRegisterStreetFurniture(b,'bench',x,.02,z,a,.95,.76,.79);
+  benches.push({x,z,a});for(const zz of [z-.75,z+.75])hit(x,zz,.42,.17);hit(x,z,.55,1.91);
  }
  for(const z of [189.3,203.5,213.1,226.9,240.2]){
-  const x=171.0;box(x,.02,z,.23,.24,.23,C.concrete,33.5,true);beam([x,.26,z],[x,3.3,z],.062,C.navy);box(x,3.25,z,.58,.11,.58,C.navy);window(x,3.03,z,.39,.24,.39,C.warm);box(x,3.37,z,.51,.10,.51,C.navy);
+  const x=171.0,y=.02;
+  // Actual source diffuser at 3.324m, not a random-colour architectural
+  // window. Ground base .297m × .77 fits original .23m collider.
+  wcRegisterStreetFurniture(b,'lamp',x,y,z,0,1,.77,.77);
+  lamps.push({x,z,y,headX:x,headZ:z,headY:y+3.324,ground:y,side:0});hit(x,z,.23,.23);
  }
  function planter(x,z,w,d){box(x,.02,z,w,.27,d,C.concrete,33.5,true);floor(x-w/2+.10,z-d/2+.10,x+w/2-.10,z+d/2-.10,.29,[.22,.16,.10],33.1);
   for(let i=0;i<5;i++){const sx=x+(i-2)*w*.15;beam([sx,.29,z],[sx,.52,z],.023,C.grass);b.ell(sx,.54,z,.15,.09,.12,i%2?C.flower:C.warm,7,4);}
  }
  for(const z of [190,207,229,245])planter(164.1,z,1.25,1.0);
- for(const z of [187.9,206,230.9,243.6]){const x=140.8;beam([x,.02,z],[x,2.8,z],.15,[.29,.21,.13],35.35);b.ell(x,3.16,z,1.48,1.60,1.48,[.27,.39,.19],10,6);b.ell(x-.5,3.68,z+.34,.96,1.03,1.0,[.32,.45,.21],8,5);hit(x,z,.36,.36);}
- return {solid,bounds:WC_LUNA_BOUNDS};
+ for(const [i,z] of [187.9,206,230.9,243.6].entries()){
+  const x=140.8,y=.02,h=4.60+i*.12;
+  wcRegisterTree(b,x,y,z,101+i,h);trees.push({x,y,z,h,side:0});hit(x,z,.36,.36);
+ }
+ return {solid,bounds:WC_LUNA_BOUNDS,trees,lamps,benches};
 }
 // Tile-owned geometry; do not generate in every streamed tile or normal Wurst world.
 function wcNewLunaAddTile(t,props){
- if(t.z!==14||t.bounds[0]>137||t.bounds[1]>185||t.bounds[2]<173||t.bounds[3]<248)return false;
+ if(!wcLocalNewCityActive()||t.z!==14||t.bounds[0]>137||t.bounds[1]>185||t.bounds[2]<173||t.bounds[3]<248)return false;
  const park=wcNewLunaGeometry(props);
  for(const f of park.solid)wcLocalGridInsert(t,f);
- t.wcLuna={solids:park.solid.length,bounds:park.bounds};return true;
+ t.wcTrees.push(...park.trees);t.wcLamps.push(...park.lamps);
+ t.wcLuna={solids:park.solid.length,bounds:park.bounds,trees:park.trees.length,lamps:park.lamps.length,benches:park.benches.length};return true;
 }
 
 // Paved transfer plazas in the original small reserves now serve the full-scale islands.
