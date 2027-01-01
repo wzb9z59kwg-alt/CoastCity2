@@ -6155,6 +6155,9 @@ PEACEFUL_HTML=_wcGeoDoorTransition(PEACEFUL_HTML)
 from wc_traffic_spawn_admission import apply as _wcTrafficSpawnAdmission
 HTML=_wcTrafficSpawnAdmission(HTML)
 PEACEFUL_HTML=_wcTrafficSpawnAdmission(PEACEFUL_HTML)
+from wc_visible_world_contacts import apply as _wcVisibleWorldContacts
+HTML=_wcVisibleWorldContacts(HTML)
+PEACEFUL_HTML=_wcVisibleWorldContacts(PEACEFUL_HTML)
 
 # Revisions must describe the final emitted game, not just its early core.
 # Normalize only the explicitly replaceable live bodies, CSS and feature object
