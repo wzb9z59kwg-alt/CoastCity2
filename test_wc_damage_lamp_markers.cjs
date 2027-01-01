@@ -35,7 +35,7 @@ for(const p of process.argv.slice(2)){
  damageLevels:()=>levels,wcDrawCarOccupant:()=>{},modelForCar:()=>model,cc95CarSink:o=>o.sink||0,cc94Lift:o=>o.lift||0,cc94Roll:o=>o.landingRoll||0,cc93Smoke:()=>{},
  clamp:(x,a,b)=>Math.max(a,Math.min(b,x)),mix:(a,b,t)=>a+(b-a)*t,draw:(...args)=>draws.push(args),
  wcVehicleUpload:b=>({b:++n,wcGlass:{b:++n},cc99Vertices:new Float32Array(b.v)}),wcMoreCopySourceTexture:(base,m)=>{if(base.wcSourceTexture)m.wcSourceTexture=base.wcSourceTexture;return m;}});
- vm.runInContext(js.slice(ds,de)+js.slice(ls,le)+js.slice(bs,be)+'\nthis.paint=ivBase_drawCarDamage;this.makeDamage=wcMoreBuildDamage;this.deform=wcMoreDeform;this.marker=typeof wcMoreDamageLampPoint===\'function\'?wcMoreDamageLampPoint:null;',ctx);
+ vm.runInContext(js.slice(js.indexOf('const wcMoreSourceFits='),js.indexOf('const wcMoreSpecial='))+js.slice(ds,de)+js.slice(ls,le)+js.slice(bs,be)+'\nthis.paint=ivBase_drawCarDamage;this.makeDamage=wcMoreBuildDamage;this.deform=wcMoreDeform;this.marker=typeof wcMoreDamageLampPoint===\'function\'?wcMoreDamageLampPoint:null;',ctx);
  // A small non-degenerate source-marker triangle exercises the exact existing
  // deformation field independently of the cache helper and renderer code.
  function expectedLocal(a,key,damage){
@@ -50,7 +50,7 @@ for(const p of process.argv.slice(2)){
   const lamps=draws.filter(a=>a[0]===lamp);assert.equal(lamps.length,10,'existing braking/reverse/head/hazard lamp count');
   const pose=[c[1],c[2],c[3],c[4],c[7]||0,c[10]||0];
   for(let i=0;i<anchors.length;i++){
-   const local=damage?expectedLocal(anchors[i],key,damage):anchors[i],world=worldPoint(local,pose);
+   let local=damage?expectedLocal(anchors[i],key,damage):anchors[i];if(model.wcMoreFit){const f=model.wcMoreFit.body;local=[local[0]*f[0]+f[2],local[1]*f[1],local[2]];}const world=worldPoint(local,pose);
    for(let j=0;j<3;j++)close(lamps[i][j+1],world[j],key+' actual displayed damaged lamp marker '+i+' xyz'+j);
    close(lamps[i][7]||0,pose[4],'lamp tilt');close(lamps[i][10]||0,pose[5],'lamp roll');
    anchorCases++;

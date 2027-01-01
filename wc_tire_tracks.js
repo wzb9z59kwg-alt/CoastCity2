@@ -30,10 +30,12 @@ function wcMakeTireTracks(opts={}){
    const sport=c.kind==='coast-lambo'||c.kind==='coast-bolide'||c.model==='coast-lambo'||c.model==='coast-bolide';
    const side=sport?.95:.92,front=sport?1.43:1.34,width=sport?.14:.18;
    let old=samples.get(c),wheels=[];
-   for(const f of [-front,front])for(const s of [-side,side])wheels.push({x:c.x+Math.sin(c.a)*f+Math.cos(c.a)*s,z:c.z+Math.cos(c.a)*f-Math.sin(c.a)*s,mud:0,lastGrass:-Infinity});
+   const fit=typeof wcMoreVehicleFit==='function'&&typeof wcMoreSourceKey==='function'&&c.geoOwned!=='tank'&&c.geoOwned!=='flyer'?wcMoreVehicleFit(wcMoreSourceKey(c)):null;
+   const contact=fit?fit.wheels.map(w=>[w[0],w[2],w[3]*.15]):[[-side,-front,width],[side,-front,width],[-side,front,width],[side,front,width]];
+   for(const [s,f,tread] of contact)wheels.push({x:c.x+Math.sin(c.a)*f+Math.cos(c.a)*s,z:c.z+Math.cos(c.a)*f-Math.sin(c.a)*s,width:tread,mud:0,lastGrass:-Infinity});
    if(!old||now-old.t>420||Math.hypot(c.x-old.x,c.z-old.z)>7){samples.set(c,{t:now,x:c.x,z:c.z,wheels});continue}
    for(let i=0;i<4;i++){
-    const a=old.wheels[i],b=wheels[i],dx=b.x-a.x,dz=b.z-a.z,d=Math.hypot(dx,dz);
+    const a=old.wheels[i],b=wheels[i],dx=b.x-a.x,dz=b.z-a.z,d=Math.hypot(dx,dz),width=b.width||.18;
     b.mud=a.mud;b.lastGrass=a.lastGrass;
     if(now-a.lastGrass>6000)b.mud=0;
     if(d<.045){b.x=a.x;b.z=a.z;continue}

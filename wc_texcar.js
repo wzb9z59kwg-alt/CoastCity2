@@ -122,7 +122,7 @@ function wcTexCarDecode(pack,key){
   if(Math.abs(x)>.83||y<.12||y>1.76||Math.abs(z)>1.08)throw Error('source cabin bounds');
   b.v.push(x,y,z,d.getInt8(i+6)/127,d.getInt8(i+7)/127,d.getInt8(i+8)/127,d.getUint8(i+9)/255,d.getUint8(i+10)/255,d.getUint8(i+11)/255,0);
  }
- const model=wcVehicleUpload(b);
+ const model=wcMoreUploadFitted(b,key,count*3);
  model.wcMoreKey=key;model.wcMoreLevel='near';model.wcMoreExteriorVertices=count*3;
  return wcMoreCopySourceTexture({wcSourceTexture:pack.ref},model);
 }

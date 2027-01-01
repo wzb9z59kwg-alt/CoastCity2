@@ -15,10 +15,10 @@ function wcTrafficRoster(c,key){let roster=wcTrafficOccupantsCache.get(c);if(!ro
  }return key==='sport'||key==='hyper'?roster.filter(p=>p.i<2):roster;
 }
 function wcTrafficCabinFit(key,m,seat){
- const q=wcTrafficCabins[key]||wcTrafficCabins.sedan,rear=seat.i>=2,driver=seat.i===0,ref=wcCabinHumanBounds[m.name],b=ref?.[driver?0:1]||(driver?[.44,1.46,.42,.05]:[.5,1.50,.43,.04]);
+ const base=wcTrafficCabins[key]||wcTrafficCabins.sedan,fit=typeof wcMoreVehicleFit==='function'?wcMoreVehicleFit(key):null,q=fit?[base[0]*fit.body[0],base[1],base[2],base[3]*fit.body[1],base[4]*fit.body[1],base[5]*fit.body[1],base[6]*fit.body[1],base[7],base[8]*fit.body[0],base[9]*fit.body[1]]:base,rear=seat.i>=2,driver=seat.i===0,ref=wcCabinHumanBounds[m.name],b=ref?.[driver?0:1]||(driver?[.44,1.46,.42,.05]:[.5,1.50,.43,.04]);
  const pad=q[rear?4:3],ceiling=q[rear?6:5],sx=Math.min(q[7],q[8]/Math.max(.18,b[2])),sy=Math.min(q[7]+(key==='suv'||key==='van'?.10:0),(ceiling-pad-.028)/Math.max(.35,b[1]-b[0]));
  // Pelvis rests on the actual cushion and top of the original rig stays below roof. One fit for both LODs.
- const y=pad-b[0]*sy,footLift=Math.max(0,(q[9]-(y+b[3]*sy))/Math.max(.001,sy))*1.12,x=(seat.i===0||seat.i===2?1:-1)*q[0],z=(rear?q[2]:q[1])+(key==='black'&&seat.i===3?.05:key==='luxury'&&seat.i===1?-.10:0);
+ const y=pad-b[0]*sy,footLift=Math.max(0,(q[9]-(y+b[3]*sy))/Math.max(.001,sy))*1.12,x=(seat.i===0||seat.i===2?1:-1)*q[0]+(fit?fit.body[2]:0),z=(rear?q[2]:q[1])+(key==='black'&&seat.i===3?.05:key==='luxury'&&seat.i===1?-.10:0);
  return {x,y,z,size:[sx,sy,sx],driver,footLift};
 }
 function wcTrafficCabinView(c){
