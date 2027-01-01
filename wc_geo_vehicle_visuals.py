@@ -34,7 +34,24 @@ window.wcV3DrawCabinOccupant=function(c,seat,key,near){''')
     rep(b'const side=i===1||i===3?1:-1;',b'const side=i===1||i===3?-1:1;')
     # Render source occupants before transparent glazing (same order as local/NPC driver).
     rep(b'drawCarDamage(c);if(c===car)geoDrawRiders(c,geoOwnVehicle);',b'if(c===car)geoDrawRiders(c,geoOwnVehicle);drawCarDamage(c);')
-    rep(b'draw(wcMoreVehicleModel(o)||carModels[0],o.x,0,o.z,o.a,[.2,.65,.75]);geoDrawOccupant(o,o,0);geoDrawRiders(o,o.vehicleId);',b'geoDrawOccupant(o,o,0);geoDrawRiders(o,o.vehicleId);draw(wcMoreVehicleModel(o)||carModels[0],o.x,0,o.z,o.a,o.t||[.2,.65,.75]);')
+    rep(b'draw(wcMoreVehicleModel(o)||carModels[0],o.x,0,o.z,o.a,[.2,.65,.75]);geoDrawOccupant(o,o,0);geoDrawRiders(o,o.vehicleId);',b'geoDrawOccupant(o,o,0);geoDrawRiders(o,o.vehicleId);window.coastCity63.drawWheels(o,()=>draw(wcMoreVehicleModel(o)||carModels[0],o.x,0,o.z,o.a,o.t||[.2,.65,.75]));')
+    # Geographic peers previously bypassed the wheel-aware local/traffic wrapper.
+    # Share its WeakMap across both draw paths; only displacement updates phase,
+    # and keep the original mesh, tint, occupant ordering and simulation unchanged.
+    rep(b'  drawCarDamage=function(o){\n    let w=mem.get(o);const now=performance.now();\n    if(!w){w={x:o.x,z:o.z,a:o.a,spin:0,steer:0,t:now};mem.set(o,w);}',b'''  function drawWheels(o,render){
+    let w=mem.get(o);const now=performance.now(),vehicle=o.vehicleId||null;
+    if(!w||w.vehicle!==vehicle){w={x:o.x,z:o.z,a:o.a,spin:0,steer:0,t:now,vehicle};mem.set(o,w);}''')
+    rep(b'      let goal=w.steer;\n',b'      let goal=0;\n')
+    rep(b'      if(Math.abs(d)<6)w.spin=(w.spin+d/.355)%TAU;',b'''      // A stale/culling jump must not spin the wheels across an entire road.
+      // For a normally interpolated peer allow a longer step at lower frame rate.
+      const dt=now-w.t,remote=!!(o.car&&o.vehicleId),limit=remote&&dt<350?Math.max(6,Math.min(25,2+Math.abs(Number(o.v)||0)*dt/1000*1.65)):6;
+      if(Math.hypot(dx,dz)<limit)w.spin=(w.spin+d/.355)%TAU;
+      else goal=0;''')
+    rep(b'    gl.uniform2f(uWheel,w.spin,w.steer);baseCar(o);gl.uniform2f(uWheel,0,0);\n  };\n  window.coastCity63={wheel:o=>mem.get(o)};',b'''    gl.uniform2f(uWheel,w.spin,w.steer);
+    try{return render();}finally{gl.uniform2f(uWheel,0,0);}
+  }
+  drawCarDamage=function(o){return drawWheels(o,()=>baseCar(o));};
+  window.coastCity63={wheel:o=>mem.get(o),drawWheels};''')
     # Actual selected avatar and source vehicle appearance are cosmetic optional fields.
     rep(b'drive:!!car,alt:flightHeight}).then(d=>',b"drive:!!car,alt:flightHeight,avatar:window.wcV3AvatarCode?.()??null,carModel:car&&!['tank','flyer'].includes(car.geoOwned)?wcMoreSourceKey(car):null,carTint:car&&Array.isArray(car.t)?car.t.slice(0,3):null}).then(d=>")
     rep(b"seatIndex:q.seatIndex??-1});",b"seatIndex:q.seatIndex??-1,avatar:[3,4,6].includes(q.avatar)?q.avatar:null,wcGeoVehicleKey:typeof q.carModel==='string'&&Object.hasOwn(wcMoreData,q.carModel)?q.carModel:null,t:Array.isArray(q.carTint)&&q.carTint.length===3&&q.carTint.every(v=>Number.isFinite(v)&&v>=0&&v<=1)?q.carTint:null});")
