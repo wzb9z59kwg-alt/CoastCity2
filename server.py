@@ -4937,12 +4937,12 @@ if(car){let raw=input.brake?-1:input.gas?1:input.y,a=driveStep(car,dt,raw);''')
     one(b'if(!within(x,z)||(!need(x,z)&&flightHeight<.5)||(!geoFlight&&flightHeight<.5&&!geoCarClear(car,x,z,a))){car.v=0;break;}',
         b'''if(!within(x,z)||(!need(x,z)&&flightHeight<.5)){car.v=0;break;}
 if(!geoFlight&&flightHeight<.5){
- if(!geoFootprint(car,x,z,a,(xx,zz)=>within(xx,zz)&&!!need(xx,zz))){car.v=0;break;}
- if(!geoCarClear(car,x,z,a)){damageCar(car,Math.abs(car.v));car.v=0;break;}
+ if(!wcGeoPlayerCarLoaded(car,x,z,a)){car.v=0;break;}
+ if(!wcGeoPlayerCarClear(car,x,z,a)){damageCar(car,Math.abs(car.v));car.v=0;break;}
  if(geoFootprint(car,x,z,a,geoWet)){car.x=x;car.z=z;car.a=a;geoDisableCar(car,true);return;}
 }''')
     one(b'if(cars.some(o=>o!==car&&D(o,{x,z})<3.2&&boxHit(x,z,.9,o))){car.v=0;break;}',
-        b'''const other=cars.find(o=>o!==car&&D(o,{x,z})<3.2&&boxHit(x,z,.9,o));
+        b'''const other=wcGeoPlayerVehicleContact(car,x,z,a);
 if(other){const impact=Math.hypot(Math.sin(a)*car.v-Math.sin(other.a)*(other.v||0),Math.cos(a)*car.v-Math.cos(other.a)*(other.v||0));damageCar(car,impact,other);damageCar(other,impact,car);car.v=0;break;}''')
     one(b'if(!wetAt(x,z)&&geoCarClear(car,x,z,a)&&flightHeight<.5)geoLastSafe={x,z,a};',
         b'if(flightHeight<.5&&geoFootprint(car,x,z,a,geoDry))geoLastSafe={x,z,a};')
@@ -6011,6 +6011,9 @@ PEACEFUL_HTML=_wcGeoPassengerCamera(PEACEFUL_HTML)
 from wc_geo_parked_walk import apply as _wcGeoParkedWalk
 HTML=_wcGeoParkedWalk(HTML)
 PEACEFUL_HTML=_wcGeoParkedWalk(PEACEFUL_HTML)
+from wc_geo_static_walk import apply as _wcGeoStaticWalk
+HTML=_wcGeoStaticWalk(HTML)
+PEACEFUL_HTML=_wcGeoStaticWalk(PEACEFUL_HTML)
 
 HTML_GZIP=gzip.compress(HTML,compresslevel=6,mtime=0)
 HTML_ETAG='"'+hashlib.sha256(HTML).hexdigest()+'"'

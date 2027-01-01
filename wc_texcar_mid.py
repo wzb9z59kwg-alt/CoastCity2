@@ -17,20 +17,24 @@ def apply(source):
   let ref=wcTexCarTextures.get(key);
   // Closest Performance traffic may load the compact original UV mesh and
   // its source atlas without needing the expensive 19k-triangle near mesh.
-  if(ref?.texture||(typeof quality==='number'&&(quality<2||fps<25))){
+  if(ref?.texture||wcTexCarDriverKey()===key||(typeof quality==='number'&&(quality<2||fps<25))){
    try{
     ref=ref?.texture?ref:await wcTexCarAtlas(key);
     const rev=typeof wcTexCarAssetRev==='undefined'?'':'?v='+wcTexCarAssetRev[key];
     const data=await get('/assets/wc-texcar-'+key+'-mid-v1.bin'+rev);if(ref.texture)return {data,ref};
-   }catch(e){wcMoreFailures.set(key+'-mid',wcMoreTick+1800);console.debug('Source UV mid fallback:',e.message);}
+   }catch(e){wcMoreFailures.set(key+'-mid',wcMoreTick+(e.message==='source texture cache budget'?180:1800));console.debug('Source UV mid fallback:',e.message);}
   }
  }
  return get('/assets/wc-morecar-'+key+'-'+level+'-v1.bin');""")
     # Upgrade legacy mid buffer when current player's near asset is ready, not from scratch for distant cars.
     one(b'function wcMorePump(){',b"""function wcTexCarQueueMid(key){
- const id=key+'-mid',v=wcMoreCache.get(id);
- if(!wcTexCarMidCounts[key]||!v||v.model.wcSourceTexture||!(wcTexCarTextures.get(key)?.texture||(typeof quality==='number'&&(quality<2||fps<25)&&wcTexCarTextures.size<4))||wcMoreActive===id||wcMoreWanted.has(id)||(wcMoreFailures.get(id)||0)>wcMoreTick)return;
- if(wcMoreWanted.size<8)wcMoreWanted.set(id,{key,level:'mid',priority:2,frame:wcMoreTick,upgrade:true});
+ const id=key+'-mid',v=wcMoreCache.get(id),own=typeof wcTexCarDriverKey==='function'&&wcTexCarDriverKey()===key;
+ if(!wcTexCarMidCounts[key]||!v||v.model.wcSourceTexture||!(own||wcTexCarTextures.get(key)?.texture||(typeof quality==='number'&&(quality<2||fps<25)&&wcTexCarTextures.size<4))||wcMoreActive===id||wcMoreWanted.has(id)||(wcMoreFailures.get(id)||0)>wcMoreTick)return;
+ if(own&&wcMoreWanted.size>=16){
+  let victim=null;for(const [k,r] of wcMoreWanted)if(r.priority<10&&(!victim||r.priority<victim[1].priority||r.priority===victim[1].priority&&r.frame<victim[1].frame))victim=[k,r];
+  if(victim)wcMoreWanted.delete(victim[0]);
+ }
+ if(wcMoreWanted.size<(own?16:8))wcMoreWanted.set(id,{key,level:'mid',priority:own?10:2,frame:wcMoreTick,upgrade:true});
 }
 function wcMorePump(){""")
     one(b'if(wcMoreCache.has(id)||wcMoreTick-v.frame>90){wcMoreWanted.delete(id);continue;}',b'if((wcMoreCache.has(id)&&!v.upgrade)||wcMoreTick-v.frame>90){wcMoreWanted.delete(id);continue;}')

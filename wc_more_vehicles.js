@@ -260,7 +260,13 @@ function wcMoreDamagePrevious(c,base,state){
  }
  // Resolve by the CURRENT base's source/LOD/UV representation. Never return
  // a stale GPU object after eviction or a more expensive distant-model LOD.
- return wcMoreDamageHit(wcMoreDamageKey(base,old.state));
+ const same=wcMoreDamageHit(wcMoreDamageKey(base,old.state));
+ // The driver's damaged detail remains visible during an LOD or UV upload.
+ if(!same&&c===car&&base.wcMoreLevel!=='tiny'){
+  const previous=wcMoreDamageHit(old.key);
+  if(previous&&previous.wcMoreLevel!=='tiny')return previous;
+ }
+ return same;
 }
 function wcMoreDamageModel(c,base){
  if(!base)return null;
@@ -272,10 +278,18 @@ function wcMoreDamageModel(c,base){
   if(wcMoreDamageBuilds<=0)return wcMoreDamagePrevious(c,base,state)||base;
   wcMoreDamageBuilds--;return wcMoreDamageRemember(c,base,state,key,wcMoreDamageStore(base,state,key));
  }
- if(quality>=2&&fps>=28&&(wcMoreDamageWanted.size<6||wcMoreDamageWanted.has(key))){
-  wcMoreDamageWanted.set(key,{base,state,frame:wcMoreTick,priority:c===car?3:base.wcMoreLevel==='near'?2:1});
+ const own=c===car;
+ // Never permanently downgrade the player's damaged car at low frame rates.
+ if(own&&wcMoreDamageWanted.size>=6&&!wcMoreDamageWanted.has(key)){
+  let victim=null;
+  for(const [k,r] of wcMoreDamageWanted)if(r.priority<3&&(!victim||r.priority<victim[1].priority||r.priority===victim[1].priority&&r.frame<victim[1].frame))victim=[k,r];
+  if(victim)wcMoreDamageWanted.delete(victim[0]);
+ }
+ if((own||quality>=2&&fps>=28)&&(wcMoreDamageWanted.size<6||wcMoreDamageWanted.has(key))){
+  wcMoreDamageWanted.set(key,{base,state,frame:wcMoreTick,priority:Math.max(wcMoreDamageWanted.get(key)?.priority||0,own?3:base.wcMoreLevel==='near'?2:1)});
   wcMoreDamagePump();
  }
+ if(own)return wcMoreDamagePrevious(c,base,state)||base;
  const compact=wcMoreCache.get(base.wcMoreKey+'-tiny')?.model;
  if(compact){const model=wcMoreDamageModel(c,compact);if(model?.wcMoreDamaged)return model;}
  return wcMoreDamagePrevious(c,base,state)||compact||base; // never swap to a legacy body
@@ -336,7 +350,12 @@ function wcMoreGet(key,level,priority){
  const id=key+'-'+level,v=wcMoreCache.get(id);
  if(v){v.frame=wcMoreTick;wcMoreCache.delete(id);wcMoreCache.set(id,v);return v.model;}
  if(wcMoreActive===id||(wcMoreFailures.get(id)||0)>wcMoreTick)return null;
- if(wcMoreWanted.size<16||wcMoreWanted.has(id))wcMoreWanted.set(id,{key,level,priority,frame:wcMoreTick});
+ if(priority>=9&&wcMoreWanted.size>=16&&!wcMoreWanted.has(id)){
+  let victim=null;
+  for(const [k,r] of wcMoreWanted)if(r.priority<priority&&(!victim||r.priority<victim[1].priority||r.priority===victim[1].priority&&r.frame<victim[1].frame))victim=[k,r];
+  if(victim)wcMoreWanted.delete(victim[0]);
+ }
+ if(wcMoreWanted.size<16||wcMoreWanted.has(id))wcMoreWanted.set(id,{key,level,priority:Math.max(priority,wcMoreWanted.get(id)?.priority||0),frame:wcMoreTick});
  return null;
 }
 function wcMoreVehicleFrame(){
@@ -353,6 +372,14 @@ function wcMoreVehicleModel(c){
  const maxRange=high?190:quality===2?190:165;
  if(d>maxRange&&!own)return null;
  const compact=wcMoreGet(key,'tiny',own?8:6);
+ if(own){
+  // The car under direct control merits a complete source body at ALL presets.
+  const level=quality>=2&&fps>=30?'near':'mid';
+  let model=wcMoreGet(key,level,10);
+  if(!model&&level==='near')model=wcMoreGet(key,'mid',9);
+  if(!model&&level==='mid'&&wcMoreCache.has(key+'-near'))model=wcMoreGet(key,'near',9);
+  return wcMoreDamageModel(c,model||compact);
+ }
  // Performance keeps one genuine UV-decimated source car in the closest
  // street view. All other traffic keeps the inexpensive shared source LOD.
  if(!own&&(quality<2||fps<25)){

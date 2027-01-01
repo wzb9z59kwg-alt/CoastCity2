@@ -47,6 +47,25 @@ function wcTexCarPrune(force=false){
   wcTexCarTextures.delete(key);
  }
 }
+function wcTexCarDriverKey(){
+ return typeof car!=='undefined'&&car&&typeof wcMoreSourceKey==='function'?wcMoreSourceKey(car):null;
+}
+function wcTexCarMakeRoom(key){
+ const driver=wcTexCarDriverKey();
+ // Reserve an atlas for the controllable car. Resident atlas lookups return
+ // before this call; distant traffic cannot occupy the driver's last slot.
+ if(key!==driver)return wcTexCarTextures.size<(driver&&wcTexCarTextures.has(driver)?4:3);
+ if(wcTexCarTextures.size<4)return true;
+ // A driver/model switch may displace a traffic atlas. Never free a loading
+ // resource or one still used by a pending deformation job.
+ const victim=[...wcTexCarTextures].filter(([id,ref])=>id!==driver&&!ref.loading&&!wcTexCarDamagePending(ref)).sort((a,b)=>a[1].frame-b[1].frame)[0];
+ if(!victim)return false;
+ const [id,ref]=victim;
+ for(const [k,v] of wcMoreDamageCache)if(v.model?.wcSourceTexture===ref){wcTexCarDeleteModel(v.model);wcMoreDamageBytes-=v.bytes;wcMoreDamageCache.delete(k);}
+ for(const [k,v] of wcMoreCache)if(v.model?.wcSourceTexture===ref){wcTexCarDeleteModel(v.model);wcMoreCache.delete(k);}
+ if(ref.texture){gl.deleteTexture(ref.texture);ref.texture=null;}
+ wcTexCarTextures.delete(id);return true;
+}
 function wcTexCarAtlas(key){
  let cached=wcTexCarTextures.get(key);
  if(cached?.texture){cached.frame=wcMoreTick;return Promise.resolve(cached);}
@@ -54,7 +73,7 @@ function wcTexCarAtlas(key){
  wcTexCarPrune(true);
  // Four resident 1024² RGBA atlases = at most ~22 MiB including mipmaps.
  // Existing mid/tiny geometry stays active if this budget is occupied.
- if(wcTexCarTextures.size>=4)return Promise.reject(Error('source texture cache budget'));
+ if(!wcTexCarMakeRoom(key))return Promise.reject(Error('source texture cache budget'));
  const ref={key,texture:null,frame:wcMoreTick,loading:null};wcTexCarTextures.set(key,ref);
  ref.loading=new Promise((ok,fail)=>{
   const im=new Image();
