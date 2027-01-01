@@ -241,8 +241,9 @@ const WCHumanV3=(()=>{
   const hf=u*(c.frames-1),hi=Math.floor(hf),hj=Math.min(c.frames-1,hi+1),ht=hf-hi;
   for(let k=0;k<3;k++)hand[k]=c.hands[hi*3+k]*(1-ht)+c.hands[hj*3+k]*ht;
   if(native)return;
+  const displayShoulders=carry&&c.mocap?.heroNative&&carryBodyClip(baseName)?[6,12].map(j=>pivot(mat,j,weightPivots[j])):null;
   if(carry){
-   const attachedBody=!!c.mocap?.heroNative&&carryBodyClip(baseName),rig=weightPivots,shoulders=attachedBody?[6,12].map(j=>pivot(mat,j,rig[j])):null;
+   const shoulders=displayShoulders,rig=weightPivots;
    const clip=motion.get('aim'),off=(clip.frames-1)*288,h=(clip.frames-1)*3;
    const bob=mat[13]-clip.mat[off+13],a=carryAngles(true);
    const shift=[0,1.34,.04],post=[0,1.34+bob,.04];
@@ -268,6 +269,7 @@ const WCHumanV3=(()=>{
    const delta=primary.map((v,k)=>v+offset[k]-support[k]);
    for(const [j,w] of [[6,.08],[7,.48],[8,1]])for(let k=0;k<3;k++)mat[j*16+12+k]+=delta[k]*w;
   }
+  if(displayShoulders&&carryId){restDisplayArms(mat,hand,displayShoulders);}
   // No double translation for stages where the existing vehicle path moves the actor.
   if(name.startsWith('car')&&name!=='carDriver'){
    const root=mat[12],z=mat[14];if(name==='carEntry'||name==='carExit'||name==='carStep'){
@@ -500,6 +502,34 @@ const WCHumanV3=(()=>{
    if(f===14)for(let i=0;i<3;i++)hand[i]+=T[i]-F[i];
   }
  }
+ function restDisplayArms(mat,hand,shoulders){
+  // Generic visual object-rest retarget: bring the carried mesh and the two
+  // attached hands closer to the body while shoulders stay on the source
+  // torso. Retain the existing relative hand pose and actual arm lengths.
+  const rig=weightPivots,center=vmul(vadd(...shoulders),.5),mid=vmul(vadd(palmCenter(mat,8),palmCenter(mat,14)),.5),D=[center[0]-mid[0],0,center[2]-mid[2]],distance=Math.hypot(D[0],D[2]),shift=vmul(D,Math.min(.24,.105/(distance||1)));
+  for(const [h,k,f,i] of [[6,7,8,0],[12,13,14,1]]){
+   const H=shoulders[i],oldH=pivot(mat,h,rig[h]),oldK=pivot(mat,k,rig[k]),oldF=pivot(mat,f,rig[f]),target=vadd(oldF,shift),l1=Math.hypot(...vsub(rig[k],rig[h])),l2=Math.hypot(...vsub(rig[f],rig[k]));
+   const delta=vsub(target,H),axis=unit3(delta),l=clamp(Math.hypot(...delta),Math.abs(l1-l2)+.002,l1+l2-.002),T=vadd(H,vmul(axis,l)),along=(l1*l1-l2*l2+l*l)/(2*l),bend=Math.sqrt(Math.max(0,l1*l1-along*along)),prior=vsub(oldK,H),pole=unit3(vsub(prior,vmul(axis,dot3(prior,axis)))),N=vadd(H,vadd(vmul(axis,along),vmul(pole,bend)));
+   fitAt(mat,h,H,vsub(oldK,oldH),vsub(N,H),rig);fitAt(mat,k,N,vsub(oldF,oldK),vsub(T,N),rig);setPivot(mat,f,T,rig);
+  }
+  const p=palmCenter(mat,14);for(let i=0;i<3;i++)hand[i]=p[i];
+ }
+ function blendDisplayLegs(st,m,c,travel,where,mix,moving){
+  const rig=modelPivots(m),gait=st.displayLegMat??=new Float32Array(288),gh=st.displayLegHand??=new Float32Array(3);
+  sample(c.name,travel.phase*c.duration,true,gait,gh,0,m,c.name);
+  // Only the already-recorded lower-body joints are layered over the existing
+  // upper-body action. Keep the two original hip attachment points together.
+  for(const [h,k,f] of [[9,10,11],[15,16,17]]){
+   const delta=vsub(pivot(st.mat,h,rig[h]),pivot(gait,h,rig[h]));
+   for(const j of [h,k,f]){
+    const o=j*16,A=pivot(st.mat,j,rig[j]),B=vadd(pivot(gait,j,rig[j]),delta);
+    for(let i=0;i<12;i++)st.mat[o+i]+=(gait[o+i]-st.mat[o+i])*mix;
+    ortho(st.mat,o);setPivot(st.mat,j,A.map((v,i)=>v+(B[i]-v)*mix),rig);
+   }
+  }
+  // Existing measured foot contact solver, no change to physical movement.
+  const shift=capturedLegs(st.mat,m,c,travel,where,moving?null:{relaxPins:true});st.hand[1]-=shift;
+ }
  function render(m,p,s,where){
   const g=gpu,{gl,A,U}=g,now=performance.now();let [name,value,loop]=choose(s);
   const gaitName=name.startsWith('carry')?name.slice(5).toLowerCase():name,walking=['walk','run','sneak'].includes(gaitName);
@@ -522,7 +552,8 @@ const WCHumanV3=(()=>{
   const fittedCabin=Boolean(s.seated&&Number.isFinite(s.cabinFootLift));
   if(fittedCabin&&!st.fittedCabin){st.prev.fill(0);st.previousHand.set(st.hand);st.sampleAt=-Infinity;}
   st.fittedCabin=fittedCabin;
-  const trans=transitionPlan(st,s,where,now,gaitName,m),travel=locomotionPhase(st,s,where,now,clipName,m);const normalTarget=!!s.normalWalk&&!s.carry?1:0;if(st.normalTarget!==normalTarget){st.normalFrom=st.normalMix??normalTarget;st.normalAt=now;st.normalTarget=normalTarget;}const nt=clamp((now-st.normalAt)/180,0,1);st.normalMix=st.normalFrom+(normalTarget-st.normalFrom)*smooth(nt);travel.normalWalk=st.normalMix;if(walking)value=travel.phase*c.duration;
+  const lowerMoving=name==='aim'&&s.speed>.22,lowerClip=lowerMoving?capturedLocomotionClip(s,st.displayLegClip):null;
+  const trans=transitionPlan(st,s,where,now,gaitName,m),travel=locomotionPhase(st,s,where,now,lowerClip||clipName,m);const normalTarget=!!s.normalWalk&&!s.carry?1:0;if(st.normalTarget!==normalTarget){st.normalFrom=st.normalMix??normalTarget;st.normalAt=now;st.normalTarget=normalTarget;}const nt=clamp((now-st.normalAt)/180,0,1);st.normalMix=st.normalFrom+(normalTarget-st.normalFrom)*smooth(nt);travel.normalWalk=st.normalMix;if(walking)value=travel.phase*c.duration;
   if(trans)st.smoothUntil=now+240;if(st.fromCapturedAction&&(walking||gaitName==='idle')&&now-st.at<160)st.smoothUntil=st.at+240;const recovery=!!(c?.mocap&&now<(st.smoothUntil||0)&&(walking||gaitName==='idle')),continuity=recovery&&st.footHistory?{history:st.footHistory,now,speed:s.speed||0,relaxPins:!walking&&(!trans||trans.weight<.2)}:null;
   const capturedAction=!!c?.mocap?.action,capturedDance=!!c?.mocap?.dance,capturedGesture=!!c?.mocap?.gesture,capturedWaiting=!!c?.mocap?.idleVariant,capturedPhone=!!c?.mocap?.phone,actionRecovery=st.fromCapturedAction&&(walking||gaitName==='idle'),danceExit=st.fromCapturedAction&&['dance_alt','dance_macarena'].includes(gaitName),w=clamp((now-st.at)/(capturedPhone||st.fromPhone?280:capturedDance||capturedWaiting?240:c?.mocap?.social?220:capturedGesture?130:capturedAction?(st.fromCapturedAction?65:100):160),0,1),t=w*w*(3-2*w),captureBlend=!!(danceExit||c?.mocap&&(walking||trans||recovery||capturedAction||actionRecovery||capturedDance||capturedGesture||capturedWaiting||capturedPhone));
   // Prevent floating-point 30Hz boundary misses on the captured gesture and new rapid-footwork dance.
@@ -567,6 +598,16 @@ const WCHumanV3=(()=>{
    st.sampleAt=now;
   }
   if(!captureBlend&&w<1&&st.prev[15]!==0){for(let i=0;i<288;i++)st.mat[i]=st.prev[i]*(1-t)+st.mat[i]*t;for(let i=0;i<3;i++)st.hand[i]=st.previousHand[i]*(1-t)+st.hand[i]*t;}
+  // The stationary upper-body pose still uses its original animation and
+  // timing. Blend only the visual leg layer with measured movement.
+  const lowerTarget=lowerMoving?1:0;
+  if(st.displayLegTarget!==lowerTarget){st.displayLegFrom=st.displayLegMix??0;st.displayLegTarget=lowerTarget;st.displayLegAt=now;}
+  st.displayLegMix=st.displayLegFrom+(lowerTarget-st.displayLegFrom)*smooth((now-st.displayLegAt)/120);
+  if(lowerMoving)st.displayLegClip=lowerClip;
+  if(name!=='aim'){st.displayLegMix=0;st.displayLegTarget=0;st.displayLegClip=null;}
+  const lowerSource=st.displayLegMix>0&&modelMotion(st.displayLegClip,m,true);
+  if(lowerSource?.mocap&&st.sampleAt===now)blendDisplayLegs(st,m,lowerSource,travel,where,st.displayLegMix,lowerMoving);
+  m.captureLegLocomotion=lowerSource?st.displayLegClip:null;m.captureLegPhase=lowerSource?travel.phase:null;m.captureLegMix=st.displayLegMix;
   m.captureSourceClip=c?.mocap?.heroNative?c.assetName:null;m.captureLocomotion=walking?clipName:null;m.captureLocomotionPhase=walking?travel.phase:null;m.captureIdle=waitingIdle;m.capturePhone=capturedPhone; m.captureTransition=trans?{clip:trans.clip,phase:trans.phase,weight:trans.weight}:null;
   if(c?.mocap&&(walking||gaitName==='idle')){const [x,,z,a,size]=where,cos=Math.cos(a),sin=Math.sin(a),rig=modelPivots(m);st.footHistory={at:now,feet:[11,17].map(j=>{const p=pivot(st.mat,j,rig[j]),X=p[0]*size[0]*m.scale,Z=p[2]*size[2]*m.scale;return [x+cos*X+sin*Z,p[1]*size[1]*m.scale,z-sin*X+cos*Z];})};}else{st.footHistory=null;st.smoothUntil=0;}
   m.hand=Array.from(st.hand).map(v=>v*m.scale);
@@ -576,7 +617,7 @@ const WCHumanV3=(()=>{
   const ct=clamp((now-st.carryAt)/160,0,1);st.carryMix=st.carryFrom+(target-st.carryFrom)*ct*ct*(3-2*ct);
   m.carryMix=st.carryMix;m.grip=!!s.carry&&(name.startsWith('carry')||name==='aim'||name==='shoot'||name==='recoil')?1:0;
   const [x,y,z,a,size,tilt,roll]=where;
-  const renderedY=worldY(y,m,s,name,st.mat,size,tilt,roll),geoOffset=typeof window!=='undefined'&&typeof window.wcV3GeoOffset==='function'?window.wcV3GeoOffset():0;
+  const renderedY=worldY(y,m,s,lowerSource?'walk':name,st.mat,size,tilt,roll),geoOffset=typeof window!=='undefined'&&typeof window.wcV3GeoOffset==='function'?window.wcV3GeoOffset():0;
   m.wcPresentationLift=renderedY-y-(Number.isFinite(geoOffset)?geoOffset:0);
   gl.uniform4f(U.pose,x,renderedY,z,a);gl.uniform3fv(U.scale,size.map(v=>v*m.scale));gl.uniform3f(U.tint,1,1,1);gl.uniform2f(U.bend,tilt||0,roll||0);gl.uniform4f(U.character,0,0,0,0);gl.uniform4f(U.joints,0,0,0,0);gl.uniform4f(U.face,0,0,0,0);
   gl.uniform1f(g.on,1);gl.uniform1f(g.grip,m.grip);gl.uniformMatrix4fv(g.bones,false,st.mat);gl.uniform1i(g.tex,6);
