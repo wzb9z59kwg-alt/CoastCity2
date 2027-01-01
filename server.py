@@ -6963,6 +6963,20 @@ def _release_report():
     commit=os.environ.get('RENDER_GIT_COMMIT','')
     return {'ready':_RELEASE_READY,'revision':_IV_REV,'commit':commit[:12] if len(commit)>=12 and all(c in '0123456789abcdefABCDEF' for c in commit) else '', 'checkedAt':_RELEASE_CHECKED_AT,'checks':list(_RELEASE_CHECKS),'onlineJoin':dict(_ONLINE_JOIN_BENCHMARK)}
 
+def _release_online_script(fragment,postboot=False):
+    """Check exact startup script bytes, including their delivery and boot guard."""
+    if not fragment.startswith(b'<script>') or not fragment.endswith(b'</script>'):return False
+    if not postboot:
+        return HTML.count(fragment)==1 and START_HTML.count(fragment)==1
+    body=fragment[len(b'<script>'):-len(b'</script>')]
+    guarded=b'if(window.ccReady===true){\n'+body+b'\n}\n'
+    path='/engine/'+hashlib.sha256(guarded).hexdigest()+'.js'
+    tag=('<script defer src="'+path+'"></script>').encode()
+    return (HTML.count(b'<script>'+guarded+b'</script>')==1
+        and _IV_ENGINE_PATHS.count(path)==1
+        and path in _IV_ENGINE_ASSETS and _IV_ENGINE_ASSETS[path][0]==guarded
+        and START_HTML.count(tag)==1)
+
 def _release_http():
     global _RELEASE_READY,_RELEASE_CHECKED_AT
     import http.client
@@ -7056,8 +7070,8 @@ def _release_http():
             _release_check('Fast Launch','Startzentrale und aktuelle Cache-Revision sind erreichbar.',
                 lambda: request('/launch')[0]==200 and json.loads(request('/api/iv/launch')[2]).get('shellEtags')==[START_ETAG,START_GZIP_ETAG])
             _release_check('Online Express','Online-Startseite und beide Schnellbeitritt-Skripte sind vorhanden.',
-                lambda: request('/online')[0]==200 and _FAST_ONLINE_EARLY in HTML and _FAST_ONLINE_LATE in HTML)
-            _release_check('Normaler Online-Beitritt','Zeitmessung und integrierter Schnellbeitritt sind im normalen Spiel vorhanden.',lambda: _NATIVE_ONLINE_TIMING in HTML and b'window.ccNativeOnlineStart=performance.now()' in HTML)
+                lambda: request('/online')[0]==200 and _release_online_script(_FAST_ONLINE_EARLY) and _release_online_script(_FAST_ONLINE_LATE,postboot=True))
+            _release_check('Normaler Online-Beitritt','Zeitmessung und integrierter Schnellbeitritt sind im normalen Spiel vorhanden.',lambda: _release_online_script(_NATIVE_ONLINE_TIMING,postboot=True) and b'window.ccNativeOnlineStart=performance.now()' in HTML)
             _release_check('Multiplayer-Beitritt','Drei echte lokale Beitritte, Wiederholungen und Abmeldungen funktionieren.',join_benchmark)
             _release_check('Online Accelerator','Automatische Startverbindung und früher Namensdialog sind vorhanden.',lambda: request('/api/iv/accelerator')[0]==200 and b'ccQuickJoin' in START_HTML and b'ccPrepareOnline' in START_HTML)
             def background_preflight():
