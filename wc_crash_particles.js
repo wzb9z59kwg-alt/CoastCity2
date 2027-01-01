@@ -10,17 +10,20 @@ function wcCrashCreate(random=Math.random){
   for(let i=0;i<Math.min(14,Math.max(1,count));i++){const a=r(0,6.283),v=r(.25,1.9)*strength;
    add(1,x+r(-.20,.20),y+r(0,.15),z+r(-.20,.20),Math.cos(a)*v+dx*.6,r(.18,.95),Math.sin(a)*v+dz*.6,g,r(.45,1.5)*(1-.35*wet),r(.10,.24),r(.20,.42)*(1-.45*wet),wet>.6?[.66,.72,.76]:[.42,.36,.29]);}
  };
- const impact=(c,speed,other,zone,g,wet,now)=>{
+ const impact=(c,speed,other,zone,g,wet,now,floorAt=null)=>{
   if(!c||!Number.isFinite(speed)||speed<4.2||!Number.isFinite(c.x)||!Number.isFinite(c.z)||!Number.isFinite(c.a)||c.cc93Wreck||now-(last.get(c)??-1e9)<590)return false;
   last.set(c,now);const a=c.a,s=Math.sin(a),C=Math.cos(a),end=(zone===0||zone===1),sgn=zone===0||zone===3?1:-1;
   const dx=end?s*sgn:C*sgn,dz=end?C*sgn:-s*sgn,d=end?(c.d||4.3)*.47:(c.w||2.1)*.47;
   const x=c.x+dx*d,z=c.z+dz*d,y=g+(c.airY||0)+(end?.43:.37),force=cl((speed-4.2)/16,0,1.6);
+  // Keep the spark emitter on the car body, but the dust/bounce floor belongs
+  // to the contact point rather than the car centre (slope or a curb).
+  const sampled=floorAt?.(x,z),floor=Number.isFinite(sampled)?sampled:g;
   events=events.filter(q=>now-q.t<180);if(events.some(q=>Math.hypot(x-q.x,z-q.z)<1.25))return false;
   events.push({x,z,t:now});if(events.length>16)events.shift();
   const soft=['tree','bush','bench','plant','hedge'].includes(other?.kind),n=soft?0:Math.floor((4+force*12)*(1-.35*wet));
   for(let i=0;i<n;i++){const angle=r(-1.3,1.3),v=r(2,7+force*7),tangent=r(-2.8,2.8);
-   add(2,x+r(-.13,.13),y+r(-.14,.12),z+r(-.13,.13),-dx*v*Math.cos(angle)+dz*tangent,r(1.0,4.0+force*3),-dz*v*Math.cos(angle)-dx*tangent,g,r(.20,.67),r(.012,.026),r(.72,1),[1,r(.29,.64),r(.035,.13)]);}
-  dust(x,g+.13+(c.airY||0),z,Math.floor(4+force*7),g,wet,-dx,-dz,.9+force*.3);
+   add(2,x+r(-.13,.13),y+r(-.14,.12),z+r(-.13,.13),-dx*v*Math.cos(angle)+dz*tangent,r(1.0,4.0+force*3),-dz*v*Math.cos(angle)-dx*tangent,floor,r(.20,.67),r(.012,.026),r(.72,1),[1,r(.29,.64),r(.035,.13)]);}
+  dust(x,floor+.13+(c.airY||0),z,Math.floor(4+force*7),floor,wet,-dx,-dz,.9+force*.3);
   return true;
  };
  const plume=(c,g,wet,now)=>{
@@ -40,13 +43,20 @@ function wcCrashCreate(random=Math.random){
    for(let i=0;i<14;i++){const a=r(0,6.283),v=r(2.5,8);add(2,x,y,z,Math.cos(a)*v,r(1.5,5.5),Math.sin(a)*v,g,r(.22,.65),r(.012,.024),.9,[1,.43,.075]);}}
   return true;
  };
- const step=(dt,wx,wz,cap=280)=>{
+ const step=(dt,wx,wz,cap=280,floorAt=null)=>{
   limit=cl(Math.floor(cap)||280,64,320);if(p.length>limit)p.splice(0,p.length-limit);
   dt=cl(Number.isFinite(dt)?dt:0,0,.1);const steps=Math.max(1,Math.ceil(dt*60)),h=dt/steps;
   for(let k=0;k<steps;k++)for(let i=p.length-1;i>=0;i--){const q=p[i];q.age+=h;if(q.age>=q.life){p.splice(i,1);continue;}
    const spark=q.kind===2,fire=q.kind===3,sm=q.kind===0,drag=Math.exp(-h*(spark?1.1:fire?1.7:sm?.75:2.5));
    q.vx=q.vx*drag+wx*h*(spark?.11:sm?.72:.45);q.vz=q.vz*drag+wz*h*(spark?.11:sm?.72:.45);
    q.vy=q.vy*drag+h*(spark?-9.81:fire?2.3:sm?.48:-.45);q.x+=q.vx*h;q.y+=q.vy*h;q.z+=q.vz*h;
+   // A moving spark/dust particle can leave its original surface. Sample
+   // once per displayed simulation step (not per 60 Hz substep), capped by
+   // the existing bounded particle pool. Running on classic keeps zero overhead.
+   // Preserve the last known floor when tile/road sampling is unavailable.
+   if(k===steps-1&&floorAt&&(spark||q.kind===1)&&(q.vy<0||q.y-q.g<1.6)){
+    const ground=floorAt(q.x,q.z);if(Number.isFinite(ground))q.g=ground;
+   }
    if(q.y<q.g+.018){q.y=q.g+.018;if(spark&&q.vy<-.8){q.vy=-q.vy*.31;q.vx*=.64;q.vz*=.64;}else if(spark){q.age=q.life;continue;}else q.vy=Math.max(.08,q.vy);}
   }
  };
@@ -54,19 +64,20 @@ function wcCrashCreate(random=Math.random){
 }
 const wcCrashRuntime=wcCrashCreate();let wcCrashContext=null,wcCrashRoom=null,wcCrashClock=-1,wcCrashMesh=null;
 const wcCrashArray=new Float32Array(320*6*10);
-function wcCrashGround(c){const q=wcGeoRules?.active()&&wcGeoRules.heightAt?.(c.x,c.z);return Number.isFinite(q)?q:0;}
+function wcCrashFloorAt(x,z){const q=wcGeoRules?.active()&&wcGeoRules.heightAt?.(x,z);return Number.isFinite(q)?q:null;}
+function wcCrashGround(c){return wcCrashFloorAt(c.x,c.z)??0;}
 function wcCrashWet(){return currentClimate().wet||0;}
 function wcCrashImpact(c,speed,other,zone){
  if(!active()||roomAt)return false;const a=actor();if(a&&D(a,c)>100)return false;
- return wcCrashRuntime.impact(c,speed,other,zone,wcCrashGround(c),wcCrashWet(),performance.now());
+ return wcCrashRuntime.impact(c,speed,other,zone,wcCrashGround(c),wcCrashWet(),performance.now(),wcGeoRules?.active()?wcCrashFloorAt:null);
 }
 function wcCrashWreck(c,wet=false){if(!active()||roomAt||D(c,actor())>120)return;wcCrashRuntime.wreck(c,wcCrashGround(c),!!wet,performance.now());}
-function wcCrashDust(x,y,z,count){if(roomAt||!active())return false;wcCrashRuntime.dust(x,y,z,Math.min(10,count),wcCrashGround({x,z}),wcCrashWet());return true;}
+function wcCrashDust(x,y,z,count){if(roomAt||!active())return false;const g=wcCrashGround({x,z});wcCrashRuntime.dust(x,g+y,z,Math.min(10,count),g,wcCrashWet());return true;}
 function wcCrashTick(now,dt){
  const key=regionIndex+'|'+(wcGeoRules?.active()?location.search:'classic');
  if(key!==wcCrashContext||roomAt!==wcCrashRoom||clock+.01<wcCrashClock){wcCrashRuntime.reset();wcCrashContext=key;wcCrashRoom=roomAt;}wcCrashClock=clock;
  if(!active()||roomAt){wcCrashRuntime.step(dt,0,0,quality===1?120:280);return;}
- const wx=.6+.35*Math.sin(worldClock()*.045),wz=.34+.29*Math.cos(worldClock()*.029);wcCrashRuntime.step(dt,wx,wz,quality===1?120:quality===2?220:280);
+ const wx=.6+.35*Math.sin(worldClock()*.045),wz=.34+.29*Math.cos(worldClock()*.029);wcCrashRuntime.step(dt,wx,wz,quality===1?120:quality===2?220:280,wcGeoRules?.active()?wcCrashFloorAt:null);
  const a=actor(),wet=wcCrashWet();for(const c of cars){if((c.cc93Wreck||c.damage>=72)&&D(c,a)<85)wcCrashRuntime.plume(c,wcCrashGround(c),wet,now);}
 }
 function wcCrashBillboards(camera,values,out){

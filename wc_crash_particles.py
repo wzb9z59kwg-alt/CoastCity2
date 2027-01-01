@@ -23,7 +23,7 @@ def apply(source):
     one(b'cc48Sidewalks();cc93Tick(now,dt);',b'cc48Sidewalks();wcCrashTick(now,dt);cc93Tick(now,dt);')
     one(b'if(!outside){ivStreetMetro();drawFX()}}',b'if(!outside){ivStreetMetro();drawFX();wcCrashDraw(c)}}')
     one(b'geoY=0;}};\nconst oldGameFrame',b'geoY=0;}wcCrashDraw(c);};\nconst oldGameFrame')
-    one(b'wcGeoRules={active:()=>activated,swimming:geoSwim};',b'wcGeoRules={active:()=>activated,swimming:geoSwim,heightAt:(x,z)=>heightAt(x,z)};')
+    one(b'wcGeoRules={active:()=>activated,swimming:geoSwim};',b'wcGeoRules={active:()=>activated,swimming:geoSwim,heightAt:(x,z)=>need(x,z)?heightAt(x,z):null};')
     one(b"function impactFX(x,y,z,count=7,kind='hit'){",b"function impactFX(x,y,z,count=7,kind='hit'){if(kind==='dust'&&wcCrashDust(x,y,z,count))return;")
     one(b"if(Math.abs(car.v)>4){impactFX(x,.5,z,6,'dust');damageFlash",b"if(Math.abs(car.v)>4){damageFlash")
     one(b'function cc93Blast(x,z,power=1){cc93Context();cc93Fx.push({x,z,t:performance.now(),power});',b'function cc93Blast(x,z,power=1,legacyVisual=true){cc93Context();if(legacyVisual)cc93Fx.push({x,z,t:performance.now(),power});')
