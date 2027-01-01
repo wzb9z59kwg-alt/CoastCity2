@@ -56,7 +56,7 @@ function wcHumanRenderPose(m,x,y,z,a,size,tilt,character,joints,roll,face,own,p)
  if(!inCar&&!vehicleEntry&&now-st.exit<1050&&speed<.22)state.exit=clamp((now-st.exit)/1050,0,1);
  if(local&&!inCar&&!vehicleEntry&&cc94Swim(player))state.swim=true;
  if(local&&!inCar&&(jump>0||jv>0))state.jump=clamp((4.5-jv)/9,0,1);
- else if(local&&player.landingUntil>clock)state.land=1-clamp((player.landingUntil-clock)/.32,0,1);
+ else if(local&&player.landingUntil>clock)state.land=1-clamp((player.landingUntil-clock)/wcHumanLandingDuration,0,1);
  const dance=local?cc49DancePhase():p.cc49DanceSince!=null?Math.max(0,(now-p.cc49DanceSince)/1000)+.001:0;
  if(dance||local&&wcPad.dance>clock){state.dance=dance?dance-.001:t;state.danceStyle=local?wcHumanDanceStyle:p.wcHumanDanceStyle||0;}
  if(p.melee&&p.melee.until>clock){state.melee=p.melee.kind;state.meleePhase=clamp((clock-p.melee.start)/(p.melee.until-p.melee.start),0,1);}

@@ -50,7 +50,7 @@ const WCHumanV3=(()=>{
  const lodPacks=new Map(),lodCache=new Map();
  const cache=new Map(),textures=new Map(),queue=[],identity=new WeakMap(),actorStates=new WeakMap();
  let motion=null,motionPromise=null,inflight=0,serial=0,gpu=null,failed=false;
- const get=path=>fetch(BASE+path+(path==='ref-lod.whv'?'?rev=20270101-native-rig2':path==='motion.whv'?'?rev=20270101-transitions2':''),{cache:'force-cache'}).then(r=>{if(!r.ok)throw Error('Human V3 HTTP '+r.status);return r.arrayBuffer()});
+ const get=path=>fetch(BASE+path+(path==='ref-lod.whv'?'?rev=20270101-native-rig2':path==='motion.whv'?'?rev=20270101-jumpland1':''),{cache:'force-cache'}).then(r=>{if(!r.ok)throw Error('Human V3 HTTP '+r.status);return r.arrayBuffer()});
  function init(gl,prog,A,U){
   if(gpu)return gpu;const loc=k=>gl.getUniformLocation(prog,k),attr=k=>gl.getAttribLocation(prog,k);
   gpu={gl,prog,A,U,uv:attr('wcHumanUV'),joint:attr('wcHumanJoint'),weight:attr('wcHumanWeight'),on:loc('wcHumanOn'),bones:loc('wcHumanBone[0]'),texOn:loc('wcHumanTexOn'),alpha:loc('wcHumanAlpha'),skin:loc('wcHumanSkin'),grip:loc('wcHumanGrip'),expression:loc('wcHumanExpression'),tex:loc('wcHumanTex')};
@@ -59,7 +59,7 @@ const WCHumanV3=(()=>{
  }
  function preload(){
   if(!motionPromise)motionPromise=get('motion.whv').then(decode).then(o=>{
-   if(o.meta.joints!==18||![37,39,43].includes(o.meta.clips.length))throw Error('Human V3 rig mismatch');
+   if(o.meta.joints!==18||![37,39,43,45].includes(o.meta.clips.length))throw Error('Human V3 rig mismatch');
    motion=new Map(o.meta.clips.map(c=>[c.name,{...c,mat:new Float32Array(o.buffer,o.base+c.offset,c.frames*18*16),hands:new Float32Array(o.buffer,o.base+c.hand,c.frames*3)}]));
    if(!clipNames.every(k=>motion.has(k)))throw Error('Human V3 missing animation');
   }).catch(e=>{failed=true;console.warn('Human V3 motion:',e);});
@@ -98,8 +98,11 @@ const WCHumanV3=(()=>{
    points.set(k,[x,y,z,j[0]*16,j[1]*16,j[2]*16,j[3]*16,w[0]/sum,w[1]/sum,w[2]/sum,w[3]/sum]);
   }
  }
- function shoeLift(points,mat,sizeY){if(!points?.length)return 0;let low=Infinity;
+ function shoeMin(points,mat,sizeY){if(!points?.length)return 0;let low=Infinity;
   for(let i=0;i<points.length;i+=11){let y=0;const X=points[i],Y=points[i+1],Z=points[i+2];for(let j=0;j<4;j++){const w=points[i+7+j];if(w<=0)continue;const b=points[i+3+j];y+=w*(mat[b+1]*X+mat[b+5]*Y+mat[b+9]*Z+mat[b+13]);}low=Math.min(low,y*sizeY);}
+  return low;
+ }
+ function shoeLift(points,mat,sizeY){const low=shoeMin(points,mat,sizeY);
   // Correct only penetration. Preserve real airborne phases of running, jumping etc.
   return low<0?clamp(-low+.003,0,.18):0;
  }
@@ -441,12 +444,12 @@ const WCHumanV3=(()=>{
  function render(m,p,s,where){
   const g=gpu,{gl,A,U}=g,now=performance.now();let [name,value,loop]=choose(s);
   const gaitName=name.startsWith('carry')?name.slice(5).toLowerCase():name,walking=['walk','run','sneak'].includes(gaitName);
-  const clipName=walking&&motion.get('fastWalk')&&gaitName!=='sneak'?(s.speed>4.5?'run':s.speed>2.65?'jog':'walk'):gaitName,c=motion.get(clipName),key=name+'|'+clipName;
+  const clipName=!s.carry&&['jump','land'].includes(gaitName)&&motion.has(gaitName+'Capture')?gaitName+'Capture':walking&&motion.get('fastWalk')&&gaitName!=='sneak'?(s.speed>4.5?'run':s.speed>2.65?'jog':'walk'):gaitName,c=motion.get(clipName),key=name+'|'+clipName;
   let st=actorStates.get(p);if(!st){let diversity=.25;if(/^ref-|^npc-|^police-/.test(m.name)){let seed=2166136261;for(const k of String(p.identity?.seed??p.wcV2Seed??p.seed??p.id??npcId(p)))seed=Math.imul(seed^k.charCodeAt(0),16777619)>>>0;diversity=(seed%997)/997;}st={name:key,at:now,diversity,mat:new Float32Array(288),prev:new Float32Array(288),hand:new Float32Array(3),previousHand:new Float32Array(3)};sample(name,value,loop,st.mat,st.hand,s.carry,m,clipName);actorStates.set(p,st);}
-  if(st.name!==key){st.name=key;st.at=now;st.prev.set(st.mat);st.previousHand.set(st.hand);st.sampleAt=-Infinity;}
+  if(st.name!==key){st.fromCapturedAction=st.name.endsWith('Capture');st.name=key;st.at=now;st.prev.set(st.mat);st.previousHand.set(st.hand);st.sampleAt=-Infinity;}
   const trans=transitionPlan(st,s,where,now,gaitName,m),travel=locomotionPhase(st,s,where,now,clipName,m);if(walking)value=travel.phase*motion.get(clipName).duration;
-  if(trans)st.smoothUntil=now+240;const recovery=!!(c?.mocap&&now<(st.smoothUntil||0)&&(walking||gaitName==='idle')),continuity=recovery&&st.footHistory?{history:st.footHistory,now,speed:s.speed||0,relaxPins:!walking&&(!trans||trans.weight<.2)}:null;
-  const w=clamp((now-st.at)/160,0,1),t=w*w*(3-2*w),captureBlend=!!(c?.mocap&&(walking||trans||recovery));
+  if(trans)st.smoothUntil=now+240;if(st.fromCapturedAction&&(walking||gaitName==='idle')&&now-st.at<160)st.smoothUntil=st.at+240;const recovery=!!(c?.mocap&&now<(st.smoothUntil||0)&&(walking||gaitName==='idle')),continuity=recovery&&st.footHistory?{history:st.footHistory,now,speed:s.speed||0,relaxPins:!walking&&(!trans||trans.weight<.2)}:null;
+  const capturedAction=!!c?.mocap?.action,actionRecovery=st.fromCapturedAction&&(walking||gaitName==='idle'),w=clamp((now-st.at)/(capturedAction?(st.fromCapturedAction?65:100):160),0,1),t=w*w*(3-2*w),captureBlend=!!(c?.mocap&&(walking||trans||recovery||capturedAction||actionRecovery));
   if(!m.lod||now-(st.sampleAt??-Infinity)>=1000/30){
    sample(name,value,loop,st.mat,st.hand,s.carry,m,clipName);
    if(trans&&trans.weight>.0001){
@@ -457,7 +460,12 @@ const WCHumanV3=(()=>{
     blendRigPose(st.mat,tm,trans.weight,modelPivots(m),walking?.38:1);for(let i=0;i<3;i++)st.hand[i]+=(th[i]-st.hand[i])*trans.weight;
    }
    if(captureBlend&&w<1&&st.prev[15]!==0){blendRigPose(st.mat,st.prev,1-t,modelPivots(m));for(let i=0;i<3;i++)st.hand[i]=st.previousHand[i]*(1-t)+st.hand[i]*t;}
-   if(c?.mocap&&walking){const d=capturedLegs(st.mat,m,c,travel,where,continuity);st.hand[1]-=d;}
+   if(capturedAction){
+    // The actor's physical jump Y is already supplied by the game. Remove only
+    // the local source sole elevation, leaving the full captured body motion.
+    const [,,,,size]=where;const dy=clamp(-shoeMin(m.support,st.mat,1)+.003/(size[1]*m.scale),-.30,.30);
+    for(let j=0;j<18;j++)st.mat[j*16+13]+=dy;st.hand[1]+=dy;
+   }else if(c?.mocap&&walking){const d=capturedLegs(st.mat,m,c,travel,where,continuity);st.hand[1]-=d;}
    else if(trans?.clip==='stopMove'){const c0=motion.get(trans.clip),tr=trans.state.travel;tr.phase=trans.phase;const d=capturedLegs(st.mat,m,c0,tr,where,continuity);st.hand[1]-=d;}
    else if(recovery&&gaitName==='idle'){const tr=st.idleTravel??={phase:0,stride:c.mocap.stride,plants:[null,null]};const d=capturedLegs(st.mat,m,c,tr,where,continuity);st.hand[1]-=d;}
    else if(!m.nativeMotion&&!c?.mocap){if(['walk','run','sneak','idle'].includes(name))relaxedHands(st.mat);if(walking){const r=weightLegs(st.mat,travel.phase,travel.stride,gaitName==='run',1,travel,where,m);for(let z=0;z<3;z++)st.hand[z]+=r.shift[z];}}
