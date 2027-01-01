@@ -28,10 +28,24 @@ function wcCabinSteeringPose(m,f,w){
 }
 function wcCabinMotionSkin(m,row,c,f,state,key){
  if(!m||!m.wcHumanV3)return false;
- const sourceFloor=wcMoreVehicleFit(key)?.sourceFloor??wcMoreTinyCabinBank[key]?.floor;
+ const fit=wcMoreVehicleFit(key),sourceFloor=fit?.sourceFloor??wcMoreTinyCabinBank[key]?.floor;
  if(Number.isFinite(sourceFloor)){
-  const floor=wcMoreBodyFitPoint(key,0,sourceFloor*.001,0)[1];
+  // Ordinary driver feet rest on the real source underfoot region rather
+  // than the minimum seat mesh vertex (which was up to .2m too high).
+  // Fitted measurements include a 20mm shell thickness/cabin reserve.
+  const driverFloor={suv:.365,van:.211};
+  const footZ={suv:.67,van:.64,sport:.67,hyper:.69,black:fit?.sourceFloor?.40:undefined}[key];
+  // Retain original seated source pose for five source-specific tight fits;
+  // the measured footwell envelope is not safe for those model/vehicle pairs.
+  const excluded=(key==='suv'&&['ref-f06','ref-f14'].includes(m.name))||(key==='sport'&&['ref-f13','ref-m06'].includes(m.name))||(key==='hyper'&&m.name==='ref-f13');
+  const relaxed=f.driver&&Number.isFinite(footZ)&&!excluded;
+  const floor=relaxed&&!fit?.sourceFloor&&Number.isFinite(driverFloor[key])?driverFloor[key]:wcMoreBodyFitPoint(key,0,sourceFloor*.001,0)[1];
   state.cabinFloor=(floor+.012-f.y)/(f.size[1]*m.scale);
+  if(relaxed){
+   state.cabinFootForward=(footZ-(m.name==='ref-f03'&&key!=='black'?.075:0)-f.z)/(f.size[2]*m.scale);
+   state.cabinFootLateral=(key==='sport'||key==='hyper'?.073:.090)/(f.size[0]*m.scale);
+   state.cabinFootExact=key==='black';
+  }
  }
  if(f.driver){const w=wcCabinSteeringState(c,key),tube=Math.min(.014,w.radius*.095);state.cabinSteering=wcCabinSteeringPose(m,f,w);state.cabinWheel={center:[w.center[0]-f.x,w.center[1]-f.y,w.center[2]-f.z],major:w.radius-tube,tube,tilt:w.tilt};}
  return window.wcV3RenderCabin?.(m,row,state,wcCabinMotionSeat(c,f))===true;
