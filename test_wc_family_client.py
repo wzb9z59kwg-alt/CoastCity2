@@ -13,6 +13,8 @@ def main():
     assert b'function cc93Start(c,wet=false){if(c)c.v=0;return;' in family
     assert b'function ivMilitaryStart(kind){return false;' in family
     assert b'function onlineConnect(create){return false;' in family
+    assert b"window.wcFamilySanitize?.();if(!mapOpen&&!ivTrip&&!window.wcCrownTitleActive?.()){if(scene==='play'){const used=wcOriginalColdFrame(" in family
+    assert b"node.getAttribute('href')!=='/assets/wc-newcar-credits.txt'" in family
     assert b'const onlineB=button' not in family and b'const onlineB=button' in full
     assert b'What the fuck machst du?' not in family and b'What the fuck machst du?' in full
     assert b'CROWN CITY: SV' not in family and b'CROWN CITY: SV' in full

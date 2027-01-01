@@ -63,7 +63,7 @@
  const observer=new MutationObserver(records=>{for(const r of records){if(r.type==='childList')for(const n of r.addedNodes)scan(n);else if(r.target?.parentNode?.nodeType===1&&blocked(r.target.parentNode))disable(r.target.parentNode);}});observer.observe(document.body,{subtree:true,childList:true,characterData:true});scan(document.body);
  // IDs are still retained because existing native engine references expect them.
  // Pointer, keyboard-generated and scripted clicks cannot invoke hidden actions.
- window.addEventListener('click',e=>{const node=e.target?.closest?.('button,a,[role=button]');if(!node)return;if(blocked(node)||node.dataset.familyBlocked==='true'||node.tagName==='A'){e.preventDefault();e.stopImmediatePropagation();}},true);
+ window.addEventListener('click',e=>{const node=e.target?.closest?.('button,a,[role=button]');if(!node)return;if(blocked(node)||node.dataset.familyBlocked==='true'||(node.tagName==='A'&&node.getAttribute('href')!=='/assets/wc-newcar-credits.txt')){e.preventDefault();e.stopImmediatePropagation();}},true);
  const hold=()=>{document.title='WURST CITY – Peaceful';for(const id of ids){const n=document.getElementById(id);if(n)disable(n);}};hold();
  const s=document.createElement('style');s.textContent='[data-family-blocked=true],body[data-family-edition] #hud #aim,body[data-family-edition] #hud #weapons,body[data-family-edition] #hud #stars,body[data-family-edition] #hud #cross,body[data-family-edition] #hud #wcCrownAmmo{display:none!important;pointer-events:none!important;visibility:hidden!important}body[data-family-edition] #wcCrownTitle h1{font-size:clamp(35px,8vw,95px)}';document.head.append(s);
 })();

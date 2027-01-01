@@ -15,6 +15,11 @@ def apply(source):
     one('draw(model,o.x,wcBodyY,o.z,o.a,o.cc93Wreck===2?','wcCabinRenderBody(o,wcBodyY,wcBodyPitch,wcBodyRoll);draw(model,o.x,wcBodyY,o.z,o.a,o.cc93Wreck===2?')
     one('if(c===car)geoDrawRiders(c,geoOwnVehicle);drawCarDamage(c);','drawCarDamage(c);')
     one('geoDrawOccupant(o,o,0);geoDrawRiders(o,o.vehicleId);window.coastCity63.drawWheels(o,()=>draw(wcMoreVehicleModel(o)||carModels[0],o.x,0,o.z,o.a,o.t||[.2,.65,.75]));','window.coastCity63.drawWheels(o,()=>{wcCabinRenderRemote(o);draw(wcMoreVehicleModel(o)||carModels[0],o.x,0,o.z,o.a,o.t||[.2,.65,.75]);});')
+    # Geographic occupants live inside a later IIFE. Only forward the existing
+    # local/remote drawing callbacks, and keep private seat state in that IIFE.
+    one('function geoPeerInterpolation(o,dt){',"""window.wcV3RenderLocalGeoRiders=function(c){if(activated&&c===car)geoDrawRiders(c,geoOwnVehicle);};
+window.wcV3RenderRemoteGeoCabin=function(c){if(activated&&c){geoDrawOccupant(c,c,0);geoDrawRiders(c,c.vehicleId);}};
+function geoPeerInterpolation(o,dt){""")
     one("if(i>=2&&(key==='sport'||key==='hyper'))return false;","if(i>=2&&(key==='sport'||key==='hyper')){if(!wcCabinBadSeats.has(row)){wcCabinBadSeats.add(row);if(local)notice('Dieser Sportwagen hat nur zwei Sitze. Bitte aussteigen.');else console.warn('Legacy seat outside two-seat cabin',row.slot);}return true;}")
     one('if(!m)return false;\n const f=wcTrafficCabinFit(key,m,{i}),p=carLightPoint(c,f.x,f.z),state=', 'if(!m||!m.wcHumanV3)return true;\n const f=wcTrafficCabinFit(key,m,{i}),state=')
     one('try{WCHumanV3.render(m,row,state,[p.x,f.y+(c===car?(c.airY||0):0),p.z,c.a,f.size,0,0]);return true;}finally{bound=null;}', 'return wcCabinMotionSkin(m,row,c,f,state,key);')

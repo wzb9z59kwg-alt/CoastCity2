@@ -14,7 +14,7 @@ function wcPadYield(){
   if(keys.size){input.x=Number(keys.has('d')||keys.has('arrowright'))-Number(keys.has('a')||keys.has('arrowleft'));input.y=Number(keys.has('w')||keys.has('arrowup'))-Number(keys.has('s')||keys.has('arrowdown'));}else restoreMovement();
   input.fire=false;aim=false;
  }
- wcPad.owned=false;wcPad.sprint=false;wcPad.wall=null;wcPad.wheel=false;wcPad.hover=-1;wcPad.held=0;
+ wcPad.owned=false;wcPad.sprint=false;wcPad.wall=null;wcPad.dance=0;wcPad.wheel=false;wcPad.hover=-1;wcPad.held=0;
 }
 function wcPadInvalidate(){wcPadYield();wcPad.armed=false;wcPad.wasActive=null;wcPad.prev=[];}
 function wcPadClear(){wcPadInvalidate();wcPad.id=null;wcPad.signature='';}

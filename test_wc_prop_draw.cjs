@@ -31,7 +31,7 @@ for(let i=0;i<6;i++)check(i,'loading');
 if(mode==='main')for(let i=1;i<=5;i++){
  ctx.weapon=i;draws.length=0;ctx.category=i;
  vm.runInContext(i<4?'showEquipment(model,player,10,2,20,0,0,Infinity,draw,[1,.8,1])':'ccHandExtra(category,model,10,2,20,0,[1,.8,1],0,draw)',ctx);
- assert.equal(draws.length,1);assert(draws[0][0].n>0&&draws[0].slice(1,4).every(Number.isFinite));
+ assert.equal(draws.length,1);assert(draws[0][0].n>0&&draws[0].slice(1,4).every(Number.isFinite));const propSize=draws[0][6];assert(propSize[0]>1&&propSize[1]>.8&&propSize[2]>1,'cosmetic art size must not be hidden by actor hand');assert(Math.abs(propSize[1]/propSize[0]-.8)<1e-8,'uniform prop art factor preserves body aspect ratio');
 }
 for(const [id,key] of [[1,'pistol'],[3,'long']]){
  const bytes=zlib.gunzipSync(fs.readFileSync('wc_refprop_'+key+'.bin.gz'));

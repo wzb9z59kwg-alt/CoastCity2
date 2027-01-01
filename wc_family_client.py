@@ -73,7 +73,11 @@ def apply(source):
     one("const classic=by('wcCrownClassic');if(classic)button(sheet,'cc-panelbtn','Zur Classic-Welt',()=>invoke(classic));",'const classic=null;')
     one("else {const newer=[...nativeMenu.querySelectorAll('button')].find(x=>!root.contains(x)&&/NEUE STADT.*ORIGINALMODELLE/i.test(x.textContent));if(newer)button(sheet,'cc-panelbtn','Neue Stadt · Originalmodelle',()=>invoke(newer));}",'')
     one('ccChatSetup();ivInstall(ivBaseFeatures,ivRevision);dotSetup();','ivInstall(ivBaseFeatures,ivRevision);')
-    one('if(!mapOpen&&!ivTrip&&!window.wcCrownTitleActive?.()){render();window.cc36LastRender=now;}', 'window.wcFamilySanitize?.();if(!mapOpen&&!ivTrip&&!window.wcCrownTitleActive?.()){render();window.cc36LastRender=now;}')
+    # The current repair runtime measures actual frame completion and schedules
+    # cold source uploads inside this render gate. Sanitize prior to that
+    # gate, preserving both new hooks and their exact execution ordering.
+    gate="if(!mapOpen&&!ivTrip&&!window.wcCrownTitleActive?.()){if(scene==='play'){const used=wcOriginalColdFrame("
+    one(gate,"window.wcFamilySanitize?.();"+gate)
     one("button('FOTOGALERIE | '+lifeState.photos.length+' Bilder',ccPeaceGallery);","button('FOTO AUFNEHMEN',()=>{ccPeaceClose();ccPeacePhotoMode=true;ccPeaceTakePhoto();ccPeacePhotoMode=false;aim=false;},!!car);button('FOTOGALERIE | '+lifeState.photos.length+' Bilder',ccPeaceGallery);")
     # Keep local game sound effects, not firearm/combat sounds or spoken/recorded dialogue.
     guard('function soundEvent(id){',"if(!['door','bump','step','jump','purchase','success','click','water','splash','pet','horn'].includes(id))return;")

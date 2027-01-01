@@ -52,6 +52,32 @@ function wcMoreBindWheelFit(m){
 
 const wcMoreSpecial={'coast-luxury':'luxury','coast-lambo':'sport','coast-bolide':'hyper'};
 const wcMoreCache=new Map(),wcMoreWanted=new Map(),wcMoreFailures=new Map(),wcMoreMidSet=new Set(),wcMoreVariantCache=new WeakMap();
+// Rank the actual active traffic once per frame after the real camera updates.
+// Shadows, opaque and glass passes reuse the same choice; insertion order can
+// no longer consume the nearest visible car's detail slot.
+const wcMoreDetailPlan=new Map(),wcMorePriorityKeys=new Set(),wcMoreDetailHistory=new WeakMap();let wcMorePlanTick=-1;
+function wcMorePlanTraffic(){
+ if(wcMorePlanTick===wcMoreTick)return;wcMorePlanTick=wcMoreTick;wcMoreDetailPlan.clear();wcMorePriorityKeys.clear();
+ if(typeof cars==='undefined'||!Array.isArray(cars)||!Array.isArray(wcOriginalEye)||roomAt)return;
+ const ex=wcOriginalEye[0],ez=wcOriginalEye[2],focus=car||(typeof player!=='undefined'?player:null),fx=focus?focus.x-ex:0,fz=focus?focus.z-ez:0,fl=Math.hypot(fx,fz);
+ const low=quality<2||fps<25,high=quality>=3&&fps>=30,limit=low?26:high?65:40,midCap=low?(fps<12?2:3):high?4:3,nearCap=low?0:high?2:1,midBudget=low?(fps<12?12000:15500):high?18000:13500;
+ const candidates=[],active=typeof peers!=='undefined'&&peers?.values?[...cars,...Array.from(peers.values()).filter(o=>o?.car&&o.seat!=='passenger')]:cars,seen=new Set();for(const o of active){if(!o||o===car||seen.has(o)||vehicleEntry?.c===o||o.geoOwned==='flyer'||o.geoOwned==='tank')continue;seen.add(o);
+  const dx=o.x-ex,dz=o.z-ez,d2=dx*dx+dz*dz;if(!Number.isFinite(d2)||d2>limit*limit)continue;
+  const d=Math.sqrt(d2),behind=fl>1&&d>8&&(dx*fx+dz*fz)<-.30*fl*d,score=d*(behind?2.3:1)*(wcMoreDetailHistory.get(o)===wcMoreTick-1?.89:1);candidates.push({o,d,score,behind,key:wcMoreSourceKey(o)});}
+ candidates.sort((a,b)=>a.score-b.score||a.d-b.d);let nn=0,nm=0,tri=0;
+ for(const c of candidates){if(!c.key)continue;const {o,key,d}=c;
+  // At low FPS, use source UV mid for the closest visible cars; at higher
+  // quality reserve full near geometry only for the nearest few cars.
+  const midCost=Math.max(wcMoreData[key][1],(typeof wcTexCarMidCounts!=='undefined'&&wcTexCarMidCounts[key]||0)+(wcMoreVehicleFit(key)?.sourceFloor?0:1200));
+  let level=null;if(!c.behind&&nn<nearCap&&d<=(high?19:11)){level='near';nn++;}
+  else if(nm<midCap&&tri+midCost<=midBudget&&(!c.behind||d<10)){level='mid';nm++;tri+=midCost;}
+  if(!level)continue;wcMoreDetailPlan.set(o,level);wcMoreDetailHistory.set(o,wcMoreTick);
+  if(wcMorePriorityKeys.size<3||wcMorePriorityKeys.has(key)||(car&&wcMoreSourceKey(car)===key))wcMorePriorityKeys.add(key);
+  // Prefer loading the compact complete textured mid mesh immediately. The
+  // same genuine atlas then upgrades near, rather than waiting on a large load.
+  wcMoreGet(key,'mid',9);if(level==='near')wcMoreGet(key,'near',7);
+ }
+}
 let wcMoreTick=0,wcMoreBusy=false,wcMoreActive='',wcMoreDamageBuilds=1,wcMoreDamageBytes=0,wcMoreDamageBusy=false;
 const wcMoreDamageCache=new Map(),wcMoreDamageWanted=new Map(),wcMoreLastDamage=new WeakMap();
 let wcMoreDamageActive=null; // one active worker/idle job retains its source UV atlas
@@ -340,11 +366,12 @@ function wcMoreDamageModel(c,base){
   for(const [k,r] of wcMoreDamageWanted)if(r.priority<3&&(!victim||r.priority<victim[1].priority||r.priority===victim[1].priority&&r.frame<victim[1].frame))victim=[k,r];
   if(victim)wcMoreDamageWanted.delete(victim[0]);
  }
- if((own||quality>=2&&fps>=28)&&(wcMoreDamageWanted.size<6||wcMoreDamageWanted.has(key))){
+ const ranked=wcMoreDetailPlan.has(c);
+ if((own||ranked||quality>=2&&fps>=28)&&(wcMoreDamageWanted.size<6||wcMoreDamageWanted.has(key))){
   wcMoreDamageWanted.set(key,{base,state,frame:wcMoreTick,priority:Math.max(wcMoreDamageWanted.get(key)?.priority||0,own?3:base.wcMoreLevel==='near'?2:1)});
   wcMoreDamagePump();
  }
- if(own)return wcMoreDamagePrevious(c,base,state)||base;
+ if(own||ranked)return wcMoreDamagePrevious(c,base,state)||base;
  const compact=wcMoreCache.get(base.wcMoreKey+'-tiny')?.model;
  if(compact){const model=wcMoreDamageModel(c,compact);if(model?.wcMoreDamaged)return model;}
  return wcMoreDamagePrevious(c,base,state)||compact||base; // never swap to a legacy body
@@ -415,7 +442,7 @@ function wcMoreGet(key,level,priority){
 }
 function wcMoreVehicleFrame(){
  wcMoreBoundWheelFit=undefined;
- wcMoreTick++;wcMoreDamageBuilds=1;wcMoreMidSet.clear();wcMoreEvict();wcMoreEvictDamage();wcMoreDamagePump();
+ wcMoreTick++;wcMoreDamageBuilds=1;wcMoreMidSet.clear();wcMoreDetailPlan.clear();wcMorePlanTick=-1;wcMoreEvict();wcMoreEvictDamage();wcMoreDamagePump();
  // A handful of compact source bodies should be available before high-detail uploads.
  if(typeof scene!=='undefined'&&scene==='play')for(const k of ['sedan','suv','black','classic','van'])wcMoreGet(k,'tiny',6);
  wcMorePump();
@@ -428,6 +455,7 @@ function wcMoreVehicleModel(c){
  const maxRange=high?190:quality===2?190:165;
  if(d>maxRange&&!own)return null;
  const compact=wcMoreGet(key,'tiny',own?8:6);
+ if(typeof cars!=='undefined'&&Array.isArray(cars))wcMorePlanTraffic();
  if(own){
   // The car under direct control merits a complete source body at ALL presets.
   const level=quality>=2&&fps>=30?'near':'mid';
@@ -435,6 +463,15 @@ function wcMoreVehicleModel(c){
   if(!model&&level==='near')model=wcMoreGet(key,'mid',9);
   if(!model&&level==='mid'&&wcMoreCache.has(key+'-near'))model=wcMoreGet(key,'near',9);
   return wcMoreDamageModel(c,model||compact);
+ }
+ // The rank is shared by all actual traffic draws in a frame. Never send a
+ // near selected model back to tiny just because a shadow pass ran first.
+ if(typeof cars!=='undefined'&&Array.isArray(cars)){
+  const planned=wcMoreDetailPlan.get(c);if(!planned)return wcMoreDamageModel(c,compact);
+  let m=wcMoreGet(key,planned,planned==='near'?7:9);
+  if(!m&&planned==='near')m=wcMoreGet(key,'mid',9);
+  if(m){if(planned==='near')wcRefCarNear.add(c);else wcMoreMidSet.add(c);return wcMoreDamageModel(c,m);}
+  return wcMoreDamageModel(c,compact);
  }
  // Performance keeps one genuine UV-decimated source car in the closest
  // street view. All other traffic keeps the inexpensive shared source LOD.
