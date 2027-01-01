@@ -9,7 +9,18 @@ def apply(source):
         source=source.replace(a,b,1)
     one(b'const carriedEquipment=(()=>{',JS+b'\nconst carriedEquipment=(()=>{')
     one(b'draw(carriedEquipment[armed],p.x,h,p.z,a,white,bodyScale,0,',b'draw(wcRefGearFor(armed,p),p.x,h,p.z,a,white,bodyScale,0,')
-    one(b'drawFn(carriedEquipment[equipped].wcCarryMesh,tx,',b'drawFn(wcRefGearFor(equipped,p).wcCarryMesh,tx,')
+    # Keep visual attachments in the same display transform as the character body.
+    one(b'function showEquipment(m,p,x,y,z,a,amount,elapsed,drawFn){',b'function showEquipment(m,p,x,y,z,a,amount,elapsed,drawFn,size=unit){')
+    one(b'const tx=x+c*(h[0]-pivot[0])+q*(h[2]-pivot[2]),tz=z-q*(h[0]-pivot[0])+c*(h[2]-pivot[2]);',b'const tx=x+c*(h[0]-pivot[0])*size[0]+q*(h[2]-pivot[2])*size[2],tz=z-q*(h[0]-pivot[0])*size[0]+c*(h[2]-pivot[2])*size[2];const attachmentY=y+(m?.wcPresentationLift||0)+(h[1]-pivot[1])*size[1],visual=wcRefGearDisplay(equipped,p);if(!visual)return;')
+    one(b'drawFn(carriedEquipment[equipped].wcCarryMesh,tx,y+h[1]-pivot[1],tz,a+angles[1],white,unit,angles[0]',b'drawFn(visual,tx,attachmentY,tz,a+angles[1],white,size,angles[0]')
+    one(b'own?performance.now()-recoilAt:Infinity,oldDraw);',b'own?performance.now()-recoilAt:Infinity,oldDraw,size);')
+    one(b'y+h[1]*size[1],z-q*h[0]*size[0]',b'y+(m?.wcPresentationLift||0)+h[1]*size[1],z-q*h[0]*size[0]')
+    one(b'/* No back-mounted inventory in the alternate player draw. */',b'''/* No back-mounted inventory in the alternate player draw. */
+   if(active()&&ccLoadoutOn()){
+    const held=ccHeld(player,character?.[3]||0,tilt),visualModel=m&&(m.wcHumanV3||!failed)?m:null;
+    if(held>0&&held<4)showEquipment(visualModel,player,x,y,z,a,gestureAmount,Infinity,draw,size);
+    else if(held>=4&&held<=5)ccHandExtra(held,visualModel,x,y,z,a,size,gestureAmount,draw);
+   }''')
     one(b'ccLoadoutOn()&&carriedEquipment.includes(mesh)',b'ccLoadoutOn()&&(carriedEquipment.includes(mesh)||wcRefGearMeshIs(mesh))')
     one(b'draw(m.grenade,g.x,g.y,g.z,now*.008);',b'draw(wcRefThrownGear(m.grenade),g.x,g.y,g.z,now*.008);')
     return source

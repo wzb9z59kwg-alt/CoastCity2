@@ -25,6 +25,13 @@ function wcRefGearFor(id,p){
  if(!wcRefGearModels[key]){wcRefGearLoad(key);return old;}
  return wcRefGearModels[key];
 }
+// The ordinary prop pass must always bind a plain-material visual, even while optional
+// reference data is loading or if its upload was incomplete.
+function wcRefGearDisplay(id,p){
+ const mesh=wcRefGearFor(id,p)?.wcCarryMesh,old=carriedEquipment[id]?.wcCarryMesh;
+ const valid=m=>m&&m.b&&Number.isFinite(m.n)&&m.n>0;
+ return valid(mesh)?mesh:valid(old)?old:null;
+}
 function wcRefGearMeshIs(mesh){return !!mesh?.wcSourceGear;}
 function wcRefThrownGear(old){
  if(quality<2)return old;
