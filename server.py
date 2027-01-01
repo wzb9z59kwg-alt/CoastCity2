@@ -5909,6 +5909,9 @@ PEACEFUL_HTML=_iv_safe_door_exit(PEACEFUL_HTML)
 from wc_geo_save import apply as _wcGeoSave
 HTML=_wcGeoSave(HTML,"main")
 PEACEFUL_HTML=_wcGeoSave(PEACEFUL_HTML,"peaceful")
+from wc_geo_navigation import apply as _wcGeoNavigation
+HTML=_wcGeoNavigation(HTML)
+PEACEFUL_HTML=_wcGeoNavigation(PEACEFUL_HTML)
 
 HTML_GZIP=gzip.compress(HTML,compresslevel=6,mtime=0)
 HTML_ETAG='"'+hashlib.sha256(HTML).hexdigest()+'"'
