@@ -50,7 +50,7 @@ const WCHumanV3=(()=>{
  const lodPacks=new Map(),lodCache=new Map();
  const cache=new Map(),textures=new Map(),queue=[],identity=new WeakMap(),actorStates=new WeakMap();
  let motion=null,motionPromise=null,inflight=0,serial=0,gpu=null,failed=false;
- const get=path=>fetch(BASE+path+(path==='ref-lod.whv'?'?rev=20270101-native-rig2':path==='motion.whv'?'?rev=20270101-mocap1':''),{cache:'force-cache'}).then(r=>{if(!r.ok)throw Error('Human V3 HTTP '+r.status);return r.arrayBuffer()});
+ const get=path=>fetch(BASE+path+(path==='ref-lod.whv'?'?rev=20270101-native-rig2':path==='motion.whv'?'?rev=20270101-transitions2':''),{cache:'force-cache'}).then(r=>{if(!r.ok)throw Error('Human V3 HTTP '+r.status);return r.arrayBuffer()});
  function init(gl,prog,A,U){
   if(gpu)return gpu;const loc=k=>gl.getUniformLocation(prog,k),attr=k=>gl.getAttribLocation(prog,k);
   gpu={gl,prog,A,U,uv:attr('wcHumanUV'),joint:attr('wcHumanJoint'),weight:attr('wcHumanWeight'),on:loc('wcHumanOn'),bones:loc('wcHumanBone[0]'),texOn:loc('wcHumanTexOn'),alpha:loc('wcHumanAlpha'),skin:loc('wcHumanSkin'),grip:loc('wcHumanGrip'),expression:loc('wcHumanExpression'),tex:loc('wcHumanTex')};
@@ -59,7 +59,7 @@ const WCHumanV3=(()=>{
  }
  function preload(){
   if(!motionPromise)motionPromise=get('motion.whv').then(decode).then(o=>{
-   if(o.meta.joints!==18||![37,39].includes(o.meta.clips.length))throw Error('Human V3 rig mismatch');
+   if(o.meta.joints!==18||![37,39,43].includes(o.meta.clips.length))throw Error('Human V3 rig mismatch');
    motion=new Map(o.meta.clips.map(c=>[c.name,{...c,mat:new Float32Array(o.buffer,o.base+c.offset,c.frames*18*16),hands:new Float32Array(o.buffer,o.base+c.hand,c.frames*3)}]));
    if(!clipNames.every(k=>motion.has(k)))throw Error('Human V3 missing animation');
   }).catch(e=>{failed=true;console.warn('Human V3 motion:',e);});
@@ -343,9 +343,9 @@ const WCHumanV3=(()=>{
   // Game sprint speed is higher than this captured actor ran: lengthen the
   // cycle before accelerating cadence, and respect original leg reach.
   return c.name==='run'?clamp(base*(.8+.38*(speed/natural)),base*.95,Math.min(3.2,base*1.95)):
-   clamp(base*Math.sqrt(Math.max(.45,speed/natural)),base*.72,base*1.30);
+   clamp(base*Math.sqrt(Math.max(.45,speed/natural)),base*.72,base*(c.name==='walk'?1.14:1.30));
  }
- function contactAt(c,phase,k){const v=c.mocap?.contact?.[k];return !!v&&v[Math.round(phase01(phase)*(v.length-1))]==='1';}
+ function contactAt(c,phase,k){const v=c.mocap?.contact?.[k];return !!v&&v[Math.round((c.mocap?.transition?clamp(phase,0,1):phase01(phase))*(v.length-1))]==='1';}
  function contactWeight(c,phase,k){if(!contactAt(c,phase,k))return 0;const n=c.frames-1;let q=1;for(let i=1;i<=2;i++){if(!contactAt(c,phase-i/n,k)||!contactAt(c,phase+i/n,k)){q=i/3;break;}}return q;}
  function matchedPhase(oldName,next,phase){
   const o=motion.get(oldName),c=motion.get(next);if(!o?.mocap||!c?.mocap)return phase;
@@ -353,12 +353,17 @@ const WCHumanV3=(()=>{
   for(let i=0;i<c.frames-1;i++){const u=i/(c.frames-1),diff=Math.abs(u-phase),s=Math.min(diff,1-diff)+(contactAt(c,u,0)!==b[0]?.55:0)+(contactAt(c,u,1)!==b[1]?.55:0);if(s<score){score=s;best=u;}}
   return best;
  }
- function capturedLegs(mat,m,c,travel,where){
+ function standingPelvis(m,rig){
+  if(Number.isFinite(m.standPelvis))return m.standPelvis;
+  const pose=new Float32Array(288),hand=new Float32Array(3);sample('idle',0,true,pose,hand,0,m,'idle');
+  return m.standPelvis=pivot(pose,0,rig[0])[1];
+ }
+ function capturedLegs(mat,m,c,travel,where,continuity=null){
   const rig=modelPivots(m),[x,,z,a,size]=where,cos=Math.cos(a),sin=Math.sin(a),sx=size[0]*m.scale,sz=size[2]*m.scale,legs=[[9,10,11],[15,16,17]],desired=[],pins=travel.plants??=[null,null];
   const leg=Math.hypot(...vsub(rig[10],rig[9]))+Math.hypot(...vsub(rig[11],rig[10])),base=c.mocap.stride*clamp(leg/.868,.7,1.3),stretch=clamp(travel.stride/base,.72,1.65);let down=0;
   for(let i=0;i<2;i++){
    const [h,k,f]=legs[i],H=pivot(mat,h,rig[h]),K=pivot(mat,k,rig[k]),F=pivot(mat,f,rig[f]),l1=Math.hypot(...vsub(rig[k],rig[h])),l2=Math.hypot(...vsub(rig[f],rig[k]));
-   let target=[F[0],F[1],clamp(F[2]*stretch,-.60,.60)],w=contactWeight(c,travel.phase,i);
+   let target=[F[0],F[1],clamp(F[2]*stretch,-.60,.60)],w=continuity?.relaxPins?0:contactWeight(c,travel.phase,i);
    if(w>0){
     const X=target[0]*sx,Z=target[2]*sz;let pin=pins[i];
     if(!pin)pin=pins[i]={x:x+cos*X+sin*Z,z:z-sin*X+cos*Z,phase:travel.phase};
@@ -366,16 +371,31 @@ const WCHumanV3=(()=>{
     const ex=px-target[0],ez=pz-target[2],e=Math.hypot(ex,ez),limit=Math.min(1,.33/(e||1));target[0]+=ex*w*limit;target[2]+=ez*w*limit;if(e>.33){pin.x+=(x+cos*X+sin*Z-pin.x)*.18;pin.z+=(z-sin*X+cos*Z-pin.z)*.18;}
     pin.phase=travel.phase;
    }else pins[i]=null;
+   // At a captured start/turn/settle, cap the world-space ankle correction
+   // across the blend, rather than snapping from a released plant to idle.
+   if(continuity?.history?.feet?.[i]){
+    const prev=continuity.history.feet[i],dt=clamp((continuity.now-continuity.history.at)/1000,0,.10),X=target[0]*sx,Z=target[2]*sz,wx=x+cos*X+sin*Z,wz=z-sin*X+cos*Z,dx=wx-prev[0],dz=wz-prev[2],limit=Math.max(2.8,continuity.speed*2.65)*dt,k=Math.min(1,limit/(Math.hypot(dx,dz)||1)),px=prev[0]+dx*k-x,pz=prev[2]+dz*k-z;
+    target[0]=(cos*px-sin*pz)/sx;target[2]=(sin*px+cos*pz)/sz;
+    const sy=size[1]*m.scale,dy=target[1]*sy-prev[1];target[1]=(prev[1]+clamp(dy,-Math.max(1.7,continuity.speed)*dt,Math.max(1.7,continuity.speed)*dt))/sy;
+   }
    const d=vsub(target,H),maxL=l1+l2-.004,limit=Math.sqrt(Math.max(.01,maxL*maxL-d[0]*d[0]-d[2]*d[2]));
    down=Math.max(down,H[1]-target[1]-limit);desired.push({target,H,K,F,l1,l2});
   }
-  down=clamp(down,0,.135);
-  for(let j=0;j<18;j++)mat[j*16+13]-=down;
+  // Keep the walking pelvis upright without moving the actor or shoe targets.
+  const upright=c.name==='walk'||c.name==='fastWalk';let rise=0;
+  if(upright){const root=pivot(mat,0,rig[0])[1],floor=standingPelvis(m,rig)-.055;
+   rise=clamp(floor-root,0,.12);for(const d of desired)rise=Math.min(rise,Math.max(0,d.l1+d.l2-.006-(d.H[1]-d.target[1])));
+   down=0;for(const d of desired){const q=vsub(d.target,d.H),L=d.l1+d.l2-.004,Ly=Math.sqrt(Math.max(.01,L*L-q[0]*q[0]-q[2]*q[2]));down=Math.max(down,d.H[1]+rise-d.target[1]-Ly);}
+   down=clamp(down,0,Math.max(0,Math.min(.045,root+rise-floor)));
+  }else down=clamp(down,0,.135);
+  for(let j=0;j<18;j++)mat[j*16+13]+=rise-down;
   for(let i=0;i<2;i++){
-   const [h,k,f]=legs[i],d=desired[i],H=pivot(mat,h,rig[h]),K=pivot(mat,k,rig[k]),F=pivot(mat,f,rig[f]),delta=vsub(d.target,H),u=unit3(delta),l=clamp(Math.hypot(...delta),Math.abs(d.l1-d.l2)+.002,d.l1+d.l2-.002),T=vadd(H,vmul(u,l)),along=(d.l1*d.l1-d.l2*d.l2+l*l)/(2*l),bend=Math.sqrt(Math.max(0,d.l1*d.l1-along*along)),old=vsub(K,H),v=unit3(vsub(old,vmul(u,dot3(old,u))));
+   const [h,k,f]=legs[i],d=desired[i],H=pivot(mat,h,rig[h]),K=pivot(mat,k,rig[k]),F=pivot(mat,f,rig[f]);
+   if(upright){const dx=d.target[0]-H[0],dz=d.target[2]-H[2],dy=d.target[1]-H[1],L=d.l1+d.l2-.004,reach=Math.sqrt(Math.max(.001,L*L-dy*dy)),horizontal=Math.hypot(dx,dz);if(horizontal>reach){const t=reach/horizontal;d.target[0]=H[0]+dx*t;d.target[2]=H[2]+dz*t;if(pins[i]){const X=d.target[0]*sx,Z=d.target[2]*sz;pins[i].x=x+cos*X+sin*Z;pins[i].z=z-sin*X+cos*Z;}}}
+   const delta=vsub(d.target,H),u=unit3(delta),l=clamp(Math.hypot(...delta),Math.abs(d.l1-d.l2)+.002,d.l1+d.l2-.002),T=vadd(H,vmul(u,l)),along=(d.l1*d.l1-d.l2*d.l2+l*l)/(2*l),bend=Math.sqrt(Math.max(0,d.l1*d.l1-along*along)),old=vsub(K,H),v=unit3(vsub(old,vmul(u,dot3(old,u))));
    const N=vadd(H,vadd(vmul(u,along),vmul(v,bend)));fitAt(mat,h,H,vsub(K,H),vsub(N,H),rig);fitAt(mat,k,N,vsub(F,K),vsub(T,N),rig);setPivot(mat,f,T,rig);
   }
-  return down;
+  return down-rise;
  }
  function locomotionPhase(st,s,where,now,name,m){
   const [x,,z,a,size]=where,active=['walk','run','sneak','fastWalk','jog'].includes(name),old=st.travel,c=motion.get(name);
@@ -386,20 +406,66 @@ const WCHumanV3=(()=>{
    old.x=x;old.z=z;old.a=a;old.at=now;old.active=active;
   }return old;
  }
+ // Genuine non-looping capture poses layered over the authoritative walk state.
+ // No root motion or actor yaw is applied by the animation layer.
+ function transitionPlan(st,s,where,now,gait,m){
+  const [x,,z,a]=where,moving=gait==='walk'||gait==='run',eligible=moving||gait==='idle',ready=motion?.has('startMove')&&motion.has('stopMove')&&motion.has('turnLeft')&&motion.has('turnRight');
+  if(!eligible||!ready){st.motionTrack=null;st.transition=null;st.footHistory=null;st.smoothUntil=0;return null;}
+  let tr=st.motionTrack,t=st.transition;
+  if(!tr||tr.model!==m.name){st.motionTrack={x,z,a,at:now,moving,speed:s.speed||0,model:m.name,turn:0,turnLock:0};st.transition=null;return null;}
+  const dt=(now-tr.at)/1000,d=Math.hypot(x-tr.x,z-tr.z);
+  if(dt>.55||d>4){st.motionTrack={x,z,a,at:now,moving,speed:s.speed||0,model:m.name,turn:0,turnLock:0};st.transition=null;st.footHistory=null;st.smoothUntil=0;return null;}
+  if(dt>.001){
+   const da=Math.atan2(Math.sin(a-tr.a),Math.cos(a-tr.a));
+   if(Math.abs(da)/dt>1.2)tr.turn=Math.sign(da)===Math.sign(tr.turn)?tr.turn+da:da;else tr.turn*=Math.exp(-dt*12);
+   let name=null,duration=0,amount=1;
+   if(moving&&!tr.moving){name='startMove';duration=(s.speed||0)>3.0?280:480;amount=(s.speed||0)>3.0?.65:.92;tr.turn=0;}
+   else if(!moving&&tr.moving){name='stopMove';duration=tr.speed>3?440:600;amount=.95;tr.turn=0;}
+   else if(moving&&tr.moving&&Math.abs(tr.turn)>.14&&now>=tr.turnLock&&(!t||now-t.at>t.duration*.75)){
+    name=tr.turn>0?'turnRight':'turnLeft';duration=(s.speed||0)>3?300:460;amount=(s.speed||0)>3?.62:.87;tr.turn=0;tr.turnLock=now+duration+140;
+   }
+   if(name){t=st.transition={name,at:now,duration,amount,travel:{phase:0,stride:motion.get(name).mocap.stride,plants:[null,null]}};}
+   Object.assign(tr,{x,z,a,at:now,moving,speed:s.speed||0});
+  }
+  if(!t)return null;const phase=clamp((now-t.at)/t.duration,0,1);
+  if(phase>=1){st.transition=null;return null;}
+  return {state:t,clip:t.name,phase,weight:t.amount*smooth(phase*4)*smooth((1-phase)*3)};
+ }
+ function blendRigPose(dst,src,w,rig,legs=1){
+  for(let j=0;j<18;j++){
+   const off=j*16,p=rig[j],a=p?pivot(dst,j,p):null,b=p?pivot(src,j,p):null,k=(j>=9&&j<=11||j>=15)?w*legs:w;
+   for(let i=0;i<16;i++)dst[off+i]+=(src[off+i]-dst[off+i])*k;
+   ortho(dst,off);if(p)setPivot(dst,j,a.map((v,i)=>v+(b[i]-v)*k),rig);
+  }
+ }
  function render(m,p,s,where){
   const g=gpu,{gl,A,U}=g,now=performance.now();let [name,value,loop]=choose(s);
   const gaitName=name.startsWith('carry')?name.slice(5).toLowerCase():name,walking=['walk','run','sneak'].includes(gaitName);
-  const clipName=walking&&motion.get('fastWalk')&&gaitName!=='sneak'?(s.speed>4.5?'run':s.speed>2.65?'jog':s.speed>1.8?'fastWalk':'walk'):gaitName,c=motion.get(clipName),key=name+'|'+clipName;
+  const clipName=walking&&motion.get('fastWalk')&&gaitName!=='sneak'?(s.speed>4.5?'run':s.speed>2.65?'jog':'walk'):gaitName,c=motion.get(clipName),key=name+'|'+clipName;
   let st=actorStates.get(p);if(!st){let diversity=.25;if(/^ref-|^npc-|^police-/.test(m.name)){let seed=2166136261;for(const k of String(p.identity?.seed??p.wcV2Seed??p.seed??p.id??npcId(p)))seed=Math.imul(seed^k.charCodeAt(0),16777619)>>>0;diversity=(seed%997)/997;}st={name:key,at:now,diversity,mat:new Float32Array(288),prev:new Float32Array(288),hand:new Float32Array(3),previousHand:new Float32Array(3)};sample(name,value,loop,st.mat,st.hand,s.carry,m,clipName);actorStates.set(p,st);}
   if(st.name!==key){st.name=key;st.at=now;st.prev.set(st.mat);st.previousHand.set(st.hand);st.sampleAt=-Infinity;}
-  const travel=locomotionPhase(st,s,where,now,clipName,m);if(walking)value=travel.phase*motion.get(clipName).duration;
+  const trans=transitionPlan(st,s,where,now,gaitName,m),travel=locomotionPhase(st,s,where,now,clipName,m);if(walking)value=travel.phase*motion.get(clipName).duration;
+  if(trans)st.smoothUntil=now+240;const recovery=!!(c?.mocap&&now<(st.smoothUntil||0)&&(walking||gaitName==='idle')),continuity=recovery&&st.footHistory?{history:st.footHistory,now,speed:s.speed||0,relaxPins:!walking&&(!trans||trans.weight<.2)}:null;
+  const w=clamp((now-st.at)/160,0,1),t=w*w*(3-2*w),captureBlend=!!(c?.mocap&&(walking||trans||recovery));
   if(!m.lod||now-(st.sampleAt??-Infinity)>=1000/30){
    sample(name,value,loop,st.mat,st.hand,s.carry,m,clipName);
-   if(c?.mocap&&walking){const d=capturedLegs(st.mat,m,c,travel,where);st.hand[1]-=d;}
+   if(trans&&trans.weight>.0001){
+    const tm=st.transitionMat??=new Float32Array(288),th=st.transitionHand??=new Float32Array(3);
+    sample(name,trans.phase,false,tm,th,s.carry,m,trans.clip);
+    // Keep source gait support timing while moving; layer the transition's
+    // body anticipation and smaller measured leg adjustment over it.
+    blendRigPose(st.mat,tm,trans.weight,modelPivots(m),walking?.38:1);for(let i=0;i<3;i++)st.hand[i]+=(th[i]-st.hand[i])*trans.weight;
+   }
+   if(captureBlend&&w<1&&st.prev[15]!==0){blendRigPose(st.mat,st.prev,1-t,modelPivots(m));for(let i=0;i<3;i++)st.hand[i]=st.previousHand[i]*(1-t)+st.hand[i]*t;}
+   if(c?.mocap&&walking){const d=capturedLegs(st.mat,m,c,travel,where,continuity);st.hand[1]-=d;}
+   else if(trans?.clip==='stopMove'){const c0=motion.get(trans.clip),tr=trans.state.travel;tr.phase=trans.phase;const d=capturedLegs(st.mat,m,c0,tr,where,continuity);st.hand[1]-=d;}
+   else if(recovery&&gaitName==='idle'){const tr=st.idleTravel??={phase:0,stride:c.mocap.stride,plants:[null,null]};const d=capturedLegs(st.mat,m,c,tr,where,continuity);st.hand[1]-=d;}
    else if(!m.nativeMotion&&!c?.mocap){if(['walk','run','sneak','idle'].includes(name))relaxedHands(st.mat);if(walking){const r=weightLegs(st.mat,travel.phase,travel.stride,gaitName==='run',1,travel,where,m);for(let z=0;z<3;z++)st.hand[z]+=r.shift[z];}}
    st.sampleAt=now;
   }
-  const w=clamp((now-st.at)/160,0,1);if(w<1&&st.prev[15]!==0){const t=w*w*(3-2*w);for(let i=0;i<288;i++)st.mat[i]=st.prev[i]*(1-t)+st.mat[i]*t;for(let i=0;i<3;i++)st.hand[i]=st.previousHand[i]*(1-t)+st.hand[i]*t;}
+  if(!captureBlend&&w<1&&st.prev[15]!==0){for(let i=0;i<288;i++)st.mat[i]=st.prev[i]*(1-t)+st.mat[i]*t;for(let i=0;i<3;i++)st.hand[i]=st.previousHand[i]*(1-t)+st.hand[i]*t;}
+  m.captureTransition=trans?{clip:trans.clip,phase:trans.phase,weight:trans.weight}:null;
+  if(c?.mocap&&(walking||gaitName==='idle')){const [x,,z,a,size]=where,cos=Math.cos(a),sin=Math.sin(a),rig=modelPivots(m);st.footHistory={at:now,feet:[11,17].map(j=>{const p=pivot(st.mat,j,rig[j]),X=p[0]*size[0]*m.scale,Z=p[2]*size[2]*m.scale;return [x+cos*X+sin*Z,p[1]*size[1]*m.scale,z-sin*X+cos*Z];})};}else{st.footHistory=null;st.smoothUntil=0;}
   m.hand=Array.from(st.hand).map(v=>v*m.scale);
   // Blend the displayed prop on the same timeline as the pose.
   const target=name.startsWith('carry')?1:0;
@@ -420,6 +486,6 @@ const WCHumanV3=(()=>{
    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,v.i);gl.drawElements(gl.TRIANGLES,v.indices,gl.UNSIGNED_SHORT,0);
   }}finally{gl.uniform1f(g.on,0);gl.uniform1f(g.texOn,0);gl.uniform1f(g.alpha,0);gl.uniform1f(g.skin,0);gl.uniform1f(g.grip,0);gl.uniform2f(g.expression,0,0);for(const k of attr)gl.disableVertexAttribArray(k);gl.enableVertexAttribArray(A.c);gl.enableVertexAttribArray(A.m);}
  }
- return {choose,decode,model,lodModel,npcId,referenceModelId,render,nativeMotion,applyNativeBasis,applyNativeRetarget,collectSupport,shoeLift,worldY,carryAngles,carryRotate,femaleEyes,FEMALE_EYE_CENTERS,weightLegs,footPath,relaxedHands,locomotionPhase,pivot,strideFor,modelPivots,captureStride,contactAt,contactWeight,nativeMocap,capturedLegs};
+ return {choose,decode,model,lodModel,npcId,referenceModelId,render,nativeMotion,applyNativeBasis,applyNativeRetarget,collectSupport,shoeLift,worldY,carryAngles,carryRotate,femaleEyes,FEMALE_EYE_CENTERS,weightLegs,footPath,relaxedHands,locomotionPhase,pivot,strideFor,modelPivots,captureStride,contactAt,contactWeight,nativeMocap,capturedLegs,transitionPlan,blendRigPose};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=WCHumanV3;
