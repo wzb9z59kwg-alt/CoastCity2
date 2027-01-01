@@ -1,5 +1,5 @@
-"""Checks menu routes, persisted early selection and the actual female mesh."""
-import gzip,json,re,struct,subprocess,tempfile,threading,unittest,urllib.request
+"""Checks menu routes, persisted main-menu selection and the actual female mesh."""
+import gzip,json,re,struct,subprocess,threading,unittest,urllib.request
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 import server
@@ -22,24 +22,41 @@ class MainCharacters(unittest.TestCase):
  def test_routes(self):
   http=ThreadingHTTPServer(('127.0.0.1',0),server.Handler);threading.Thread(target=http.serve_forever,daemon=True).start();base=f'http://127.0.0.1:{http.server_port}'
   try:
-   for path,anchor in [('/','wcQuickMainCharacters'),('/?legacy=1','wcMainCharacters'),('/peaceful','wcMainCharacters')]:
+   for path,anchor in [('/','wcMainCharacters'),('/?legacy=1','wcMainCharacters'),('/peaceful','wcMainCharacters')]:
     with urllib.request.urlopen(base+path) as r:
-     b=r.read().decode();self.assertEqual(r.status,200);self.assertIn(anchor,b);self.assertIn('data-wc-main="0"',b);self.assertIn('data-wc-main="3"',b);self.assertIn('data-wc-main="1"',b);self.assertNotIn('>LINA</button>',b)
+     b=r.read().decode();self.assertEqual(r.status,200);self.assertIn(anchor,b);self.assertNotIn('id="wcQuickMainCharacters"',b);self.assertIn('data-wc-main="0"',b);self.assertIn('data-wc-main="3"',b);self.assertIn('data-wc-main="1"',b);self.assertNotIn('>LINA</button>',b);self.assertIn('width:min(360px,85vw);margin:5px auto;display:grid',b)
+     for name,filename in [('MICHAEL','80644ac68e8ea2a9.jpg'),('NIKO','15625c77a07c9040.jpg'),('CLAUDE','cfb4cc2e1d8c2f41.jpg')]:self.assertRegex(b,r'<button[^>]+data-wc-main=[^>]+><img src="/assets/human-v3/'+filename+r'"[^>]+><span data-wc-label="">'+name+r'</span>')
+   for filename in ('80644ac68e8ea2a9.jpg','15625c77a07c9040.jpg','cfb4cc2e1d8c2f41.jpg'):
+    with urllib.request.urlopen(base+'/assets/human-v3/'+filename) as r:
+     self.assertEqual(r.headers['Content-Type'],'image/jpeg');self.assertEqual(r.read()[:2],b'\xff\xd8')
    req=urllib.request.Request(base+'/assets/human-v3/lina.whv',headers={'Accept-Encoding':'gzip'})
    with urllib.request.urlopen(req) as r:
     self.assertEqual(r.headers['Content-Encoding'],'gzip');self.assertEqual(gzip.decompress(r.read())[:4],b'WHV3')
   finally:http.shutdown();http.server_close()
+ def test_failed_core(self):
+  for html in (server.HTML,server.PEACEFUL_HTML):
+   scripts=re.findall(rb'<script(?: [^>]*)?>(.*?)</script>',html,re.S)
+   main=next(i for i,s in enumerate(scripts) if b'function makeRegion(' in s)
+   guarded=scripts[main+1:]
+   self.assertTrue(guarded)
+   self.assertTrue(all(s.startswith(b'if(window.ccReady===true){') for s in guarded))
+   for script in guarded:subprocess.run(['node','--check','-'],input=script,check=True)
+   harness="const vm=require('vm'),assert=require('assert');const world={window:{ccReady:false,ccFastOnline:{finished:false,cancel(){this.finished=true;this.n=(this.n||0)+1}}},console};vm.createContext(world);const scripts="+json.dumps([s.decode() for s in guarded])+";for(const script of scripts)vm.runInContext(script,world);assert.equal(world.window.ccFastOnline.n,1);console.log('Failed boot skips every post-core adapter and cancels pending join once');"
+   subprocess.run(['node','-'],input=harness.encode(),check=True)
  def test_menu_js(self):
   for html in [server.HTML,server.PEACEFUL_HTML,server.START_HTML]:
    scripts=re.findall(rb'<script(?: [^>]*)?>(.*?)</script>',html,re.S)
    for script in scripts:
     if b'wcSelectMainCharacter' not in script:continue
-    with tempfile.TemporaryDirectory() as d:
-     f=Path(d)/'script.js';f.write_bytes(script);subprocess.run(['node','--check',str(f)],check=True)
-  code=next(x.decode() for x in re.findall(rb'<script(?: [^>]*)?>(.*?)</script>',server.START_HTML,re.S) if b"row=document.getElementById('wcQuickMainCharacters')" in x)
-  harness="""const assert=require('assert');const stored={};let committed=null;global.window={wcSelectMainCharacter:n=>committed=n};global.localStorage={getItem:k=>stored[k],setItem:(k,v)=>stored[k]=v};function button(n){return {dataset:{wcMain:String(n)},style:{},setAttribute(k,v){this[k]=v},addEventListener(k,f){this.click=f}}}const buttons=[button(3),button(0),button(1)];global.document={getElementById:()=>({querySelectorAll:()=>buttons})};"""
-  harness+=code+"""assert.equal(buttons[0]['aria-pressed'],'true');buttons[1].click();assert.equal(window.wcPendingMainCharacter,0);assert.equal(committed,0);assert.equal(stored['ccchar-choice'],'0');assert.equal(buttons[1]['aria-pressed'],'true');buttons[2].click();assert.equal(committed,1);assert.equal(stored['ccchar-choice'],'1');assert.equal(buttons[2]['aria-pressed'],'true');buttons[0].click();assert.equal(committed,3);assert.equal(stored['ccchar-choice'],'3');console.log('All three startup choices persist and synchronise with engine');"""
-  subprocess.run(['node','-e',harness],check=True)
+    subprocess.run(['node','--check','-'],input=script,check=True)
+  for html in (server.HTML,server.PEACEFUL_HTML):
+   script=next(x.decode() for x in re.findall(rb'<script(?: [^>]*)?>(.*?)</script>',html,re.S) if b'window.wcSelectMainCharacter=function(value,persist=true)' in x)
+   start=script.index('window.wcSelectMainCharacter=function(value,persist=true)')
+   end=script.index('const oldRefresh=refresh;',start)
+   code=script[start:end]
+   harness="""const assert=require('assert'),stored={};let selection=3,cc49DanceStart=0,switched=null,model=null,expansion={};global.window={};function wcLeadSwitch(n){switched=n}function updateChoice(){stored['ccchar-choice']=String(selection)}function modelAt(n){model=n}function refresh(){refreshMain()}function button(n){const label={textContent:''};return {dataset:{wcMain:String(n)},style:{},label,querySelector(){return label},setAttribute(k,v){this[k]=v}}}const buttons=[button(3),button(0),button(1)];global.document={querySelectorAll:()=>buttons};"""
+   harness+=code+"""refreshMain();assert.equal(buttons[0]['aria-pressed'],'true');assert.equal(buttons[0].label.textContent,'✓ MICHAEL');buttons[1].onclick();assert.equal(window.wcPendingMainCharacter,0);assert.equal(switched,0);assert.equal(model,0);assert.equal(stored['ccchar-choice'],'0');assert.equal(buttons[1]['aria-pressed'],'true');assert.equal(buttons[1].label.textContent,'✓ NIKO');assert.equal(buttons[0].label.textContent,'MICHAEL');buttons[2].onclick();assert.equal(stored['ccchar-choice'],'1');assert.equal(buttons[2]['aria-pressed'],'true');assert.equal(buttons[2].label.textContent,'✓ CLAUDE');buttons[0].onclick();assert.equal(stored['ccchar-choice'],'3');assert.equal(buttons[0]['aria-pressed'],'true');assert.equal(window.wcSelectMainCharacter(99),false);assert.equal(window.wcSelectMainCharacter(0,false),true);assert.equal(expansion.avatar,3);assert.equal(stored['ccchar-choice'],'3');console.log('All three main-menu choices persist and synchronise with engine');"""
+   subprocess.run(['node','-e',harness],check=True)
   self.assertIn(b"WCHumanV3.model('niko'",server.HTML);self.assertIn(b"WCHumanV3.model('claude'",server.HTML)
   for html in (server.HTML,server.PEACEFUL_HTML):
    self.assertIn(b"if(i===3)return WCHumanV3.model('milo'",html)
@@ -55,5 +72,5 @@ class MainCharacters(unittest.TestCase):
   for n in ('niko','claude'):
    h,b=pack(n);self.assertEqual(h['id'],n)
   self.assertEqual(len({json.loads((ROOT/'human-v3/manifest.json').read_text())['mainCharacters'][i]['avatar'] for i in range(3)}),3)
-  self.assertIn(b"window.wcSelectMainCharacter=function(value)",server.HTML)
+  self.assertIn(b"window.wcSelectMainCharacter=function(value,persist=true)",server.HTML)
 if __name__=='__main__':unittest.main()

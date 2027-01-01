@@ -56,7 +56,7 @@ class StartupScope(unittest.TestCase):
     self.assertLess(s.index('id="menu"'),index)
     self.assertLess(index,s.index('id="releaseContinue"',index))
     for name in ('MICHAEL','NIKO','CLAUDE'):
-     self.assertIn(name,s[index:index+1000])
+     self.assertIn(name,s[index:s.index('id="releaseContinue"',index)])
   self.assertIn(b'id="ccQuickMenu"',server.START_HTML)
   self.assertIn(b'id="ccQuickJoin"',server.START_HTML)
 
