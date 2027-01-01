@@ -137,8 +137,25 @@ function wcMoreUploadDamage(base,state,v){
  const b=new Mesh();b.v=v;const m=wcVehicleUpload(b);
  m.wcMoreKey=base.wcMoreKey;m.wcMoreLevel=base.wcMoreLevel;m.wcMoreExteriorVertices=base.wcMoreExteriorVertices;m.wcMoreDamaged=true;
  m.wcMoreGlassDamage=state.burn?[1,1,1,1]:state.levels.map(v=>v/6);
+ // The lamp anchors follow the actual cached mesh's damage, even while a
+ // newer collision's detailed geometry is still being generated.
+ if(state.levels.some(Boolean)){m.wcMoreLampLevels=state.levels.slice();m.wcMoreLampMarkers=new Map();}
  if(typeof wcMoreCopySourceTexture==='function')wcMoreCopySourceTexture(base,m);
  return m;
+}
+function wcMoreDamageLampPoint(model,x,y,z){
+ const levels=model?.wcMoreLampLevels,cache=model?.wcMoreLampMarkers;
+ if(!levels||!cache)return null; // pristine, flat-only, burn-only, legacy
+ const id=x+':'+y+':'+z,hit=cache.get(id);if(hit)return hit;
+ // Evaluate the same original source deformation field used by the mesh at
+ // this local marker. Three coincident marker vertices are not uploaded or
+ // drawn; the degenerate normal-rebuild step safely skips them.
+ const seed=new Float32Array(30);
+ for(let i=0;i<30;i+=10){seed[i]=x;seed[i+1]=y;seed[i+2]=z;seed[i+4]=1;}
+ const q=wcMoreDeform(seed,seed.length,model.wcMoreKey,{levels,flat:0,burn:false},false),point=[q[0],q[1],q[2]];
+ // Current lamps use ten possible markers; cap independently of caller.
+ if(cache.size<12)cache.set(id,point);
+ return point;
 }
 function wcMoreBuildDamage(base,state){
  const original=base.cc99Vertices,ext=base.wcMoreExteriorVertices*10;

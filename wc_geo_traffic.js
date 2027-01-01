@@ -2,6 +2,7 @@
 // cut-off rejected every segment of the tested residential and downtown tiles.
 function wcGeoSidewalkRoute(t,q,n,forceSide=0){
  if(!wcLocalWorld)return null;
+ if(wcLocalNewCityActive())return wcGeoSourceSidewalkRoute(t,q,n,forceSide);
  const {a,b,L,dir,w}=q;if(L<6||q.bridge||q.airport)return null;
  const ux=(b[0]-a[0])/L,uz=(b[1]-a[1])/L;
  let best=null,bestLen=0;
@@ -15,6 +16,79 @@ function wcGeoSidewalkRoute(t,q,n,forceSide=0){
    if(!clear(x,z)){run=null;prev=null;continue;}
    if(run===null)run=[x,z,at];prev=[x,z,at];
    if(at-run[2]>bestLen){bestLen=at-run[2];best={a:[run[0],run[1]],b:[prev[0],prev[1]],L:bestLen,dir,side};}
+  }
+ }
+ return bestLen>=3?best:null;
+}
+// Continuous conservative source-city sidewalk corridor, computed once
+// per streamed tile population. Project nearby real road capsules and
+// static collider rings onto each candidate line, then remove intervals
+// that could intersect a .46m pedestrian disc. No per-frame route cost.
+// .02m static tolerance; actual authored unskipped 2m pavement slabs only.
+function wcGeoSourceSidewalkRoute(t,q,n,forceSide=0){
+ const {a,b,L,dir,w}=q;if(L<6||q.bridge||q.airport||typeof t.wcRoadMaskAt!=='function'||!t.grid)return null;
+ const ux=(b[0]-a[0])/L,uz=(b[1]-a[1])/L,R=.48,inset=Math.min(1.6,L*.20),end=L-inset;
+ if(end-inset<3)return null;
+ // Each source route lives entirely inside its owning tile. A larger
+ // land-sample margin also covers half of the .75m sample interval.
+ const landR=.865,dirs=[[1,0],[-1,0],[0,1],[0,-1],[.707107,.707107],[-.707107,.707107],[.707107,-.707107],[-.707107,-.707107]];
+ let best=null,bestLen=0;
+ const candidates=[];
+ for(const side of (forceSide?[forceSide]:[n%2?1:-1,n%2?-1:1])){
+  const slabs=Math.max(1,Math.ceil(L/2.2)),k=side*w/2,skipped=[];
+  for(let i=0;i<slabs;i++){
+   const from=L*i/slabs,to=L*(i+1)/slabs,at=(from+to)/2,mx=a[0]+ux*at,mz=a[1]+uz*at;
+   if([.48,1.48].some(v=>wcLocalRoadClearance(t,mx-uz*(k+side*v),mz+ux*(k+side*v))<.17))skipped.push([from-R,to+R]);
+  }
+  for(const off of [1.12,.85,1.34,.66]){
+   const ox=a[0]-uz*side*(w/2+off),oz=a[1]+ux*side*(w/2+off);
+   let lo=inset,hi=end;
+   for(const [o,u,min,max] of [[ox,ux,t.bounds[0]+landR,t.bounds[2]-landR],[oz,uz,t.bounds[1]+landR,t.bounds[3]-landR]]){
+    if(Math.abs(u)<1e-8){if(o<min||o>max){hi=-1;break;}}
+    else{let A=(min-o)/u,B=(max-o)/u;if(A>B)[A,B]=[B,A];lo=Math.max(lo,A);hi=Math.min(hi,B);}
+   }
+   if(hi-lo<3)continue;
+   const minX=Math.min(ox+ux*lo,ox+ux*hi)-R,maxX=Math.max(ox+ux*lo,ox+ux*hi)+R,minZ=Math.min(oz+uz*lo,oz+uz*hi)-R,maxZ=Math.max(oz+uz*lo,oz+uz*hi)+R;
+   const blocked=skipped.slice(),seen=new Set(),project=(x,z)=>[(x-ox)*ux+(z-oz)*uz,-(x-ox)*uz+(z-oz)*ux];
+   // Collider rings may occupy several grid cells, deduplicate identity.
+   for(let i=Math.floor(minX/32);i<=Math.floor(maxX/32);i++)for(let j=Math.floor(minZ/32);j<=Math.floor(maxZ/32);j++)for(const f of t.grid.get(i+','+j)||[]){
+    if(seen.has(f))continue;seen.add(f);const B=f.b;
+    if(!B||B[2]<minX||B[0]>maxX||B[3]<minZ||B[1]>maxZ)continue;
+    let u0=Infinity,u1=-Infinity,v0=Infinity,v1=-Infinity;
+    for(const p of f.rings[0]){const [u,v]=project(...p);u0=Math.min(u0,u);u1=Math.max(u1,u);v0=Math.min(v0,v);v1=Math.max(v1,v);}
+    if(v0<=R&&v1>=-R)blocked.push([u0-R,u1+R]);
+   }
+   // Source road mask index cells include every road padded by >=2.5m,
+   // so visiting all intersected 12m cells is a conservative broadphase.
+   seen.clear();const roadAt=t.wcRoadMaskAt;
+   for(let i=Math.floor(minX/12);i<=Math.floor(maxX/12);i++)for(let j=Math.floor(minZ/12);j<=Math.floor(maxZ/12);j++)for(const r of roadAt(i*12+6,j*12+6)){
+    if(seen.has(r))continue;seen.add(r);const rad=r.w/2+R;
+    const [u0,v0]=project(...r.a),[u1,v1]=project(r.a[0]+r.dx,r.a[1]+r.dz),dv=v1-v0;
+    let A=0,B=1;
+    if(Math.abs(dv)<1e-8){if(Math.abs(v0)>rad)continue;}
+    else{A=(-rad-v0)/dv;B=(rad-v0)/dv;if(A>B)[A,B]=[B,A];A=Math.max(0,A);B=Math.min(1,B);if(A>B)continue;}
+    const X=u0+(u1-u0)*A,Z=u0+(u1-u0)*B;blocked.push([Math.min(X,Z)-rad,Math.max(X,Z)+rad]);
+   }
+   blocked.sort((a,b)=>a[0]-b[0]);
+   let head=lo;
+   for(const [A,B] of blocked){if(B<=head)continue;if(A>=hi)break;
+    if(A-head>=3)candidates.push({ox,oz,side,lo:head,hi:Math.min(hi,A)});
+    head=Math.max(head,B);if(head>=hi)break;
+   }
+   if(hi-head>=3)candidates.push({ox,oz,side,lo:head,hi});
+  }
+ }
+ // Check only viable candidates, longest first, with land/reserve margin.
+ // These tests do not alter collider/road authority or original paths.
+ candidates.sort((a,b)=>(b.hi-b.lo)-(a.hi-a.lo));
+ const onLand=(x,z)=>{if(!wcLocalOnLand(t,x,z)||wcLocalReserved(x,z,landR))return false;
+  return dirs.every(([u,v])=>wcLocalOnLand(t,x+u*landR,z+v*landR));};
+ for(const c of candidates){
+  const length=c.hi-c.lo;if(length<=bestLen)break;const steps=Math.max(1,Math.ceil(length/.75));let run=null;
+  for(let i=0;i<=steps;i++){
+   const s=c.lo+length*i/steps,x=c.ox+ux*s,z=c.oz+uz*s;
+   if(!onLand(x,z)){run=null;continue;}if(run===null)run=s;
+   const len=s-run;if(len>bestLen){bestLen=len;best={a:[c.ox+ux*run,c.oz+uz*run],b:[x,z],L:len,dir,side:c.side};}
   }
  }
  return bestLen>=3?best:null;
