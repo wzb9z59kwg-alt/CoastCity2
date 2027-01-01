@@ -18,7 +18,8 @@ class NightWindows(unittest.TestCase):
   candidates=re.findall(rb'(?:let|const) fs=`(.*?)`;',doc,re.S)
   self.assertTrue(candidates,'actual game fragment shader not served')
   shader=max(candidates,key=len)
-  for token in [b'wcArchitecturalGlow(float seed)',b'wcWindowMask=1.;wcWindowRadiance=wcArchitecturalGlow(wcSeed)',
+  for token in [b'wcArchitecturalGlow(float seed)',b'wcArchitecturalSeed(vec3 keys)',b'mod(k.x*7.+k.y*11.+k.z*13.,64.)',
+                b'wcWindowMask=1.;wcWindowRadiance=wcArchitecturalAuthoredGlow(C,wcSeed)',
                 b'wcWindowMask=pane*(1.-step(.5,interiorLight))',
                 b'wcWindowMask=(1.-max(wcBars,wcReveal))',
                 b'vec3 wcKey=floor(clamp(C,0.,1.)*16.+.5)',
