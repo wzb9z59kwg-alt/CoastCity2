@@ -55,8 +55,8 @@ if(dist<95. && light>.10 && interiorLight<.5){
    vec2 roadUV=mod(P.xz,64.);
    float aggregate=.5;
    if(aggregateFade>.01)aggregate=noise2(roadUV*18.);
-   float patch=noise2(roadUV*.45);
-   col*=1.+aggregateFade*(aggregate-.5)*.09-roadDetail*(.04+.06*wet)*patch;
+   float wcWetPatch=noise2(roadUV*.45);
+   col*=1.+aggregateFade*(aggregate-.5)*.09-roadDetail*(.04+.06*wet)*wcWetPatch;
    rough+=aggregateFade*(aggregate-.5)*.12;
   }
   // IV: painted metal panel variation and subtle horizontal concrete weathering.
