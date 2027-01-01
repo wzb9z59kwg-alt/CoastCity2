@@ -19,8 +19,48 @@ function wcGeoSidewalkRoute(t,q,n,forceSide=0){
  }
  return bestLen>=3?best:null;
 }
+// Exterior Airport V4 walking strips, certified against the original source
+// mesh by test_wc_airport_exterior_walk.py. No crossing or interior spawning.
+// Each record is [center x, start z, end z], exact source paving height .27m.
+const WC_AIRPORT_EXTERIOR_WALKS=[[1127.75,1327,1497],[1127.75,1508,1705],[1127.75,1716,1844],[1148.25,1327,1488],[1148.25,1500,1706],[1148.25,1717,1844]];
+function wcAirportExteriorPeople(t,people){
+ // Actual source geometry must be present: the same readiness flag that gates
+ // real source grass. Cached empty tiles are checked again after mesh upload.
+ if(!wcLocalWorld||!wcLocalNewCityActive()||!t.wcFacilityGrassReady||t.z!==14||t.wcAirportWalksReady)return;
+ t.wcAirportWalksReady=true;
+ for(const [x,z0,z1] of WC_AIRPORT_EXTERIOR_WALKS){
+  if(x<t.bounds[0]+.5||x>t.bounds[2]-.5)continue;
+  const lo=Math.max(z0,t.bounds[1]+.5),hi=Math.min(z1,t.bounds[3]-.5),length=hi-lo;
+  if(length<12)continue;
+  // One pedestrian per bounded patrol. Adjacent patrols keep 2m apart;
+  // all remain on source pavement, never cross the certified obstacle gaps.
+  const count=Math.max(1,Math.floor(length/36));
+  for(let i=0;i<count&&people.length<140;i++){
+   const a=lo+length*i/count+1,b=lo+length*(i+1)/count-1,L=b-a;
+   if(L<10)continue;
+   const seed=wcAssetHash(x,a,721),reverse=seed<.45,f=.2+.6*seed,z=a+L*f;
+   if(!wcLocalOnLand(t,x,z)||collides(x,z)||people.some(p=>Math.hypot(p.x-x,p.z-z)<2.1))continue;
+   people.push({a0:[x,a],b0:[x,b],x,z,a:reverse?Math.PI:0,L,offset:L*(reverse?2-f:f),phase:0,kind:Math.floor(seed*1009)%5,civilian:true,hp:100,wcV2Seed:Math.abs(Math.floor(x*8191+z*131071)),wcSourceGround:.27,wcSourceDir:reverse?-1:1});
+  }
+ }
+}
+// Source-certified walks must not run the generic social/avoidance wander,
+// which may step into an adjacent real carriageway. Existing motion/rig and
+// animation phase are still updated by the normal geographic human loop.
+function wcAirportExteriorStep(q,dt,pace){
+ if(q.wcSourceGround!==.27||!q.wcSourceDir)return false;
+ const target=q.wcSourceDir>0?q.b0[1]:q.a0[1],goal=q.wcSourceDir>0?0:Math.PI;
+ const turn=Math.atan2(Math.sin(goal-q.a),Math.cos(goal-q.a));
+ if(Math.abs(turn)>.035){q.a+=Math.sign(turn)*Math.min(Math.abs(turn),dt*4);return true;}
+ q.a=goal;
+ const distance=Math.abs(target-q.z),step=Math.min(distance,dt*Math.max(.65,Math.min(1.65,Number(pace)||1.25)));
+ if(distance<.015){q.z=target;q.wcSourceDir*=-1;return true;}
+ const z=q.z+q.wcSourceDir*step;
+ if(geoClear(q.x,z)&&!wetAt(q.x,z))q.z=z;
+ return true;
+}
 function lifeFor(t){
- if(geoLife.has(t))return geoLife.get(t);const people=[],traffic=[],segments=[];let n=0;
+ if(geoLife.has(t)){const v=geoLife.get(t);wcAirportExteriorPeople(t,v.people);return v;}const people=[],traffic=[],segments=[];let n=0;
  for(const r of t.roads){if(r.water||r.w<5)continue;for(let i=1;i<r.points.length;i++){const a=r.points[i-1],b=r.points[i],L=Math.hypot(b[0]-a[0],b[1]-a[1]);if(L<8)continue;const dir=Math.atan2(b[0]-a[0],b[1]-a[1]);segments.push({a,b,L,dir,w:r.w,bridge:!!r.bridge,airport:!!r.airport});}}
  // The new city owns its populations by spatial road cell, not input-array order.
  // A first pass represents every walkable street block before filling second rows
@@ -65,7 +105,7 @@ function lifeFor(t){
    if(people.length>=140&&traffic.length>=78)break;
   }
   for(const o of second){if(people.length>=140)break;addPed(o.q,1-o.seed,o.side);}
-  const v={people,traffic,segments};geoLife.set(t,v);return v;
+  wcAirportExteriorPeople(t,people);const v={people,traffic,segments};geoLife.set(t,v);return v;
  }
  const step=Math.max(1,Math.floor(segments.length/110));
  for(let k=0;k<segments.length&&n<110;k+=step){const q=segments[k];if(q.L<(wcLocalWorld?8:18))continue;n++;
@@ -100,4 +140,4 @@ function wcGeoTick(dt,p){
  for(const q of ped)if(wcCanImpact(q)&&boxHit(q.x,q.z,.35,c))wcVehicleImpact(q,c,c);
  }
 }
-function drawGeoLife(t,p,now){const v=lifeFor(t);for(const q of v.people){if(D(q,p)>100||wetAt(q.x,q.z)||collides(q.x,q.z))continue;geoY=heightAt(q.x,q.z);human(q,now*.006+q.phase,q.kind);geoY=0;}}
+function drawGeoLife(t,p,now){const v=lifeFor(t);for(const q of v.people){if(D(q,p)>100||wetAt(q.x,q.z)||collides(q.x,q.z))continue;geoY=q.wcSourceGround??heightAt(q.x,q.z);human(q,now*.006+q.phase,q.kind);geoY=0;}}

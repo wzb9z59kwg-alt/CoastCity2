@@ -4810,7 +4810,7 @@ def _wc_npc_v2(source):
   if(q.dead||q.hp<=0)continue;
   if(q.stun>0){q.stun=Math.max(0,q.stun-dt);q.wcV3GeoSpeed=0;continue;}
   const ox=q.x,oz=q.z,identity=personProfile(q);
-  const handled=wcV2Authority&&wcNpcV2.step(q,dt,wcV2Frame);
+  const handled=wcAirportExteriorStep(q,dt,identity.pace)||(wcV2Authority&&wcNpcV2.step(q,dt,wcV2Frame));
   if(!handled)WCLivingNPC.routeStep(q,dt,identity.pace,(x,z)=>geoClear(x,z)&&!wetAt(x,z));
   const displacement=Math.hypot(q.x-ox,q.z-oz),speed=displacement/Math.max(.001,dt);
   q.wcV3GeoSpeed=mix(q.wcV3GeoSpeed||0,Math.min(speed,8),1-Math.exp(-dt*12));
