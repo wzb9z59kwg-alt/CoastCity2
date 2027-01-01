@@ -49,3 +49,8 @@ function wcRefThrownGear(old){
  if(!wcRefGearModels.throw){wcRefGearLoad('throw');return old;}
  return wcRefGearModels.throw;
 }
+
+// Art-only held prop readability. Scale around the existing animated attachment,
+// never actor body size, inventory logic, interaction bounds or simulation.
+const wcRefHeldVisualScale=[1,1.35,1.20,1.12,1.12,1.20];
+function wcRefGearVisualSize(id,size){const q=wcRefHeldVisualScale[id]||1;return size.map(x=>x*q);}
