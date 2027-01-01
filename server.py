@@ -5864,6 +5864,9 @@ PEACEFUL_HTML=_wc_urban_night_albedo(PEACEFUL_HTML)
 from wc_grass_street_lighting import apply as _wcGrassStreetLighting
 HTML=_wcGrassStreetLighting(HTML)
 PEACEFUL_HTML=_wcGrassStreetLighting(PEACEFUL_HTML)
+from wc_window_palette import apply as _wcWindowPalette
+HTML=_wcWindowPalette(HTML)
+PEACEFUL_HTML=_wcWindowPalette(PEACEFUL_HTML)
 from wc_traffic_occupants import apply as _wcTrafficOccupants
 HTML=_wcTrafficOccupants(HTML)
 PEACEFUL_HTML=_wcTrafficOccupants(PEACEFUL_HTML)
