@@ -4,11 +4,11 @@ function wcNaturalGraph(groups){
  // Actual source short connector pieces are used for routing, not extra car spawning.
  const old=wcNaturalGraph.cache;if(old&&old.groups.length===groups.length&&old.groups.every((v,i)=>v===groups[i]))return old;
  const keys=new Set(),ends=new Map();let total=0;
- for(const a of groups)for(const r of a){const key=wcNaturalRoadId(r);if(keys.has(key)||r.airport)continue;keys.add(key);total++;
-  for(const d of [1,-1]){const pt=d>0?r.a:r.b,k=Math.floor(pt[0]/3)+','+Math.floor(pt[1]/3),v=ends.get(k)||[];v.push({r,d,pt,key});ends.set(k,v);}}
+ for(const a of groups)for(const r of a){const key=wcNaturalRoadId(r);if(keys.has(key)||(r.airport&&!r.sourceTraffic))continue;keys.add(key);total++;
+  for(const d of (r.sourceTraffic?[1]:[1,-1])){const pt=d>0?r.a:r.b,k=Math.floor(pt[0]/3)+','+Math.floor(pt[1]/3),v=ends.get(k)||[];v.push({r,d,pt,key});ends.set(k,v);}}
  return wcNaturalGraph.cache={groups:groups.slice(),ends,keys,total,revision:(old?.revision||0)+1};
 }
-function wcNaturalLane(q,d,s){const a=q.dir+(d<0?Math.PI:0),k=d>0?s/q.L:1-s/q.L,off=Math.min(1.7,q.w*.23);return [q.a[0]+(q.b[0]-q.a[0])*k+Math.cos(a)*off,q.a[1]+(q.b[1]-q.a[1])*k-Math.sin(a)*off,a];}
+function wcNaturalLane(q,d,s){const a=q.dir+(d<0?Math.PI:0),k=d>0?s/q.L:1-s/q.L,off=q.sourceTraffic?0:Math.min(1.7,q.w*.23);return [q.a[0]+(q.b[0]-q.a[0])*k+Math.cos(a)*off,q.a[1]+(q.b[1]-q.a[1])*k-Math.sin(a)*off,a];}
 function wcNaturalAngle(a){return Math.atan2(Math.sin(a),Math.cos(a));}
 function wcNaturalCurve(p,u){const v=1-u,[a,b,c,d]=p.ctrl,x=v*v*v*a[0]+3*v*v*u*b[0]+3*v*u*u*c[0]+u*u*u*d[0],z=v*v*v*a[1]+3*v*v*u*b[1]+3*v*u*u*c[1]+u*u*u*d[1],dx=3*v*v*(b[0]-a[0])+6*v*u*(c[0]-b[0])+3*u*u*(d[0]-c[0]),dz=3*v*v*(b[1]-a[1])+6*v*u*(c[1]-b[1])+3*u*u*(d[1]-c[1]);return [x,z,Math.atan2(dx,dz)];}
 function wcNaturalCurveAt(p,s){const rows=p.lengths;let i=1;while(i<rows.length-1&&rows[i]<s)i++;const f=(s-rows[i-1])/Math.max(.0001,rows[i]-rows[i-1]);return wcNaturalCurve(p,(i-1+Math.max(0,Math.min(1,f)))/(rows.length-1));}
@@ -25,6 +25,7 @@ function wcNaturalRank(opts,c,q){const salt=(c.wcNaturalTurns||0)*13+(c.wcNatura
 function wcNaturalPlan(c,graph){
  const q=c.wcRoute,dir=c.wcDir,s=dir>0?c.wcS:q.L-c.wcS,inA=q.dir+(dir<0?Math.PI:0),opts=wcNaturalRank(wcNaturalOptions(q,dir,graph),c,q);
  for(const original of opts){
+  if(original.r.sourceTraffic&&((c.w||2.1)>2.30||(c.d||4.3)>4.36))continue;
   let o=original,via=[],ahead=0;
   // Inline short connectors must not force right-angle curves to begin inside the junction.
   // Look through up to 3 nearly collinear source pieces; all are traversed geometrically.
@@ -74,6 +75,10 @@ function wcNaturalStep(c,dt,graph,grid){
  // Route changes only ahead, and preserve progress through the tangent-continuous curve.
  if(!c.wcNaturalPlan&&progress>=q.L-14&&(!c.wcNaturalRetry||c.wcNaturalRetry<=clock||c.wcNaturalGraph!==graph.revision)){
   c.wcNaturalPlan=wcNaturalPlan(c,graph);c.wcNaturalRetry=clock+.65;c.wcNaturalGraph=graph.revision;}
+ // Preserve the tested full source body envelope for both originally spawned
+ // source cars and ordinary vehicles joining from the existing bridge.
+ if(q.sourceTraffic||c.wcNaturalPlan?.r?.sourceTraffic){if(!c.wcAirportSavedBody)c.wcAirportSavedBody=[c.w,c.d];c.w=Math.max(c.w||2.1,2.30);c.d=Math.max(c.d||4.3,4.36);}
+ else if(c.wcAirportSavedBody){[c.w,c.d]=c.wcAirportSavedBody;c.wcAirportSavedBody=null;}
  const p=c.wcNaturalPlan,base=(q.w>=10?11.2:q.w>=7.5?9.5:7.8)*(.86+.24*c.wcNaturalSeed);
  // Start braking before a short piece ends, not only after entering the sharp turn.
  if(p&&p.preview===undefined){p.preview=null;if(p.r.L-p.out<18){const probe={...c,wcRoute:p.r,wcDir:p.dir,wcS:p.dir>0?p.out:p.r.L-p.out,wcNaturalTurns:(c.wcNaturalTurns||0)+1};p.preview=wcNaturalPlan(probe,graph);}}
@@ -91,7 +96,7 @@ function wcNaturalStep(c,dt,graph,grid){
   c.wcNaturalArc=arc;c.x=pos[0];c.z=pos[1];c.a=pos[2];c.wcS=c.wcDir>0?p.start:q.L-p.start;
   if(arc>=p.total){const extra=arc-p.total;c.wcRoute=p.r;c.wcDir=p.dir;lane(p.r,p.dir,Math.min(p.r.L,p.preview?p.preview.start:p.r.L,p.out+extra));c.wcNaturalArc=null;c.wcNaturalPlan=p.preview||null;c.wcNaturalRetry=0;c.wcNaturalTurns=(c.wcNaturalTurns||0)+1;}}
  else lane(q,c.wcDir,Math.min(p?p.start:Math.max(0,q.L-.06),progress+step));
- c.wcGround=heightAt(c.x,c.z);c.wcJoin=null;
+ c.wcGround=wcAirportSourceTrafficGround(c);c.wcJoin=null;
  // Existing oriented footprint contact, only small neighboring grid, rollback progress with the pose.
  if(!geoCarClear(c,c.x,c.z,c.a)||near.some(o=>Math.abs(c.x-o.x)<7&&Math.abs(c.z-o.z)<7&&wcTrafficOverlap(c,o)>Math.max(.015,wcTrafficOverlap({...c,x:prev.x,z:prev.z,a:prev.a},o)+.0001))){
   Object.assign(c,prev);c.v=0;c.wcNaturalAccel=0;return;

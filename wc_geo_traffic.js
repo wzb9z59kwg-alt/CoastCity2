@@ -59,8 +59,39 @@ function wcAirportExteriorStep(q,dt,pace){
  if(geoClear(q.x,z)&&!wetAt(q.x,z))q.z=z;
  return true;
 }
+// Authored Airport V4 access asphalt, certified exterior one-way circuit.
+// This is traffic-only metadata: source road meshes, world.segments and the
+// original (unsafe straight) kind-2 airport mask are not changed or drawn twice.
+const WC_AIRPORT_TRAFFIC_POINTS=[[1139.55,525.0],[1139.55,542.5],[1139.55,560.0],[1139.55,577.5],[1139.55,595.0],[1139.55,612.5],[1139.55,630.0],[1139.55,647.5],[1139.55,665.0],[1139.55,682.5],[1139.55,700.0],[1139.55,717.5],[1139.55,735.0],[1139.55,752.5],[1139.55,770.0],[1139.55,787.5],[1139.55,805.0],[1139.55,822.5],[1139.55,840.0],[1139.55,857.5],[1139.55,875.0],[1139.55,892.5],[1139.55,910.0],[1139.55,927.5],[1139.55,945.0],[1139.55,962.5],[1139.55,980.0],[1139.55,997.5],[1139.55,1015.0],[1139.55,1024],[1139.55,1032.5],[1139.55,1050.0],[1139.55,1067.5],[1139.55,1085.0],[1139.55,1102.5],[1139.55,1120.0],[1139.55,1137.5],[1139.55,1155.0],[1139.55,1172.5],[1139.55,1190.0],[1139.55,1207.5],[1139.55,1225.0],[1139.55,1242.5],[1139.55,1260.0],[1141.34052,1265.38786],[1145.52891,1267.20589],[1150.34045,1268.53581],[1158.42106,1274.12849],[1164.18868,1282.08517],[1166.99004,1291.50465],[1166.50784,1301.32004],[1162.7967,1310.41958],[1156.27697,1317.77263],[1147.68709,1322.54633],[1138.0,1324.2],[1128.31291,1322.54633],[1119.72303,1317.77263],[1113.2033,1310.41958],[1109.49216,1301.32004],[1109.00996,1291.50465],[1111.81132,1282.08517],[1117.57894,1274.12849],[1125.65955,1268.53581],[1130.47109,1267.20589],[1134.65948,1265.38786],[1136.45,1260.0],[1136.45,1242.5],[1136.45,1225.0],[1136.45,1207.5],[1136.45,1190.0],[1136.45,1172.5],[1136.45,1155.0],[1136.45,1137.5],[1136.45,1120.0],[1136.45,1102.5],[1136.45,1085.0],[1136.45,1067.5],[1136.45,1050.0],[1136.45,1032.5],[1136.45,1024],[1136.45,1015.0],[1136.45,997.5],[1136.45,980.0],[1136.45,962.5],[1136.45,945.0],[1136.45,927.5],[1136.45,910.0],[1136.45,892.5],[1136.45,875.0],[1136.45,857.5],[1136.45,840.0],[1136.45,822.5],[1136.45,805.0],[1136.45,787.5],[1136.45,770.0],[1136.45,752.5],[1136.45,735.0],[1136.45,717.5],[1136.45,700.0],[1136.45,682.5],[1136.45,665.0],[1136.45,647.5],[1136.45,630.0],[1136.45,612.5],[1136.45,595.0],[1136.45,577.5],[1136.45,560.0],[1136.45,542.5],[1136.45,525.0]];
+const WC_AIRPORT_TRAFFIC_ROUTES=WC_AIRPORT_TRAFFIC_POINTS.slice(1).map((b,i)=>{
+ const a=WC_AIRPORT_TRAFFIC_POINTS[i],dx=b[0]-a[0],dz=b[1]-a[1],L=Math.hypot(dx,dz);
+ return {a,b,L,dir:Math.atan2(dx,dz),w:5.2,airport:true,bridge:false,sourceTraffic:true,sourceId:i};
+});
+function wcAirportSourceTrafficGround(c){
+ // The generated access deck is .13m; the actual source paved strips .28m
+ // and outer circle .29m. Blend the 15cm join over the first metres.
+ if(!c.wcRoute?.sourceTraffic&&!c.wcNaturalPlan?.r?.sourceTraffic)return heightAt(c.x,c.z);
+ return .13+.15*Math.max(0,Math.min(1,(c.z-523)/3))+.01*Math.max(0,Math.min(1,(c.z-1261)/3));
+}
+function wcAirportSourceTraffic(t,v){
+ if(!wcLocalWorld||!wcLocalNewCityActive()||!t.wcFacilityGrassReady||t.z!==14||t.wcAirportTrafficReady||!v.routeSegments)return;
+ t.wcAirportTrafficReady=true;
+ const rows=WC_AIRPORT_TRAFFIC_ROUTES.filter(q=>{const x=(q.a[0]+q.b[0])*.5,z=(q.a[1]+q.b[1])*.5;return x>=t.bounds[0]&&x<t.bounds[2]&&z>=t.bounds[1]&&z<t.bounds[3];});
+ // Replace array identity, not mutate it: natural graph caches group identities.
+ v.routeSegments=v.routeSegments.concat(rows);
+ for(const q of rows){
+  // Sparse normal traffic only on clear straight approach lanes. No spawn
+  // inside the roundabout or at its turns; vehicles enter it from the route.
+  if(q.sourceId%2||q.L<12||Math.max(q.a[1],q.b[1])>1234||v.traffic.length>=78)continue;
+  const seed=wcAssetHash(q.a[0],q.a[1],722),c=makeCar(q.a[0],q.a[1],q.dir);
+  c.geoTraffic=true;c.mode='traffic';c.v=4+seed*3;c.wcRoute=q;c.wcS=q.L*.5;c.wcDir=1;c.wcNaturalSeed=seed;c.wcAirportSourceId=q.sourceId;c.w=2.30;c.d=4.36;
+  c.kind=seed<.30?1:0;c.t=colors[Math.floor(seed*colors.length)%colors.length];wcGeoPose(c);
+  if(wetAt(c.x,c.z)||!geoCarClear(c,c.x,c.z,c.a)||v.traffic.some(o=>D(o,c)<5.5))continue;
+  v.traffic.push(c);
+ }
+}
 function lifeFor(t){
- if(geoLife.has(t)){const v=geoLife.get(t);wcAirportExteriorPeople(t,v.people);return v;}const people=[],traffic=[],segments=[];let n=0;
+ if(geoLife.has(t)){const v=geoLife.get(t);wcAirportExteriorPeople(t,v.people);wcAirportSourceTraffic(t,v);return v;}const people=[],traffic=[],segments=[];let n=0;
  for(const r of t.roads){if(r.water||r.w<5)continue;for(let i=1;i<r.points.length;i++){const a=r.points[i-1],b=r.points[i],L=Math.hypot(b[0]-a[0],b[1]-a[1]);if(L<8)continue;const dir=Math.atan2(b[0]-a[0],b[1]-a[1]);segments.push({a,b,L,dir,w:r.w,bridge:!!r.bridge,airport:!!r.airport});}}
  // The new city owns its populations by spatial road cell, not input-array order.
  // A first pass represents every walkable street block before filling second rows
@@ -105,7 +136,7 @@ function lifeFor(t){
    if(people.length>=140&&traffic.length>=78)break;
   }
   for(const o of second){if(people.length>=140)break;addPed(o.q,1-o.seed,o.side);}
-  wcAirportExteriorPeople(t,people);const v={people,traffic,segments};geoLife.set(t,v);return v;
+  wcAirportExteriorPeople(t,people);const v={people,traffic,segments};wcAirportSourceTraffic(t,v);geoLife.set(t,v);return v;
  }
  const step=Math.max(1,Math.floor(segments.length/110));
  for(let k=0;k<segments.length&&n<110;k+=step){const q=segments[k];if(q.L<(wcLocalWorld?8:18))continue;n++;
@@ -116,13 +147,13 @@ function lifeFor(t){
  if(!wcLocalWorld||(!wetAt(c.x,c.z)&&geoCarClear(c,c.x,c.z,c.a)&&!traffic.some(o=>D(o,c)<5.5)))traffic.push(c);}}
  const v={people,traffic,segments};geoLife.set(t,v);return v;
 }
-function wcGeoPose(c){const q=c.wcRoute,k=c.wcS/q.L,dir=q.dir+(c.wcDir<0?Math.PI:0),off=Math.min(1.7,q.w*.23);c.a=dir;c.x=q.a[0]+(q.b[0]-q.a[0])*k+Math.cos(dir)*off;c.z=q.a[1]+(q.b[1]-q.a[1])*k-Math.sin(dir)*off;
+function wcGeoPose(c){const q=c.wcRoute,k=c.wcS/q.L,dir=q.dir+(c.wcDir<0?Math.PI:0),off=q.sourceTraffic?0:Math.min(1.7,q.w*.23);c.a=dir;c.x=q.a[0]+(q.b[0]-q.a[0])*k+Math.cos(dir)*off;c.z=q.a[1]+(q.b[1]-q.a[1])*k-Math.sin(dir)*off;
  // A source lane can rotate sharply at an intersection. Blend onto that lane
  // over its first metres rather than jumping sideways by twice the offset.
  if(c.wcJoin){const j=c.wcJoin,d=c.wcDir>0?c.wcS:q.L-c.wcS,u=Math.max(0,Math.min(1,d/j.len)),f=u*u*(3-2*u);
   c.x=j.x+(c.x-j.x)*f;c.z=j.z+(c.z-j.z)*f;c.a=j.a+Math.atan2(Math.sin(dir-j.a),Math.cos(dir-j.a))*f;
   if(u>=1)c.wcJoin=null;
- }c.wcGround=heightAt(c.x,c.z);}
+ }c.wcGround=wcAirportSourceTrafficGround(c);}
 let wcGeoPedestrians=[];
 function wcGeoTick(dt,p){
  const active=new Set(),routes=[],ped=[],newCity=wcLocalWorld&&wcLocalNewCityActive(),trafficRange=newCity?(quality>=3?240:quality===2?195:150):240,pedRange=newCity?(quality>=3?160:quality===2?145:125):160;for(const t of tiles.values()){const b=t.bounds;if(p.x<b[0]-220||p.x>b[2]+220||p.z<b[1]-220||p.z>b[3]+220)continue;const v=lifeFor(t);for(const seg of v.segments)routes.push(seg);for(const q of v.people){if(D(q,p)>pedRange)continue;ped.push(q);if(q.wcRagdoll){wcTickRagdoll(q,dt,geoClear);continue;}q.offset+=dt*1.25;const f=(q.offset%(2*q.L))/q.L,k=f<1?f:2-f;q.x=q.a0[0]+(q.b0[0]-q.a0[0])*k;q.z=q.a0[1]+(q.b0[1]-q.a0[1])*k;q.a=Math.atan2(q.b0[0]-q.a0[0],q.b0[1]-q.a0[1])+(f>1?Math.PI:0);}
