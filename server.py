@@ -5704,7 +5704,7 @@ def _wc_reference_street_surface(source):
         nonlocal source
         if source.count(a)!=1:raise RuntimeError('street source anchor '+repr(a[:90])+': '+str(source.count(a)))
         source=source.replace(a,b,1)
-    one(b'bool urbanPaving=M>.5&&M<1.5;',b'''bool wcScannedRoad=M>32.025&&M<32.075;
+    one(b'bool urbanPaving=M>.5&&M<1.5;',b'''bool wcScannedRoad=ivMaterialsOn>1.5&&interiorLight<.5&&M>=32.03125&&M<=32.0625; // Exact binary endpoints include 32.05 after mediump rounding.
 bool wcScannedWalk=M>9.635&&M<9.661;
 bool wcScannedJoint=M>9.661&&M<9.685;
 bool urbanPaving=(M>.5&&M<1.5)||wcScannedWalk||wcScannedJoint;''')

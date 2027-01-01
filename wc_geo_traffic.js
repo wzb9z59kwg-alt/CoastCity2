@@ -68,6 +68,25 @@ function wcHarborExteriorPeople(t,people){
   people.push({a0:p[0],b0:p[p.length-1],x:q[0],z:q[1],a:q[2],L,offset:0,phase:0,kind:Math.floor(seed*1009)%5,civilian:true,hp:100,wcV2Seed:873000+id,wcSourceGround:.33,wcHarborWalk:path,wcHarborDir:dir,wcHarborS:S,wcHarborId:id});
  }
 }
+// Central Park and Luna Pier actual authored paving routes. The generated
+// landmarks set their tile flags only after geometry + collider registration.
+// Constrained source polyline movement is shared with the harbor sidewalk.
+const WC_LANDMARK_EXTERIOR_WALKS=[["park",0,-1,0.055,[[6.44171,-55.50113],[6.40851,-54.64759],[6.13492,-52.31783],[5.68187,-50.03317],[5.05371,-47.8156],[4.2565,-45.68648],[3.29792,-43.66631],[2.1872,-41.77456],[0.98089,-40.09335]]],["park",-1,-1,0.055,[[-1.04585,-37.88629],[-1.94417,-37.04473],[-3.54346,-35.83389],[-5.22901,-34.82689],[-6.98459,-34.03343],[-8.79328,-33.46115],[-10.63767,-33.11557],[-12.5,-33.0],[-14.36233,-33.11557],[-16.20672,-33.46115],[-16.72813,-33.62613]]],["park",-1,-1,0.055,[[-18.60756,-34.30106],[-19.77099,-34.82689],[-21.45654,-35.83389],[-23.05583,-37.04473],[-24.55347,-38.44775],[-25.93503,-40.02944],[-27.1872,-41.77456],[-28.29792,-43.66631],[-29.2565,-45.68648],[-29.63506,-46.69751]]],["park",-1,-1,0.055,[[-30.27341,-48.59118],[-30.68187,-50.03317],[-31.13492,-52.31783],[-31.40851,-54.64759],[-31.5,-57.0],[-31.40851,-59.35241],[-31.13492,-61.68217],[-30.68187,-63.96683],[-30.27341,-65.40882]]],["park",-1,-1,0.055,[[-29.63506,-67.30249],[-29.2565,-68.31352],[-28.29792,-70.33369],[-27.1872,-72.22544],[-25.93503,-73.97056],[-24.55347,-75.55225],[-23.05583,-76.95527],[-21.45654,-78.16611],[-19.77099,-79.17311],[-18.60756,-79.69894]]],["park",-1,-1,0.055,[[-16.72813,-80.37387],[-16.20672,-80.53885],[-14.36233,-80.88443],[-12.5,-81.0],[-10.63767,-80.88443],[-8.79328,-80.53885],[-6.98459,-79.96657],[-5.22901,-79.17311],[-3.54346,-78.16611],[-1.94417,-76.95527],[-1.04585,-76.11371]]],["park",0,-1,0.055,[[0.98089,-73.90665],[2.1872,-72.22544],[3.29792,-70.33369],[4.2565,-68.31352],[5.05371,-66.1844],[5.68187,-63.96683],[6.13492,-61.68217],[6.40851,-59.35241],[6.44171,-58.49887]]],["park",-1,-1,0.072,[[-6.62992,-53.88825],[-6.74093,-53.675],[-7.05264,-53.18572],[-7.4058,-52.72546],[-7.79774,-52.29774],[-8.22546,-51.9058],[-8.68572,-51.55264],[-9.175,-51.24093],[-9.68959,-50.97305],[-10.22557,-50.75104],[-10.77885,-50.57659],[-11.34524,-50.45103],[-11.92041,-50.37531],[-12.5,-50.35],[-13.07959,-50.37531],[-13.65476,-50.45103],[-14.22115,-50.57659],[-14.77443,-50.75104],[-15.31041,-50.97305],[-15.825,-51.24093],[-16.31428,-51.55264],[-16.77454,-51.9058],[-17.20226,-52.29774],[-17.5942,-52.72546],[-17.94736,-53.18572],[-18.25907,-53.675],[-18.37008,-53.88825]]],["park",-1,-1,0.072,[[-18.37008,-60.11175],[-18.25907,-60.325],[-17.94736,-60.81428],[-17.5942,-61.27454],[-17.20226,-61.70226],[-16.77454,-62.0942],[-16.31428,-62.44736],[-15.825,-62.75907],[-15.31041,-63.02695],[-14.77443,-63.24896],[-14.22115,-63.42341],[-13.65476,-63.54897],[-13.07959,-63.62469],[-12.5,-63.65],[-11.92041,-63.62469],[-11.34524,-63.54897],[-10.77885,-63.42341],[-10.22557,-63.24896],[-9.68959,-63.02695],[-9.175,-62.75907],[-8.68572,-62.44736],[-8.22546,-62.0942],[-7.79774,-61.70226],[-7.4058,-61.27454],[-7.05264,-60.81428],[-6.74093,-60.325],[-6.62992,-60.11175]]],["luna",0,0,0.027,[[169.75,188.1],[169.75,205.9]]],["luna",0,0,0.027,[[169.75,207.9],[169.75,225.7]]],["luna",0,0,0.027,[[169.75,227.7],[169.75,245.5]]],["luna",0,0,0.021,[[140.0,216.7],[163.8,216.7]]]];
+function wcLandmarkExteriorPeople(t,people){
+ if(!wcLocalWorld||!wcLocalNewCityActive()||t.z!==14||(!t.wcCentralPark&&!t.wcLuna))return;
+ const ready=t.wcLandmarkWalksReady||(t.wcLandmarkWalksReady=new Set());
+ for(const kind of ['park','luna']){
+  if(ready.has(kind)||(kind==='park'?!t.wcCentralPark:!t.wcLuna))continue;
+  ready.add(kind);
+  for(let id=0;id<WC_LANDMARK_EXTERIOR_WALKS.length&&people.length<140;id++){
+   const [site,tx,tz,y,p]=WC_LANDMARK_EXTERIOR_WALKS[id];if(site!==kind||tx!==t.tx||tz!==t.ty)continue;
+   const s=[0];for(let i=1;i<p.length;i++)s.push(s[i-1]+Math.hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1]));
+   const L=s[s.length-1],path={p,s,L},seed=wcAssetHash(p[0][0],p[0][1],914),dir=seed<.45?-1:1,S=L*(.2+.6*seed),q=wcHarborWalkPose(path,S,dir);
+   if(!wcLocalOnLand(t,q[0],q[1])||collides(q[0],q[1])||people.some(p=>Math.hypot(p.x-q[0],p.z-q[1])<2.1))continue;
+   people.push({a0:p[0],b0:p[p.length-1],x:q[0],z:q[1],a:q[2],L,offset:0,phase:0,kind:Math.floor(seed*1009)%5,civilian:true,hp:100,wcV2Seed:914000+id,wcSourceGround:y,wcHarborWalk:path,wcHarborDir:dir,wcHarborS:S,wcLandmarkKind:kind,wcLandmarkId:id});
+  }
+ }
+}
 function wcHarborExteriorStep(q,dt,pace){
  const path=q.wcHarborWalk,dir=q.wcHarborDir,target=dir>0?path.L:0,distance=Math.abs(target-q.wcHarborS);
  if(distance<.015){const p=wcHarborWalkPose(path,target,dir);if(geoClear(p[0],p[1])&&!wetAt(p[0],p[1])){q.x=p[0];q.z=p[1];q.wcHarborS=target;q.wcHarborDir*=-1;q.wcHarborTurning=true;}return true;}
@@ -159,7 +178,7 @@ function wcAirportSourceTraffic(t,v){
  }
 }
 function lifeFor(t){
- if(geoLife.has(t)){const v=geoLife.get(t);wcAirportExteriorPeople(t,v.people);wcHarborExteriorPeople(t,v.people);wcAirportSourceTraffic(t,v);wcHarborSourceTraffic(t,v);return v;}const people=[],traffic=[],segments=[];let n=0;
+ if(geoLife.has(t)){const v=geoLife.get(t);wcAirportExteriorPeople(t,v.people);wcHarborExteriorPeople(t,v.people);wcLandmarkExteriorPeople(t,v.people);wcAirportSourceTraffic(t,v);wcHarborSourceTraffic(t,v);return v;}const people=[],traffic=[],segments=[];let n=0;
  for(const r of t.roads){if(r.water||r.w<5)continue;for(let i=1;i<r.points.length;i++){const a=r.points[i-1],b=r.points[i],L=Math.hypot(b[0]-a[0],b[1]-a[1]);if(L<8)continue;const dir=Math.atan2(b[0]-a[0],b[1]-a[1]);segments.push({a,b,L,dir,w:r.w,bridge:!!r.bridge,airport:!!r.airport});}}
  // The new city owns its populations by spatial road cell, not input-array order.
  // A first pass represents every walkable street block before filling second rows
@@ -204,7 +223,7 @@ function lifeFor(t){
    if(people.length>=140&&traffic.length>=78)break;
   }
   for(const o of second){if(people.length>=140)break;addPed(o.q,1-o.seed,o.side);}
-  wcAirportExteriorPeople(t,people);wcHarborExteriorPeople(t,people);const v={people,traffic,segments};wcAirportSourceTraffic(t,v);wcHarborSourceTraffic(t,v);geoLife.set(t,v);return v;
+  wcAirportExteriorPeople(t,people);wcHarborExteriorPeople(t,people);wcLandmarkExteriorPeople(t,people);const v={people,traffic,segments};wcAirportSourceTraffic(t,v);wcHarborSourceTraffic(t,v);geoLife.set(t,v);return v;
  }
  const step=Math.max(1,Math.floor(segments.length/110));
  for(let k=0;k<segments.length&&n<110;k+=step){const q=segments[k];if(q.L<(wcLocalWorld?8:18))continue;n++;
