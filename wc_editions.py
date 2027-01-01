@@ -52,19 +52,9 @@ self.addEventListener('fetch',e=>{
 });"""
 
 def family_split(source):
-    """Separate immutable engine assets; no full/online quick-start injection."""
-    pattern=re.compile(rb'<script\b([^>]*)>(.*?)</script\s*>',re.S|re.I)
-    matches=list(pattern.finditer(source))
-    main=next((i for i,m in enumerate(matches) if len(m[2])>100000 and b'function makeRegion(' in m[2]),None)
-    if main is None:raise RuntimeError('Family engine script missing')
-    rows=matches[main:]
-    if any(m[1].strip() for m in rows):raise RuntimeError('Family script attributes')
-    assets={}
-    for m in reversed(rows):
-        code=m[2];path='/family-engine/'+hashlib.sha256(code).hexdigest()+'.js'
-        assets[path]=(code,gzip.compress(code,compresslevel=6,mtime=0))
-        tag=('<script defer src="'+path+'"></script>').encode()
-        source=source[:m.start()]+tag+source[m.end():]
+    """Separate immutable engine assets; preserve family-only scripts and order."""
+    from wc_engine_bundle import split
+    source,paths,assets,members=split(source,'/family-engine/')
     return source,assets
 
 def body_headers(body):

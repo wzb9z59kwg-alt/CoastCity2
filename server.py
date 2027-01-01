@@ -6152,6 +6152,15 @@ PEACEFUL_HTML=_wcCameraWalls(PEACEFUL_HTML)
 from wc_geo_door_transition import apply as _wcGeoDoorTransition
 HTML=_wcGeoDoorTransition(HTML)
 PEACEFUL_HTML=_wcGeoDoorTransition(PEACEFUL_HTML)
+from wc_traffic_spawn_admission import apply as _wcTrafficSpawnAdmission
+HTML=_wcTrafficSpawnAdmission(HTML)
+PEACEFUL_HTML=_wcTrafficSpawnAdmission(PEACEFUL_HTML)
+from wc_visible_world_contacts import apply as _wcVisibleWorldContacts
+HTML=_wcVisibleWorldContacts(HTML)
+PEACEFUL_HTML=_wcVisibleWorldContacts(PEACEFUL_HTML)
+from wc_engine_bundle import remove_dead_radio as _wcRemoveDeadRadio
+HTML=_wcRemoveDeadRadio(HTML)
+PEACEFUL_HTML=_wcRemoveDeadRadio(PEACEFUL_HTML)
 
 # Two deliberately separate editions on the existing service. Family code is
 # hardened before splitting and never shares the unrestricted engine paths.
@@ -6243,23 +6252,12 @@ PEACEFUL_GZIP_ETAG='"'+hashlib.sha256(PEACEFUL_GZIP).hexdigest()+'"'
 # The ordinary game URL delivers the small interactive shell first. All
 # classical engine scripts keep their original order via defer, and are
 # content-addressed so unchanged bytes can be cached across deployments.
+from wc_engine_bundle import split as _wcEngineSplit,verified_member as _wcVerifyEngineMember
 _IV_ENGINE_ASSETS={}
+_IV_ENGINE_MEMBERS={}
 def _iv_split_start(source):
-    pattern=_cc49re.compile(rb'<script\b([^>]*)>(.*?)</script\s*>',_cc49re.S|_cc49re.I)
-    matches=list(pattern.finditer(source))
-    main=next((i for i,m in enumerate(matches) if len(m.group(2))>100000 and b'function makeRegion(' in m.group(2)),None)
-    if main is None:raise RuntimeError('IV engine script missing')
-    rows=matches[main:]
-    if any(m.group(1).strip() for m in rows):raise RuntimeError('Unexpected engine script attributes')
-    paths=[]
-    for m in reversed(rows):
-        code=m.group(2)
-        digest=hashlib.sha256(code).hexdigest()
-        path='/engine/'+digest+'.js'
-        _IV_ENGINE_ASSETS[path]=(code,gzip.compress(code,compresslevel=6,mtime=0))
-        paths.insert(0,path)
-        tag=('<script defer src="'+path+'"></script>').encode()
-        source=source[:m.start()]+tag+source[m.end():]
+    source,paths,assets,members=_wcEngineSplit(source,'/engine/')
+    _IV_ENGINE_ASSETS.update(assets);_IV_ENGINE_MEMBERS.update(members)
     source,n=_cc49re.subn(rb'(<div id="bootmsg"><h2>).*?(</h2><div id="bootdetail">).*?(</div>)',rb'\g<1>WURST CITY\g<2>\g<3>',source,count=1,flags=_cc49re.S)
     if n!=1:raise RuntimeError('IV startup menu anchor missing')
     anchor=b'<button id="bootretry"'
@@ -7238,12 +7236,7 @@ def _release_online_script(fragment,postboot=False):
         return HTML.count(fragment)==1 and START_HTML.count(fragment)==1
     body=fragment[len(b'<script>'):-len(b'</script>')]
     guarded=b'if(window.ccReady===true){\n'+body+b'\n}\n'
-    path='/engine/'+hashlib.sha256(guarded).hexdigest()+'.js'
-    tag=('<script defer src="'+_CCSV_PREFIX+path+'"></script>').encode()
-    return (HTML.count(b'<script>'+guarded+b'</script>')==1
-        and _IV_ENGINE_PATHS.count(path)==1
-        and path in _IV_ENGINE_ASSETS and _IV_ENGINE_ASSETS[path][0]==guarded
-        and START_HTML.count(tag)==1)
+    return _wcVerifyEngineMember(guarded,HTML,START_HTML,_IV_ENGINE_PATHS,_IV_ENGINE_ASSETS,_IV_ENGINE_MEMBERS,_CCSV_PREFIX)
 
 def _release_http():
     global _RELEASE_READY,_RELEASE_CHECKED_AT
