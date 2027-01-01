@@ -35,7 +35,21 @@ qx.get('cabin',0,0,0,0,45);assert.equal(qx.queue[0],'cabin');assert.equal(qx.que
 qx.get('ordinary-1',0,0,0,0,45);assert.equal(qx.queue[0],'ordinary-1');assert.equal(qx.cache.get('ordinary-1').priority,45);
 qx.get('milo',0,0,0,0);assert.equal(qx.queue[0],'milo');assert.equal(qx.cache.get('milo').priority,100);assert.equal(qx.queue.length,4);
 console.log('PASS bounded high-resolution cabin source priority; protagonist priority stays 100');
-const texPart=part('function image(path){','// The original female eye atlas');
-function runTexture(width,height){const calls=[];const gl={TEXTURE0:33984,TEXTURE_2D:3553,UNPACK_FLIP_Y_WEBGL:37440,RGBA:6408,UNSIGNED_BYTE:5121,TEXTURE_MIN_FILTER:10241,LINEAR:9729,LINEAR_MIPMAP_LINEAR:9987,TEXTURE_MAG_FILTER:10240,TEXTURE_WRAP_S:10242,TEXTURE_WRAP_T:10243,CLAMP_TO_EDGE:33071,createTexture:()=>({}),activeTexture:()=>{},bindTexture:()=>{},pixelStorei:()=>{},texImage2D:()=>{},texParameteri:(...a)=>calls.push(a),generateMipmap:()=>calls.push('mip')};
-const q={gpu:{gl},textures:new Map(),BASE:'/',Image:class{constructor(){this.width=width;this.height=height;}set src(v){this.onload();}}};vm.createContext(q);vm.runInContext(texPart+'\nthis.image=image;',q);assert(q.image('source.jpg').ready);return calls}
-assert(runTexture(1024,1024).includes('mip'));assert(!runTexture(1000,1024).includes('mip'));console.log('PASS source atlas trilinear filtering only WebGL1-valid power of two');
+const queuedPolicy=src.includes('const wcHumanMipApproved='),texPart=queuedPolicy?part('const wcHumanMipApproved=','// The original female eye atlas'):part('function image(path){','// The original female eye atlas');
+function runTexture(width,height,coldActive=false){
+ const calls=[];const gl={TEXTURE0:33984,TEXTURE_2D:3553,ACTIVE_TEXTURE:34016,UNPACK_FLIP_Y_WEBGL:37440,UNPACK_PREMULTIPLY_ALPHA_WEBGL:37441,RGBA:6408,UNSIGNED_BYTE:5121,TEXTURE_MIN_FILTER:10241,LINEAR:9729,LINEAR_MIPMAP_LINEAR:9987,TEXTURE_MAG_FILTER:10240,TEXTURE_WRAP_S:10242,TEXTURE_WRAP_T:10243,CLAMP_TO_EDGE:33071,createTexture:()=>({}),getParameter:p=>p===34016?33984:false,deleteTexture:()=>{},activeTexture:()=>{},bindTexture:()=>{},pixelStorei:()=>{},texImage2D:()=>calls.push('allocate'),texSubImage2D:()=>calls.push('row'),texParameteri:(...a)=>calls.push(a),generateMipmap:()=>calls.push('mip')};
+ const q={gpu:{gl},textures:new Map(),BASE:'/',coldActive,coldImages:[],coldImageBusy:false,createImageBitmap:async()=>({close(){}}),Image:class{constructor(){this.width=width;this.height=height;}set src(v){this.onload();}}};
+ vm.createContext(q);vm.runInContext(texPart+'\nthis.image=image;'+(queuedPolicy?'this.step=wcHumanImageStep;':''),q);const t=q.image('source.jpg');return {calls,t,q};
+}
+(async()=>{
+ for(const [w,h] of [[1024,1024],[1000,1024]]){
+  const direct=runTexture(w,h);assert(direct.t.ready);assert.equal(direct.calls.includes('mip'),w===1024);
+  if(queuedPolicy){
+   const {calls,t,q}=runTexture(w,h,true);assert(!t.ready);assert.equal(q.coldImages.length,1);let steps=0;
+   while(!t.ready&&steps++<20){assert(!calls.includes('mip'));await q.step();}
+   assert(t.ready&&!t.error);assert.equal(q.coldImages.length,0);assert.equal(calls.includes('mip'),w===1024);assert(calls.includes('row'));
+   if(w===1024)assert(calls.indexOf('mip')>calls.lastIndexOf('row'));
+  }
+ }
+ console.log('PASS source atlas trilinear filtering only WebGL1-valid power of two, actual queued sampler publish only after final source row');
+})().catch(err=>{console.error(err);process.exit(1)});
