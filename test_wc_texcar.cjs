@@ -31,7 +31,7 @@ for(const key of keys){
  }
  save(model,'intact');
  const damaged=context.damage(model,{levels:[4,0,2,1],flat:1,burn:false});assert(damaged.wcSourceTexture===ref&&damaged.wcGlass.wcSourceTexture===ref);
- let moved=0,flat=0;for(let i=0;i<count*10;i+=10){const v=damaged.cc99Vertices,o=model.cc99Vertices;assert(v[i+6]===o[i+6]&&v[i+7]===o[i+7],'UV changed at '+key+' vertex '+i/10);assert(v[i+8]<-.50);moved+=Math.abs(v[i]-o[i])+Math.abs(v[i+1]-o[i+1])+Math.abs(v[i+2]-o[i+2]);if(o[i+9]>235&&o[i]<0)flat+=Math.abs(v[i+1]-o[i+1]);}assert(moved>1&&flat>1);
+ let moved=0,flat=0;for(let i=0;i<count*10;i+=10){const v=damaged.cc99Vertices,o=model.cc99Vertices;assert(v[i+6]===o[i+6]&&v[i+7]===o[i+7],'UV changed at '+key+' vertex '+i/10);assert(v[i+8]<-.50);moved+=Math.abs(v[i]-o[i])+Math.abs(v[i+1]-o[i+1])+Math.abs(v[i+2]-o[i+2]);if(o[i+9]>=99){assert.equal(v[i+1],o[i+1],'wheel contact height preserved');assert.equal(v[i+2],o[i+2],'wheel spin envelope preserved');if(o[i+9]>235&&o[i]<0)flat+=Math.abs(v[i]-o[i]);else assert.equal(v[i],o[i],'unselected tire/rim stays rigid');}}assert(moved>1&&flat>1);
  save(damaged,'damage');
  const burned=context.damage(model,{levels:[6,6,6,6],flat:15,burn:true});for(let i=0;i<count*10;i+=10){assert(burned.cc99Vertices[i+6]===model.cc99Vertices[i+6]&&burned.cc99Vertices[i+7]===model.cc99Vertices[i+7]);assert(burned.cc99Vertices[i+8]<-.50);}
  console.log(key,'source tris',count/3,'real cabin tris',cabin,'masked pane tris',model.wcGlass.b.v.length/30,'UV/integrity/wheel/tyre/damage/burn PASS');

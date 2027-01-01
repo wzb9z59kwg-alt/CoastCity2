@@ -92,18 +92,22 @@ function wcMoreDeform(original,ext,key,state,textured){
     const end=sm(.85,2.13,e),tip=sm(1.05,2.13,e),
       upper=1-sm(hood+.18,hood+.74,y),lip=sm(.20,.64,y);
     const corner=1+bias*x*sign,crease=.55+.45*Math.sin((x+.08*sign)*7.4+e*5.2);
+    // Keep the side fender and wheel arch connected to the sill: compress
+    // the nose/tail center and upper hood, not the rigid axle surround.
+    const arch=sm(.56,.91,Math.abs(x))*sm(.92,1.38,e)*(1-sm(.84,1.17,y)),localCrush=1-.82*arch;
     // Continuous crush field: broad nose/rear compression, localized hood
     // buckling, bumper sag. No disconnected material triangles or mesh swap.
-    Z-=sign*d*(sign>0?.68:.61)*tip*corner*(.84+.16*upper);
-    Y+=d*end*upper*lip*(.06+.22*tip*crease)-d*tip*(1-lip)*.12;
-    X-=x*d*tip*.10;
-    bruise=Math.max(bruise,d*end*.87);
+    Z-=sign*d*(sign>0?.68:.61)*tip*corner*(.84+.16*upper)*localCrush;
+    Y+=(d*end*upper*lip*(.06+.22*tip*crease)-d*tip*(1-lip)*.12)*localCrush;
+    X-=x*d*tip*.10*localCrush;
+    bruise=Math.max(bruise,d*end*.87*localCrush);
    }
    const sideSign=x<0?-1:1,sd=x<0?left:right;
    if(sd&&Math.abs(x)>.45){
     const side=sm(.45,1.04,Math.abs(x)),along=1-sm(.45,1.62,Math.abs(z)),
       height=sm(.18,.44,y)*(1-.70*sm(hood+.12,hood+.60,y));
-    const local=side*along*height,fold=.66+.34*Math.cos(z*7.7+y*5.3);
+    const wheelArch=(1-sm(.30,.58,Math.abs(Math.abs(z)-1.34)))*(1-sm(.86,1.15,y));
+    const local=side*along*height*(1-.65*wheelArch),fold=.66+.34*Math.cos(z*7.7+y*5.3);
     X-=sideSign*sd*local*(.37+.14*fold);
     Y+=sd*local*.085*Math.sin(z*12.4+y*4.2);
     Z+=sd*local*.045*Math.sin(y*9.5+z*3.);
