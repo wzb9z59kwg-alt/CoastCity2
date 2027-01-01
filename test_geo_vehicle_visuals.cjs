@@ -11,6 +11,6 @@ for(const mode of ['main','peace']){
  }
  const near={x:190,z:0,kind:0,t:[.7,.3,.2],geoTraffic:true,mode:'traffic'};assert.equal(ctx.pick(near).level,'tiny');ctx.draw({...near,mode:'park'});assert.equal(calls.length,0);
  const park={x:60,z:0,kind:0,t:[.7,.3,.2],mode:'park'};assert.equal(ctx.pick(park).level,'tiny');ctx.draw(park);assert.equal(calls.length,0);
- assert(s.includes('window.wcV3AvatarCode=()=>3+selection;'));assert(s.includes('if(local)m=modelAt(selection);else if([3,4,6].includes(row.avatar))m=modelAt(row.avatar-3);'));assert(s.includes('geoDrawOccupant(o,o,0);geoDrawRiders(o,o.vehicleId);draw(wcMoreVehicleModel(o)||carModels[0]'));assert(s.includes('if(c===car)geoDrawRiders(c,geoOwnVehicle);drawCarDamage(c);'));
+ assert(s.includes('window.wcV3AvatarCode=()=>3+selection;'));assert(s.includes('if(local)m=modelAt(selection);else if([3,4,6].includes(row.avatar))m=modelAt(row.avatar-3);'));assert(s.includes('geoDrawOccupant(o,o,0);geoDrawRiders(o,o.vehicleId);window.coastCity63.drawWheels(o,()=>draw(wcMoreVehicleModel(o)||carModels[0]'));assert(s.includes('if(c===car)geoDrawRiders(c,geoOwnVehicle);drawCarDamage(c);'));
  console.log(mode,'PASS actual menu preload 8, all 8 remote source keys at 180m tiny, geo traffic at 190m tiny, empty parked car at 60m original tiny, selected source hero seat bounds, glazing draw order');
 }
