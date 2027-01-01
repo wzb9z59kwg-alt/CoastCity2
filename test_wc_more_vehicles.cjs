@@ -45,7 +45,7 @@ for(const [id,m] of Object.entries(models)){
  const start=performance.now();const slight=context.damage(m,{levels:[2,0,0,0],flat:0,burn:false}),severe=context.damage(m,{levels:[6,0,0,0],flat:0,burn:false});damageMs.push({id,ms:(performance.now()-start)/2});
  const side=context.damage(m,{levels:[0,0,6,0],flat:0,burn:false}),wheel=context.damage(m,{levels:[0,0,0,0],flat:2,burn:false});
  const burned=context.damage(m,{levels:[6,6,6,6],flat:15,burn:true});
- let frontSlight=0,frontSevere=0,sideDent=0,flatDelta=0,frontWheel=0,origColor=0,burnColor=0,backShift=0;
+ let frontSlight=0,frontSevere=0,sideDent=0,flatDelta=0,frontWheel=0,origColor=0,burnColor=0,backShift=0,archCount=0,archShift=0,archPinch=0;
  for(let i=0;i<ext;i+=10){
   const x=original[i],y=original[i+1],z=original[i+2],tag=original[i+9];
   for(const a of [slight,severe,side,wheel,burned]){
@@ -53,12 +53,14 @@ for(const [id,m] of Object.entries(models)){
    assert(a.cc99Vertices[i+9]===tag,'exact original material identity');
    assert(Number.isFinite(a.cc99Vertices[i])&&Number.isFinite(a.cc99Vertices[i+1])&&Number.isFinite(a.cc99Vertices[i+2]));
   }
+  if(tag<99&&Math.abs(x)>.91&&y<.84&&z>1.38){archCount++;archShift=Math.max(archShift,Math.abs(z-severe.cc99Vertices[i+2]));archPinch=Math.max(archPinch,Math.abs(x-severe.cc99Vertices[i]));}
   if(tag<99&&z>1.8){frontSlight=Math.max(frontSlight,z-slight.cc99Vertices[i+2]);frontSevere=Math.max(frontSevere,z-severe.cc99Vertices[i+2]);}
   if(tag<99&&z<-1.65)backShift=Math.max(backShift,Math.abs(z-severe.cc99Vertices[i+2]));
   if(tag<99&&x<-.65&&Math.abs(z)<.8)sideDent=Math.max(sideDent,side.cc99Vertices[i]-x);
   if(tag>=99){frontWheel=Math.max(frontWheel,Math.hypot(severe.cc99Vertices[i]-x,severe.cc99Vertices[i+1]-y,severe.cc99Vertices[i+2]-z));if(tag>135&&tag<199&&x<0)flatDelta=Math.max(flatDelta,Math.hypot(wheel.cc99Vertices[i]-x,wheel.cc99Vertices[i+1]-y,wheel.cc99Vertices[i+2]-z));}
   origColor+=original[i+6]+original[i+7]+original[i+8];burnColor+=burned.cc99Vertices[i+6]+burned.cc99Vertices[i+7]+burned.cc99Vertices[i+8];
  }
+ assert(archCount>0&&archShift<.15&&archPinch<.025,id+' fender/arch stays attached '+archCount+' '+archShift+' '+archPinch);
  assert(frontSlight>.12&&frontSevere>.42&&frontSevere>frontSlight*2.1,id+' progressive crush '+frontSlight+' '+frontSevere);
  assert(sideDent>.19,id+' side source dent '+sideDent);assert(backShift<.005,id+' unhit end unchanged');
  assert(frontWheel<.003,id+' intact wheel/hub unchanged');assert(flatDelta>.045,id+' tire deformation');
