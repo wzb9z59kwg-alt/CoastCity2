@@ -4677,7 +4677,7 @@ def _wc_city_continuity_patch(source):
  if(mapOpen||overviewTiles.size===0){const u=tileXY(range[0],range[2],11),v=tileXY(range[1],range[3],11);for(let i=u[0];i<=v[0];i++)for(let j=u[1];j<=v[1];j++)enqueue(i,j,11);}
  pump();
  const ready=plan.every(q=>tiles.has(q.k));
- for(const [k,t] of tiles){if(desired.has(k))continue;const d=Math.max(Math.abs(t.tx-tx),Math.abs(t.ty-ty));if((ready&&d>1)||(tiles.size>16&&d>2)){wcFurnitureDisposeTile(t);for(const m of t.meshes){if(bound===m)bound=null;gl.deleteBuffer(m.b);}tiles.delete(k);}}
+ for(const [k,t] of tiles){if(desired.has(k))continue;const d=Math.max(Math.abs(t.tx-tx),Math.abs(t.ty-ty));if((ready&&d>1)||(tiles.size>16&&d>2)){wcFacilityCancelTile(t);wcFurnitureDisposeTile(t);for(const m of t.meshes){if(bound===m)bound=null;gl.deleteBuffer(m.b);}tiles.delete(k);}}
 }''')
     rep(b'gl.uniform1f(U.fogFar,600);',b'gl.uniform1f(U.fogFar,650);const [wcTx,wcTy]=tileXY(c.e[0],c.e[2],14);gl.uniform1f(U.wcStreamHorizon,wcLoadedViewDistance(c.e[0],c.e[2],wcTx,wcTy,(X,Z)=>tiles.has(key(X,Z,14)),tileBounds));')
     rep(b'let realShadows=prepareShadows(c,inside||scene===\'airbrief\'||scene===\'boarding\');',b'gl.uniform1f(U.wcStreamHorizon,0);let realShadows=prepareShadows(c,inside||scene===\'airbrief\'||scene===\'boarding\');')
@@ -5852,6 +5852,15 @@ def _wc_night_source_albedo(source):
     return source.replace(old,b"""vec3 wcFaceAlbedo=wcTexCar?wcTexCarSample.rgb*clamp(-C.b,.55,1.)*mix(vec3(1.),tint,clamp((.50-wcTexCarSample.a)/.375,0.,1.)):wcLeafBase*wcHumanPixel.rgb*(wcVehicleTint>.5&&M>2.5&&M<3.5?tint:vec3(1.));""",1)
 HTML=_wc_night_source_albedo(HTML)
 PEACEFUL_HTML=_wc_night_source_albedo(PEACEFUL_HTML)
+# Preserve the actual unlit scanned street/facility material for local lamps,
+# ambient night fill and other local lights; do not use the flat mesh vertex tint.
+def _wc_urban_night_albedo(source):
+    old=b'col=wcUrbanBRDF(col,n,normalize(eye-P),normalize(sunDirection),roughness,film,.90+.10*noise2(uv*4.2),wcDirectVisibility);'
+    if source.count(old)!=1: raise RuntimeError('urban night albedo anchor')
+    return source.replace(old,b'if(ivMaterialsOn>1.5&&interiorLight<.5) wcFaceAlbedo=col;\n '+old,1)
+HTML=_wc_urban_night_albedo(HTML)
+PEACEFUL_HTML=_wc_urban_night_albedo(PEACEFUL_HTML)
+
 from wc_traffic_occupants import apply as _wcTrafficOccupants
 HTML=_wcTrafficOccupants(HTML)
 PEACEFUL_HTML=_wcTrafficOccupants(PEACEFUL_HTML)

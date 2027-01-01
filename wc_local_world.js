@@ -761,29 +761,68 @@ async function wcFacilityMeshFastAsync(buf,ax,az,kind,valid){
 }
 
 // Loading one original facility tile at a time avoids several 100 MB vertex
-// buffers being constructed simultaneously. Discard stale requests after travel.
-const wcFacilityPending=new Map();let wcFacilityLoading=false;
+// buffers being constructed simultaneously. Cancel stale network/body transfers
+// immediately on tile eviction; current decoding keeps the same validity guard.
+const wcFacilityPending=new Map(),wcFacilityDone=new WeakMap();let wcFacilityCurrent=null,wcFacilityWake=null;
+const WC_FACILITY_TIMEOUT=60000,WC_FACILITY_RETRY_DELAY=1200;
+function wcFacilityValid(r){return !r.cancelled&&tiles.get(key(r.t.tx,r.t.ty,14))===r.t;}
 function wcFacilityQueue(t,url,x,z){
- wcFacilityPending.set(url,{t,url,x,z});wcFacilityPump();
+ if(tiles.get(key(t.tx,t.ty,14))!==t||wcFacilityDone.get(t)?.has(url))return;
+ if(wcFacilityCurrent?.t===t&&wcFacilityCurrent.url===url&&!wcFacilityCurrent.cancelled)return;
+ if(wcFacilityPending.get(url)?.t===t)return;
+ wcFacilityPending.set(url,{t,url,x,z,attempt:0,readyAt:0,cancelled:false});wcFacilityPump();
+}
+function wcFacilityCancelTile(t){
+ for(const [url,r] of wcFacilityPending)if(r.t===t)wcFacilityPending.delete(url);
+ const r=wcFacilityCurrent;if(r?.t===t){r.cancelled=true;r.controller.abort();}
+ wcFacilityPump();
 }
 function wcFacilityPump(){
- if(wcFacilityLoading||!wcFacilityPending.size)return;
- for(const [url,r] of wcFacilityPending)if(tiles.get(key(r.t.tx,r.t.ty,14))!==r.t)wcFacilityPending.delete(url);
+ if(wcFacilityWake!==null){clearTimeout(wcFacilityWake);wcFacilityWake=null;}
+ if(wcFacilityCurrent){
+  if(!wcFacilityValid(wcFacilityCurrent)){wcFacilityCurrent.cancelled=true;wcFacilityCurrent.controller.abort();}
+  return;
+ }
+ for(const [url,r] of wcFacilityPending)if(!wcFacilityValid(r))wcFacilityPending.delete(url);
  if(!wcFacilityPending.size)return;
+ const now=performance.now(),ready=[...wcFacilityPending.values()].filter(r=>r.readyAt<=now);
+ if(!ready.length){
+  const next=Math.min(...[...wcFacilityPending.values()].map(r=>r.readyAt));
+  wcFacilityWake=setTimeout(()=>{wcFacilityWake=null;wcFacilityPump();},Math.max(1,next-now));return;
+ }
  const pos=activated?(car||player):{x:spawn[0],z:spawn[1]},rank=r=>Math.hypot((r.t.bounds[0]+r.t.bounds[2])*.5-pos.x,(r.t.bounds[1]+r.t.bounds[3])*.5-pos.z);
- const r=[...wcFacilityPending.values()].sort((a,b)=>rank(a)-rank(b))[0];wcFacilityPending.delete(r.url);wcFacilityLoading=true;
- fetch(r.url).then(res=>res.ok?res.arrayBuffer():null).then(async buf=>{
-  if(!buf||tiles.get(key(r.t.tx,r.t.ty,14))!==r.t)return;
-  const kind=r.url.includes("/airport/")?"airport":r.url.includes("/landmark/harbor/")?"harbor":null;const valid=()=>tiles.get(key(r.t.tx,r.t.ty,14))===r.t;
+ const r=ready.sort((a,b)=>rank(a)-rank(b))[0];wcFacilityPending.delete(r.url);
+ r.controller=new AbortController();wcFacilityCurrent=r;wcFacilityRun(r);
+}
+async function wcFacilityRun(r){
+ let retry=false,network=true;
+ const valid=()=>wcFacilityValid(r),timer=setTimeout(()=>r.controller.abort(),WC_FACILITY_TIMEOUT);
+ try{
+  const res=await fetch(r.url,{signal:r.controller.signal});
+  if(!res.ok){retry=res.status===408||res.status===429||res.status>=500;return;}
+  const buf=await res.arrayBuffer();clearTimeout(timer);network=false;
+  if(r.controller.signal.aborted){retry=true;return;}
+  if(!buf||!valid())return;
+  const kind=r.url.includes("/airport/")?"airport":r.url.includes("/landmark/harbor/")?"harbor":null;
   const mesh=await wcFacilityMeshFastAsync(buf,r.x,r.z,kind,valid);
   if(!mesh)return;if(!valid()){gl.deleteBuffer(mesh.b);return;}mesh.wcFacility=true;r.t.meshes.push(mesh);
+  let done=wcFacilityDone.get(r.t);if(!done){done=new Set();wcFacilityDone.set(r.t,done);}done.add(r.url);
   if(kind==='harbor'&&wcLocalNewCityActive())r.t.wcFacilityHarborReady=true;
   if(kind==='airport'&&wcLocalNewCityActive()&&WC_AIRPORT_SOURCE_GRASS[r.t.tx+','+r.t.ty]){
    r.t.wcFacilityGrassReady=true;
    // Rebuild only grass chunks of this newly resident original source tile.
    if(typeof wcGrassGeo!=='undefined')wcGrassGeo.invalidateTile?.(r.t.tx,r.t.ty);
   }
- }).catch(e=>console.warn('Facility tile',e.message)).finally(()=>{wcFacilityLoading=false;wcFacilityPump();});
+ }catch(e){retry=network;if(valid())console.warn('Facility tile',e.message);}
+ finally{
+  clearTimeout(timer);wcFacilityCurrent=null;
+  // Retry one live transient failure, never an obsolete/corrupt/404 tile.
+  // Cooldown does not block ready requests for other tiles.
+  if(retry&&valid()&&r.attempt<1&&!wcFacilityPending.has(r.url)){
+   r.attempt++;r.readyAt=performance.now()+WC_FACILITY_RETRY_DELAY;wcFacilityPending.set(r.url,r);
+  }
+  wcFacilityPump();
+ }
 }
 function wcLocalLoadAirport(t){
  for(const [kind,m] of Object.entries(wcLocalMetadata?.landmarks||{})){
