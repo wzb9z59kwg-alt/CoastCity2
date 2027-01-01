@@ -6146,6 +6146,10 @@ from wc_geo_actor_cull import apply as _wcGeoActorCull
 HTML=_wcGeoActorCull(HTML)
 PEACEFUL_HTML=_wcGeoActorCull(PEACEFUL_HTML)
 
+from wc_camera_walls import apply as _wcCameraWalls
+HTML=_wcCameraWalls(HTML)
+PEACEFUL_HTML=_wcCameraWalls(PEACEFUL_HTML)
+
 # Revisions must describe the final emitted game, not just its early core.
 # Normalize only the explicitly replaceable live bodies, CSS and feature object
 # when deriving compatibility. All late gameplay/menu/HUD adapters remain in
