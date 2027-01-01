@@ -1,4 +1,4 @@
-Six authored automobile source assets (Crown City: SV)
+Authored automobile source assets (Crown City: SV)
 
 "Luxury Crew-Cab Pickup" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
 Source: https://vinish.dev/free-3d-models/premium-vehicles#luxury-crew-cab-pickup
@@ -35,3 +35,39 @@ Source: https://vinish.dev/free-3d-models/premium-work-vehicles#city-taxi
 License: https://creativecommons.org/licenses/by/4.0/
 Original SHA-256: 7fe8c6a20e7b243996e1fa8fb1c8a0afd09573699115aa59fb45f40e34ac6062
 Changes: source LOD2 selected, source-preserving simplification for mid/tiny, positioned and uniformly scaled for the existing runtime, UV/material atlas baked, source wheel and cabin metadata calibrated.
+
+"Sport Sedan" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+Source: https://vinish.dev/free-3d-models/realistic-cars#sport-sedan
+License: https://creativecommons.org/licenses/by/4.0/
+Original SHA-256: f17f4ab1b646743e5593266262b447744ea82aaf096d8a24863b1010bab6d7bf
+Changes: source mesh retained; authored available LOD2 selected where present, or source-preserving simplification near/mid/tiny; uniformly scaled for existing runtime, UV/material atlas baked, source wheel and cabin metadata calibrated.
+
+"Hot Hatchback" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+Source: https://vinish.dev/free-3d-models/realistic-cars#hot-hatchback
+License: https://creativecommons.org/licenses/by/4.0/
+Original SHA-256: fab901c9018e8c95d7157cb88427a458e865028d5547f00065310147cc5366ab
+Changes: source mesh retained; authored available LOD2 selected where present, or source-preserving simplification near/mid/tiny; uniformly scaled for existing runtime, UV/material atlas baked, source wheel and cabin metadata calibrated.
+
+"Police Pursuit Saloon" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+Source: https://vinish.dev/free-3d-models/premium-work-vehicles#police-pursuit-saloon
+License: https://creativecommons.org/licenses/by/4.0/
+Original SHA-256: cd5ae1064f66114aa85f66c8ead12d797f85eb24367fdae421e5643110d7f710
+Changes: source mesh retained; authored available LOD2 selected where present, or source-preserving simplification near/mid/tiny; uniformly scaled for existing runtime, UV/material atlas baked, source wheel and cabin metadata calibrated.
+
+"Family SUV" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+Source: https://vinish.dev/free-3d-models/pickups-and-suvs#family-suv
+License: https://creativecommons.org/licenses/by/4.0/
+Original SHA-256: 73801560ab16226c5893ea2456250ceca29e3e631d6c7d38c9e2a07040bcf890
+Changes: source mesh retained; authored available LOD2 selected where present, or source-preserving simplification near/mid/tiny; uniformly scaled for existing runtime, UV/material atlas baked, source wheel and cabin metadata calibrated.
+
+"Luxury Limousine" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+Source: https://vinish.dev/free-3d-models/realistic-cars#luxury-limousine
+License: https://creativecommons.org/licenses/by/4.0/
+Original SHA-256: 24e1f842ff96a02e149367f7cc8776ef4d7e05d20f7ec94f6845887077effaab
+Changes: source mesh retained; authored available LOD2 selected where present, or source-preserving simplification near/mid/tiny; uniformly scaled for existing runtime, UV/material atlas baked, source wheel and cabin metadata calibrated.
+
+"Electric Fastback" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+Source: https://vinish.dev/free-3d-models/realistic-cars#electric-fastback
+License: https://creativecommons.org/licenses/by/4.0/
+Original SHA-256: d7dae8863d0b6fc4fd42a6201b19f86cb67f3e3497fbe385d602396941939929
+Changes: source mesh retained; authored available LOD2 selected where present, or source-preserving simplification near/mid/tiny; uniformly scaled for existing runtime, UV/material atlas baked, source wheel and cabin metadata calibrated.
