@@ -61,6 +61,19 @@ def make_meta(here):
     return harbor,sorted(airport_tiles)
 def install(world,layout,source,triangulate,here):
     """Populate ONLY extra tile records. source is loaded original V14 JSON."""
+    if layout.get('airportDisabled') and layout.get('harborDisabled'):
+        gates={v['name']:v['access']['point'] for v in layout['reserves']}
+        world.expansion_land={14:{},11:{}};world.expansion_bridge={14:{},11:{}}
+        world.airport=None;world.airport_tiles=[];world.harbor=None
+        world.access_plazas=[
+            {'name':'Südplatz','bounds':[39,293,129,349],'gate':gates['Südplatz'],'function':'Öffentlicher Stadtplatz'},
+            {'name':'Ostplatz','bounds':[154,80,176,154],'gate':gates['Ostplatz'],'function':'Öffentlicher Küstenplatz'}
+        ]
+        world.expansion_meta={'sourceScale':1,'accessPlazas':world.access_plazas,'parks':layout['newParks'],'roadSegments':0}
+        return
+    if layout.get('airportDisabled'):
+        install_harbor_only(world,layout,triangulate,here)
+        return
     gates={v['name']:v['access']['point'] for v in layout['reserves']}
     assert tuple(gates['Airport'])==AIR_PATH[0][:2] and tuple(gates['Harbor'])==HARBOR_PATH[0][:2]
     world.expansion_land={14:{},11:{}} # actual island land
@@ -94,6 +107,39 @@ def install(world,layout,source,triangulate,here):
         'airportApproach':AIR_PATH,'harborApproach':HARBOR_PATH,
         'roadSegments':len(world.segments)-start,
         'facilityCollision':'Road height and water masks retained. Original V4/HARBOR packs contain triangles, not semantic building colliders; entering buildings or driving on terminal roofs is not validated.'}
+def install_harbor_only(world,layout,triangulate,here):
+    gates={v['name']:v['access']['point'] for v in layout['reserves']}
+    assert tuple(gates['Harbor'])==HARBOR_PATH[0][:2]
+    world.expansion_land={14:{},11:{}};world.expansion_bridge={14:{},11:{}}
+    for tri in triangulate(HARBOR_ISLAND):insert_poly(world.expansion_land,tri)
+    start=len(world.segments)
+    chain=rounded_path(HARBOR_PATH)
+    # First part of this approach lies on the enlarged coast; preserve the
+    # actual deck wherever it still crosses water, no new road into the sea.
+    for i,(a,b) in enumerate(zip(chain,chain[1:])):
+        kind=0 if i==0 else 1
+        for r in subdivide(a,b,8,kind):
+            insert_road(world,r)
+            if kind==1:insert_poly(world.expansion_bridge,strip(r[0],r[1],8.35))
+    world.airport=None;world.airport_tiles=[]
+    old=json.loads((Path(here)/'wc_landmarks.json').read_text())['harbor']
+    sx,sz=HARBOR_SHIFT[0]//TILE,HARBOR_SHIFT[1]//TILE
+    world.harbor={**old,'center':list(HARBOR_CENTER),'tiles':[[x+sx,z+sz] for x,z in old['tiles']],
+      'bounds':[old['bounds'][i]+HARBOR_SHIFT[i%2] for i in range(4)],'translatedFrom':old['center'],'sourceScale':1}
+    world.access_plazas=[
+      {'name':'Südplatz','bounds':[39,293,129,349],'gate':list(gates['Südplatz']),'function':'Öffentlicher Stadtplatz'},
+      {'name':'Hafen Transferplatz','bounds':[154,80,176,154],'gate':list(HARBOR_PATH[0][:2]),'function':'Public harbor access plaza'}
+    ]
+    world.expansion_meta={'sourceScale':1,'accessPlazas':world.access_plazas,
+        'parks':layout['newParks'],'harborSourceShift':list(HARBOR_SHIFT),'harborLand':HARBOR_ISLAND,
+        'harborApproach':HARBOR_PATH,'roadSegments':len(world.segments)-start}
+def active_walls(world,rows):
+    if world.layout.get('harborDisabled'):return []
+    if not world.layout.get('airportDisabled'):return rows
+    # The unchanged source wall pack contains 2 facilities. In the new map
+    # retain exactly Harbor's slices, exclude all invisible old Airport walls.
+    a,b,c,d=world.harbor['bounds']
+    return [r for r in rows if min(r[0],r[2])>=a-.5 and max(r[0],r[2])<=c+.5 and min(r[1],r[3])>=b-.5 and max(r[1],r[3])<=d+.5]
 def clipped(table,z,x,y,b):
     return [p for r in table[z].get((x,y),[]) if len(p:=clip_poly(r,b))>=3 and area(p)>1e-5]
 def airport_cut(land):
@@ -106,7 +152,7 @@ def airport_cut(land):
 def tile_land(world,z,x,y,b,core):
     islands=clipped(world.expansion_land,z,x,y,b)
     bridge=clipped(world.expansion_bridge,z,x,y,b)
-    render=harbor_surface_cut(airport_cut(core+islands),b,HARBOR_CENTER)
+    render=core+islands if world.layout.get('harborDisabled') else harbor_surface_cut(core+islands if world.layout.get('airportDisabled') else airport_cut(core+islands),b,HARBOR_CENTER)
     return core+islands+bridge,render
 def remapped_asset(path,world):
     q=re.fullmatch(r'/api/wc-new-city/airport/(-?\d{1,2})/(-?\d{1,2})',path)
@@ -117,7 +163,7 @@ def remapped_asset(path,world):
     q=re.fullmatch(r'/api/wc-new-city/landmark/harbor/(-?\d{1,2})/(-?\d{1,2})',path)
     if q:
         x,z=map(int,q.groups())
-        if [x,z] not in world.harbor['tiles']:return None
+        if not world.harbor or [x,z] not in world.harbor['tiles']:return None
         return asset_blob('landmark',f'harbor/{x-HARBOR_SHIFT[0]//TILE}/{z-HARBOR_SHIFT[1]//TILE}')
     return None
 

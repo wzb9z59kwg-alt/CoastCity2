@@ -18,6 +18,6 @@ console.log('generated Classic cardinal projections, forward and north edge pass
     subprocess.run(['node','-e',code],check=True)
     assert 'g.rotate(Math.PI+heading)' in s and 'wcMapDisplay.point(x,z,center,heading,k,W,H,rotating)' in s
     assert 'if(mini||!wcNewCity||!wcMapDisplay.paint' in s
-w=source.world();d=w.meta()['overviewMap'];assert len(d['roads'])==len(w.segments)==1341;assert len(d['buildings'])==len(w.layout['lots'])==1260;assert d['land'][0]==w.layout['land'];assert len(d['land'])==3
+w=source.world();d=w.meta()['overviewMap'];assert len(d['roads'])==len(w.segments)==7319;assert len(d['buildings'])==len(w.layout['lots'])==7314;assert d['land'][0]==w.layout['land'];assert len(d['land'])==1
 print('actual exact coast polygons/roads/lots', [len(p) for p in d['land']],len(d['roads']),len(d['buildings']))
 subprocess.run(['node',str(Path(__file__).with_name('test_wc_map_display.cjs'))],check=True)

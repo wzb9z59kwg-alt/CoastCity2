@@ -31,6 +31,10 @@ const wcMapDisplay=(()=>{
   for(const p of d.land){ctx.beginPath();path(p);ctx.fill();ctx.stroke();}
   // Exact harbor water/open channel from authoritative source harbor surface mask.
   if(d.harbor){const [x,z]=d.harbor;ctx.save();ctx.translate(...pr(x,z));if(rotate)ctx.rotate(Math.PI+angle);ctx.fillStyle='#234d61';ctx.beginPath();ctx.ellipse(0,0,215*k,119*k,0,0,2*Math.PI);ctx.fill();ctx.beginPath();ctx.rect(190*k,-49*k,140*k,98*k);ctx.fill();ctx.restore();}
+  for(const park of d.parks||[]){const [x,z]=pr(...park.center);if(!inside(...park.center,park.radius*k))continue;ctx.fillStyle='#466f52';ctx.beginPath();ctx.arc(x,z,park.radius*k,0,Math.PI*2);ctx.fill();
+   for(const trail of park.paths||[]){ctx.beginPath();trail.pts.forEach((v,i)=>{const a=pr(...v);i?ctx.lineTo(...a):ctx.moveTo(...a);});ctx.lineWidth=Math.max(.65,trail.w*k);ctx.strokeStyle='#b9bca1';ctx.stroke();}
+  }
+  if(k>.55){ctx.strokeStyle='#c2c7b1';ctx.lineWidth=Math.max(.65,k*1.35);ctx.beginPath();for(const path of d.courtyardPaths||[]){path.pts.forEach((v,i)=>{const a=pr(...v);i?ctx.lineTo(...a):ctx.moveTo(...a);});}ctx.stroke();}
   if(k>.22){ctx.fillStyle='#a5afa4';ctx.beginPath();for(const b of d.buildings||[]){const [x,z,a,w0,h0]=b;if(!inside(x,z,Math.max(w0,h0)*k))continue;const cs=Math.cos(a),sn=Math.sin(a);path([[-w0/2,-h0/2],[w0/2,-h0/2],[w0/2,h0/2],[-w0/2,h0/2]].map(([X,Z])=>[x+cs*X+sn*Z,z-sn*X+cs*Z]));}ctx.fill();}
   const batches=new Map();for(const r of d.roads||[]){const [x,z,X,Z,width,kind]=r,midX=(x+X)/2,midZ=(z+Z)/2;if(!inside(midX,midZ,(Math.hypot(X-x,Z-z)/2+width)*k+4))continue;const key=kind+','+Math.max(.7,Math.min(16,width*k)).toFixed(1);if(!batches.has(key))batches.set(key,[]);batches.get(key).push(r);}
   ctx.lineCap=ctx.lineJoin='round';

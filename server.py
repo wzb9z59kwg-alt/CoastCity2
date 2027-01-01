@@ -5542,7 +5542,7 @@ def _wc_new_city_preview(source):
     one(b"const local=geo&&typeof location!=='undefined'&&new URLSearchParams(location.search).get('world')==='wurst';",b"const local=geo&&typeof location!=='undefined'&&['wurst','newcity'].includes(new URLSearchParams(location.search).get('world'));")
     one("wcLocalWorld?'Wurst City V14 geladen'".encode(),b"wcNewCity?'Neue Stadt - Vorschau geladen':wcLocalWorld?'Wurst City V14 geladen'")
     one("wcLocalWorld?'WURST CITY · GESAMTKARTE 50 × 40 km'".encode(),"wcNewCity?'WURST CITY · NEUE STADT · PROTOTYP':wcLocalWorld?'WURST CITY · GESAMTKARTE 50 × 40 km'".encode())
-    one("attr.textContent='Originale Wurst City V14 Karte · Airport V4';".encode(),"attr.textContent=wcNewCity?'Stadt-Vorschau · Parks · Hafen · Flughafen V4 · Freies Spiel': 'Originale Wurst City V14 Karte · Airport V4';".encode())
+    one("attr.textContent='Originale Wurst City V14 Karte · Airport V4';".encode(),"attr.textContent=wcNewCity?'Neue Stadt · Parks · Freies Spiel': 'Originale Wurst City V14 Karte · Airport V4';".encode())
     one("wcLocalWorld?'FREIES SPIEL · WURST CITY'".encode(),"wcNewCity?'FREIES SPIEL · NEUE STADT':wcLocalWorld?'FREIES SPIEL · WURST CITY'".encode())
     one("wcLocalWorld?'WURST CITY · 50 × 40 km'".encode(),"wcNewCity?'NEUE STADT · PROTOTYP':wcLocalWorld?'WURST CITY · 50 × 40 km'".encode())
     one("wcLocalWorld?'WURST CITY · Freie Erkundung'".encode(),"wcNewCity?'NEUE STADT · Freie Erkundung (Vorschau)':wcLocalWorld?'WURST CITY · Freie Erkundung'".encode())
@@ -6137,6 +6137,8 @@ HTML=_wcGeoPoliceEvents(HTML)
 # Main-only existing civilian event reaction and natural route presentation.
 from wc_npc_reaction import apply as _wcNpcReaction
 HTML=_wcNpcReaction(HTML)
+from wc_newcity_night import apply as _wcNewcityNight
+HTML=_wcNewcityNight(HTML)
 from wc_police_presentation import apply as _wcPolicePresentation
 HTML=_wcPolicePresentation(HTML)
 from wc_geo_incident_context import apply as _wcGeoIncidentContext
