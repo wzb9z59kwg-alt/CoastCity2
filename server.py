@@ -6104,6 +6104,10 @@ PEACEFUL_HTML=_wcColdUploads(PEACEFUL_HTML)
 from wc_geo_police_events import apply as _wcGeoPoliceEvents
 HTML=_wcGeoPoliceEvents(HTML)
 
+# Main-only existing civilian event reaction and natural route presentation.
+from wc_npc_reaction import apply as _wcNpcReaction
+HTML=_wcNpcReaction(HTML)
+
 # Revisions must describe the final emitted game, not just its early core.
 # Normalize only the explicitly replaceable live bodies, CSS and feature object
 # when deriving compatibility. All late gameplay/menu/HUD adapters remain in
