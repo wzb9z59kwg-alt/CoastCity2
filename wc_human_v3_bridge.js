@@ -58,7 +58,11 @@ function wcHumanRenderPose(m,x,y,z,a,size,tilt,character,joints,roll,face,own,p)
  if(local&&!inCar&&(jump>0||jv>0))state.jump=clamp((4.5-jv)/9,0,1);
  else if(local&&player.landingUntil>clock)state.land=1-clamp((player.landingUntil-clock)/wcHumanLandingDuration,0,1);
  const dance=local?cc49DancePhase():p.cc49DanceSince!=null?Math.max(0,(now-p.cc49DanceSince)/1000)+.001:0;
- if(dance||local&&wcPad.dance>clock){state.dance=dance?dance-.001:t;state.danceStyle=local?wcHumanDanceStyle:p.wcHumanDanceStyle||0;}
+ // Dancing is explicit stationary presentation, never a stale input timer
+ // over ordinary movement, vehicle transitions, jumping or swimming.
+ const danceAllowed=!state.seated&&!state.carPose&&!state.dead&&state.exit==null&&state.jump==null&&state.land==null&&!state.swim&&!(state.speed>.22)&&(!local||!vehicleEntry&&!aim&&Math.hypot(Number(input.x)||0,Number(input.y)||0)<=.12);
+ if(local&&!danceAllowed)wcPad.dance=0;
+ if(danceAllowed&&(dance||local&&wcPad.dance>clock)){state.dance=dance?dance-.001:t;state.danceStyle=local?wcHumanDanceStyle:p.wcHumanDanceStyle||0;}
  if(p.melee&&p.melee.until>clock){state.melee=p.melee.kind;state.meleePhase=clamp((clock-p.melee.start)/(p.melee.until-p.melee.start),0,1);}
  else if(p.punchUntil>clock){state.melee='punch';state.meleePhase=1-clamp((p.punchUntil-clock)/.38,0,1);}
  else if(p.pushUntil>clock){state.other='push';state.otherPhase=1-clamp((p.pushUntil-clock)/.42,0,1);}
@@ -78,6 +82,9 @@ function wcHumanRenderPose(m,x,y,z,a,size,tilt,character,joints,roll,face,own,p)
  // Ordinary unarmed movement keeps captured foot contact while reducing exaggerated body lean; L1 sprint retains the run.
  state.aim=ccLoadoutOn()&&eq.id>0&&state.aim;
  state.normalWalk=local&&window.wcGeoClimbUnavailable?.()===true&&!wcPad.sprint&&!state.carry&&!state.aim;
+ // A peer moving at the ordinary speed uses the same source visual gait.
+ // Local sprint input must not affect another actor's appearance.
+ if(!local&&Number.isInteger(p.slot)&&window.wcGeoClimbUnavailable?.()===true&&speed<=6.2&&!state.carry&&!state.aim)state.normalWalk=true;
  // Gun selection appears directly in the relaxed carry pose. No back-draw animation.
  if(local&&state.aim&&now-recoilAt<580&&now>=recoilAt&&!state.carPose&&!state.seated)state.recoil=(now-recoilAt)/580;
  // Existing path coordinates already account for vehicle step translation.
