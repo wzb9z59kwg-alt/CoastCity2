@@ -5773,6 +5773,7 @@ def _wc_street_night_lighting(source):
     one(b'gl.uniform1f(U.light,inside?(scene===\'sleep\'?sleepDay()*.65+.3:worldLightLevel()):(Math.max(.035,day)));',b'gl.uniform1f(U.light,inside?(scene===\'sleep\'?sleepDay()*.65+.3:worldLightLevel()):(Math.max(.035,day)));gl.uniform1f(U.wcStreetNight,inside?0:wcLocalStreetNight(day,lighting.hour));')
     one(b'gl.uniform1f(U.light,Math.max(.16,light.level));',b'gl.uniform1f(U.light,Math.max(.16,light.level));gl.uniform1f(U.wcStreetNight,wcLocalStreetNight(light.level,light.hour));')
     one(b'float wcAllWindowsNight=1.-smoothstep(.08,.42,light);',b'float wcAllWindowsNight=wcStreetNight;')
+    one(b'a*.48*(1.-smoothstep(.20,.75,light))',b'a*.48*wcStreetNight')
     one(b'float cone=smoothstep(.9063078,.96,L.y);',b'float cone=smoothstep(.77,.94,L.y);')
     one(b'wcLamp[li].w*cone*max(0.,dot(n,L))*8./(1.+len*len);',b'wcLamp[li].w*cone*max(0.,dot(n,L))*16./(1.+len*len);')
     one(b'if(M>4.5&&M<5.5)col=C*wcSurfaceTint*(interiorLight>.5?clamp(light*1.15,.22,1.):1.);',b'if(M>4.5&&M<5.5){if(M>5.22&&M<5.30){col=mix(vec3(.13,.135,.12),vec3(1.38,1.09,.68),wcStreetNight);}else col=C*wcSurfaceTint*(interiorLight>.5?clamp(light*1.15,.22,1.):1.);}')
@@ -5976,6 +5977,9 @@ PEACEFUL_HTML=_wcGeoPause(PEACEFUL_HTML)
 from wc_geo_locomotion import apply as _wcGeoLocomotion
 HTML=_wcGeoLocomotion(HTML)
 PEACEFUL_HTML=_wcGeoLocomotion(PEACEFUL_HTML)
+from wc_geo_building_access import apply as _wcGeoBuildingAccess
+HTML=_wcGeoBuildingAccess(HTML)
+PEACEFUL_HTML=_wcGeoBuildingAccess(PEACEFUL_HTML)
 
 HTML_GZIP=gzip.compress(HTML,compresslevel=6,mtime=0)
 HTML_ETAG='"'+hashlib.sha256(HTML).hexdigest()+'"'

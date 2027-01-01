@@ -4,7 +4,7 @@ These tools reproduce an offline street viewpoint with the game's shader and act
 From the game checkout, regenerate fixtures:
 ```sh
 mkdir -p /tmp/wc-audit
-python - <<'PY'
+COAST_ACCOUNT_DB=:memory: PYTHONDONTWRITEBYTECODE=1 python -B - <<'PY'
 import re,json,server,wc_new_city_tiles
 from pathlib import Path
 p=Path('/tmp/wc-audit')
@@ -16,7 +16,7 @@ PY
 node --expose-internals wc_engine_capture.cjs /tmp/wc-audit/main.js /tmp/wc-audit/tiles.json /tmp/wc-audit/meta.json /tmp/wc-audit/scene '[-127.3,1.67,25]' '[-98,2.4,13.4]'
 python wc_engine_render_capture.py /tmp/wc-audit/scene /tmp/wc-audit/scene.jpg
 ```
-The raw generated capture can be tens of MB; it is deliberately not checked in. Python requires NumPy, Pillow and system Mesa libEGL/libGLESv2. The viewpoint and target are optional real map coordinates; use actual walkable positions. Test both generated shader modes with human_v3_shader_check.py. Browser and device validation are separate.
+The raw generated capture can be tens of MB; it is deliberately not checked in. Python requires NumPy, Pillow and system Mesa libEGL/libGLESv2. The viewpoint and target are optional real map coordinates; use actual walkable positions. Test both generated shader modes with human_v3_shader_check.py. Browser and device validation are separate. The audit imports the complete emitted geographic traffic module, including source-route readiness and capacity helpers, so it remains compatible with source-population changes. Static terrain/collider queries use the decoded original tile; separately streamed facility meshes are not marked ready by this fixture. A view with no nearby vehicle may have no resident source UV atlas; choose another real sidewalk camera if a close source-textured vehicle is required.
 
 For a source damage diagnostic, repeat the same capture camera with
 `WC_CRASH_PREVIEW='{"x":-127.48,"z":-15.7,"levels":[6,0,4,0],"flat":2,"burn":false}'`
