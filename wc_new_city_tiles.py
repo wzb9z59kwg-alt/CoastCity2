@@ -78,7 +78,15 @@ class NewCityWorld:
         self.spawn=home['access']
         wc_ext.install(self,d,original,triangulate,HERE)
     def meta(self):
-        return {'assets':self.assets,'airport':self.airport,'airportTiles':self.airport_tiles,'spawn':self.spawn,'landmarks':{'harbor':self.harbor},'expansion':self.expansion_meta,'range':[-512,2560,-1024,4608],'detailModels':self.details,
+        d=self.layout
+        # Exact source coastlines and road centerlines for display only.
+        # Avoid rasterizing triangulated land with gaps or loading 3D assets to view a map.
+        overview={'land':[d['land'],wc_ext.AIR_ISLAND,wc_ext.HARBOR_ISLAND],
+            'roads':[[a[0],a[1],b[0],b[1],w,kind] for a,b,w,kind in self.segments],
+            'buildings':[[l[k] for k in ('x','z','a','w','d')] for l in d['lots']],
+            'harbor':list(wc_ext.HARBOR_CENTER),'airportBounds':list(wc_ext.AIR_BOUNDS),
+            'labels':[['STADT',-94,0],['HAFEN',*wc_ext.HARBOR_CENTER],['FLUGHAFEN V4',*wc_ext.AIR_CENTER]]}
+        return {'overviewMap':overview,'assets':self.assets,'airport':self.airport,'airportTiles':self.airport_tiles,'spawn':self.spawn,'landmarks':{'harbor':self.harbor},'expansion':self.expansion_meta,'range':[-512,2560,-1024,4608],'detailModels':self.details,
             'report':{'prototype':True,'buildings':len(self.layout['lots']),'roads':len(self.layout['roads']),
             'tileRoadSegments':len(self.segments),'landArea':round(abs(area(self.layout['land'])),2)},
             'reservedAreas':self.layout['reserves'],'missionLocationsPreviewOnly':self.layout['missions']}

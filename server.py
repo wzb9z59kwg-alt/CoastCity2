@@ -5905,6 +5905,9 @@ def _wc_crown_visible_brand(data):
     return _cc49re.sub(rb'\b(?:wurst[ \t]+city|caventra[ \t]+city|coast[ \t]+city|caventra[ \t]+coast)(?:[ \t]+IV)?\b',
         lambda m:b'CROWN CITY: SV' if m.group(0).isupper() else b'Crown City: SV',data,flags=_cc49re.I)
 
+from wc_map_display import classic as _wcMapClassic
+HTML=_wcMapClassic(HTML)
+PEACEFUL_HTML=_wcMapClassic(PEACEFUL_HTML)
 _IV_REV=hashlib.sha256(HTML+b'\0'+PEACEFUL_HTML+repr(_IV_SLOTS).encode()+b'\0crown-city:sv:pedcontact-v1').hexdigest()[:20]
 HTML,_IV_MAIN_MODULE=_iv_pack_live(HTML,'main')
 PEACEFUL_HTML,_IV_PEACE_MODULE=_iv_pack_live(PEACEFUL_HTML,'peace')
@@ -5995,6 +5998,9 @@ PEACEFUL_HTML=_wcTileStreaming(PEACEFUL_HTML)
 from wc_geo_navigation import apply as _wcGeoNavigation
 HTML=_wcGeoNavigation(HTML)
 PEACEFUL_HTML=_wcGeoNavigation(PEACEFUL_HTML)
+from wc_map_display import geo as _wcMapGeo
+HTML=_wcMapGeo(HTML)
+PEACEFUL_HTML=_wcMapGeo(PEACEFUL_HTML)
 from wc_input_guard import apply as _wcInputGuard
 HTML=_wcInputGuard(HTML)
 PEACEFUL_HTML=_wcInputGuard(PEACEFUL_HTML)

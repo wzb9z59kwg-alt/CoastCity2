@@ -49,7 +49,7 @@ if(process.argv[3]){
  const map={width:1200,height:800,getBoundingClientRect:()=>({left:20,top:30,width:600,height:400}),setPointerCapture:()=>{},addEventListener:(type,fn)=>events[type]=fn};
  const clear={addEventListener:(type,fn)=>events.clear=fn};
  const sandbox={
-   wcNewCity:true,activated:true,mapOpen:true,mapView:view,mapCanvas:map,range:[-512,2560,-1024,4608],
+   wcNewCity:true,wcLocalMetadata:null,activated:true,mapOpen:true,mapView:view,mapCanvas:map,range:[-512,2560,-1024,4608],
    performance:{now:()=>now},overviewTiles:new Map(),within:(x,z)=>Math.abs(x)<10000&&Math.abs(z)<10000,
    $g:id=>id==='clear'?clear:id==='maptitle'?title:{querySelector:()=>hint},notice:m=>messages.push(m),
    scheduleMap:()=>redraws++,clampG:(v,a,b)=>Math.max(a,Math.min(b,v)),tileXY:(x,z)=>[Math.floor(x/4096),Math.floor(z/4096)],
@@ -79,7 +79,7 @@ if(process.argv[3]){
  const g={canvas:{width:180,height:180},save(){},restore(){},beginPath(){},moveTo(){},lineTo(){},stroke(){styles.push(this.strokeStyle)},arc(){draws.push([...arguments])},fill(){},fillRect(){},fillText(){}};
  sandbox.g=g;
  vm.runInContext('wcGeoNavPaint(g,(x,z)=>[x,z],{x:40,z:0},false)',ctx);
- assert.equal(title.textContent,'WURST CITY · NEUE STADT');assert.ok(hint.textContent.includes('50 m'));assert.ok(styles.includes('#c148ff'));assert.equal(draws.at(-1)[0],90);
+ assert.match(title.textContent,/^(WURST CITY|CROWN CITY: SV) · NEUE STADT$/);assert.ok(hint.textContent.includes('50 m'));assert.ok(styles.includes('#c148ff'));assert.equal(draws.at(-1)[0],90);
  // No path on missing data, then no disconnected invented path.
  sandbox.overviewTiles.clear();assert.ok(vm.runInContext("wcGeoNavStatus({x:0,z:0})",ctx).includes('lädt'));
  for(let i=0;i<6;i++)sandbox.overviewTiles.set('t'+i,tile([road([0,0],[20,0]),road([70,0],[100,0])]));
