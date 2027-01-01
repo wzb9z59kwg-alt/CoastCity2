@@ -91,7 +91,9 @@ function wcGrassPatch(b,X,Z,size,step,ground,sourceGrass=false){
 function wcNewGrassStream(geo=false){
  let owner=null;const chunks=new Map(),size=4;
  const dispose=o=>{if(o?.mesh){if(typeof bound!=='undefined'&&bound===o.mesh)bound=null;gl.deleteBuffer(o.mesh.b);}};
- return {clear(){for(const o of chunks.values())dispose(o);chunks.clear();owner=null;},draw(key,x,z,ground,tier=2){
+ return {clear(){for(const o of chunks.values())dispose(o);chunks.clear();owner=null;},
+  invalidateTile(tx,tz){if(!geo)return;for(const [k,o] of chunks)if(Math.floor(o.i*size/512)===tx&&Math.floor(o.j*size/512)===tz){dispose(o);chunks.delete(k);}},
+  draw(key,x,z,ground,tier=2){
   const local=geo&&typeof location!=='undefined'&&new URLSearchParams(location.search).get('world')==='wurst';
   if(owner!==key){
    if(local&&typeof owner==='string'&&typeof key==='string'){const old=new Set(owner.split('|')),next=new Set(key.split('|'));for(const [k,o] of chunks){const tile='14/'+Math.floor(o.i*size/512)+'/'+Math.floor(o.j*size/512);if(old.has(tile)!==next.has(tile)){dispose(o);chunks.delete(k);}}}
