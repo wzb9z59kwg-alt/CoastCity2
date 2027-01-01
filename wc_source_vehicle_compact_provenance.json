@@ -67,20 +67,20 @@
   {
     "key": "black",
     "lod": "tiny",
-    "derived_from": "wc_morecar_black_mid.bin.gz",
-    "source_sha256": "82412446bc38b7c77c9b74a303cbd43dfb5995e691e8ec6c88ba2a9e3d4cf587",
-    "triangles": 1282,
-    "gzip_bytes": 12577,
+    "derived_from": "popit228fm-Chevrolet-Caprice-Classic-Sedan-Rhyflitzer-bulldog.glb",
+    "source_sha256": "4c10356cb5ad32ca9f23c22358c42b2d429a4d195617e0c1fe28e0faef5297e8",
+    "triangles": 1086,
+    "gzip_bytes": 12598,
     "bounds": [
       [
-        -1053,
-        1,
-        -2130
+        -1070,
+        0,
+        -2150
       ],
       [
-        1079,
-        1319,
-        2108
+        1070,
+        1252,
+        2150
       ]
     ],
     "material_tags": [
@@ -90,9 +90,13 @@
       402,
       403,
       404,
+      10000,
       13548,
+      20000,
       23548
-    ]
+    ],
+    "license": "CC BY 4.0",
+    "source_url": "https://sketchfab.com/3d-models/chevrolet-caprice-classic-sedan-96200ce146014b858e2b284c123bbe42"
   },
   {
     "key": "classic",

@@ -3,7 +3,7 @@ const wcCabinHumanBounds={"ref-f00":[[0.5057,1.3063,0.398,0.0614],[0.5666,1.3584
 // Passenger half-width entries use max actual near/far skinned carSeat bounds, with 2mm mesh reserve for the seven native rigs. Driver bounds unchanged.
 // [side, frontZ, rearZ, frontCushion, rearCushion, frontCeiling, rearCeiling, maxScale, halfWidth, minVisibleY]
 // Source mesh dimensions are in metres, measured from actual near UV cabin/roof geometry.
-const wcTrafficCabins={sedan:[.40,.065,-.65,.45,.44,1.23,1.20,.85,.285,.13],black:[.40,.065,-.65,.44,.43,1.23,1.20,.85,.285,.13],classic:[.40,.065,-.65,.42,.41,1.22,1.20,.84,.285,.12],luxury:[.40,.065,-.65,.50,.49,1.40,1.35,.90,.30,.15],suv:[.40,.065,-.65,.61,.59,1.67,1.66,.94,.32,.22],van:[.40,.065,-.65,.61,.59,1.69,1.68,.94,.32,.22],sport:[0.278,0.16,0,0.24,0.24,1.03,1.03,0.75,0.245,0.1],hyper:[.372,.126,0,.43,.43,1.10,1.10,.75,.245,.10]};
+const wcTrafficCabins={sedan:[.40,.065,-.65,.45,.44,1.23,1.20,.85,.285,.13],black:[0.31,0.069,-0.488,0.53,0.538,1.08,1.075,0.75,0.24,0.1],classic:[.40,.065,-.65,.42,.41,1.22,1.20,.84,.285,.12],luxury:[.40,.065,-.65,.50,.49,1.40,1.35,.90,.30,.15],suv:[.40,.065,-.65,.61,.59,1.67,1.66,.94,.32,.22],van:[.40,.065,-.65,.61,.59,1.69,1.68,.94,.32,.22],sport:[0.278,0.16,0,0.24,0.24,1.03,1.03,0.75,0.245,0.1],hyper:[.372,.126,0,.43,.43,1.10,1.10,.75,.245,.10]};
 const wcTrafficOccupantsCache=new WeakMap();let wcTrafficViewAt=-Infinity,wcTrafficViewCamera=null;
 function wcTrafficHash(text){let n=2166136261;for(const c of String(text))n=Math.imul(n^c.charCodeAt(0),16777619)>>>0;return n;}
 function wcTrafficCabinKey(c){const k=typeof wcMoreSourceKey==='function'?wcMoreSourceKey(c):null;return k&&wcTrafficCabins[k]?k:c.kind?'suv':'sedan';}
@@ -18,7 +18,7 @@ function wcTrafficCabinFit(key,m,seat){
  const base=wcTrafficCabins[key]||wcTrafficCabins.sedan,fit=typeof wcMoreVehicleFit==='function'?wcMoreVehicleFit(key):null,q=fit?[base[0]*fit.body[0],base[1],base[2],base[3]*fit.body[1],base[4]*fit.body[1],base[5]*fit.body[1],base[6]*fit.body[1],base[7],base[8]*fit.body[0],base[9]*fit.body[1]]:base,rear=seat.i>=2,driver=seat.i===0,ref=wcCabinHumanBounds[m.name],b=ref?.[driver?0:1]||(driver?[.44,1.46,.42,.05]:[.5,1.50,.43,.04]);
  const pad=q[rear?4:3],ceiling=q[rear?6:5],sx=Math.min(q[7],q[8]/Math.max(.18,b[2])),sy=Math.min(q[7]+(key==='suv'||key==='van'?.10:0),(ceiling-pad-.028)/Math.max(.35,b[1]-b[0]));
  // Pelvis rests on the actual cushion and top of the original rig stays below roof. One fit for both LODs.
- const y=pad-b[0]*sy,footLift=Math.max(0,(q[9]-(y+b[3]*sy))/Math.max(.001,sy))*1.12,x=(seat.i===0||seat.i===2?1:-1)*q[0]+(fit?fit.body[2]:0),z=(rear?q[2]:q[1])+(key==='black'&&seat.i===3?.05:key==='luxury'&&seat.i===1?-.10:0);
+ const y=pad-b[0]*sy,footLift=Math.max(0,(q[9]-(y+b[3]*sy))/Math.max(.001,sy))*1.12,x=(seat.i===0||seat.i===2?1:-1)*q[0]+(fit?fit.body[2]:0),z=(rear?q[2]:q[1])+(key==='black'&&!fit?.sourceFloor&&seat.i===3?.05:key==='luxury'&&seat.i===1?-.10:0);
  return {x,y,z,size:[sx,sy,sx],driver,footLift};
 }
 function wcTrafficCabinView(c){

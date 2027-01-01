@@ -65,8 +65,8 @@
   },
   {
     "key": "black",
-    "triangles": 3699,
-    "cabin_triangles": 959,
+    "triangles": 2459,
+    "cabin_triangles": 629,
     "tags": [
       0,
       300,
@@ -81,19 +81,19 @@
     ],
     "bounds_mm": [
       [
-        -1091,
+        -1070,
         0,
-        -2148
+        -2150
       ],
       [
-        1076,
-        1320,
-        2151
+        1070,
+        1252,
+        2150
       ]
     ],
-    "gzip_bytes": 67287,
-    "glass_candidates": 190,
-    "sha256": "8c8fc4f6ae13e8887accee4b66c36638a186a9fa46486a898e1f7127ccdee2f3"
+    "gzip_bytes": 36345,
+    "glass_candidates": 56,
+    "sha256": "13a0bdc33eaf1a52c2fb25df893b509adb271e5a4a818df0dbecb8aeac75302a"
   },
   {
     "key": "classic",

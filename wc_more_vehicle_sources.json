@@ -2,70 +2,76 @@
   {
     "key": "black",
     "lod": "near",
-    "source": "black-car.glb",
-    "source_sha256": "5f0a7fccf08cdfa35b48d1b51a0a6f57fe38ad8f80576364ba95efca139f35cc",
-    "sourceTriangles": 19940,
-    "triangles": 11667,
+    "source": "popit228fm-Chevrolet-Caprice-Classic-Sedan-Rhyflitzer-bulldog.glb",
+    "source_sha256": "4c10356cb5ad32ca9f23c22358c42b2d429a4d195617e0c1fe28e0faef5297e8",
+    "sourceTriangles": 16923,
+    "triangles": 12713,
     "glass": {
-      "41": 209,
-      "42": 401,
-      "43": 245,
-      "44": 225
+      "401": 24,
+      "402": 16,
+      "403": 8,
+      "404": 8
     },
-    "paint": 3295,
+    "paint": 2316,
     "wheelTriangles": {
-      "1": 1190,
-      "2": 1220,
-      "3": 1207,
-      "4": 1210
+      "4": 1509,
+      "3": 1509,
+      "2": 1509,
+      "1": 1509
     },
     "bounds": [
       [
-        -1.088,
+        -1.07,
         0.0,
         -2.15
       ],
       [
-        1.077,
-        1.32,
+        1.07,
+        1.252,
         2.15
       ]
     ],
-    "gzip_bytes": 131713
+    "gzip_bytes": 131704,
+    "license": "CC BY 4.0",
+    "source_url": "https://sketchfab.com/3d-models/chevrolet-caprice-classic-sedan-96200ce146014b858e2b284c123bbe42",
+    "derivative": "https://github.com/freaxnx01/game-rhyflitzer/blob/main/assets/bulldog.glb"
   },
   {
     "key": "black",
     "lod": "mid",
-    "source": "black-car.glb",
-    "source_sha256": "5f0a7fccf08cdfa35b48d1b51a0a6f57fe38ad8f80576364ba95efca139f35cc",
-    "sourceTriangles": 19940,
-    "triangles": 2455,
+    "source": "popit228fm-Chevrolet-Caprice-Classic-Sedan-Rhyflitzer-bulldog.glb",
+    "source_sha256": "4c10356cb5ad32ca9f23c22358c42b2d429a4d195617e0c1fe28e0faef5297e8",
+    "sourceTriangles": 16923,
+    "triangles": 3088,
     "glass": {
-      "41": 63,
-      "42": 111,
-      "43": 50,
-      "44": 43
+      "401": 24,
+      "402": 16,
+      "403": 8,
+      "404": 8
     },
-    "paint": 751,
+    "paint": 448,
     "wheelTriangles": {
-      "1": 231,
-      "2": 236,
-      "3": 231,
-      "4": 248
+      "4": 416,
+      "3": 416,
+      "2": 416,
+      "1": 416
     },
     "bounds": [
       [
-        -1.084,
-        0.001,
-        -2.13
+        -1.07,
+        0.0,
+        -2.15
       ],
       [
-        1.079,
-        1.319,
-        2.108
+        1.07,
+        1.252,
+        2.15
       ]
     ],
-    "gzip_bytes": 30459
+    "gzip_bytes": 36044,
+    "license": "CC BY 4.0",
+    "source_url": "https://sketchfab.com/3d-models/chevrolet-caprice-classic-sedan-96200ce146014b858e2b284c123bbe42",
+    "derivative": "https://github.com/freaxnx01/game-rhyflitzer/blob/main/assets/bulldog.glb"
   },
   {
     "key": "classic",
