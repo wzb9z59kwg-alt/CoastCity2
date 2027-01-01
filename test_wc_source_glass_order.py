@@ -84,8 +84,8 @@ def inspect(key,level,counts):
             a=Rays(pos,d)
             full=Rays(v["pos"].astype(float)*.001,d)
             seats=Rays(cabin["pos"].astype(float)*.001,d)
-            for y in (np.linspace(pos[:,:,1].min(),pos[:,:,1].max(),31) if key in ("hyper","sport","black") else np.linspace(.59,1.66,17)):
-                for z in (np.linspace(pos[:,:,2].min(),pos[:,:,2].max(),31) if key in ("hyper","sport","black") else np.linspace(-1.3,1.05,19)):
+            for y in (np.linspace(pos[:,:,1].min(),pos[:,:,1].max(),31) if key in ("hyper","sport","black","luxury") else np.linspace(.59,1.66,17)):
+                for z in (np.linspace(pos[:,:,2].min(),pos[:,:,2].max(),31) if key in ("hyper","sport","black","luxury") else np.linspace(-1.3,1.05,19)):
                     O=np.array([0,y,z])-d*4
                     ix,dist,u,w,det=a.hit(O)
                     valid=pane_pixels(panes,ix,u,w,im)

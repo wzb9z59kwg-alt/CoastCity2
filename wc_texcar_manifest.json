@@ -206,53 +206,53 @@
     },
     {
       "key": "luxury",
-      "source": "bronze-luxury-sedan.glb",
-      "sha256": "cc96985386637e07ca06fef13e640313c16c4a31f980fa76c8a1be21d2f3a4f1",
-      "triangles": 19262,
-      "cabin_triangles": 3823,
+      "source": "flagship-luxury-saloon.glb",
+      "sha256": "b26332322d32b570dee152165ac3c25f293bd4a8d4c72fedd4c71b35bffef9ec",
+      "triangles": 19923,
+      "cabin_triangles": 32,
       "glass_candidate": {
-        "401": 409,
-        "402": 300,
-        "403": 209,
-        "404": 307
+        "401": 63,
+        "402": 54,
+        "404": 69,
+        "403": 70
       },
       "wheel_triangles": {
-        "1": 1934,
-        "2": 1829,
-        "3": 1802,
-        "4": 1817
+        "4": 902,
+        "3": 902,
+        "2": 902,
+        "1": 902
       },
-      "tyre_triangles": 3441,
-      "paint_pixel_fraction": 0.5470147132873535,
-      "glass_pixel_fraction": 0.06405282020568848,
+      "tyre_triangles": 1052,
+      "paint_pixel_fraction": 0.21776962280273438,
+      "glass_pixel_fraction": 3.4332275390625e-05,
       "bounds_mm": [
         [
-          -1088,
-          0,
+          -1070,
+          2,
           -2150
         ],
         [
-          1088,
-          1490,
+          1070,
+          1284,
           2150
         ]
       ],
       "cabin_bounds_mm": [
         [
-          -715,
-          320,
-          -898
+          -749,
+          141,
+          -1057
         ],
         [
-          715,
-          1100,
-          975
+          749,
+          593,
+          -896
         ]
       ],
-      "gzip_bytes": 290724,
-      "texture_bytes": 322122,
-      "texture_sha256": "688318f46047a70956cc0db7960a2592a3ab522c61f3670727a578d2d49d352f",
-      "mesh_sha256": "f65d289917df344f13548b190dd3783cf165b586dbc7a6c89b661b2c48ca7372"
+      "gzip_bytes": 309235,
+      "texture_bytes": 169618,
+      "texture_sha256": "d40a82d1419d6a625d6911fee6c6556fa17d2d1c3fd321b18ce4d5e4043980d1",
+      "mesh_sha256": "46af0a3f3cc61ccef2a45585ea3d528c47c17eef31b614a62a3f826debf5d6a6"
     },
     {
       "key": "sport",

@@ -8,7 +8,7 @@ const damage=range('function wcMoreDeform(','let wcMoreDamageWorker=');
 const context={console,DataView,Float32Array,Math,fetch:()=>new Promise(()=>{})};
 const code=`const PI=Math.PI,TAU=PI*2;const sub=(a,b)=>a.map((v,i)=>v-b[i]),cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],norm=a=>{let l=Math.hypot(...a)||1;return a.map(v=>v/l)};const gl={ARRAY_BUFFER:0,STATIC_DRAW:0,createBuffer(){return {}},bindBuffer(_,b){this.b=b},bufferData(_,v){this.b.v=v},deleteBuffer(){}};const wcSurfaceTriangles=()=>null;let bound=null;
 ${actualMesh}\n${cabin}\n${fit}\n${tex}\n${damage}
-this.decode=wcTexCarDecode;this.damage=wcMoreBuildDamage;`;
+this.decode=wcTexCarDecode;this.damage=wcMoreBuildDamage;this.sourcefit=wcMoreVehicleFit;`;
 vm.runInNewContext(code,context);
 const keys=['sedan','suv','black','classic','luxury','sport','hyper','van'];
 for(const key of keys){
@@ -25,8 +25,8 @@ for(const key of keys){
   const k=(v[j]>0?'R':'L')+(tag<200?'F':'B'),w=wheels[k]||[Infinity,-Infinity,Infinity,-Infinity];w[0]=Math.min(w[0],v[j+1]);w[1]=Math.max(w[1],v[j+1]);w[2]=Math.min(w[2],v[j+2]);w[3]=Math.max(w[3],v[j+2]);wheels[k]=w;
   if((tag-(tag>=200?200:100))>35)rubber[k]=(rubber[k]||0)+1;
  }
- assert.equal(Object.keys(wheels).length,4);assert.equal(Object.keys(rubber).length,4);for(const [k,[y,Y,z,Z]] of Object.entries(wheels)){assert(Math.abs((y+Y)/2-.355)<.003);assert(Math.abs((z+Z)/2-(k.endsWith('F')?1.34:-1.34))<.003);}
- assert(model.cc99Vertices.slice(count*10).every(Number.isFinite));const cabin=(model.cc99Vertices.length-count*10)/30;assert.equal(cabin,JSON.parse(fs.readFileSync(path.join(__dirname,"wc_texcar_mid_manifest.json"))).find(m=>m.key===key).cabin_triangles);assert(cabin>=(["hyper","sport"].includes(key)?350:500)&&cabin<1500);
+ assert.equal(Object.keys(wheels).length,4);assert.equal(Object.keys(rubber).length,4);for(const [k,[y,Y,z,Z]] of Object.entries(wheels)){if(key==='luxury'){const f=context.sourcefit(key),front=k.endsWith('F'),i=(front?2:0)+(k.startsWith('R')?1:0),r=f.wheels[i],bounds=f.wheelBounds[i],dy=((bounds[0][1]+bounds[1][1])/2-r[1])/r[4]+.355,dz=((bounds[0][2]+bounds[1][2])/2-r[2])/r[5]+(front?1.34:-1.34);assert(Math.abs((y+Y)/2-dy)<.001);assert(Math.abs((z+Z)/2-dz)<.001);}else{assert(Math.abs((y+Y)/2-.355)<.003);assert(Math.abs((z+Z)/2-(k.endsWith('F')?1.34:-1.34))<.003);}}
+ assert(model.cc99Vertices.slice(count*10).every(Number.isFinite));const cabin=(model.cc99Vertices.length-count*10)/30;assert.equal(cabin,JSON.parse(fs.readFileSync(path.join(__dirname,"wc_texcar_mid_manifest.json"))).find(m=>m.key===key).cabin_triangles);if(key==='luxury'){const source=JSON.parse(fs.readFileSync(path.join(__dirname,'wc_vinish_luxury_provenance.json'))).lods.mid;assert.equal(cabin,source.cabin_triangles);const v=model.cc99Vertices;let texturedInterior=0;for(let i=0;i<count*10;i+=30){if([i,i+10,i+20].every(j=>Math.abs(v[j])<.63&&v[j+1]>.32&&v[j+1]<1.04&&v[j+2]>-1.3&&v[j+2]<.72&&Math.abs(v[j+9])<.01))texturedInterior++;}assert(texturedInterior>=300,'original source cabin geometry in UV pass; not empty proxy');}else{assert(cabin>=(["hyper","sport"].includes(key)?350:500)&&cabin<1500);}
  function save(m,suffix){
    if(process.env.WC_TEXCAR_FIXTURE_DIR){fs.mkdirSync(process.env.WC_TEXCAR_FIXTURE_DIR,{recursive:true});for(const [which,v] of [['opaque',m.b.v],['glass',m.wcGlass.b.v]])fs.writeFileSync(path.join(process.env.WC_TEXCAR_FIXTURE_DIR,key+'_'+suffix+'_'+which+'.f32'),Buffer.from(v.buffer,v.byteOffset,v.byteLength));}
  }

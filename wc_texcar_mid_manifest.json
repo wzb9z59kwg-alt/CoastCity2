@@ -129,8 +129,8 @@
   },
   {
     "key": "luxury",
-    "triangles": 3699,
-    "cabin_triangles": 1113,
+    "triangles": 4642,
+    "cabin_triangles": 10,
     "tags": [
       0,
       300,
@@ -145,19 +145,19 @@
     ],
     "bounds_mm": [
       [
-        -1087,
-        0,
+        -1070,
+        2,
         -2150
       ],
       [
-        1090,
-        1492,
-        2146
+        1070,
+        1284,
+        2150
       ]
     ],
-    "gzip_bytes": 68537,
-    "glass_candidates": 132,
-    "sha256": "bd7c7f8cb60ce12d1f8dc8ea5de8d5d472a4604edc079aeedf913346bf74e97c"
+    "gzip_bytes": 75091,
+    "glass_candidates": 256,
+    "sha256": "b5de1ffb9831907a2a1ab388c11b912d14e5e9362ec08338ae34a05a59948539"
   },
   {
     "key": "sport",

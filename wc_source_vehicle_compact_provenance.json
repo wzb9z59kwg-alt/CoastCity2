@@ -135,18 +135,18 @@
     "lod": "tiny",
     "derived_from": "wc_morecar_luxury_mid.bin.gz",
     "source_sha256": "589a4d20487942939a2883e2086692e3c7706a60184936c661458442cbb23fd0",
-    "triangles": 1329,
-    "gzip_bytes": 14759,
+    "triangles": 1052,
+    "gzip_bytes": 14511,
     "bounds": [
       [
-        -1055,
-        15,
-        -2128
+        -1070,
+        2,
+        -2150
       ],
       [
-        1095,
-        1490,
-        2142
+        1070,
+        1284,
+        2150
       ]
     ],
     "material_tags": [
@@ -156,7 +156,6 @@
       402,
       403,
       404,
-      500,
       10000,
       13548,
       20000,
