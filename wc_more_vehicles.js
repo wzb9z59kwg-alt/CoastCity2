@@ -5,6 +5,7 @@ const wcMoreSpecial={'coast-luxury':'luxury','coast-lambo':'sport','coast-bolide
 const wcMoreCache=new Map(),wcMoreWanted=new Map(),wcMoreFailures=new Map(),wcMoreMidSet=new Set(),wcMoreVariantCache=new WeakMap();
 let wcMoreTick=0,wcMoreBusy=false,wcMoreActive='',wcMoreDamageBuilds=1,wcMoreDamageBytes=0,wcMoreDamageBusy=false;
 const wcMoreDamageCache=new Map(),wcMoreDamageWanted=new Map(),wcMoreLastDamage=new WeakMap();
+let wcMoreDamageActive=null; // one active worker/idle job retains its source UV atlas
 function wcMoreVehicleDecode(raw,key,level){
  const d=new DataView(raw),count=wcMoreData[key][level==='near'?0:level==='mid'?1:2];
  if(d.byteLength!==count*3*14)throw Error('source vehicle size mismatch');
@@ -146,10 +147,16 @@ function wcMoreEvictDamage(){
 function wcMoreDamageKey(base,state){return [base.wcMoreKey,base.wcMoreLevel,base.wcSourceTexture?'uv':'legacy',state.levels.join(''),state.flat,state.burn?1:0].join(':');}
 function wcMoreDamageHit(key){
  const hit=wcMoreDamageCache.get(key);
- if(hit){hit.frame=wcMoreTick;wcMoreDamageCache.delete(key);wcMoreDamageCache.set(key,hit);return hit.model;}return null;
+ if(hit){
+  const m=hit.model;
+  // Never draw UV vertices with an expired atlas (the shared texture unit may
+  // hold a different model's texture). Recover without a stale GPU buffer.
+  if(m.wcSourceTexture&&!m.wcSourceTexture.texture){if(bound===m||bound===m.wcGlass)bound=null;gl.deleteBuffer(m.b);if(m.wcGlass)gl.deleteBuffer(m.wcGlass.b);wcMoreDamageBytes-=hit.bytes;wcMoreDamageCache.delete(key);return null;}
+  hit.frame=wcMoreTick;wcMoreDamageCache.delete(key);wcMoreDamageCache.set(key,hit);return m;
+ }return null;
 }
 function wcMoreDamageStore(base,state,key,vertices=null){
- if(wcMoreDamageCache.has(key))return wcMoreDamageHit(key);
+ const hit=wcMoreDamageHit(key);if(hit)return hit;
  const model=vertices?wcMoreUploadDamage(base,state,vertices):wcMoreBuildDamage(base,state),bytes=model.cc99Vertices.byteLength*2;
  wcMoreDamageCache.set(key,{model,bytes,frame:wcMoreTick});wcMoreDamageBytes+=bytes;wcMoreEvictDamage();return model;
 }
@@ -161,17 +168,19 @@ function wcMoreDamagePump(){
   if(!next||r.priority>next.priority)next={...r,key};
  }
  if(!next)return;
- wcMoreDamageWanted.delete(next.key);wcMoreDamageBusy=true;
- const build=()=>{try{if(wcMoreTick-next.frame<=90)wcMoreDamageStore(next.base,next.state,next.key);}catch(e){console.warn('Source damage cache:',e.message);}finally{wcMoreDamageBusy=false;}};
- const fallback=()=>{if(typeof requestIdleCallback==='function')requestIdleCallback(build,{timeout:350});else if(typeof setTimeout==='function')setTimeout(build,0);else wcMoreDamageBusy=false;};
+ wcMoreDamageWanted.delete(next.key);wcMoreDamageBusy=true;wcMoreDamageActive=next;
+ const clear=()=>{wcMoreDamageBusy=false;wcMoreDamageActive=null;};
+ const valid=()=>wcMoreTick-next.frame<=90&&(!next.base.wcSourceTexture||!!next.base.wcSourceTexture.texture);
+ const build=()=>{try{if(valid())wcMoreDamageStore(next.base,next.state,next.key);}catch(e){console.warn('Source damage cache:',e.message);}finally{clear();}};
+ const fallback=()=>{if(typeof requestIdleCallback==='function')requestIdleCallback(build,{timeout:350});else if(typeof setTimeout==='function')setTimeout(build,0);else clear();};
  const worker=wcMoreGetDamageWorker();
  if(!worker){fallback();return;}
  // Copy the original CPU array before transfer; never detach the source.
  let done=false,timer=null;
  const finish=(failed,data)=>{if(done)return;done=true;if(timer!==null)clearTimeout(timer);worker.onmessage=null;worker.onerror=null;
   if(failed){wcMoreDamageWorkerDisabled=true;worker.terminate();wcMoreDamageWorker=null;fallback();return;}
-  try{if(wcMoreTick-next.frame<=90)wcMoreDamageStore(next.base,next.state,next.key,new Float32Array(data));}
-  catch(e){console.warn('Source damage upload:',e.message);}finally{wcMoreDamageBusy=false;}
+  try{if(valid())wcMoreDamageStore(next.base,next.state,next.key,new Float32Array(data));}
+  catch(e){console.warn('Source damage upload:',e.message);}finally{clear();}
  };
  worker.onmessage=e=>finish(!e.data.raw,e.data.raw);
  worker.onerror=()=>finish(true,null);

@@ -17,10 +17,16 @@ function wcTexCarBind(m){
  gl.activeTexture(gl.TEXTURE0+6);gl.bindTexture(gl.TEXTURE_2D,ref.texture);gl.activeTexture(gl.TEXTURE0);
  ref.frame=wcMoreTick;
 }
-function wcTexCarReferenced(ref){
- for(const cache of [wcMoreCache,wcMoreDamageCache])for(const v of cache.values())if(v.model?.wcSourceTexture===ref)return true;
+function wcTexCarDamagePending(ref){
+ // The queue entry is removed as soon as the worker starts. Keep its atlas
+ // pinned through that one active job too, including a scheduled idle fallback.
+ if(typeof wcMoreDamageActive!=='undefined'&&wcMoreDamageActive?.base?.wcSourceTexture===ref)return true;
  for(const v of wcMoreDamageWanted.values())if(v.base?.wcSourceTexture===ref)return true;
  return false;
+}
+function wcTexCarReferenced(ref){
+ for(const cache of [wcMoreCache,wcMoreDamageCache])for(const v of cache.values())if(v.model?.wcSourceTexture===ref)return true;
+ return wcTexCarDamagePending(ref);
 }
 function wcTexCarDeleteModel(model){
  if(bound===model||bound===model.wcGlass)bound=null;
@@ -32,7 +38,7 @@ function wcTexCarPrune(force=false){
   if(!force&&wcMoreTick-ref.frame<300)continue;
   // At the start of a load/frame, free inactive source variants before denying a different car its atlas.
   // Active draw models and queued damage geometry retain their reference; worker results expire at <=90 frames.
-  if(force&&wcTexCarTextures.size>=4&&!Array.from(wcMoreDamageWanted.values()).some(v=>v.base?.wcSourceTexture===ref)){
+  if(force&&wcTexCarTextures.size>=4&&!wcTexCarDamagePending(ref)){
    for(const [id,v] of wcMoreDamageCache)if(v.model?.wcSourceTexture===ref&&wcMoreTick-v.frame>120){wcTexCarDeleteModel(v.model);wcMoreDamageBytes-=v.bytes;wcMoreDamageCache.delete(id);}
    for(const [id,v] of wcMoreCache)if(v.model?.wcSourceTexture===ref&&wcMoreTick-v.frame>120){wcTexCarDeleteModel(v.model);wcMoreCache.delete(id);}
   }

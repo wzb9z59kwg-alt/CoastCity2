@@ -87,6 +87,25 @@ function wcLandmarkExteriorPeople(t,people){
   }
  }
 }
+// Original Airport V4 western public terminal frontage, outside the
+// terminal west wall. Only certified .30m top paving is used; no crossing
+// the unverified second roundabout, aircraft apron, or terminal interior.
+const WC_AIRPORT_TERMINAL_WALKS=[[2,3,0.3,[[1068.8,1996.0],[1068.8,2019.0]]],[2,3,0.3,[[1068.8,2026.0],[1068.8,2035.0]]],[2,3,0.3,[[1079.2,1959.0],[1079.2,2001.5]]],[2,3,0.3,[[1079.2,2003.5],[1079.2,2046.0]]],[2,4,0.3,[[1068.8,2295.0],[1068.8,2306.0]]],[2,4,0.3,[[1068.8,2311.0],[1068.8,2323.0]]],[2,4,0.3,[[1068.8,2343.0],[1068.8,2351.0]]],[2,4,0.3,[[1068.8,2359.0],[1068.8,2371.0]]],[2,4,0.3,[[1068.8,2391.0],[1068.8,2403.0]]],[2,4,0.3,[[1068.8,2423.0],[1068.8,2435.0]]],[2,4,0.3,[[1068.8,2439.0],[1068.8,2448.0]]],[2,4,0.3,[[1068.8,2455.0],[1068.8,2467.0]]],[2,4,0.3,[[1068.8,2471.0],[1068.8,2479.0]]],[2,4,0.3,[[1068.8,2522.0],[1068.8,2531.0]]],[2,4,0.3,[[1079.2,2050.0],[1079.2,2100.33333]]],[2,4,0.3,[[1079.2,2102.33333],[1079.2,2152.66667]]],[2,4,0.3,[[1079.2,2154.66667],[1079.2,2205.0]]],[2,4,0.3,[[1079.2,2215.0],[1079.2,2262.0]]],[2,4,0.3,[[1079.2,2264.0],[1079.2,2311.0]]],[2,4,0.3,[[1079.2,2313.0],[1079.2,2360.0]]],[2,4,0.3,[[1079.2,2362.0],[1079.2,2409.0]]],[2,4,0.3,[[1079.2,2411.0],[1079.2,2458.0]]],[2,4,0.3,[[1079.2,2460.0],[1079.2,2507.0]]],[2,4,0.3,[[1079.2,2509.0],[1079.2,2556.0]]],[2,5,0.3,[[1079.2,2562.0],[1079.2,2615.0]]],[2,5,0.3,[[1079.2,2625.0],[1079.2,2703.0]]]];
+function wcAirportTerminalPeople(t,people){
+ if(!wcLocalWorld||!wcLocalNewCityActive()||t.z!==14||t.tx!==2||t.ty<3||t.ty>5||t.wcAirportTerminalWalksReady)return;
+ // Facility queue records this exact source URL only after successful,
+ // still-current GPU upload. Cached lifeFor tiles retry until it is present;
+ // no grass-mask dependency and no pedestrians on still-missing geometry.
+ const url=wcLocalBase+'/airport/'+t.tx+'/'+t.ty;
+ if(typeof wcFacilityDone==='undefined'||!wcFacilityDone.get(t)?.has(url)||!t.meshes?.some(m=>m.wcFacility))return;
+ t.wcAirportTerminalWalksReady=true;
+ for(let id=0;id<WC_AIRPORT_TERMINAL_WALKS.length&&people.length<140;id++){
+  const [tx,tz,y,p]=WC_AIRPORT_TERMINAL_WALKS[id];if(tx!==t.tx||tz!==t.ty)continue;
+  const L=Math.hypot(p[1][0]-p[0][0],p[1][1]-p[0][1]),path={p,s:[0,L],L},seed=wcAssetHash(p[0][0],p[0][1],924),dir=seed<.45?-1:1,S=L*(.2+.6*seed),q=wcHarborWalkPose(path,S,dir);
+  if(!wcLocalOnLand(t,q[0],q[1])||collides(q[0],q[1])||people.some(p=>Math.hypot(p.x-q[0],p.z-q[1])<2.1))continue;
+  people.push({a0:p[0],b0:p[1],x:q[0],z:q[1],a:q[2],L,offset:0,phase:0,kind:Math.floor(seed*1009)%5,civilian:true,hp:100,wcV2Seed:924000+id,wcSourceGround:y,wcHarborWalk:path,wcHarborDir:dir,wcHarborS:S,wcTerminalWalkId:id});
+ }
+}
 function wcHarborExteriorStep(q,dt,pace){
  const path=q.wcHarborWalk,dir=q.wcHarborDir,target=dir>0?path.L:0,distance=Math.abs(target-q.wcHarborS);
  if(distance<.015){const p=wcHarborWalkPose(path,target,dir);if(geoClear(p[0],p[1])&&!wetAt(p[0],p[1])){q.x=p[0];q.z=p[1];q.wcHarborS=target;q.wcHarborDir*=-1;q.wcHarborTurning=true;}return true;}
@@ -178,7 +197,7 @@ function wcAirportSourceTraffic(t,v){
  }
 }
 function lifeFor(t){
- if(geoLife.has(t)){const v=geoLife.get(t);wcAirportExteriorPeople(t,v.people);wcHarborExteriorPeople(t,v.people);wcLandmarkExteriorPeople(t,v.people);wcAirportSourceTraffic(t,v);wcHarborSourceTraffic(t,v);return v;}const people=[],traffic=[],segments=[];let n=0;
+ if(geoLife.has(t)){const v=geoLife.get(t);wcAirportExteriorPeople(t,v.people);wcHarborExteriorPeople(t,v.people);wcLandmarkExteriorPeople(t,v.people);wcAirportTerminalPeople(t,v.people);wcAirportSourceTraffic(t,v);wcHarborSourceTraffic(t,v);return v;}const people=[],traffic=[],segments=[];let n=0;
  for(const r of t.roads){if(r.water||r.w<5)continue;for(let i=1;i<r.points.length;i++){const a=r.points[i-1],b=r.points[i],L=Math.hypot(b[0]-a[0],b[1]-a[1]);if(L<8)continue;const dir=Math.atan2(b[0]-a[0],b[1]-a[1]);segments.push({a,b,L,dir,w:r.w,bridge:!!r.bridge,airport:!!r.airport});}}
  // The new city owns its populations by spatial road cell, not input-array order.
  // A first pass represents every walkable street block before filling second rows
@@ -223,7 +242,7 @@ function lifeFor(t){
    if(people.length>=140&&traffic.length>=78)break;
   }
   for(const o of second){if(people.length>=140)break;addPed(o.q,1-o.seed,o.side);}
-  wcAirportExteriorPeople(t,people);wcHarborExteriorPeople(t,people);wcLandmarkExteriorPeople(t,people);const v={people,traffic,segments};wcAirportSourceTraffic(t,v);wcHarborSourceTraffic(t,v);geoLife.set(t,v);return v;
+  wcAirportExteriorPeople(t,people);wcHarborExteriorPeople(t,people);wcLandmarkExteriorPeople(t,people);wcAirportTerminalPeople(t,people);const v={people,traffic,segments};wcAirportSourceTraffic(t,v);wcHarborSourceTraffic(t,v);geoLife.set(t,v);return v;
  }
  const step=Math.max(1,Math.floor(segments.length/110));
  for(let k=0;k<segments.length&&n<110;k+=step){const q=segments[k];if(q.L<(wcLocalWorld?8:18))continue;n++;
