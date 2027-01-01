@@ -6149,6 +6149,9 @@ PEACEFUL_HTML=_wcGeoActorCull(PEACEFUL_HTML)
 from wc_camera_walls import apply as _wcCameraWalls
 HTML=_wcCameraWalls(HTML)
 PEACEFUL_HTML=_wcCameraWalls(PEACEFUL_HTML)
+from wc_geo_door_transition import apply as _wcGeoDoorTransition
+HTML=_wcGeoDoorTransition(HTML)
+PEACEFUL_HTML=_wcGeoDoorTransition(PEACEFUL_HTML)
 
 # Revisions must describe the final emitted game, not just its early core.
 # Normalize only the explicitly replaceable live bodies, CSS and feature object
