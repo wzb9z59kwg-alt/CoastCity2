@@ -6099,6 +6099,9 @@ PEACEFUL_HTML=_wcAuthorCars(PEACEFUL_HTML)
 from wc_cold_uploads import apply as _wcColdUploads
 HTML=_wcColdUploads(HTML)
 PEACEFUL_HTML=_wcColdUploads(PEACEFUL_HTML)
+from wc_grass_distance import apply as _wcGrassDistance
+HTML=_wcGrassDistance(HTML)
+PEACEFUL_HTML=_wcGrassDistance(PEACEFUL_HTML)
 from wc_classic_startup_cpu import apply as _wcClassicStartupCPU
 HTML=_wcClassicStartupCPU(HTML)
 PEACEFUL_HTML=_wcClassicStartupCPU(PEACEFUL_HTML)

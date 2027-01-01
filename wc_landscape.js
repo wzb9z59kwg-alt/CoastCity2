@@ -79,6 +79,9 @@ function wcGrassPatch(b,X,Z,size,step,ground,sourceGrass=false){
   const y=ground(x,z);if(y==null)continue;
   const decay=wcGroundDecay(x,z);
   if(sourceGrass){const check=r=>{const d=r*.7;return ground(x+r,z)!=null&&ground(x-r,z)!=null&&ground(x,z+r)!=null&&ground(x,z-r)!=null&&ground(x+d,z+d)!=null&&ground(x-d,z+d)!=null&&ground(x+d,z-d)!=null&&ground(x-d,z-d)!=null;},edge=!check(.44);if(edge&&!check(.065))continue;wcSourceGrassPlant(b,x,y,z,ix,iz,step,decay,edge);blades++;continue;}
+  // Sparse distant fallback blades must remain entirely on certified
+  // ground; keep the exact existing near profile and placements.
+  if(step>.42){const r=.20,d=r*.707;if(ground(x+r,z)==null||ground(x-r,z)==null||ground(x,z+r)==null||ground(x,z-r)==null||ground(x+d,z+d)==null||ground(x-d,z+d)==null||ground(x+d,z-d)==null||ground(x-d,z-d)==null)continue;}
   const q=wcGrassHash(ix,iz,2),a=wcGrassHash(ix,iz,3)*Math.PI*2;
   const h=(.075+q*.14)*(1-.31*decay),w=(.008+.006*wcGrassHash(ix,iz,4))*(step>.24?1.8:1);
   // Same world-space decay as the shader: darker, shorter and brown in wet/dead patches.
@@ -103,13 +106,33 @@ function wcNewGrassStream(geo=false){
   // The fragment shader discards textured cards until the atlas is bound.
   // Keep the original individually bent blade mesh visible until source cards are usable.
   const sourceGrass=sourceRequested&&typeof wcTreeLeafBind==='function'&&wcTreeLeafBind();
-  const radius=(!geo||local)?10:tier===1?20:28,near=10,need=[];
-  const X=Math.floor(x/size),Z=Math.floor(z/size),R=Math.ceil(radius/size);
+  // Keep the entire old near-detail ring exactly, then add inexpensive
+  // source blades (or certified fallback) at a stable preset-only distance.
+  // Game FPS is not involved in choosing density, radius or source geometry.
+  const longRange=!geo||local,radius=longRange?(tier===1?20:tier>=3?28:24):tier===1?20:28,near=10,need=[];
+  const X=Math.floor(x/size),Z=Math.floor(z/size),R=Math.ceil((radius+(longRange?size*.7:0))/size);
   const loaded=local?new Set(key.split('|')):null;
-  for(let i=X-R;i<=X+R;i++)for(let j=Z-R;j<=Z+R;j++){if(loaded&&!loaded.has('14/'+Math.floor(i*size/512)+'/'+Math.floor(j*size/512)))continue;const d=Math.hypot((i+.5)*size-x,(j+.5)*size-z);if(d>radius+size*.7)continue;const k=i+','+j,old=chunks.get(k),level=sourceRequested&&tier>=3&&d<3.6+(old?.level===2?1:0)?2:d<near+(old?.level===1?2:0)?1:0;const step=level?(sourceGrass?(tier===1?.40:level===2?.34:.35):sourceRequested?(tier===1?.24:.18):local?(tier===1?.125:.085):tier===1?.15:.085):(sourceRequested&&!sourceGrass ? .25 : .36);const style=(sourceGrass?'source':'blade')+':'+step;need.push({k,i,j,d,level,old,step,style});}
+  for(let i=X-R;i<=X+R;i++)for(let j=Z-R;j<=Z+R;j++){if(loaded&&!loaded.has('14/'+Math.floor(i*size/512)+'/'+Math.floor(j*size/512)))continue;const d=Math.hypot((i+.5)*size-x,(j+.5)*size-z);if(d>radius+size*.7)continue;const k=i+','+j,old=chunks.get(k),level=sourceRequested&&tier>=3&&d<3.6+(old?.level===2?1:0)?2:d<near+(old?.level===1?2:0)?1:0;const baseFar=sourceRequested&&!sourceGrass?.25:.36,midFar=sourceGrass?(tier===1?.57:.48):(tier===1?.49:.45),farStep=sourceGrass?(tier===1?.75:.68):(tier===1?.65:.55),priorBase=old?.style===(sourceGrass?'source':'blade')+':'+baseFar,priorMid=old?.style===(sourceGrass?'source':'blade')+':'+midFar;const step=level?(sourceGrass?(tier===1?.40:level===2?.34:.35):sourceRequested?(tier===1?.24:.18):local?(tier===1?.125:.085):tier===1?.15:.085):(longRange&&d>12.8+(priorBase?.8:0)?(d<18+(priorMid?1:0)?midFar:farStep):baseFar);const style=(sourceGrass?'source':'blade')+':'+step;need.push({k,i,j,d,level,old,step,style});}
   need.sort((a,b)=>a.d-b.d);let budget=(!geo||local)?(tier===1?1:2):tier===1?2:4;
   for(const v of need){if(v.old?.level===v.level&&v.old?.style===v.style||budget<=0)continue;budget--;const b=new Mesh(),n=wcGrassPatch(b,v.i*size,v.j*size,size,v.step,ground,sourceGrass);dispose(v.old);chunks.set(v.k,{level:v.level,style:v.style,i:v.i,j:v.j,mesh:n?b.upload():null});}
-  for(const [k,o] of chunks){const d=Math.hypot((o.i+.5)*size-x,(o.j+.5)*size-z);if(d>radius+9){dispose(o);chunks.delete(k);}else if(d<=radius+size*.7&&o.mesh)draw(o.mesh);}
+  const farDraw=[];
+  // Added distant patches outside the real camera frustum submit no draw.
+  // Conservative bounds include the 4m cell, source spread, wind and height.
+  const matrix=typeof cam!=='undefined'&&cam?.e&&cam?.t&&typeof cv!=='undefined'&&cv.height>0&&typeof mul==='function'&&typeof projection==='function'&&typeof look==='function'?mul(projection(cv.width/cv.height,cam.fov,cam.off),look(cam.e,cam.t)):null;
+  const onScreen=(X,Z)=>{if(!matrix)return true;for(const row of [0,1,2])for(const sign of [-1,1]){const A=matrix[3]+sign*matrix[row],B=matrix[7]+sign*matrix[4+row],C=matrix[11]+sign*matrix[8+row],D=matrix[15]+sign*matrix[12+row];if(A*X+B*.4+C*Z+D < -3.1*(Math.abs(A)+Math.abs(C))-1.4*Math.abs(B))return false;}return true;};
+  for(const [k,o] of chunks){const d=Math.hypot((o.i+.5)*size-x,(o.j+.5)*size-z);if(d>radius+9){dispose(o);chunks.delete(k);}else if(d<=radius+size*.7&&o.mesh){if(longRange&&d>12.8){if(onScreen((o.i+.5)*size,(o.j+.5)*size))farDraw.push({mesh:o.mesh,d});}else draw(o.mesh);}}
+  // Only the added grass ring is translucent, back to front. Real opaque
+  // terrain/buildings continue to occlude it. No screen-door pixel dither,
+  // FPS-driven model changes or edits to the existing nearby source blades.
+  if(farDraw.length){
+   farDraw.sort((a,b)=>b.d-a.d);
+   const fade=typeof U!=='undefined'&&U.wcGrassFade!=null&&typeof gl.uniform4f==='function'&&typeof gl.isEnabled==='function';
+   if(fade){
+    const blend=gl.isEnabled(gl.BLEND),depth=gl.getParameter(gl.DEPTH_WRITEMASK),src=gl.getParameter(gl.BLEND_SRC_RGB),dst=gl.getParameter(gl.BLEND_DST_RGB),sa=gl.getParameter(gl.BLEND_SRC_ALPHA),da=gl.getParameter(gl.BLEND_DST_ALPHA);
+    gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);gl.uniform4f(U.wcGrassFade,x,z,Math.max(16,radius-8),radius);
+    try{for(const r of farDraw)draw(r.mesh);}finally{gl.uniform4f(U.wcGrassFade,0,0,0,0);gl.depthMask(depth);gl.blendFuncSeparate(src,dst,sa,da);if(!blend)gl.disable(gl.BLEND);}
+   }else for(const r of farDraw)draw(r.mesh);
+  }
  }};
 }
 const wcGrassClassic=wcNewGrassStream(),wcGrassGeo=wcNewGrassStream(true);
