@@ -777,6 +777,7 @@ function wcFacilityPump(){
   const kind=r.url.includes("/airport/")?"airport":r.url.includes("/landmark/harbor/")?"harbor":null;const valid=()=>tiles.get(key(r.t.tx,r.t.ty,14))===r.t;
   const mesh=await wcFacilityMeshFastAsync(buf,r.x,r.z,kind,valid);
   if(!mesh)return;if(!valid()){gl.deleteBuffer(mesh.b);return;}mesh.wcFacility=true;r.t.meshes.push(mesh);
+  if(kind==='harbor'&&wcLocalNewCityActive())r.t.wcFacilityHarborReady=true;
   if(kind==='airport'&&wcLocalNewCityActive()&&WC_AIRPORT_SOURCE_GRASS[r.t.tx+','+r.t.ty]){
    r.t.wcFacilityGrassReady=true;
    // Rebuild only grass chunks of this newly resident original source tile.
@@ -1363,6 +1364,17 @@ function wcLocalTileDetailScore(t,eye){
  const b=t.bounds,f={x:(b[0]+b[2])*.5,z:(b[1]+b[3])*.5,w:b[2]-b[0],d:b[3]-b[1],a:0};
  return wcLocalFacadeScore(f,eye);
 }
+// Per-frame decoration of drawable lots: remove unowned/out-of-range tile
+// duplicates before sorting and calculate the original sort keys exactly once.
+// Stable Array.sort keeps the original insertion order for exact score ties.
+function wcLocalOrderedBuildings(t,eye,newCity){
+ const rows=[];
+ for(const f of t.buildings){if(!f.owned)continue;const dist=Math.hypot(f.x-eye[0],f.z-eye[2]);if(dist>145)continue;
+  rows.push({f,dist,score:newCity?wcLocalFacadeScore(f,eye):0});
+ }
+ if(newCity)rows.sort((a,b)=>a.score-b.score||a.dist-b.dist);
+ return rows;
+}
 function wcGeoRenderSize(cssW,cssH,rat,preset,resScale){
  const W=Math.max(1,Number(cssW)||1),H=Math.max(1,Number(cssH)||1),cap=preset>=3?2600:preset===2?1800:1250;
  const dpr=Math.max(1,Math.min(preset>=3?2:preset===2?1.45:1,Number(rat)||1));
@@ -1370,7 +1382,7 @@ function wcGeoRenderSize(cssW,cssH,rat,preset,resScale){
  return [Math.max(1,Math.floor(W*fac)),Math.max(1,Math.floor(H*fac))];
 }
 function wcLocalMassingDraw(f,eye,shadow=false){
- const parts=wcLocalMassing(f),col=wcLocalPalette(f.id)[0],distance=wcLocalFacadeDistance(f,eye),centerDistance=Math.hypot(f.x-eye[0],f.z-eye[2]),detailEligible=!shadow&&wcLocalFacadeVisible(f,eye);let podiumDetailed=false;
+ const parts=wcLocalMassing(f),col=wcLocalPalette(f.id)[0],distance=wcLocalFacadeDistance(f,eye),detailEligible=!shadow&&wcLocalFacadeVisible(f,eye);let podiumDetailed=false;
  for(const part of parts){
   const source=wcTowerSource(part),seed=wcTowerSeed(f),common={...part,source,seed},variant=part.arch.variant;
   const detail=detailEligible&&part.podium&&wcDrawFacade({w:part.w,d:part.d,h:part.h,source,a:f.a,col,deep:true,eye,entry:f.wcEntry,variant,arch:part.arch},f.x,part.y,f.z,distance);if(part.podium)podiumDetailed=detail;
@@ -1404,7 +1416,7 @@ function wcLocalDrawTile(t,eye,shadow=false){
  wcFurnitureDrawTile(t,eye,shadow);
  if(shadow){cc45Range(94,132);for(const f of t.buildings){if(!f.owned||Math.hypot(f.x-eye[0],f.z-eye[2])>145)continue;if(newCity){wcLocalMassingDraw(f,eye,true);continue;}const a=wcLocalMetadata.assets[f.id],near=Math.hypot(f.x-eye[0],f.z-eye[2])<(quality===1?42:80),m=near?wcLocalAssetCache.get('detail/'+f.id)?.mesh:wcLocalAssetCache.get('model/'+f.id)?.mesh;if(m)draw(m,f.x,0,f.z,f.a,white,[f.w/a[2],f.h/a[3],f.d/a[4]]);else draw(wcLocalClosedShell(f.id),f.x,0,f.z,f.a,white,[f.w,f.h,f.d]);}cc45Range();return;}
  cc45Range(94,132);
- for(const f of (newCity?t.buildings.slice().sort((a,b)=>wcLocalFacadeScore(a,eye)-wcLocalFacadeScore(b,eye)||Math.hypot(a.x-eye[0],a.z-eye[2])-Math.hypot(b.x-eye[0],b.z-eye[2])):t.buildings)){if(!f.owned||Math.hypot(f.x-eye[0],f.z-eye[2])>145)continue;const a=wcLocalMetadata.assets[f.id],dist=Math.hypot(f.x-eye[0],f.z-eye[2]),near=dist<(quality===1?42:80);
+ for(const {f,dist} of wcLocalOrderedBuildings(t,eye,newCity)){const a=wcLocalMetadata.assets[f.id],near=dist<(quality===1?42:80);
   if(newCity){const detailed=wcLocalMassingDraw(f,eye,false);if(f.wcEntry&&dist<40){if(!wcLocalNewCityDoor){const b=new Mesh();b.v.push(...wcFacadeDoor(1.38).v);wcLocalNewCityDoor=b.upload();}const e=f.wcEntry,offset=detailed?.18:0;draw(wcLocalNewCityDoor,e.x-Math.sin(e.a)*offset,0,e.z-Math.cos(e.a)*offset,e.a,white,unit);}continue;}
   const full=near&&wcLocalMetadata.detailModels?.includes(f.id)?wcLocalAsset(f.id,true):null;
   // Never show the open, decimated triangle LOD to a nearby player. Pending/missing
