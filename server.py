@@ -5467,8 +5467,22 @@ PEACEFUL_HTML=_wc_fog_reveal(PEACEFUL_HTML)
 # Reduce resolution and far geometry only under sustained frame pressure.
 def _wc_frame_pressure(source):
     a=b'if((quality!==1)&&now-q.scaleAt>3000){if(q.down>=3){scale=clamp(scale-.075,.43,1);q.down=0;q.scaleAt=now;}else if(q.up>=8){scale=clamp(scale+.035,.43,1);q.up=0;q.scaleAt=now;}}'
-    b=b'if(now-q.scaleAt>1000&&fps<18){scale=clamp(scale-(fps<10?.20:.12),.40,1);q.down=0;q.scaleAt=now;}else if(now-q.scaleAt>3000){if(q.down>=2){scale=clamp(scale-.075,.40,1);q.down=0;q.scaleAt=now;}else if(q.up>=8){scale=clamp(scale+.035,.40,1);q.up=0;q.scaleAt=now;}}'
+    b=b'const floor=wcResolutionFloor(quality);if(scale<floor){scale=floor;q.down=q.up=0;q.scaleAt=now;}else if(now-q.scaleAt>1000&&fps<18&&scale>floor){scale=clamp(scale-(fps<10?.20:.12),floor,1);q.down=0;q.scaleAt=now;}else if(now-q.scaleAt>3000){if(q.down>=2&&scale>floor){scale=clamp(scale-.075,floor,1);q.down=0;q.scaleAt=now;}else if(q.up>=8&&scale<1){scale=clamp(scale+.035,floor,1);q.up=0;q.scaleAt=now;}}'
     if source.count(a)!=1: raise RuntimeError('frame resolution anchor')
+    source=source.replace(a,b,1)
+    # Preserve the selected fidelity while keeping the existing long-edge/DPR caps.
+    # Both render paths share the same dimensions, including portrait screens.
+    a=b'function wcGeoRenderSize(cssW,cssH,rat,preset,resScale){'
+    b=b'function wcResolutionFloor(preset){return preset>=3?.85:preset===2?.67:.40;}\nfunction wcGeoRenderSize(cssW,cssH,rat,preset,resScale){'
+    if source.count(a)!=1: raise RuntimeError('frame quality function anchor')
+    source=source.replace(a,b,1)
+    a=b'const scale=Math.max(.4,Math.min(1,Number.isFinite(resScale)?resScale:1)),fac='
+    b=b'const scale=Math.max(wcResolutionFloor(preset),Math.min(1,Number.isFinite(resScale)?resScale:1)),fac='
+    if source.count(a)!=1: raise RuntimeError('frame quality floor anchor')
+    source=source.replace(a,b,1)
+    a=b'let cap=quality===3?2600:quality===2?1800:1250;let dpr=quality===3?Math.min(2.0,window.devicePixelRatio||1):quality===2?Math.min(1.45,window.devicePixelRatio||1):1;let factor=Math.min(dpr,cap/cv.clientWidth)*scale;let w=Math.max(1,Math.floor(cv.clientWidth*factor)),h=Math.max(1,Math.floor(cv.clientHeight*factor));'
+    b=b'const [w,h]=wcGeoRenderSize(cv.clientWidth,cv.clientHeight,window.devicePixelRatio||1,quality,scale);'
+    if source.count(a)!=1: raise RuntimeError('classic frame size anchor')
     source=source.replace(a,b,1)
     a=b'target=(quality===3?[180,235,310]:[150,195,245])[tier]+Math.min(35,Math.abs(car?.v||0)*.20);'
     b=b'target=Math.min((quality===3?[180,235,310]:[150,195,245])[tier]+Math.min(35,Math.abs(car?.v||0)*.20),(cc43Quality.state?.avg||30)<17?112:(cc43Quality.state?.avg||30)<24?145:420);'
@@ -5491,9 +5505,9 @@ def _wc_tire_tracks(source):
     one(b'function wcSurfaceTriangles(v){',module+b'\nfunction wcSurfaceTriangles(v){')
     one(b'cx,cz,y,green,area,b:',b'cx,cz,y,green,road:m>31.5&&m<32.5,area,b:')
     one(b'draw(key,x,z,ground,tier=2){',b'draw(key,x,z,ground,tier=2,marks=null){')
-    one(b'need.push({k,i,j,d,level,old});',b'need.push({k,i,j,d,level,old,rev:marks?marks.chunkRevision(i,j):0});')
-    one(b'if(v.old?.level===v.level||budget<=0)continue;',b'if((v.old?.level===v.level&&v.old?.trackRev===v.rev)||budget<=0)continue;')
-    one(b':.36,ground,sourceGrass);dispose(v.old);chunks.set(v.k,{level:v.level,',b':.36,v.rev?(x,z)=>marks.crushed(x,z)?null:ground(x,z):ground,sourceGrass);dispose(v.old);chunks.set(v.k,{trackRev:v.rev,level:v.level,')
+    one(b'need.push({k,i,j,d,level,old,step,style});',b'need.push({k,i,j,d,level,old,step,style,rev:marks?marks.chunkRevision(i,j):0});')
+    one(b'if(v.old?.level===v.level&&v.old?.style===v.style||budget<=0)continue;',b'if((v.old?.level===v.level&&v.old?.style===v.style&&v.old?.trackRev===v.rev)||budget<=0)continue;')
+    one(b'v.step,ground,sourceGrass);dispose(v.old);chunks.set(v.k,{level:v.level,style:v.style,',b'v.step,v.rev?(x,z)=>marks.crushed(x,z)?null:ground(x,z):ground,sourceGrass);dispose(v.old);chunks.set(v.k,{trackRev:v.rev,level:v.level,style:v.style,')
     grass=b'wcGrassClassic.draw(regionWorld,p.x,p.z,regionWorld.wcGround,'
     i=source.index(grass)
     j=source.index(b';',i)
