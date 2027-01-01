@@ -106,6 +106,29 @@ function wcAirportTerminalPeople(t,people){
   people.push({a0:p[0],b0:p[1],x:q[0],z:q[1],a:q[2],L,offset:0,phase:0,kind:Math.floor(seed*1009)%5,civilian:true,hp:100,wcV2Seed:924000+id,wcSourceGround:y,wcHarborWalk:path,wcHarborDir:dir,wcHarborS:S,wcTerminalWalkId:id});
  }
 }
+// Real paved public transfer plazas at the mainland airport and harbor
+// entrances. A swept .46m corridor for every bounded path is verified against
+// the current backend tile, all roads, building footprints and shelters.
+// Never cross the bridge carriageway or place walkers on uncovered water.
+const WC_TRANSFER_PLAZA_WALKS=[["airport",[[45,326],[45,346]]],["airport",[[70,326],[70,346]]],["airport",[[100,298],[100,321]]],["airport",[[126,323],[126,346]]],["airport",[[43,301],[55,301]]],["airport",[[73,301],[90,301]]],["harbor",[[156,82],[156,104]]],["harbor",[[173,124],[173,151]]]];
+function wcTransferPlazaPeople(t,people){
+ if(!wcLocalWorld||!wcLocalNewCityActive()||t.z!==14||t.tx!==0||t.ty!==0||t.wcTransferPlazaWalksReady||!t.meshes?.length||!t.accessPlazas?.length)return;
+ t.wcTransferPlazaWalksReady=true;
+ for(let id=0;id<WC_TRANSFER_PLAZA_WALKS.length&&people.length<140;id++){
+  const [site,p]=WC_TRANSFER_PLAZA_WALKS[id],L=Math.hypot(p[1][0]-p[0][0],p[1][1]-p[0][1]),path={p,s:[0,L],L};
+  // Backend safety certificate is supplemented by conservative runtime
+  // checks of the current ready tile and its actual collision grid.
+  let clear=true;const n=Math.ceil(L/.5);
+  for(let i=0;i<=n&&clear;i++){
+   const k=i/n,x=p[0][0]+(p[1][0]-p[0][0])*k,z=p[0][1]+(p[1][1]-p[0][1])*k;
+   clear=t.accessPlazas.some(poly=>wcPointRing(x,z,poly))&&wcLocalOnLand(t,x,z)&&wcLocalRoadClearance(t,x,z)>2.7&&geoClear(x,z)&&!wetAt(x,z);
+  }
+  if(!clear)continue;
+  const seed=wcAssetHash(p[0][0],p[0][1],934),dir=seed<.45?-1:1,S=L*(.2+.6*seed),q=wcHarborWalkPose(path,S,dir);
+  if(people.some(p=>Math.hypot(p.x-q[0],p.z-q[1])<2.1))continue;
+  people.push({a0:p[0],b0:p[1],x:q[0],z:q[1],a:q[2],L,offset:0,phase:0,kind:Math.floor(seed*1009)%5,civilian:true,hp:100,wcV2Seed:934000+id,wcSourceGround:.025,wcHarborWalk:path,wcHarborDir:dir,wcHarborS:S,wcTransferPlazaSite:site,wcTransferPlazaId:id});
+ }
+}
 function wcHarborExteriorStep(q,dt,pace){
  const path=q.wcHarborWalk,dir=q.wcHarborDir,target=dir>0?path.L:0,distance=Math.abs(target-q.wcHarborS);
  if(distance<.015){const p=wcHarborWalkPose(path,target,dir);if(geoClear(p[0],p[1])&&!wetAt(p[0],p[1])){q.x=p[0];q.z=p[1];q.wcHarborS=target;q.wcHarborDir*=-1;q.wcHarborTurning=true;}return true;}
@@ -197,7 +220,7 @@ function wcAirportSourceTraffic(t,v){
  }
 }
 function lifeFor(t){
- if(geoLife.has(t)){const v=geoLife.get(t);wcAirportExteriorPeople(t,v.people);wcHarborExteriorPeople(t,v.people);wcLandmarkExteriorPeople(t,v.people);wcAirportTerminalPeople(t,v.people);wcAirportSourceTraffic(t,v);wcHarborSourceTraffic(t,v);return v;}const people=[],traffic=[],segments=[];let n=0;
+ if(geoLife.has(t)){const v=geoLife.get(t);wcAirportExteriorPeople(t,v.people);wcHarborExteriorPeople(t,v.people);wcLandmarkExteriorPeople(t,v.people);wcAirportTerminalPeople(t,v.people);wcTransferPlazaPeople(t,v.people);wcAirportSourceTraffic(t,v);wcHarborSourceTraffic(t,v);return v;}const people=[],traffic=[],segments=[];let n=0;
  for(const r of t.roads){if(r.water||r.w<5)continue;for(let i=1;i<r.points.length;i++){const a=r.points[i-1],b=r.points[i],L=Math.hypot(b[0]-a[0],b[1]-a[1]);if(L<8)continue;const dir=Math.atan2(b[0]-a[0],b[1]-a[1]);segments.push({a,b,L,dir,w:r.w,bridge:!!r.bridge,airport:!!r.airport});}}
  // The new city owns its populations by spatial road cell, not input-array order.
  // A first pass represents every walkable street block before filling second rows
@@ -242,7 +265,7 @@ function lifeFor(t){
    if(people.length>=140&&traffic.length>=78)break;
   }
   for(const o of second){if(people.length>=140)break;addPed(o.q,1-o.seed,o.side);}
-  wcAirportExteriorPeople(t,people);wcHarborExteriorPeople(t,people);wcLandmarkExteriorPeople(t,people);wcAirportTerminalPeople(t,people);const v={people,traffic,segments};wcAirportSourceTraffic(t,v);wcHarborSourceTraffic(t,v);geoLife.set(t,v);return v;
+  wcAirportExteriorPeople(t,people);wcHarborExteriorPeople(t,people);wcLandmarkExteriorPeople(t,people);wcAirportTerminalPeople(t,people);wcTransferPlazaPeople(t,people);const v={people,traffic,segments};wcAirportSourceTraffic(t,v);wcHarborSourceTraffic(t,v);geoLife.set(t,v);return v;
  }
  const step=Math.max(1,Math.floor(segments.length/110));
  for(let k=0;k<segments.length&&n<110;k+=step){const q=segments[k];if(q.L<(wcLocalWorld?8:18))continue;n++;
