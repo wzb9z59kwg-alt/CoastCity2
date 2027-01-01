@@ -1,4 +1,0 @@
-import {readFile,writeFile} from 'node:fs/promises';import {resolve,sep} from 'node:path';import {pathToFileURL} from 'node:url';import {parseNativeGLB} from './v12-native-mesh.mjs';import {detailNativeVertices,validateDetailCatalog} from './v12-detail-runtime.mjs';
-const root=pathToFileURL(resolve(process.argv[2]??'.')+sep),doc=JSON.parse(await readFile(new URL('catalog.json',root))),catalog=validateDetailCatalog(doc),profiles=[];let triangles=0,degenerate=0;
-for(const p of doc.packs){const g=parseNativeGLB(await readFile(new URL(p.file,root)));for(const a of catalog.filter(a=>a.pack===p.file)){const r=detailNativeVertices(g,a);profiles[a.id]={id:a.id,triangles:r.triangles,degenerate:r.degenerate};triangles+=r.triangles;degenerate+=r.degenerate;}}
-await writeFile(new URL('profile.json',root),JSON.stringify(profiles));console.log({models:profiles.length,triangles,degenerate});
