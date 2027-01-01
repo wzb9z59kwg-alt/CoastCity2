@@ -3,7 +3,7 @@ const s=fs.readFileSync(0,'utf8');const part=(a,b)=>{let x=s.indexOf(a),y=s.inde
 const rt=part('const WCHumanV3=(()=>{',"if(typeof module!=='undefined'&&module.exports)module.exports=WCHumanV3;")+"\nmodule.exports=WCHumanV3;";
 let T=1000;global.performance={now:()=>T};global.location={search:'?world=newcity'};global.window={wcV3GeoOffset:()=>.19};
 global.fetch=async url=>{let p=path.join('human-v3',url.split('/').pop().split('?')[0]+'.gz'),b=zlib.gunzipSync(fs.existsSync(p)?fs.readFileSync(p):Buffer.concat(Array.from({length:8},(_,i)=>fs.readFileSync(p+'.part'+String(i).padStart(2,'0')))));return{ok:true,arrayBuffer:async()=>b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength)};};global.Image=class{set src(s){queueMicrotask(()=>this.onload())}};
-let mat,pose,bend,scale,draws=0;const gl=new Proxy({getUniformLocation:(_p,n)=>n,getAttribLocation:()=>1,createBuffer:()=>({}),createTexture:()=>({}),uniformMatrix4fv:(n,_t,v)=>{if(n==='wcHumanBone[0]')mat=new Float32Array(v)},uniform4f:(n,...v)=>{if(n==='pose')pose=v},uniform2f:(n,...v)=>{if(n==='bend')bend=v},uniform3fv:(n,v)=>{if(n==='scale')scale=v},drawElements:()=>++draws}, {get:(t,k)=>t[k]??(()=>{})});
+let mat,pose,bend,scale,grip=0,drawGrip=0,draws=0;const gl=new Proxy({getUniformLocation:(_p,n)=>n,getAttribLocation:()=>1,createBuffer:()=>({}),createTexture:()=>({}),uniformMatrix4fv:(n,_t,v)=>{if(n==='wcHumanBone[0]')mat=new Float32Array(v)},uniform4f:(n,...v)=>{if(n==='pose')pose=v},uniform2f:(n,...v)=>{if(n==='bend')bend=v},uniform3fv:(n,v)=>{if(n==='scale')scale=v},uniform1f:(n,v)=>{if(n==='wcHumanGrip')grip=v},drawElements:()=>{drawGrip=grip;++draws}}, {get:(t,k)=>t[k]??(()=>{})});
 const mod=new Module('cab-runtime');mod._compile(rt,'cab-runtime.js');const R=mod.exports,A={p:1,n:2,c:3,m:4},U={pose:'pose',bend:'bend',scale:'scale'},delay=()=>new Promise(r=>setTimeout(r,5));
 const cx=vm.createContext({console,Math,performance:global.performance,window:{coastCity63:{wheel:o=>({steer:o.s})}},car:null,white:[1,1,1],unit:[1,1,1],WCHumanV3:R,bound:null});
 let code=part('const wcMoreSourceFits=','function wcMoreWheelFitRow(')+part('const wcCabinHumanBounds=','const wcTrafficOccupantsCache=')+part('const wcGeoLeadCabinBounds=','function wcTrafficCabinView(')+part('function carLightPoint(','function signalSides(')+part('function wcVehicleLampPoint(','function extraDrawCar(')+part('const wcCabinMotionFrames=','function wcDrawCarOccupant(');
@@ -18,7 +18,7 @@ function actualPalm(m,w){const o=w*16,src=m.handRest?.[w],p=src&&src[3]>0?src.sl
  for(const steer of [-.5,0,.5])for(const [pitch,roll] of [[0,0],[.4,.8],[-1.2,2.4],[.2,Math.PI]]){
  c.s=steer;const floor=cx.bodyfit(key,0,tiny[key].floor*.001,0)[1];const w=cx.state(c,key),frame=cx.frame(c,3,pitch,roll),where=cx.seat(c,f),state={time:T/1000,seated:true,driving:driver,cabinFootLift:f.footLift};
  if(!driver){state.carPose='carSeat';state.action=0;}
- T+=200;assert(cx.skin(m,row,c,f,state,key));poses++;
+ T+=200;assert(cx.skin(m,row,c,f,state,key));assert.equal(drawGrip,driver?2:0);poses++;
  assert(mat.every(Number.isFinite)&&pose.every(Number.isFinite));assert(dist(bend,[pitch,roll])<1e-8);
  assert(dist([pose[0],pose[1]-.19,pose[2]],[where[0],where[1],where[2]])<1e-7);
  const tr=v=>cx.ry(cx.rz(cx.rx(v,pitch),roll),c.a),p=tr([f.x,f.y,f.z]);maxWorld=Math.max(maxWorld,dist([p[0]+c.x,p[1]+3,p[2]+c.z],[where[0],where[1],where[2]]));
