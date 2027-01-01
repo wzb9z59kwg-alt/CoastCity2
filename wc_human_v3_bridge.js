@@ -23,6 +23,15 @@ function wcNPCModel(p,near=false){
  const id=WCHumanV3.npcId(p);
  return (near&&WCHumanV3.model(id,gl,prog,A,U))||WCHumanV3.lodModel(id,gl,prog,A,U);
 }
+// Warm only nearby, real actors/drivers before the draw walk. A cold-budget
+// refusal never touches a resident identity or alters the virtual NPC roster.
+window.wcHumanColdFrame=function(blocked=false){
+ WCHumanV3.beginFrame(blocked);
+ if(scene!=='play'||WCHumanV3.coldRemaining()<=0)return;
+ const focus=actor(),geo=roomAt?[]:(window.wcV3GeoPeople||[]),local=roomAt?[...people,...(worldRoom()?.customers||[])]:geo.length?geo:people;
+ const candidates=[...new Set([...local,...guards,...(roomAt?[]:cars.filter(c=>c!==car&&c.mode==='traffic'))])].filter(p=>p&&p!==player&&D(p,focus)<24).sort((a,b)=>D(a,focus)-D(b,focus)).slice(0,8);
+ for(const p of candidates){if(WCHumanV3.coldRemaining()<=0)break;WCHumanV3.lodModel(WCHumanV3.npcId(p),gl,prog,A,U);}
+};
 window.wcV3DrawDriver=function(c,x,y,z,a,scale){
  const own=c===car,p=own?player:c;
  const m=own?modelAt(selection):wcNPCModel(c);

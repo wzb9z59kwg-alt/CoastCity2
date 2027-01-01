@@ -44,10 +44,10 @@ function wcOriginalMeta(name){
  }
  return wcOriginalMetaIndex.get(name)||null;
 }
-function wcFurnitureTier(q=quality,r=typeof fps==='number'&&fps>0?fps:60){
- // Quality choices stay authoritative; poor measured frame time can only
- // reduce distant model density, not change collision or visible near source.
- if(q>=3&&r>=35)return 3;if(q>=2&&r>=24)return 2;return 1;
+function wcFurnitureTier(q=quality){
+ // A selected source model tier never changes because a frame was slow.
+ // Auto uses the fixed High source tier; Performance is an explicit choice.
+ return q>=3?3:q===1?1:2;
 }
 function wcFurniturePick(a,d,tier=3,shadow=false){
  // Actual source meshes in all distance tiers. The smallest bins fall below
@@ -82,8 +82,14 @@ function wcFurnitureTiny(a){
 }
 function wcFurnitureIndividual(a,meta,ox=0,oy=0,oz=0){
  if(!meta)return;
+ const d=Math.hypot(a.x+ox-wcOriginalEye[0],a.z+oz-wcOriginalEye[2]);
+ let model=wcOriginalColdDemand(meta,d);
+ // Only a genuinely pending source upload may temporarily show the original
+ // compact silhouette. Once resident, the selected full source never changes.
+ if(!model){const compact=wcFurnitureTiny(a);if(compact){model=wcOriginalColdDemand(compact,d+.5);meta=compact;}}
+ if(!model)return;
  const scale=a.kind==='tree'?Array(3).fill(a.h/meta.span[1]):[a.sx||1,a.sy||1,a.sz||1];
- draw(wcOriginalMesh(meta),a.x+ox,a.y+oy,a.z+oz,a.a||0,white,scale);
+ draw(model,a.x+ox,a.y+oy,a.z+oz,a.a||0,white,scale);
 }
 function wcFurnitureCells(t){
  if(t.wcFurnitureCells)return t.wcFurnitureCells;
@@ -188,8 +194,61 @@ function wcFurnitureDrawTile(t,eye,shadow=false){
 
 function wcOriginalMesh(a){
  if(wcOriginalGPU.has(a.name))return wcOriginalGPU.get(a.name);
- const vertices=wcOriginalVertices(a),buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferData(gl.ARRAY_BUFFER,vertices,gl.STATIC_DRAW);bound=null;
+ const vertices=wcOriginalVertices(a),buf=gl.createBuffer();if(!buf)return null;gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferData(gl.ARRAY_BUFFER,vertices,gl.STATIC_DRAW);bound=null;
  const model={b:buf,n:vertices.length/10};wcOriginalGPU.set(a.name,model);return model;
+}
+// Actual source models are immutable. Materialize at most one previously
+// unseen model per game render interval (the authored pack's largest model
+// fits inside a 2 MB decoded vertex buffer). Keep ready source models stable.
+var wcOriginalColdActive=false,wcOriginalColdQueue=new Map(),wcOriginalColdSerial=0,wcOriginalColdWorld=null,wcOriginalColdPack=null,wcOriginalColdDoor=null;
+const wcOriginalHouseCache=new WeakMap();
+function wcOriginalHouseChoice(a,w,d){
+ if(!wcOriginalPack)return null;
+ const old=wcOriginalHouseCache.get(a);
+ if(old&&old.pack===wcOriginalPack&&old.w===w&&old.d===d&&old.h===a.h&&old.x===a.x&&old.z===a.z)return old.model;
+ const choices=wcOriginalPack.meta.filter(m=>m.kind==='house'&&m.span[1]/a.h>.55&&m.span[1]/a.h<1.6&&m.span[0]/w>.40&&m.span[0]/w<2.8&&m.span[2]/d>.40&&m.span[2]/d<2.8);
+ const model=choices.length?choices[Math.floor(wcAssetHash(a.x,a.z,7)*choices.length)]:null;
+ wcOriginalHouseCache.set(a,{pack:wcOriginalPack,w,d,h:a.h,x:a.x,z:a.z,model});return model;
+}
+function wcOriginalColdDemand(meta,dist=1000){
+ if(!meta)return null;
+ if(wcOriginalGPU.has(meta.name))return wcOriginalGPU.get(meta.name);
+ // Standalone tools can still render the original source synchronously.
+ if(!wcOriginalColdActive)return wcOriginalMesh(meta);
+ const old=wcOriginalColdQueue.get(meta.name);
+ const priority=Number.isFinite(dist)?dist:1000;
+ wcOriginalColdQueue.set(meta.name,{meta,dist:Math.min(priority,old?.dist??Infinity),serial:wcOriginalColdSerial});
+ return null;
+}
+function wcOriginalColdFrame(world,door=null,allowUpload=true){
+ wcOriginalColdActive=true;wcOriginalColdSerial++;
+ if(!wcOriginalPack){wcOriginalLoad();return;}
+ if(wcOriginalColdWorld!==world||wcOriginalColdPack!==wcOriginalPack){
+  wcOriginalColdWorld=world;wcOriginalColdPack=wcOriginalPack;wcOriginalColdDoor=null;wcOriginalColdQueue.clear();
+  // Small source silhouettes are cheap insurance during first outdoor entry.
+  for(const name of ['tree_tiny','street_lamp_01_tiny','metal_trash_can_ultra','tree_ultra','street_lamp_01_ultra','fire_hydrant_hydrant_tiny','modular_street_seating_bench_tiny'])wcOriginalColdDemand(wcOriginalMeta(name),180);
+ }
+ // While standing inside the real house, queue the exact exterior models
+ // already registered near its doorway. No invented placement or collision.
+ if(door&&world&&Number.isFinite(door.x)&&Number.isFinite(door.z)&&(!wcOriginalColdDoor||wcOriginalColdDoor.x!==door.x||wcOriginalColdDoor.z!==door.z)){
+  wcOriginalColdDoor={x:door.x,z:door.z};
+  for(const c of [...(world.chunks||[]),...(world.detailChunks||[])]){
+   if(Number.isFinite(c.x)&&Math.abs(c.x-door.x)>250||Number.isFinite(c.z)&&Math.abs(c.z-door.z)>250)continue;
+   for(const a of c.m?.wcOriginal||[]){
+    const d=Math.hypot(a.x-door.x,a.z-door.z);if(d>145)continue;
+    if(a.kind==='house'&&d<125){const swap=!a.local&&Math.abs(Math.sin(a.a))>.5,w=swap?a.d:a.w,z=swap?a.w:a.d;wcOriginalColdDemand(wcOriginalHouseChoice(a,w,z),d);}
+    else if(['tree','lamp','bin','hydrant','bench'].includes(a.kind))wcOriginalColdDemand(wcFurniturePick(a,d,wcFurnitureTier(),false),d);
+   }
+  }
+ }
+ // Prioritize the closest requested source. This work runs once before the
+ // frame, not inside a per-object draw; an old cached model never reuploads.
+ let next=null;
+ for(const [key,row] of wcOriginalColdQueue){
+  if(wcOriginalGPU.has(key)){wcOriginalColdQueue.delete(key);continue;}
+  if(!next||row.dist<next[1].dist||row.dist===next[1].dist&&row.serial>next[1].serial)next=[key,row];
+ }
+ if(next&&allowUpload){wcOriginalColdQueue.delete(next[0]);try{wcOriginalMesh(next[1].meta);}catch(e){console.warn('Wurst City source upload deferred:',next[0],e);}return true;}return false;
 }
 function wcRegisterStreetFurniture(b,kind,x,y,z,a=0,sy=1,sx=1,sz=1){
  (b.wcOriginal||(b.wcOriginal=[])).push({kind,x,y,z,a,sy,sx,sz});
@@ -294,12 +353,10 @@ function wcDrawOriginal(list,ox,oy,oz){
   }else{
    
    let selected=null;const swap=!a.local&&Math.abs(Math.sin(a.a))>.5,w=swap?a.d:a.w,d=swap?a.w:a.d;
-   if(wcOriginalPack&&dist<125){
-    const choices=wcOriginalPack.meta.filter(m=>m.kind==='house'&&m.span[1]/a.h>.55&&m.span[1]/a.h<1.6&&m.span[0]/w>.40&&m.span[0]/w<2.8&&m.span[2]/d>.40&&m.span[2]/d<2.8);
-    if(choices.length)selected=choices[Math.floor(wcAssetHash(a.x,a.z,7)*choices.length)];
-   }
-   if(selected)draw(wcOriginalMesh(selected),x,y,z,a.a,white,[w*.98/selected.span[0],a.h/selected.span[1],d*.98/selected.span[2]]);
-   else draw(wcOriginalFallbackMesh('house'),x,y,z,a.a,white,[w,a.h,d]);
+   if(wcOriginalPack&&dist<125)selected=wcOriginalHouseChoice(a,w,d);
+   const model=wcOriginalColdDemand(selected,dist);
+   if(model)draw(model,x,y,z,a.a,white,[w*.98/selected.span[0],a.h/selected.span[1],d*.98/selected.span[2]]);
+   else{selected=null;draw(wcOriginalFallbackMesh('house'),x,y,z,a.a,white,[w,a.h,d]);}
    if(dist<145)wcDrawOriginalEntrance(a,selected,x,y,z,w,d);
   }
  }

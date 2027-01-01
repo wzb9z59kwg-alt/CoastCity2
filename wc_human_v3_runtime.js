@@ -50,6 +50,15 @@ const WCHumanV3=(()=>{
  const lodPacks=new Map(),lodCache=new Map();
  const cache=new Map(),textures=new Map(),queue=[],identity=new WeakMap(),actorStates=new WeakMap();
  let motion=null,motionPromise=null,inflight=0,serial=0,gpu=null,failed=false;
+ // Full packs retain their original two in-flight slots until GPU upload.
+ // A frame materializes either one full body or two previously unseen LODs.
+ let coldActive=false,lodBudget=Infinity,coldSerial=0;const coldFull=[];
+ function beginFrame(blocked=false){
+  coldActive=true;coldSerial++;lodBudget=blocked?0:2;if(blocked)return;
+  if(coldFull.length){coldFull.sort((a,b)=>(b.entry.priority||0)-(a.entry.priority||0)||(b.entry.wanted||0)-(a.entry.wanted||0));const next=coldFull.shift();lodBudget=0;
+   try{next.entry.model=upload(next.o);evict();next.resolve();}catch(e){next.reject(e);}}
+ }
+ function coldRemaining(){return coldActive?lodBudget:Infinity;}
  const get=path=>fetch(BASE+path+(path==='ref-lod.whv'?'?rev=20270101-native-rig2':path==='motion.whv'?'?rev=20270101-rocketbox-hero1':''),{cache:'force-cache'}).then(r=>{if(!r.ok)throw Error('Human V3 HTTP '+r.status);return r.arrayBuffer()});
  function init(gl,prog,A,U){
   if(gpu)return gpu;const loc=k=>gl.getUniformLocation(prog,k),attr=k=>gl.getAttribLocation(prog,k);
@@ -167,13 +176,15 @@ const WCHumanV3=(()=>{
   while(ready.length>MAX_MODELS){const [k,v]=ready.shift();if(performance.now()-v.model.last<1800)break;for(const p of v.model.gpu.parts){gl.deleteBuffer(p.b);gl.deleteBuffer(p.i);}cache.delete(k);}
  }
  function pump(){
-  while(inflight<MAX_REQUESTS&&queue.length){const id=queue.shift(),e=cache.get(id);if(!e||e.model)continue;inflight++;get(id+'.whv').then(decode).then(o=>{e.model=upload(o);evict();}).catch(error=>{e.error=error;e.retry=performance.now()+30000;console.warn('Human V3 actor:',id,error);}).finally(()=>{inflight--;pump();});}
+  while(inflight<MAX_REQUESTS&&queue.length){const id=queue.shift(),e=cache.get(id);if(!e||e.model)continue;inflight++;get(id+'.whv').then(decode).then(o=>{if(coldActive)return new Promise((resolve,reject)=>coldFull.push({entry:e,o,resolve,reject}));e.model=upload(o);evict();}).catch(error=>{e.error=error;e.retry=performance.now()+30000;console.warn('Human V3 actor:',id,error);}).finally(()=>{inflight--;pump();});}
  }
  function model(id,gl,prog,A,U){
+  const priority=['milo','niko','claude','lina'].includes(id)?100:10;
   if(sourceReferenceActive)id=referenceModelId(id);
   if(failed)return null;try{init(gl,prog,A,U);preload();}catch(e){failed=true;console.warn(e);return null;}
   let entry=cache.get(id);
-  if(!entry||entry.error&&performance.now()>entry.retry){entry={};cache.set(id,entry);if(queue.length<MAX_MODELS*2){queue.push(id);pump();}else cache.delete(id);}
+  if(!entry||entry.error&&performance.now()>entry.retry){entry={priority,wanted:coldSerial};cache.set(id,entry);if(queue.length<MAX_MODELS*2){queue.push(id);pump();}else cache.delete(id);}
+  entry.priority=Math.max(entry.priority||0,priority);entry.wanted=coldSerial;
   if(entry.model&&!entry.model.disabled&&motion&&entry.model.gpu.parts.every(p=>!p.tex||p.tex.ready||p.tex.error)){entry.model.last=performance.now();return entry.model;}return null;
  }
  function lodModel(id,gl,prog,A,U){
@@ -199,6 +210,7 @@ const WCHumanV3=(()=>{
    const rec=pack.models[id];if(!rec)return null;
    const [start,len]=rec,base=pack.base+start;
    if(start<0||len<8||base+len>pack.buffer.byteLength)return null;
+   if(coldActive&&lodBudget<=0)return null;if(coldActive)lodBudget--;
    try{const o=decode(pack.buffer.slice(base,base+len));if(o.meta.id!==id)throw Error('NPC LOD id');o.meta.lod=true;m=upload(o);lodCache.set(id,m);}
    catch(e){console.warn('NPC LOD actor',id,e);lodCache.set(id,{disabled:true});return null;}
   }
@@ -564,6 +576,6 @@ const WCHumanV3=(()=>{
    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,v.i);gl.drawElements(gl.TRIANGLES,v.indices,gl.UNSIGNED_SHORT,0);
   }}finally{gl.uniform1f(g.on,0);gl.uniform1f(g.texOn,0);gl.uniform1f(g.alpha,0);gl.uniform1f(g.skin,0);gl.uniform1f(g.grip,0);gl.uniform2f(g.expression,0,0);for(const k of attr)gl.disableVertexAttribArray(k);gl.enableVertexAttribArray(A.c);gl.enableVertexAttribArray(A.m);}
  }
- return {choose,decode,modelMotion,model,lodModel,npcId,referenceModelId,render,nativeMotion,applyNativeBasis,applyNativeRetarget,collectSupport,shoeLift,worldY,carryAngles,carryRotate,femaleEyes,FEMALE_EYE_CENTERS,weightLegs,footPath,relaxedHands,locomotionPhase,pivot,strideFor,modelPivots,captureStride,capturedLocomotionClip,contactAt,contactWeight,nativeMocap,capturedLegs,transitionPlan,blendRigPose};
+ return {choose,decode,modelMotion,model,lodModel,npcId,referenceModelId,render,beginFrame,coldRemaining,nativeMotion,applyNativeBasis,applyNativeRetarget,collectSupport,shoeLift,worldY,carryAngles,carryRotate,femaleEyes,FEMALE_EYE_CENTERS,weightLegs,footPath,relaxedHands,locomotionPhase,pivot,strideFor,modelPivots,captureStride,capturedLocomotionClip,contactAt,contactWeight,nativeMocap,capturedLegs,transitionPlan,blendRigPose};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=WCHumanV3;

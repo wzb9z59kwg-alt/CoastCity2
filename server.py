@@ -6096,6 +6096,10 @@ from wc_automobile_removal import apply as _wcAutomobileRemoval
 HTML=_wcAutomobileRemoval(HTML)
 PEACEFUL_HTML=_wcAutomobileRemoval(PEACEFUL_HTML)
 
+from wc_cold_uploads import apply as _wcColdUploads
+HTML=_wcColdUploads(HTML)
+PEACEFUL_HTML=_wcColdUploads(PEACEFUL_HTML)
+
 # Revisions must describe the final emitted game, not just its early core.
 # Normalize only the explicitly replaceable live bodies, CSS and feature object
 # when deriving compatibility. All late gameplay/menu/HUD adapters remain in
