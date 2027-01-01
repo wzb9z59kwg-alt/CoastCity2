@@ -23,9 +23,18 @@ function wcRenderRateMeter(windowMs=1500,minMs=250){
   if(delta>=minMs)rate=Math.min(rate??Infinity,1000/delta);
   return rate;
  }
- return {reset,read,complete};
+ // Compute diagnostics only on demand; no extra sorting in the render loop.
+ function stats(now){
+  const intervals=[];for(let i=1;i<times.length;i++)intervals.push(times[i]-times[i-1]);
+  if(times.length&&Number.isFinite(now)&&now-times[times.length-1]>=minMs)intervals.push(now-times[times.length-1]);
+  intervals.sort((a,b)=>a-b);
+  const percentile=p=>intervals.length?intervals[Math.max(0,Math.ceil(p*intervals.length)-1)]:null;
+  return {targetFPS:120,targetFrameMs:1000/120,renderFPS:read(now),samples:intervals.length,p50Ms:percentile(.5),p95Ms:percentile(.95),maxMs:percentile(1)};
+ }
+ return {reset,read,complete,stats};
 }
 const wcRenderedFPS=wcRenderRateMeter();
+if(typeof window!=='undefined')window.wcFrameDiagnostics=()=>wcRenderedFPS.stats(performance.now());
 if(typeof document!=='undefined')document.addEventListener('visibilitychange',()=>{if(document.hidden){wcRenderedFPS.reset();frames=ft=0;}});
 function wcRenderFPSValue(now=performance.now()){return wcRenderedFPS.read(now);}
 function wcRenderFPSLabel(now=performance.now()){const r=wcRenderFPSValue(now);return r==null?'–':r<10?r.toFixed(1):String(Math.round(r));}

@@ -1448,15 +1448,38 @@ function wcLocalStreetTrees(...a){return wcLocalBuildDrain(wcLocalStreetTreesSte
 function wcLocalLandscapeTrees(...a){return wcLocalBuildDrain(wcLocalLandscapeTreesSteps(...a));}
 function wcLocalStreetLamps(...a){return wcLocalBuildDrain(wcLocalStreetLampsSteps(...a));}
 function wcLocalHydrants(...a){return wcLocalBuildDrain(wcLocalHydrantsSteps(...a));}
+// New City shares one background tile-build turn per v-sync during active play.
+ // A 120 Hz frame has 8.33ms total; leave most of it for input, simulation and
+ // drawing. Initial/menu loading keeps its existing 8ms slice and throughput.
+const wcLocalBuildTurns=[];
+let wcLocalBuildTurnScheduled=false;
+function wcLocalBuildDuringPlay(){
+ return wcLocalNewCityActive()&&typeof activated!=='undefined'&&activated&&typeof scene!=='undefined'&&scene==='play'&&typeof requestAnimationFrame==='function';
+}
+function wcLocalScheduleBuildTurn(){
+ if(wcLocalBuildTurnScheduled||!wcLocalBuildTurns.length)return;
+ wcLocalBuildTurnScheduled=true;
+ requestAnimationFrame(()=>setTimeout(()=>{
+  wcLocalBuildTurnScheduled=false;
+  const resolve=wcLocalBuildTurns.shift();if(resolve)resolve();
+  wcLocalScheduleBuildTurn();
+ },0));
+}
+function wcLocalWaitBuildTurn(){
+ return new Promise(resolve=>{wcLocalBuildTurns.push(resolve);wcLocalScheduleBuildTurn();});
+}
 async function wcLocalBuildAsync(t,cancelled=()=>false){
  const uploaded=[],steps=wcLocalBuildSteps(t,uploaded);let completed=false;
  try{
   while(!cancelled()){
-   const start=performance.now();let r;
-   do{r=steps.next();if(r.done){completed=true;return true;}}while(performance.now()-start<8&&!cancelled());
-   // Yield to browser input, timer and animation tasks rather than another
-   // promise microtask. Tile remains private until every collider is built.
-   await new Promise(resolve=>setTimeout(resolve,0));
+   const live=wcLocalBuildDuringPlay();
+   if(live)await wcLocalWaitBuildTurn();
+   if(cancelled())break;
+   const budget=live?2:8,start=performance.now();let r;
+   do{r=steps.next();if(r.done){completed=true;return true;}}while(performance.now()-start<budget&&!cancelled());
+   // Live builders get a shared v-sync turn at the top of the next iteration.
+   // Initial/menu load retains the existing cooperative timer yield.
+   if(!live)await new Promise(resolve=>setTimeout(resolve,0));
   }
   return false;
  }finally{
@@ -1597,13 +1620,27 @@ function wcLocalTileDetailScore(t,eye){
 // Per-frame decoration of drawable lots: remove unowned/out-of-range tile
 // duplicates before sorting and calculate the original sort keys exactly once.
 // Stable Array.sort keeps the original insertion order for exact score ties.
-function wcLocalOrderedBuildings(t,eye,newCity){
+function wcLocalOrderedBuildings(t,eye,newCity,detailedOnly=false){
  const rows=[];
- for(const f of t.buildings){if(!f.owned)continue;const dist=Math.hypot(f.x-eye[0],f.z-eye[2]);if(dist>145)continue;
-  const row={f,dist,score:0};if(newCity)row.score=wcLocalFacadeScore(f,eye,row);rows.push(row);
+ for(const f of t.buildings){if(!f.owned)continue;const dx=f.x-eye[0],dz=f.z-eye[2];
+  // Conservative square rejection; the original radius test decides the edge.
+  if(Math.abs(dx)>145.000001||Math.abs(dz)>145.000001)continue;
+  const dist=Math.hypot(dx,dz);if(dist>145)continue;
+  const row={f,dist,score:0};
+  if(newCity&&detailedOnly){
+   const distance=wcLocalFacadeDistance(f,eye);if(!(distance<113))continue;
+   const visible=wcLocalFacadeVisible(f,eye);
+   row.facadeDistance=distance;row.facadeVisible=visible;row.score=(visible?0:10000)+distance;
+  }else if(newCity)row.score=wcLocalFacadeScore(f,eye,row);
+  rows.push(row);
  }
  if(newCity)rows.sort((a,b)=>a.score-b.score||a.dist-b.dist);
  return rows;
+}
+function wcLocalOrderedTiles(tiles,eye){
+ // Cache each exact score once per frame (stable ordering for equal scores).
+ const ranked=Array.from(tiles,t=>({t,score:wcLocalTileDetailScore(t,eye)}));
+ ranked.sort((a,b)=>a.score-b.score);return ranked.map(row=>row.t);
 }
 function wcGeoRenderSize(cssW,cssH,rat,preset,resScale){
  const W=Math.max(1,Number(cssW)||1),H=Math.max(1,Number(cssH)||1),cap=preset>=3?2600:preset===2?1800:1250;
@@ -1667,11 +1704,11 @@ function wcLocalFarDraw(m,near){
 }
 function wcLocalDrawTile(t,eye,shadow=false){
  const newCity=wcLocalNewCityActive(),wholeLots=newCity&&!shadow&&t.meshes.some(m=>m.wcLocalFar&&m.wcFarLots);
- const rows=shadow?null:wcLocalOrderedBuildings(t,eye,newCity);
+ const rows=shadow?null:wcLocalOrderedBuildings(t,eye,newCity,wholeLots);
  // Reuse measured rotated-footprint distances. Keep the existing detailed
  // instance ceiling (145m centroid), choose it only for walls within the
  // previous 113m transition. The entire building/roof then uses that LOD.
- const detailedLots=wholeLots?new Set(rows.filter(row=>row.facadeDistance<113).map(row=>row.f)):null;
+ const detailedLots=wholeLots?new Set(rows.map(row=>row.f)):null;
  for(const m of t.meshes){if(m.wcFacility&&shadow&&(eye[0]<t.bounds[0]-100||eye[0]>t.bounds[2]+100||eye[2]<t.bounds[1]-100||eye[2]>t.bounds[3]+100))continue;if(m.wcLocalTreeFar){continue;}else if(m.wcLocalFar){if(wholeLots&&m.wcFarLots){cc45Range();wcLocalFarDraw(m,detailedLots);}else{cc45Range(-94,132);draw(m);cc45Range();}}else draw(m);}
  wcFurnitureDrawTile(t,eye,shadow);
  if(shadow){cc45Range(94,132);for(const f of t.buildings){if(!f.owned||Math.hypot(f.x-eye[0],f.z-eye[2])>145)continue;if(newCity){wcLocalMassingDraw(f,eye,true);continue;}const a=wcLocalMetadata.assets[f.id],near=Math.hypot(f.x-eye[0],f.z-eye[2])<(quality===1?42:80),m=near?wcLocalAssetCache.get('detail/'+f.id)?.mesh:wcLocalAssetCache.get('model/'+f.id)?.mesh;if(m)draw(m,f.x,0,f.z,f.a,white,[f.w/a[2],f.h/a[3],f.d/a[4]]);else draw(wcLocalClosedShell(f.id),f.x,0,f.z,f.a,white,[f.w,f.h,f.d]);}cc45Range();return;}

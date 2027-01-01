@@ -1,5 +1,5 @@
 """Read-only opt-in Wurst City new-city tile endpoint; existing validated assets."""
-import json,gzip,math,re,functools,heapq
+import json,gzip,math,re,functools,heapq,threading
 from collections import Counter
 from pathlib import Path
 from wc_world_data import clip_poly,clip_line,tiles_for,size_for,TILE,detail_models,asset_blob
@@ -139,8 +139,16 @@ class NewCityWorld:
             line=clip_line(a,q,b)
             if line:roads.append([line[0],line[1],w,kind])
         return {'tx':x,'ty':y,'z':z,'bounds':b,'land':land,'renderLand':render_land,'accessPlazas':wc_ext.plazas_for(self,b),'facilityWalls':[], 'courtyardPaths':self.courtyard_paths.get((x,y),[]) if z==14 else [],'roads':roads,'roadMask':road_mask,'houses':self.houses.get((x,y),[]) if z==14 else []}
-@functools.lru_cache(maxsize=1)
-def world():return NewCityWorld()
+# lru_cache alone may run simultaneous cache misses more than once.
+# Serialise first construction of the immutable world, not every request.
+_world_lock=threading.Lock()
+_world=None
+def world():
+    global _world
+    if _world is None:
+        with _world_lock:
+            if _world is None:_world=NewCityWorld()
+    return _world
 def route(path):
     try:
         if path=='/api/wc-new-city/meta':return 200,world().meta(),'application/json; charset=utf-8'
@@ -155,3 +163,19 @@ def route(path):
             return (200,raw,'application/octet-stream') if raw is not None else (404,{'error':'asset not found'},'application/json')
     except (OSError,ValueError,KeyError):return 503,{'error':'new-city preview data unavailable'},'application/json'
     return 404,{'error':'not found'},'application/json'
+
+# The source is immutable for a server revision. Retain the exact old JSON
+# encoding and gzip level; keep the cache bounded and do not cache failures.
+@functools.lru_cache(maxsize=25)
+def _encoded_json(path):
+    status,body,mime=route(path)
+    if status!=200:
+        raise ValueError('not a successful world JSON response')
+    raw=json.dumps(body,ensure_ascii=False,allow_nan=False,separators=(',',':')).encode()
+    return raw,gzip.compress(raw,compresslevel=1,mtime=0) if len(raw)>1024 else None,mime
+
+def encoded_json(path):
+    if path!='/api/wc-new-city/meta' and not re.fullmatch(r'/api/wc-new-city/tile/(11|14)/(-?\d{1,2})/(-?\d{1,2})',path):
+        return None
+    try:return _encoded_json(path)
+    except ValueError:return None

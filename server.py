@@ -5680,7 +5680,7 @@ PEACEFUL_HTML=_wcMoreVehicles(PEACEFUL_HTML)
 # Near tile ordering prevents farther buildings consuming the source facade budget first.
 def _wc_reference_streets(source):
     a=b'if(wcLocalWorld)wcLocalBindStreetLights(p,light.level);geoY=0;for(const t of tiles.values())'
-    b=b'if(wcLocalWorld)wcLocalBindStreetLights(p,light.level);geoY=0;const wcOrderedTiles=wcNewCity?[...tiles.values()].sort((a,b)=>{return wcLocalTileDetailScore(a,c.e)-wcLocalTileDetailScore(b,c.e)}):tiles.values();for(const t of wcOrderedTiles)'
+    b=b'if(wcLocalWorld)wcLocalBindStreetLights(p,light.level);geoY=0;const wcOrderedTiles=wcNewCity?wcLocalOrderedTiles(tiles.values(),c.e):tiles.values();for(const t of wcOrderedTiles)'
     if source.count(a)!=1:raise RuntimeError('reference streets ordering anchor')
     return source.replace(a,b,1)
 HTML=_wc_reference_streets(HTML)
@@ -6821,11 +6821,11 @@ class Handler(BaseHTTPRequestHandler):
         if not unchanged:
             try:self.wfile.write(body)
             except (BrokenPipeError,ConnectionResetError):pass
-    def respond(self,status,body,mime='application/json; charset=utf-8'):
+    def respond(self,status,body,mime='application/json; charset=utf-8',precompressed=None):
         if not isinstance(body,bytes):body=json.dumps(body,ensure_ascii=False,allow_nan=False,separators=(',',':')).encode()
         if mime.startswith(('text/html','text/plain','application/xml')):body=_wurst_brand(body)
         zipped=mime.startswith('application/json') and len(body)>1024 and 'gzip' in self.headers.get('Accept-Encoding','').lower()
-        if zipped:body=gzip.compress(body,compresslevel=1,mtime=0)
+        if zipped:body=precompressed if precompressed is not None else gzip.compress(body,compresslevel=1,mtime=0)
         self.send_response(status);self.send_header('Content-Type',mime);self.send_header('Content-Length',str(len(body)));self.send_header('Cache-Control','public, max-age=31536000, immutable' if status==200 and mime.startswith('text/javascript') and self.path.split('?')[0] in ('/iv-live/main-'+_IV_REV+'.mjs','/iv-live/peace-'+_IV_REV+'.mjs','/iv-live/'+_IV_REV+'.mjs') and not os.environ.get('LOBBY_PASSWORD','') else 'no-store');self.send_header('X-Content-Type-Options','nosniff');self.send_header('Referrer-Policy','no-referrer');
         if status==200 and mime.startswith('text/javascript') and self.path.split('?')[0] in ('/iv-live/main-'+_IV_REV+'.mjs','/iv-live/peace-'+_IV_REV+'.mjs','/iv-live/'+_IV_REV+'.mjs') and not os.environ.get('LOBBY_PASSWORD',''):
             self.send_header('X-Caventra-Cache','public')
@@ -6857,7 +6857,11 @@ class Handler(BaseHTTPRequestHandler):
                 self.end_headers()
                 return
         if path.startswith('/api/wc-new-city/'):
-            from wc_new_city_tiles import route
+            from wc_new_city_tiles import route,encoded_json
+            cached=encoded_json(path)
+            if cached is not None:
+                raw,compressed,mime=cached
+                return self.respond(200,raw,mime,precompressed=compressed)
             status,body,mime=route(path)
             return self.respond(status,body,mime)
         if path.startswith('/api/wc-world/'):
