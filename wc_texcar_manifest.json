@@ -252,59 +252,63 @@
     },
     {
       "key": "sport",
-      "source": "yellow-sports-car.glb",
-      "sha256": "99a56f9c7df5acc4f39b818258110789d3751725075c6c0f24bd9f8f0581a4fb",
-      "triangles": 18376,
-      "cabin_triangles": 2389,
+      "source": "hartwelkisaka-McLaren-P1-Rhyflitzer-mclaren.glb",
+      "sha256": "1466e7a463744033b926ad780056bc192267da9a11460c241250474d918ea5db",
+      "triangles": 16811,
+      "cabin_triangles": 1867,
       "glass_candidate": {
-        "401": 242,
-        "402": 215,
-        "403": 140,
-        "404": 109
+        "402": 22,
+        "401": 69,
+        "403": 52,
+        "404": 55
       },
       "wheel_triangles": {
-        "1": 1712,
-        "2": 1840,
-        "3": 1612,
-        "4": 1940
+        "4": 627,
+        "3": 663,
+        "2": 685,
+        "1": 709
       },
-      "tyre_triangles": 3276,
-      "paint_pixel_fraction": 0.2770984172821045,
-      "glass_pixel_fraction": 0.05391263961791992,
+      "tyre_triangles": 522,
+      "paint_pixel_fraction": 0.0625,
+      "glass_pixel_fraction": 0.0625,
       "bounds_mm": [
         [
-          -1088,
+          -1070,
           0,
           -2150
         ],
         [
-          1080,
-          1190,
+          1070,
+          1103,
           2150
         ]
       ],
       "cabin_bounds_mm": [
         [
-          -635,
-          250,
-          -415
+          -691,
+          135,
+          -327
         ],
         [
-          635,
-          900,
-          975
+          691,
+          1044,
+          1071
         ]
       ],
-      "gzip_bytes": 271655,
-      "texture_bytes": 238084,
-      "texture_sha256": "72ca52d7cdc536f14bb08be2da73ec6a626d8a11e86ece6463700666c6f200ee",
-      "mesh_sha256": "8b6949d85b4262e1263c5b8be5389ef78e3e1dae8af7e12fceb36481673de86e"
+      "gzip_bytes": 235938,
+      "texture_bytes": 350,
+      "texture_sha256": "3ff9e696c9e7d8e0745e3a3b4245aeceef0697986af9436c2e23fb5f4f25a423",
+      "mesh_sha256": "c3494f983b9cefab0c95b809579373eb3db3b274cf83791e0569ace726c02ba7",
+      "license": "CC BY 4.0",
+      "author": "hartwelkisaka",
+      "derivative": "https://github.com/freaxnx01/game-rhyflitzer/blob/main/assets/mclaren.glb",
+      "source_url": "https://sketchfab.com/3d-models/mclaren-p1-e791b5aee5c6497c83994f4e5f1db84b"
     },
     {
       "key": "hyper",
       "source": "ALIEEEN-Free-Bugatti-Chiron-Rhyflitzer-hyper.glb",
       "sha256": "351c1013bc03d695ce944502c3c46e371fcf41705954b24c5f5d792ea78b3471",
-      "triangles": 10923,
+      "triangles": 10699,
       "cabin_triangles": 1554,
       "glass_candidate": {
         "403": 199,
@@ -345,10 +349,10 @@
           1053
         ]
       ],
-      "gzip_bytes": 147035,
+      "gzip_bytes": 144288,
       "texture_bytes": 364,
       "texture_sha256": "e3450e849c87970c43e2587ad2d26897195bab6162ab78364070f1638a3a402d",
-      "mesh_sha256": "1eee0059d9a33f1f4216749ebdeddaf8ded4d3565ebcf36f11bffeeda9049e5c",
+      "mesh_sha256": "cb840e8e50408116f97dde315364ba975840c0f47f37c473a12fa1b50cb00b58",
       "license": "CC BY 4.0",
       "author": "ALIEEEN",
       "derivative": "https://github.com/freaxnx01/game-rhyflitzer/blob/main/assets/hyper.glb",

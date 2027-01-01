@@ -162,20 +162,20 @@
   {
     "key": "sport",
     "lod": "tiny",
-    "derived_from": "wc_morecar_sport_mid.bin.gz",
-    "source_sha256": "aedebd06a57eab0fa85bc4aa46912bf86dfd95b829278e2a6d81d79f3621de70",
-    "triangles": 1364,
-    "gzip_bytes": 14844,
+    "derived_from": "hartwelkisaka-McLaren-P1-Rhyflitzer-mclaren.glb",
+    "source_sha256": "1466e7a463744033b926ad780056bc192267da9a11460c241250474d918ea5db",
+    "triangles": 1349,
+    "gzip_bytes": 15524,
     "bounds": [
       [
-        -1065,
-        6,
-        -2145
+        -1070,
+        0,
+        -2150
       ],
       [
-        1068,
-        1189,
-        2143
+        1070,
+        1103,
+        2150
       ]
     ],
     "material_tags": [
@@ -185,12 +185,13 @@
       402,
       403,
       404,
-      500,
       10000,
       13548,
       20000,
       23548
-    ]
+    ],
+    "license": "CC BY 4.0",
+    "source_url": "https://sketchfab.com/3d-models/mclaren-p1-e791b5aee5c6497c83994f4e5f1db84b"
   },
   {
     "key": "hyper",

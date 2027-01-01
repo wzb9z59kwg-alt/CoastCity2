@@ -150,7 +150,7 @@
   "ground": 0.0,
   "lods": {
     "near": {
-      "fallback_triangles": 12477,
+      "fallback_triangles": 12253,
       "source_wheel_triangles": {
         "4": 722,
         "3": 717,
@@ -159,9 +159,9 @@
       },
       "static_rim_triangles_removed": 234,
       "tyre_triangles": 432,
-      "fallback_sha256": "f5ef3079cee49e34c73a951e08d22c6d00b3bc803dee075301727f822ac3ec50",
-      "fallback_gzip": 145181,
-      "triangles": 10923,
+      "fallback_sha256": "d84526eb6a855a46adc666975d0a58b7c5f6d1935f98006cb6dc33821b330a52",
+      "fallback_gzip": 142537,
+      "triangles": 10699,
       "cabin_triangles": 1554,
       "glass_candidate": {
         "403": 199,
@@ -194,8 +194,8 @@
           1053
         ]
       ],
-      "gzip_bytes": 147035,
-      "sha256": "1eee0059d9a33f1f4216749ebdeddaf8ded4d3565ebcf36f11bffeeda9049e5c",
+      "gzip_bytes": 144288,
+      "sha256": "cb840e8e50408116f97dde315364ba975840c0f47f37c473a12fa1b50cb00b58",
       "tags": [
         0,
         300,
@@ -207,10 +207,11 @@
         13548,
         20000,
         23548
-      ]
+      ],
+      "static_hub_column_triangles_removed": 224
     },
     "mid": {
-      "fallback_triangles": 3685,
+      "fallback_triangles": 3675,
       "source_wheel_triangles": {
         "4": 192,
         "3": 184,
@@ -219,9 +220,9 @@
       },
       "static_rim_triangles_removed": 14,
       "tyre_triangles": 193,
-      "fallback_sha256": "38c0defe77c3c1d3bf9f1cdac92a5238a0b9dd1d469474f69d10642d7a9c53c0",
-      "fallback_gzip": 40203,
-      "triangles": 3254,
+      "fallback_sha256": "e38d20d8400778e021572fd1a23750b2380f611d9913fe9dca087c8b7ab6d3a0",
+      "fallback_gzip": 40081,
+      "triangles": 3244,
       "cabin_triangles": 431,
       "glass_candidate": {
         "401": 48,
@@ -254,8 +255,8 @@
           1053
         ]
       ],
-      "gzip_bytes": 40839,
-      "sha256": "4bc6be1079b772584a5eae9d9b49b162a7cebf6184dd26728d27852921c7d394",
+      "gzip_bytes": 40712,
+      "sha256": "c5eeeeaca3c2fb3eae8fbf662d2b2f8e2582b2e75db300c88301376e43f66255",
       "tags": [
         0,
         300,
@@ -270,7 +271,8 @@
       ],
       "normal_winding_fallback_corrections": 347,
       "normal_winding_uv_corrections": 339,
-      "normal_winding_cabin_corrections": 8
+      "normal_winding_cabin_corrections": 8,
+      "static_hub_column_triangles_removed": 10
     },
     "tiny": {
       "fallback_triangles": 1293,

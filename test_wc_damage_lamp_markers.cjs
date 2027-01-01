@@ -71,7 +71,7 @@ for(const p of process.argv.slice(2)){
   frontState.levels[0]=6;o.panelDamage=[55,0,0,0];assert.equal(model.wcMoreLampLevels[0],3);
   Object.assign(o,{airY:.40,airPitch:.20,airRoll:.05,airborne:true});render(o,[3,0,0,0],source.k);
   assert(sha(model.cc99Vertices)===damagedHash,'marker generation never edits damaged source geometry');
-  assert.equal(model.wcMoreLampMarkers.size,source.k==='hyper'?11:10,'ten displayed marker positions plus separate generic Hyper test anchor cached');
+  assert.equal(model.wcMoreLampMarkers.size,source.k==='sport'?7:source.k==='hyper'?11:10,'ten displayed marker positions plus separate generic Hyper test anchor cached');
   for(let i=0;i<50;i++)ctx.marker(model,i*.01,.45,2.18);
   assert(model.wcMoreLampMarkers.size<=12,'bounded marker cache');
   // Rear + side dents, source sidewall-only flat and full repair.

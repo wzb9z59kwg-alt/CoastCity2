@@ -26,7 +26,7 @@ for(const key of keys){
   if((tag-(tag>=200?200:100))>35)rubber[k]=(rubber[k]||0)+1;
  }
  assert.equal(Object.keys(wheels).length,4);assert.equal(Object.keys(rubber).length,4);for(const [k,[y,Y,z,Z]] of Object.entries(wheels)){assert(Math.abs((y+Y)/2-.355)<.003);assert(Math.abs((z+Z)/2-(k.endsWith('F')?1.34:-1.34))<.003);}
- assert(model.cc99Vertices.slice(count*10).every(Number.isFinite));const cabin=(model.cc99Vertices.length-count*10)/30;assert.equal(cabin,JSON.parse(fs.readFileSync(path.join(__dirname,"wc_texcar_mid_manifest.json"))).find(m=>m.key===key).cabin_triangles);assert(cabin>=(key==="hyper"?350:500)&&cabin<1500);
+ assert(model.cc99Vertices.slice(count*10).every(Number.isFinite));const cabin=(model.cc99Vertices.length-count*10)/30;assert.equal(cabin,JSON.parse(fs.readFileSync(path.join(__dirname,"wc_texcar_mid_manifest.json"))).find(m=>m.key===key).cabin_triangles);assert(cabin>=(["hyper","sport"].includes(key)?350:500)&&cabin<1500);
  function save(m,suffix){
    if(process.env.WC_TEXCAR_FIXTURE_DIR){fs.mkdirSync(process.env.WC_TEXCAR_FIXTURE_DIR,{recursive:true});for(const [which,v] of [['opaque',m.b.v],['glass',m.wcGlass.b.v]])fs.writeFileSync(path.join(process.env.WC_TEXCAR_FIXTURE_DIR,key+'_'+suffix+'_'+which+'.f32'),Buffer.from(v.buffer,v.byteOffset,v.byteLength));}
  }

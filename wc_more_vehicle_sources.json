@@ -206,70 +206,76 @@
   {
     "key": "sport",
     "lod": "near",
-    "source": "yellow-sports-car.glb",
-    "source_sha256": "99a56f9c7df5acc4f39b818258110789d3751725075c6c0f24bd9f8f0581a4fb",
-    "sourceTriangles": 18376,
-    "triangles": 11515,
+    "source": "hartwelkisaka-McLaren-P1-Rhyflitzer-mclaren.glb",
+    "source_sha256": "1466e7a463744033b926ad780056bc192267da9a11460c241250474d918ea5db",
+    "sourceTriangles": 28188,
+    "triangles": 18678,
     "glass": {
-      "41": 292,
-      "42": 247,
-      "43": 138,
-      "44": 129
+      "401": 69,
+      "402": 22,
+      "403": 52,
+      "404": 55
     },
-    "paint": 2526,
+    "paint": 3139,
     "wheelTriangles": {
-      "1": 1074,
-      "2": 1091,
-      "3": 1157,
-      "4": 1123
+      "4": 627,
+      "3": 663,
+      "2": 685,
+      "1": 709
     },
     "bounds": [
       [
-        -1.092,
+        -1.07,
         0.0,
         -2.15
       ],
       [
-        1.09,
-        1.19,
-        2.148
+        1.07,
+        1.103,
+        2.15
       ]
     ],
-    "gzip_bytes": 163352
+    "gzip_bytes": 233480,
+    "license": "CC BY 4.0",
+    "source_url": "https://sketchfab.com/3d-models/mclaren-p1-e791b5aee5c6497c83994f4e5f1db84b",
+    "derivative": "https://github.com/freaxnx01/game-rhyflitzer/blob/main/assets/mclaren.glb"
   },
   {
     "key": "sport",
     "lod": "mid",
-    "source": "yellow-sports-car.glb",
-    "source_sha256": "99a56f9c7df5acc4f39b818258110789d3751725075c6c0f24bd9f8f0581a4fb",
-    "sourceTriangles": 18376,
-    "triangles": 3347,
+    "source": "hartwelkisaka-McLaren-P1-Rhyflitzer-mclaren.glb",
+    "source_sha256": "1466e7a463744033b926ad780056bc192267da9a11460c241250474d918ea5db",
+    "sourceTriangles": 28188,
+    "triangles": 5797,
     "glass": {
-      "41": 113,
-      "42": 115,
-      "43": 40,
-      "44": 41
+      "401": 69,
+      "402": 22,
+      "403": 52,
+      "404": 55
     },
-    "paint": 661,
+    "paint": 1310,
     "wheelTriangles": {
-      "1": 374,
-      "2": 348,
-      "3": 391,
-      "4": 367
+      "4": 215,
+      "3": 203,
+      "2": 221,
+      "1": 235
     },
     "bounds": [
       [
-        -1.067,
-        0.002,
-        -2.145
+        -1.07,
+        0.0,
+        -2.15
       ],
       [
-        1.068,
-        1.189,
-        2.143
+        1.07,
+        1.103,
+        2.15
       ]
     ],
-    "gzip_bytes": 50590
+    "gzip_bytes": 73226,
+    "license": "CC BY 4.0",
+    "source_url": "https://sketchfab.com/3d-models/mclaren-p1-e791b5aee5c6497c83994f4e5f1db84b",
+    "derivative": "https://github.com/freaxnx01/game-rhyflitzer/blob/main/assets/mclaren.glb"
   },
   {
     "key": "hyper",
@@ -277,7 +283,7 @@
     "source": "ALIEEEN-Free-Bugatti-Chiron-Rhyflitzer-hyper.glb",
     "source_sha256": "351c1013bc03d695ce944502c3c46e371fcf41705954b24c5f5d792ea78b3471",
     "sourceTriangles": 30182,
-    "triangles": 12477,
+    "triangles": 12253,
     "glass": {
       "401": 232,
       "402": 180,
@@ -303,7 +309,7 @@
         2.15
       ]
     ],
-    "gzip_bytes": 145181,
+    "gzip_bytes": 142537,
     "license": "CC BY 4.0",
     "source_url": "https://sketchfab.com/3d-models/free-bugatti-chiron-374890e62c5a44e9a739ca638b6e0a18",
     "derivative": "https://github.com/freaxnx01/game-rhyflitzer/blob/main/assets/hyper.glb"
@@ -314,7 +320,7 @@
     "source": "ALIEEEN-Free-Bugatti-Chiron-Rhyflitzer-hyper.glb",
     "source_sha256": "351c1013bc03d695ce944502c3c46e371fcf41705954b24c5f5d792ea78b3471",
     "sourceTriangles": 30182,
-    "triangles": 3685,
+    "triangles": 3675,
     "glass": {
       "401": 48,
       "402": 74,
@@ -340,7 +346,7 @@
         2.15
       ]
     ],
-    "gzip_bytes": 40203,
+    "gzip_bytes": 40081,
     "license": "CC BY 4.0",
     "source_url": "https://sketchfab.com/3d-models/free-bugatti-chiron-374890e62c5a44e9a739ca638b6e0a18",
     "derivative": "https://github.com/freaxnx01/game-rhyflitzer/blob/main/assets/hyper.glb"

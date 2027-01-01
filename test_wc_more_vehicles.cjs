@@ -53,7 +53,7 @@ for(const [id,m] of Object.entries(models)){
    assert(a.cc99Vertices[i+9]===tag,'exact original material identity');
    assert(Number.isFinite(a.cc99Vertices[i])&&Number.isFinite(a.cc99Vertices[i+1])&&Number.isFinite(a.cc99Vertices[i+2]));
   }
-  if(tag<99&&Math.abs(x)>.91&&y<.84&&z>1.38){archCount++;archShift=Math.max(archShift,Math.abs(z-severe.cc99Vertices[i+2]));archPinch=Math.max(archPinch,Math.abs(x-severe.cc99Vertices[i]));}
+  if(tag<99&&(id.startsWith('sport-')?Math.abs(x)>.85&&y<.72&&z>1.30:Math.abs(x)>.91&&y<.84&&z>1.38)){archCount++;archShift=Math.max(archShift,Math.abs(z-severe.cc99Vertices[i+2]));archPinch=Math.max(archPinch,Math.abs(x-severe.cc99Vertices[i]));}
   if(tag<99&&z>1.8){frontSlight=Math.max(frontSlight,z-slight.cc99Vertices[i+2]);frontSevere=Math.max(frontSevere,z-severe.cc99Vertices[i+2]);}
   if(tag<99&&z<-1.65)backShift=Math.max(backShift,Math.abs(z-severe.cc99Vertices[i+2]));
   if(tag<99&&x<-.65&&Math.abs(z)<.8)sideDent=Math.max(sideDent,side.cc99Vertices[i]-x);

@@ -5,13 +5,13 @@ function wcCabinMotionAt(c){return wcCabinMotionFrames.get(c)||{lift:c.airY||0,p
 function wcCabinMotionSeat(c,f){const a=wcCabinMotionAt(c),p=wcVehicleLampPoint(c,f.x,f.y,f.z,a.lift,a.pitch,a.roll);return [p.x,p.y,p.z,c.a,f.size,a.pitch,a.roll];}
 function wcCabinSteeringState(c,key){
  const sport=key==='sport'||key==='hyper',h=sport?.76:key==='suv'||key==='van'?1.15:key==='luxury'?.97:.86;
- const fit=wcMoreVehicleFit(key),center=key==='hyper'&&fit?.sourceFloor?wcMoreBodyFitPoint(key,.372,.70,.40):wcMoreBodyFitPoint(key,sport?.30:.40,h,sport?.30:.34);
+ const fit=wcMoreVehicleFit(key),center=fit?.steeringCenter?wcMoreBodyFitPoint(key,...fit.steeringCenter):key==='hyper'&&fit?.sourceFloor?wcMoreBodyFitPoint(key,.372,.70,.40):wcMoreBodyFitPoint(key,sport?.30:.40,h,sport?.30:.34);
  const radius=(sport?.15:.17)*Math.min(fit?.body[0]||1,fit?.body[1]||1);
  // The fitted original dashboard has a measured surface at z=.60. Place
  // the shaft endpoint inside it, not in the air above it. Chiron has its
  // own genuine interior column mounting near the original steering centre.
  const dashY={sedan:.647,black:.615,classic:.607,luxury:.660,sport:.533,hyper:.489,van:.917,suv:.923};
- const dash=key==='hyper'&&fit?.sourceFloor?[.60,.635]:[.60,wcMoreBodyFitPoint(key,0,dashY[key]??.647,0)[1]];
+ const dash=fit?.steeringDash|| (key==='hyper'&&fit?.sourceFloor?[.60,.635]:[.60,wcMoreBodyFitPoint(key,0,dashY[key]??.647,0)[1]]);
  const dz=dash[0]-center[2],dy=center[1]-dash[1],tilt=Math.atan2(dy,dz),columnLength=Math.hypot(dy,dz);
  const raw=window.coastCity63?.wheel(c)?.steer??-(c.steer||0),angle=-Math.max(-.5,Math.min(.5,raw))*1.45;
  const ring=(t)=>[center[0]+radius*Math.cos(t),center[1]+radius*Math.sin(t)*Math.cos(tilt),center[2]+radius*Math.sin(t)*Math.sin(tilt)];
