@@ -10,9 +10,13 @@ def apply(source):
         source=source.replace(old,new,1)
     # Source body upload uses exact source wheel centers; animate about those
     # fitted axle centers rather than the old universal +/-1.34m pivot.
-    replace(b'uniform vec2 wheel;',b'uniform vec2 wheel;uniform float wcWheelFitOn;uniform vec3 wcWheelFit[4];')
+    replace(b'uniform vec2 wheel;',b'uniform vec2 wheel;uniform float wcWheelFitOn;uniform vec3 wcWheelFit[4];uniform vec4 wcWheelRoll;uniform vec3 wcWheelSteer;')
     replace(b'vec3 hub=vec3(0.,.355,back?-1.34:1.34);',b'vec3 hub=wcWheelFitOn>.5?(back?(p.x<0.?wcWheelFit[0]:wcWheelFit[1]):(p.x<0.?wcWheelFit[2]:wcWheelFit[3])):vec3(0.,.355,back?-1.34:1.34);')
     replace(b'vec3 axis=vec3(p.x>0.?.95:-.95,.355,1.34);',b'vec3 axis=wcWheelFitOn>.5?hub:vec3(p.x>0.?.95:-.95,.355,1.34);')
+    # Four independent rolling phases and two actual front wheel yaw angles.
+    # Source motion flag allows legacy preview/compatibility draws to retain wheel.x/y.
+    replace(b'vec3 w=rx(p-hub,wheel.x)+hub;vec3 wn=rx(n,wheel.x);',b'vec4 r=wcWheelRoll;bool sourceWheel=wcWheelFitOn>.5&&wcWheelSteer.z>.5;float spin=sourceWheel?(back?(p.x<0.?r.x:r.y):(p.x<0.?r.z:r.w)):wheel.x;vec3 w=rx(p-hub,spin)+hub;vec3 wn=rx(n,spin);')
+    replace(b'w=ry(w-axis,wheel.y)+axis;wn=ry(wn,wheel.y);',b'float steer=sourceWheel?(p.x<0.?wcWheelSteer.x:wcWheelSteer.y):wheel.y;w=ry(w-axis,steer)+axis;wn=ry(wn,steer);')
     replace(b'uniform vec3 eye,tint,sky;', b'uniform vec3 eye,tint,sky;uniform float wcVehicleTint;')
     replace(b'vec4 wcHumanPixel=vec4(1.);', b'vec3 wcSurfaceTint=(wcVehicleTint>.5&&!(M>2.5&&M<3.5))?vec3(1.):tint;vec4 wcHumanPixel=vec4(1.);')
     source=source.replace(b'C*tint', b'C*wcSurfaceTint')

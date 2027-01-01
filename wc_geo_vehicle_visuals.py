@@ -35,20 +35,50 @@ window.wcV3DrawCabinOccupant=function(c,seat,key,near){''')
     # Render source occupants before transparent glazing (same order as local/NPC driver).
     rep(b'drawCarDamage(c);if(c===car)geoDrawRiders(c,geoOwnVehicle);',b'if(c===car)geoDrawRiders(c,geoOwnVehicle);drawCarDamage(c);')
     rep(b'draw(wcMoreVehicleModel(o)||carModels[0],o.x,0,o.z,o.a,[.2,.65,.75]);geoDrawOccupant(o,o,0);geoDrawRiders(o,o.vehicleId);',b'geoDrawOccupant(o,o,0);geoDrawRiders(o,o.vehicleId);window.coastCity63.drawWheels(o,()=>draw(wcMoreVehicleModel(o)||carModels[0],o.x,0,o.z,o.a,o.t||[.2,.65,.75]));')
-    # Geographic peers previously bypassed the wheel-aware local/traffic wrapper.
-    # Share its WeakMap across both draw paths; only displacement updates phase,
-    # and keep the original mesh, tint, occupant ordering and simulation unchanged.
-    rep(b'  drawCarDamage=function(o){\n    let w=mem.get(o);const now=performance.now();\n    if(!w){w={x:o.x,z:o.z,a:o.a,spin:0,steer:0,t:now};mem.set(o,w);}',b'''  function drawWheels(o,render){
-    let w=mem.get(o);const now=performance.now(),vehicle=o.vehicleId||null;
-    if(!w||w.vehicle!==vehicle){w={x:o.x,z:o.z,a:o.a,spin:0,steer:0,t:now,vehicle};mem.set(o,w);}''')
-    rep(b'      let goal=w.steer;\n',b'      let goal=0;\n')
-    rep(b'      if(Math.abs(d)<6)w.spin=(w.spin+d/.355)%TAU;',b'''      // A stale/culling jump must not spin the wheels across an entire road.
-      // For a normally interpolated peer allow a longer step at lower frame rate.
-      const dt=now-w.t,remote=!!(o.car&&o.vehicleId),limit=remote&&dt<350?Math.max(6,Math.min(25,2+Math.abs(Number(o.v)||0)*dt/1000*1.65)):6;
-      if(Math.hypot(dx,dz)<limit)w.spin=(w.spin+d/wcMoreSourceWheelRadius(o))%TAU;
-      else goal=0;''')
-    rep(b'    gl.uniform2f(uWheel,w.spin,w.steer);baseCar(o);gl.uniform2f(uWheel,0,0);\n  };\n  window.coastCity63={wheel:o=>mem.get(o)};',b'''    gl.uniform2f(uWheel,w.spin,w.steer);
-    try{return render();}finally{gl.uniform2f(uWheel,0,0);}
+    # One common motion state for local, NPC and remote geographic cars.
+    prior=b'''  drawCarDamage=function(o){
+    let w=mem.get(o);const now=performance.now();
+    if(!w){w={x:o.x,z:o.z,a:o.a,spin:0,steer:0,t:now};mem.set(o,w);}
+    if(now-w.t>8){
+      const dx=o.x-w.x,dz=o.z-w.z,d=dx*Math.sin(o.a)+dz*Math.cos(o.a);
+      let goal=w.steer;
+      if(o===car&&!(typeof mpPassenger!=='undefined'&&mpPassenger))goal=-(o.steer||0);
+      else if(Math.abs(d)>.02){const da=Math.atan2(Math.sin(o.a-w.a),Math.cos(o.a-w.a));goal=clamp(Math.atan(2.65*da/d),-.5,.5);}
+      if(Math.abs(d)<6)w.spin=(w.spin+d/.355)%TAU;
+      w.steer+=(goal-w.steer)*.5;w.x=o.x;w.z=o.z;w.a=o.a;w.t=now;
+    }
+    gl.uniform2f(uWheel,w.spin,w.steer);baseCar(o);gl.uniform2f(uWheel,0,0);
+  };
+  window.coastCity63={wheel:o=>mem.get(o)};'''
+    rep(prior,b'''  const uWheelRoll=gl.getUniformLocation(prog,'wcWheelRoll'),uWheelSteer=gl.getUniformLocation(prog,'wcWheelSteer');
+  function drawWheels(o,render){
+    const now=performance.now(),vehicle=o.vehicleId||null,fit=o.geoOwned==='tank'||o.geoOwned==='flyer'?null:wcMoreVehicleFit(wcMoreSourceKey(o));
+    let w=mem.get(o);
+    if(!w||w.vehicle!==vehicle||w.fit!==fit){w={x:o.x,z:o.z,a:o.a,spin:0,steer:0,t:now,vehicle,fit,roll:new Float32Array(4),front:new Float32Array(2)};mem.set(o,w);}
+    const ws=fit?.wheels,base=ws?(ws[2][2]+ws[3][2]-ws[0][2]-ws[1][2])*.5:2.65;
+    if(now-w.t>8){
+      const dx=o.x-w.x,dz=o.z-w.z,da=Math.atan2(Math.sin(o.a-w.a),Math.cos(o.a-w.a)),mid=o.a-da*.5;
+      const chord=dx*Math.sin(mid)+dz*Math.cos(mid),d=Math.abs(da)>.0001?chord*da/(2*Math.sin(da*.5)):chord;
+      const dt=now-w.t,limit=dt<350?Math.max(6,Math.min(25,2+Math.abs(Number(o.v)||0)*dt/1000*1.65)):6;
+      const moving=Math.hypot(dx,dz)<limit&&Number.isFinite(d),local=o===car&&!(typeof mpPassenger!=='undefined'&&mpPassenger);
+      let goal=local?clamp(-(o.steer||0),-.70,.70):0;
+      if(!local&&moving&&Math.abs(d)>.02)goal=clamp(Math.atan(base*da/d),-.56,.56);
+      if(moving){
+        w.spin=(w.spin+d/wcMoreSourceWheelRadius(o))%TAU;
+        if(ws&&Math.abs(d)>.00001){const rear=(ws[0][2]+ws[1][2])*.5;
+          for(let i=0;i<4;i++){const h=ws[i],along=d-h[0]*da,lateral=(h[2]-rear)*da;
+            const travel=Math.sign(d)*Math.hypot(along,lateral),radius=Math.max(.15,.355*h[4]);
+            w.roll[i]=(w.roll[i]+travel/radius)%TAU;
+          }
+        }
+      }else if(!local)goal=0;
+      w.steer+=(goal-w.steer)*(1-Math.exp(-Math.min(dt,250)/55));
+      w.x=o.x;w.z=o.z;w.a=o.a;w.t=now;
+    }
+    if(ws){const tan=Math.tan(w.steer);for(let i=0;i<2;i++)w.front[i]=clamp(Math.atan2(base*tan,Math.max(.15,base-ws[i+2][0]*tan)),-.84,.84);}
+    gl.uniform2f(uWheel,w.spin,w.steer);
+    if(ws){gl.uniform4fv(uWheelRoll,w.roll);gl.uniform3f(uWheelSteer,w.front[0],w.front[1],1);}
+    try{return render();}finally{gl.uniform2f(uWheel,0,0);if(ws)gl.uniform3f(uWheelSteer,0,0,0);}
   }
   drawCarDamage=function(o){return drawWheels(o,()=>baseCar(o));};
   window.coastCity63={wheel:o=>mem.get(o),drawWheels};''')
