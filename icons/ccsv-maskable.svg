@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+ <title>Crown City: San Velora</title>
+ <defs>
+  <linearGradient id="navy" x1="0" y1="0" x2="1" y2="1">
+   <stop stop-color="#21334e"/><stop offset=".55" stop-color="#101c2f"/><stop offset="1" stop-color="#070d18"/>
+  </linearGradient>
+  <linearGradient id="gold" x1="0" y1="0" x2=".8" y2="1">
+   <stop stop-color="#fff3ba"/><stop offset=".38" stop-color="#ebc573"/><stop offset="1" stop-color="#ad7433"/>
+  </linearGradient>
+  <radialGradient id="halo"><stop stop-color="#526a8f" stop-opacity=".22"/><stop offset="1" stop-color="#18263c" stop-opacity="0"/></radialGradient>
+ </defs>
+ <path fill="url(#navy)" d="M0 0h512v512H0z"/>
+ <circle cx="256" cy="244" r="247" fill="url(#halo)"/>
+ <g id="emblem">
+  <path d="M134 154l67 43 55-84 55 84 67-43-28 109H162z" fill="#060d19" opacity=".65" transform="translate(0 6)"/>
+  <path d="M134 154l67 43 55-84 55 84 67-43-28 109H162z" fill="url(#gold)" stroke="#f8dda0" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M164 246h184M174 255h164" fill="none" stroke="#765022" stroke-opacity=".8" stroke-width="4" stroke-linecap="round"/>
+  <path d="M256 156l12 24-12 24-12-24z" fill="#10223b" stroke="#fff3bd" stroke-width="2"/>
+  <circle cx="134" cy="154" r="9" fill="#f3d996"/><circle cx="256" cy="113" r="10" fill="#fff0b0"/><circle cx="378" cy="154" r="9" fill="#f3d996"/>
+  <path d="M114 365h284" stroke="#e9c476" stroke-width="5" stroke-linecap="round"/>
+  <path d="M127 361v-48h25v-20h40v68m8 0v-65h24v-17h50v17h24v65m10 0v-55h21v-16h43v71m5 0v-28h18v28" fill="#22364d" stroke="#d9b36b" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M214 310h9m8 0h9m8 0h9m8 0h9m8 0h5 M214 325h9m8 0h9m8 0h9m8 0h9m8 0h5 M214 340h9m8 0h9m8 0h9m8 0h9m8 0h5 M137 330h8m12 0h8m12 0h7 M137 345h8m12 0h8m12 0h7 M320 322h8m12 0h8m12 0h5 M320 337h8m12 0h8m12 0h5" stroke="#edcd89" stroke-width="4" stroke-linecap="square" opacity=".84"/>
+  <path d="M181 382h150" stroke="#bd9150" stroke-width="2" stroke-linecap="round" opacity=".8"/>
+ </g>
+</svg>
