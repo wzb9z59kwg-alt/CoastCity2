@@ -20,7 +20,7 @@ function run(source){
  const fixture={Math:math,Float32Array,location:{search:'?world=newcity'},active:()=>true,roomAt:null,regionIndex:0,clock:0,quality:2,cars:[],actor:()=>null,D:()=>0,worldClock:()=>0,currentClimate:()=>({wet:0}),performance:{now:()=>now},wcGeoRules:{active:()=>geo,heightAt(x,z){lookups++;return floorError?null:ctx.terrain(tile,x,z);}}};
  const ctx=vm.createContext(fixture);
  vm.runInContext('const WC_LOCAL_SIDEWALK=2,WC_LOCAL_CURB=.15;'+heightSource.slice(hs,he)+'\nthis.terrain=wcLocalHeight;',ctx);
- const a=source.indexOf('// Wurst City fictional game collision/environment VFX.'),b=source.indexOf('function damageCar(c,speed,other=null){',a);
+ const a=source.indexOf('function wcCrashCreate('),b=source.indexOf('function damageCar(c,speed,other=null){',a);
  if(a>=0&&b>a){
   const hook=source.match(/wcGeoRules=\{active:\(\)=>activated,swimming:geoSwim,heightAt:\(x,z\)=>need\(x,z\)\?heightAt\(x,z\):null\};/);assert(hook,'actual terrain adapter rejects unloaded tiles');
   const adapter={activated:true,geoSwim(){},need:()=>null,heightAt(){throw Error('unloaded tile must not be sampled');},wcGeoRules:null};vm.runInNewContext(hook[0],adapter);assert.equal(adapter.wcGeoRules.heightAt(1,2),null);adapter.need=()=>({});adapter.heightAt=()=>3.2;assert.equal(adapter.wcGeoRules.heightAt(1,2),3.2);

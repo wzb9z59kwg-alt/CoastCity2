@@ -1,12 +1,12 @@
 """Install Wurst City pooled collision VFX before _IV_REV on main and peaceful HTML."""
 from pathlib import Path
 JS=Path(__file__).with_suffix('.js').read_bytes()
-VERT=b'''if(m>39.0&&m<39.45){P=p;N=n;C=c;M=m;gl_Position=vp*vec4(p,1.);return;}'''
-FRAG=b'''if(M>39.0&&M<39.45){
+VERT=b'''if(m>39.0&&m<39.49){P=p;N=n;C=c;M=m;gl_Position=vp*vec4(p,1.);return;}'''
+FRAG=b'''if(M>39.0&&M<39.49){
  if(shadowPass>.5)discard;float radius=length(N.xy);if(radius>=1.)discard;
- bool spark=M>39.20&&M<39.30,fire=M>=39.30;
+ bool spark=M>39.20&&M<39.30,fire=M>=39.30&&M<39.40,debris=M>=39.40;
  float turbulence=noise2(N.xy*5.2+vec2(N.z*7.2,M*2.9));
- float edge=spark?1.-smoothstep(.20,1.,radius):1.-smoothstep(.14,.97,radius+(.5-turbulence)*.16);
+ float edge=spark?1.-smoothstep(.20,1.,radius):debris?1.-smoothstep(.48,.83,max(radius,abs(N.x)*.66+abs(N.y)*.87)+(.5-turbulence)*.28):1.-smoothstep(.14,.97,radius+(.5-turbulence)*.16);
  float a=clamp(N.z*edge*(fire?.75+.25*turbulence:1.),0.,1.);if(a<.009)discard;
  vec3 pc=spark?mix(C,vec3(1.,.88,.43),pow(1.-radius,2.4))*1.55:fire?mix(C,vec3(1.,.83,.24),pow(1.-radius,3.))*1.25:C*(.32+.68*light)*(.73+.24*turbulence);
  gl_FragColor=vec4(wcP4Output(pc),a);return;

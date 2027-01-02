@@ -1,0 +1,959 @@
+{
+  "license": "CC0 1.0 originals by Poly Haven; source-derived compact triangle meshes and colour samples",
+  "models": {
+    "concrete_road_barrier_02": {
+      "source": "https://polyhaven.com/a/concrete_road_barrier_02",
+      "license": "CC0 1.0",
+      "author": "Amal Kumar",
+      "originalTriangles": 23822,
+      "runtimeTriangles": 522,
+      "span": [
+        1.5654,
+        1.112,
+        0.4421
+      ],
+      "radius": [
+        0.79,
+        0.226
+      ],
+      "sha256": "254ee05467733e224e127dc76e019e5b5211c0da4248fa3fc75117ec005d7c90",
+      "gltfSha256": "52d13b5105ce861db5dd1413a1a924ad5594dee5a8eb37dbe1a9df441fcd7caf",
+      "diffuseSha256": "9329260ebfc8632a5d47d9b344ab6f916e26604e73ebd2c495fee544df4bdefa",
+      "files": [
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/concrete_road_barrier_02/concrete_road_barrier_02_1k.gltf",
+          "sha256": "52d13b5105ce861db5dd1413a1a924ad5594dee5a8eb37dbe1a9df441fcd7caf",
+          "bytes": 2910
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/concrete_road_barrier_02/concrete_road_barrier_02.bin",
+          "sha256": "254ee05467733e224e127dc76e019e5b5211c0da4248fa3fc75117ec005d7c90",
+          "bytes": 542900
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/concrete_road_barrier_02/concrete_road_barrier_02_diff_1k.jpg",
+          "sha256": "9329260ebfc8632a5d47d9b344ab6f916e26604e73ebd2c495fee544df4bdefa",
+          "bytes": 741673
+        }
+      ],
+      "runtimeSha256": "7be460652feb6675c5bb04270fea34934ec512d74a60095b9ce2cc9d0607ece1",
+      "voxelSize": 0.140715
+    },
+    "trashbag": {
+      "source": "https://polyhaven.com/a/trashbag",
+      "license": "CC0 1.0",
+      "author": "Benny Weimer",
+      "originalTriangles": 4482,
+      "runtimeTriangles": 189,
+      "span": [
+        0.5281,
+        0.575,
+        0.4629
+      ],
+      "radius": [
+        0.25,
+        0.23
+      ],
+      "sha256": "7bfac5b9c39a058af347944b437f712718ec129ec883c16339179862cc155fe2",
+      "gltfSha256": "22202e1ec48d924577584dce6751d5ab198fd7c0aee44602e9a7317b5b60a4a7",
+      "diffuseSha256": "676e01cbeef39b51c9ecd67315c952a605c8db9c11544fbe11e14dcbd00be27f",
+      "files": [
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/trashbag/trashbag_1k.gltf",
+          "sha256": "22202e1ec48d924577584dce6751d5ab198fd7c0aee44602e9a7317b5b60a4a7",
+          "bytes": 2738
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/trashbag/trashbag.bin",
+          "sha256": "7bfac5b9c39a058af347944b437f712718ec129ec883c16339179862cc155fe2",
+          "bytes": 106316
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/trashbag/trashbag_diff_1k.jpg",
+          "sha256": "676e01cbeef39b51c9ecd67315c952a605c8db9c11544fbe11e14dcbd00be27f",
+          "bytes": 332301
+        }
+      ],
+      "runtimeSha256": "777c52d3239060e283debeb3a212aa2f0269e92e9ab2b4aa9e0a32753dab0589",
+      "voxelSize": 0.107005
+    },
+    "cardboard_box_01": {
+      "source": "https://polyhaven.com/a/cardboard_box_01",
+      "license": "CC0 1.0",
+      "author": "Rahul Chaudhary",
+      "originalTriangles": 16952,
+      "runtimeTriangles": 264,
+      "span": [
+        0.387,
+        0.3418,
+        0.5159
+      ],
+      "radius": [
+        0.203,
+        0.264
+      ],
+      "sha256": "7212d43b4cb56459e46d31ab34dc7c310fcfbe170f4a588416dea07ae5628a4b",
+      "gltfSha256": "6038bcc5bba5a08a5f6643a265977e37e3d14553e62981e144c33a89f10b78e1",
+      "diffuseSha256": "122c7ba8c5935e289804a730b480677a4bffdf74a45c91970cba682df92e171c",
+      "files": [
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/cardboard_box_01/cardboard_box_01_1k.gltf",
+          "sha256": "6038bcc5bba5a08a5f6643a265977e37e3d14553e62981e144c33a89f10b78e1",
+          "bytes": 2903
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/cardboard_box_01/cardboard_box_01.bin",
+          "sha256": "7212d43b4cb56459e46d31ab34dc7c310fcfbe170f4a588416dea07ae5628a4b",
+          "bytes": 381936
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/cardboard_box_01/cardboard_box_01_diff_1k.jpg",
+          "sha256": "122c7ba8c5935e289804a730b480677a4bffdf74a45c91970cba682df92e171c",
+          "bytes": 567741
+        }
+      ],
+      "runtimeSha256": "26e1f428b79c6e3fb7a635a63fc8af07bed5839ba43f1c2504681831d3522f77",
+      "voxelSize": 0.080911
+    },
+    "cement_bag": {
+      "source": "https://polyhaven.com/a/cement_bag",
+      "license": "CC0 1.0",
+      "author": "PierreB3D",
+      "originalTriangles": 844,
+      "runtimeTriangles": 96,
+      "span": [
+        0.4625,
+        0.1799,
+        0.6996
+      ],
+      "radius": [
+        0.233,
+        0.34
+      ],
+      "sha256": "6f5bb09b0a706d330b208c5a820b23b03d1ddf535fea8c459de398b55bb9e3b0",
+      "gltfSha256": "60749af5830f8df1bc1388b177763b1ab09b9f40de3577d21a8c88659f6562a7",
+      "diffuseSha256": "0f1a45ba37e569b744325976b0a4514bc9e0b073bc12f1adb4d3232f6e90ed3e",
+      "files": [
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/cement_bag/cement_bag_1k.gltf",
+          "sha256": "60749af5830f8df1bc1388b177763b1ab09b9f40de3577d21a8c88659f6562a7",
+          "bytes": 2745
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/cement_bag/cement_bag.bin",
+          "sha256": "6f5bb09b0a706d330b208c5a820b23b03d1ddf535fea8c459de398b55bb9e3b0",
+          "bytes": 22280
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/cement_bag/cement_bag_diff_1k.jpg",
+          "sha256": "0f1a45ba37e569b744325976b0a4514bc9e0b073bc12f1adb4d3232f6e90ed3e",
+          "bytes": 616339
+        }
+      ],
+      "runtimeSha256": "1b5e31d202d4aa341e7567e6311369ef7126b80b1aaffb867dc3b548aac4a63c",
+      "voxelSize": 0.140364
+    },
+    "rubble_surface": {
+      "source": "https://polyhaven.com/a/rubble",
+      "author": "Amal Kumar",
+      "license": "CC0 1.0",
+      "sha256": "a656a0692138c045c9707933cf0551559b316b817e90089abf12b6ba76e5e779",
+      "download": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rubble/rubble_diff_1k.jpg",
+      "runtime": "16x12 diffuse colour samples on flat patch; not a new rubble mesh"
+    }
+  },
+  "sites": [
+    {
+      "x": 383.81,
+      "z": 1214.076,
+      "a": -1.542206,
+      "kind": "construction",
+      "lot": 1433,
+      "road": 353,
+      "tile": "0,2",
+      "props": [
+        [
+          "concrete_road_barrier_02",
+          385.345,
+          1211.781,
+          -1.542206,
+          1
+        ],
+        [
+          "concrete_road_barrier_02",
+          385.395,
+          1213.53,
+          -1.542206,
+          1
+        ],
+        [
+          "concrete_road_barrier_02",
+          385.445,
+          1215.28,
+          -1.542206,
+          1
+        ],
+        [
+          "cement_bag",
+          383.447,
+          1211.885,
+          -1.342206,
+          1
+        ],
+        [
+          "cement_bag",
+          383.07,
+          1212.697,
+          -1.662206,
+          1
+        ],
+        [
+          "cement_bag",
+          382.45,
+          1212.014,
+          -0.042206,
+          1
+        ],
+        [
+          "cardboard_box_01",
+          383.453,
+          1215.587,
+          -1.142206,
+          1
+        ]
+      ]
+    },
+    {
+      "x": -145.133,
+      "z": 1404.971,
+      "a": 2.052072,
+      "kind": "construction",
+      "lot": 1610,
+      "road": 731,
+      "tile": "-1,2",
+      "props": [
+        [
+          "concrete_road_barrier_02",
+          -145.51,
+          1407.706,
+          2.052072,
+          1
+        ],
+        [
+          "concrete_road_barrier_02",
+          -146.32,
+          1406.155,
+          2.052072,
+          1
+        ],
+        [
+          "concrete_road_barrier_02",
+          -147.13,
+          1404.604,
+          2.052072,
+          1
+        ],
+        [
+          "cement_bag",
+          -143.849,
+          1406.782,
+          2.252072,
+          1
+        ],
+        [
+          "cement_bag",
+          -143.864,
+          1405.888,
+          1.932072,
+          1
+        ],
+        [
+          "cement_bag",
+          -143.009,
+          1406.231,
+          3.552072,
+          1
+        ],
+        [
+          "cardboard_box_01",
+          -145.473,
+          1403.456,
+          2.452072,
+          1
+        ]
+      ]
+    },
+    {
+      "x": -1096.979,
+      "z": 1293.622,
+      "a": -0.115381,
+      "kind": "construction",
+      "lot": 6073,
+      "road": 959,
+      "tile": "-3,2",
+      "props": [
+        [
+          "concrete_road_barrier_02",
+          -1099.03,
+          1291.774,
+          -0.115381,
+          1
+        ],
+        [
+          "concrete_road_barrier_02",
+          -1097.291,
+          1291.975,
+          -0.115381,
+          1
+        ],
+        [
+          "concrete_road_barrier_02",
+          -1095.553,
+          1292.177,
+          -0.115381,
+          1
+        ],
+        [
+          "cement_bag",
+          -1099.199,
+          1293.667,
+          0.084619,
+          1
+        ],
+        [
+          "cement_bag",
+          -1098.45,
+          1294.156,
+          -0.235381,
+          1
+        ],
+        [
+          "cement_bag",
+          -1099.215,
+          1294.672,
+          1.384619,
+          1
+        ],
+        [
+          "cardboard_box_01",
+          -1095.535,
+          1294.192,
+          0.284619,
+          1
+        ]
+      ]
+    },
+    {
+      "x": -1222.488,
+      "z": 1200.207,
+      "a": 0.143557,
+      "kind": "construction",
+      "lot": 4178,
+      "road": 729,
+      "tile": "-3,2",
+      "props": [
+        [
+          "concrete_road_barrier_02",
+          -1224.944,
+          1198.945,
+          0.143557,
+          1
+        ],
+        [
+          "concrete_road_barrier_02",
+          -1223.212,
+          1198.695,
+          0.143557,
+          1
+        ],
+        [
+          "concrete_road_barrier_02",
+          -1221.48,
+          1198.445,
+          0.143557,
+          1
+        ],
+        [
+          "cement_bag",
+          -1224.622,
+          1200.819,
+          0.343557,
+          1
+        ],
+        [
+          "cement_bag",
+          -1223.773,
+          1201.1,
+          0.023557,
+          1
+        ],
+        [
+          "cement_bag",
+          -1224.38,
+          1201.794,
+          1.643557,
+          1
+        ],
+        [
+          "cardboard_box_01",
+          -1220.946,
+          1200.388,
+          0.543557,
+          1
+        ]
+      ]
+    },
+    {
+      "x": 648.269,
+      "z": 1343.318,
+      "a": -1.295896,
+      "kind": "construction",
+      "lot": 2684,
+      "road": 768,
+      "tile": "1,2",
+      "props": [
+        [
+          "concrete_road_barrier_02",
+          649.198,
+          1340.718,
+          -1.295896,
+          1
+        ],
+        [
+          "concrete_road_barrier_02",
+          649.673,
+          1342.402,
+          -1.295896,
+          1
+        ],
+        [
+          "concrete_road_barrier_02",
+          650.148,
+          1344.087,
+          -1.295896,
+          1
+        ],
+        [
+          "cement_bag",
+          647.383,
+          1341.282,
+          -1.095896,
+          1
+        ],
+        [
+          "cement_bag",
+          647.215,
+          1342.161,
+          -1.415896,
+          1
+        ],
+        [
+          "cement_bag",
+          646.448,
+          1341.65,
+          0.204104,
+          1
+        ],
+        [
+          "cardboard_box_01",
+          648.291,
+          1344.87,
+          -0.895896,
+          1
+        ]
+      ]
+    },
+    {
+      "x": -359.642,
+      "z": 1379.279,
+      "a": -0.230526,
+      "kind": "construction",
+      "lot": 1839,
+      "road": 758,
+      "tile": "-1,2",
+      "props": [
+        [
+          "concrete_road_barrier_02",
+          -361.467,
+          1377.207,
+          -0.230526,
+          1
+        ],
+        [
+          "concrete_road_barrier_02",
+          -359.763,
+          1377.607,
+          -0.230526,
+          1
+        ],
+        [
+          "concrete_road_barrier_02",
+          -358.059,
+          1378.007,
+          -0.230526,
+          1
+        ],
+        [
+          "cement_bag",
+          -361.852,
+          1379.068,
+          -0.030526,
+          1
+        ],
+        [
+          "cement_bag",
+          -361.165,
+          1379.641,
+          -0.350526,
+          1
+        ],
+        [
+          "cement_bag",
+          -361.983,
+          1380.065,
+          1.269474,
+          1
+        ],
+        [
+          "cardboard_box_01",
+          -358.273,
+          1380.011,
+          0.169474,
+          1
+        ]
+      ]
+    },
+    {
+      "x": -190.548,
+      "z": 1572.067,
+      "a": -1.139392,
+      "kind": "construction",
+      "lot": 4639,
+      "road": 793,
+      "tile": "-1,3",
+      "props": [
+        [
+          "concrete_road_barrier_02",
+          -190.035,
+          1569.354,
+          -1.139392,
+          1
+        ],
+        [
+          "concrete_road_barrier_02",
+          -189.304,
+          1570.944,
+          -1.139392,
+          1
+        ],
+        [
+          "concrete_road_barrier_02",
+          -188.572,
+          1572.533,
+          -1.139392,
+          1
+        ],
+        [
+          "cement_bag",
+          -191.74,
+          1570.194,
+          -0.939392,
+          1
+        ],
+        [
+          "cement_bag",
+          -191.769,
+          1571.088,
+          -1.259392,
+          1
+        ],
+        [
+          "cement_bag",
+          -192.607,
+          1570.703,
+          0.360608,
+          1
+        ],
+        [
+          "cardboard_box_01",
+          -190.284,
+          1573.597,
+          -0.739392,
+          1
+        ]
+      ]
+    },
+    {
+      "x": -950.788,
+      "z": -20.071,
+      "a": -0.072371,
+      "kind": "neglected",
+      "lot": 2608,
+      "road": 856,
+      "tile": "-2,-1",
+      "props": [
+        [
+          "concrete_road_barrier_02",
+          -952.603,
+          -21.306,
+          0.047629,
+          1
+        ],
+        [
+          "trashbag",
+          -952.812,
+          -19.817,
+          0.427629,
+          1
+        ],
+        [
+          "trashbag",
+          -952.179,
+          -18.868,
+          1.627629,
+          0.85
+        ],
+        [
+          "trashbag",
+          -949.542,
+          -19.279,
+          3.727629,
+          1
+        ],
+        [
+          "cardboard_box_01",
+          -948.412,
+          -19.648,
+          0.627629,
+          1
+        ],
+        [
+          "cardboard_box_01",
+          -950.601,
+          -18.503,
+          -0.772371,
+          0.8
+        ]
+      ]
+    },
+    {
+      "x": -192.919,
+      "z": -474.541,
+      "a": -0.411365,
+      "kind": "neglected",
+      "lot": 1582,
+      "road": 341,
+      "tile": "-1,-1",
+      "props": [
+        [
+          "concrete_road_barrier_02",
+          -194.221,
+          -476.309,
+          -0.291365,
+          1
+        ],
+        [
+          "trashbag",
+          -194.912,
+          -474.974,
+          0.088635,
+          1
+        ],
+        [
+          "trashbag",
+          -194.63,
+          -473.869,
+          1.288635,
+          0.85
+        ],
+        [
+          "trashbag",
+          -192.007,
+          -473.38,
+          3.388635,
+          1
+        ],
+        [
+          "cardboard_box_01",
+          -190.819,
+          -473.352,
+          0.288635,
+          1
+        ],
+        [
+          "cardboard_box_01",
+          -193.264,
+          -473.0,
+          -1.111365,
+          0.8
+        ]
+      ]
+    },
+    {
+      "x": -10.703,
+      "z": 376.172,
+      "a": -2.18001,
+      "kind": "neglected",
+      "lot": 1314,
+      "road": 286,
+      "tile": "-1,0",
+      "props": [
+        [
+          "concrete_road_barrier_02",
+          -8.714,
+          375.243,
+          -2.06001,
+          1
+        ],
+        [
+          "trashbag",
+          -9.887,
+          374.303,
+          -1.68001,
+          1
+        ],
+        [
+          "trashbag",
+          -11.025,
+          374.362,
+          -0.48001,
+          0.85
+        ],
+        [
+          "trashbag",
+          -12.021,
+          376.838,
+          1.61999,
+          1
+        ],
+        [
+          "cardboard_box_01",
+          -12.281,
+          377.997,
+          -1.48001,
+          1
+        ],
+        [
+          "cardboard_box_01",
+          -12.146,
+          375.531,
+          -2.88001,
+          0.8
+        ]
+      ]
+    },
+    {
+      "x": -995.655,
+      "z": 327.329,
+      "a": 0.014748,
+      "kind": "neglected",
+      "lot": 1396,
+      "road": 718,
+      "tile": "-2,0",
+      "props": [
+        [
+          "concrete_road_barrier_02",
+          -997.571,
+          326.257,
+          0.134748,
+          1
+        ],
+        [
+          "trashbag",
+          -997.649,
+          327.758,
+          0.514748,
+          1
+        ],
+        [
+          "trashbag",
+          -996.936,
+          328.648,
+          1.714748,
+          0.85
+        ],
+        [
+          "trashbag",
+          -994.345,
+          328.01,
+          3.814748,
+          1
+        ],
+        [
+          "cardboard_box_01",
+          -993.252,
+          327.544,
+          0.714748,
+          1
+        ],
+        [
+          "cardboard_box_01",
+          -995.332,
+          328.874,
+          -0.685252,
+          0.8
+        ]
+      ]
+    },
+    {
+      "x": -881.169,
+      "z": 157.348,
+      "a": 2.180621,
+      "kind": "neglected",
+      "lot": 4397,
+      "road": 761,
+      "tile": "-2,0",
+      "props": [
+        [
+          "concrete_road_barrier_02",
+          -880.983,
+          159.536,
+          2.300621,
+          1
+        ],
+        [
+          "trashbag",
+          -879.696,
+          158.758,
+          2.680621,
+          1
+        ],
+        [
+          "trashbag",
+          -879.359,
+          157.669,
+          3.880621,
+          0.85
+        ],
+        [
+          "trashbag",
+          -881.34,
+          155.881,
+          5.980621,
+          1
+        ],
+        [
+          "cardboard_box_01",
+          -882.339,
+          155.237,
+          2.880621,
+          1
+        ],
+        [
+          "cardboard_box_01",
+          -880.07,
+          156.214,
+          1.480621,
+          0.8
+        ]
+      ]
+    },
+    {
+      "x": -97.339,
+      "z": -1225.01,
+      "a": 0.695156,
+      "kind": "neglected",
+      "lot": 6459,
+      "road": 993,
+      "tile": "-1,-3",
+      "props": [
+        [
+          "concrete_road_barrier_02",
+          -99.503,
+          -1224.638,
+          0.815156,
+          1
+        ],
+        [
+          "trashbag",
+          -98.619,
+          -1223.422,
+          1.195156,
+          1
+        ],
+        [
+          "trashbag",
+          -97.505,
+          -1223.179,
+          2.395156,
+          0.85
+        ],
+        [
+          "trashbag",
+          -95.892,
+          -1225.305,
+          4.495156,
+          1
+        ],
+        [
+          "cardboard_box_01",
+          -95.336,
+          -1226.355,
+          1.395156,
+          1
+        ],
+        [
+          "cardboard_box_01",
+          -96.116,
+          -1224.012,
+          -0.004844,
+          0.8
+        ]
+      ]
+    },
+    {
+      "x": -616.712,
+      "z": -479.164,
+      "a": -0.009383,
+      "kind": "neglected",
+      "lot": 3004,
+      "road": 938,
+      "tile": "-2,-1",
+      "props": [
+        [
+          "concrete_road_barrier_02",
+          -618.602,
+          -480.282,
+          0.110617,
+          1
+        ],
+        [
+          "trashbag",
+          -618.716,
+          -478.783,
+          0.490617,
+          1
+        ],
+        [
+          "trashbag",
+          -618.024,
+          -477.876,
+          1.690617,
+          0.85
+        ],
+        [
+          "trashbag",
+          -615.419,
+          -478.452,
+          3.790617,
+          1
+        ],
+        [
+          "cardboard_box_01",
+          -614.314,
+          -478.891,
+          0.690617,
+          1
+        ],
+        [
+          "cardboard_box_01",
+          -616.427,
+          -477.611,
+          -0.709383,
+          0.8
+        ]
+      ]
+    }
+  ],
+  "runtimeBytes": 22491
+}

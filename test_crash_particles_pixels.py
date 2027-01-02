@@ -51,7 +51,7 @@ for name,html in [('main',server.HTML),('peaceful',server.PEACEFUL_HTML)]:
   ai=at(prog,nm);assert ai>=0
   bind(G,'glEnableVertexAttribArray',None,U)(ai)
   bind(G,'glVertexAttribPointer',None,U,I,U,B,I,V)(ai,dim,0x1406,0,40,V(offset))
- for material in [39.05,39.15,39.25,39.35]:
+ for material in [39.05,39.15,39.25,39.35,39.45]:
   data=[]
   for x,y in [(-1,-1),(1,-1),(1,1),(-1,-1),(1,1),(-1,1)]:data.extend([x,y,0,x,y,.75,1,.65,.3,material])
   vdata=(F*len(data))(*data);bind(G,'glBufferData',None,U,C.c_ssize_t,V,U)(0x8892,C.sizeof(vdata),vdata,0x88E8)

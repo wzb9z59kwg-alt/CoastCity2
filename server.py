@@ -6160,6 +6160,9 @@ PEACEFUL_HTML=_wcTrafficSpawnAdmission(PEACEFUL_HTML)
 from wc_visible_world_contacts import apply as _wcVisibleWorldContacts
 HTML=_wcVisibleWorldContacts(HTML)
 PEACEFUL_HTML=_wcVisibleWorldContacts(PEACEFUL_HTML)
+from wc_ground_contacts import apply as _wcGroundContacts
+HTML=_wcGroundContacts(HTML)
+PEACEFUL_HTML=_wcGroundContacts(PEACEFUL_HTML)
 from wc_newcity_online import apply as _wcNewcityOnline, Lobby as _WCNewcityLobby, online_meta as _wcNewcityOnlineMeta
 HTML=_wcNewcityOnline(HTML)
 from wc_city_posters import apply as _wcCityPosters, route as _wcCityPosterRoute
