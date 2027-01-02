@@ -1,0 +1,275 @@
+{
+  "schema": "wc-city-posters-v1",
+  "atlas": "wc_city_posters_v1.webp",
+  "size": [
+    1024,
+    1024
+  ],
+  "sha256": "9b044bac4daddf6bbb7e544e6e4acadde4f6475b1e9a372aecfaf1ea156c1b08",
+  "sources": [
+    {
+      "index": 0,
+      "title": "Swim for health in safe and pure pools",
+      "kind": "archive",
+      "width": 159,
+      "height": 238,
+      "uv": [
+        0.04736328125,
+        0.00927734375,
+        0.20166015625,
+        0.24072265625
+      ],
+      "collection": "https://www.loc.gov/free-to-use/poster-parade/",
+      "record": "https://www.loc.gov/resource/cph.3b48996/",
+      "image": "https://www.loc.gov/static/portals/free-to-use/public-domain/poster-parade/3.jpg",
+      "rights": "Library of Congress Free to Use and Reuse, public-domain gallery",
+      "source_sha256": "b5949c79bebb089f7d791354a288fb37557f27219750fe4b5e45c355bab4e764",
+      "editing": "resized, modest fading, paper wear and peeling"
+    },
+    {
+      "index": 1,
+      "title": "More courtesy",
+      "kind": "archive",
+      "width": 185,
+      "height": 238,
+      "uv": [
+        0.28466796875,
+        0.00927734375,
+        0.46435546875,
+        0.24072265625
+      ],
+      "collection": "https://www.loc.gov/free-to-use/poster-parade/",
+      "record": "https://www.loc.gov/resource/cph.3f05627/",
+      "image": "https://www.loc.gov/static/portals/free-to-use/public-domain/poster-parade/4.jpg",
+      "rights": "Library of Congress Free to Use and Reuse, public-domain gallery",
+      "source_sha256": "29ec958b111727503aadb36722de39a008a5c00f2cf093ab8d9bfb21d0807022",
+      "editing": "resized, modest fading, paper wear and peeling"
+    },
+    {
+      "index": 2,
+      "title": "Milk: Energy food",
+      "kind": "archive",
+      "width": 160,
+      "height": 238,
+      "uv": [
+        0.54736328125,
+        0.00927734375,
+        0.70263671875,
+        0.24072265625
+      ],
+      "collection": "https://www.loc.gov/free-to-use/poster-parade/",
+      "record": "https://www.loc.gov/resource/cph.3f05653/",
+      "image": "https://www.loc.gov/static/portals/free-to-use/public-domain/poster-parade/5.jpg",
+      "rights": "Library of Congress Free to Use and Reuse, public-domain gallery",
+      "source_sha256": "011f0daac340a2d3ba45634acfbc04b575ecdfad05f7cc5c53832aa279a8dc64",
+      "editing": "resized, modest fading, paper wear and peeling"
+    },
+    {
+      "index": 3,
+      "title": "Patin-bicyclette",
+      "kind": "archive",
+      "width": 169,
+      "height": 238,
+      "uv": [
+        0.79248046875,
+        0.00927734375,
+        0.95654296875,
+        0.24072265625
+      ],
+      "collection": "https://www.loc.gov/free-to-use/poster-parade/",
+      "record": "https://www.loc.gov/resource/cph.3g13915/",
+      "image": "https://www.loc.gov/static/portals/free-to-use/public-domain/poster-parade/16.jpg",
+      "rights": "Library of Congress Free to Use and Reuse, public-domain gallery",
+      "source_sha256": "48a506e5b7c468db4b275ae82a225213b6dcab339a94c55d0951e8d1b58bd49e",
+      "editing": "resized, modest fading, paper wear and peeling"
+    },
+    {
+      "index": 4,
+      "title": "Keep your teeth clean",
+      "kind": "archive",
+      "width": 151,
+      "height": 238,
+      "uv": [
+        0.05126953125,
+        0.25927734375,
+        0.19775390625,
+        0.49072265625
+      ],
+      "collection": "https://www.loc.gov/free-to-use/poster-parade/",
+      "record": "https://www.loc.gov/resource/ppmsca.38343/",
+      "image": "https://www.loc.gov/static/portals/free-to-use/public-domain/poster-parade/28.jpg",
+      "rights": "Library of Congress Free to Use and Reuse, public-domain gallery",
+      "source_sha256": "4174dc7c907617a6f1342bfed1e3ce8dbe36325a089a946cdf2a97b65663af4c",
+      "editing": "resized, modest fading, paper wear and peeling"
+    },
+    {
+      "index": 5,
+      "title": "Yellowstone National Park",
+      "kind": "archive",
+      "width": 175,
+      "height": 238,
+      "uv": [
+        0.28955078125,
+        0.25927734375,
+        0.45947265625,
+        0.49072265625
+      ],
+      "collection": "https://www.loc.gov/free-to-use/poster-parade/",
+      "record": "https://www.loc.gov/resource/ppmsca.13399/",
+      "image": "https://www.loc.gov/static/portals/free-to-use/public-domain/poster-parade/26.jpg",
+      "rights": "Library of Congress Free to Use and Reuse, public-domain gallery",
+      "source_sha256": "ec234221432af4ef073879eea0a05f27012ecc0ab38a2d19110e2656942e0b9c",
+      "editing": "resized, modest fading, paper wear and peeling"
+    },
+    {
+      "index": 6,
+      "title": "Grand Canyon National Park",
+      "kind": "archive",
+      "width": 175,
+      "height": 238,
+      "uv": [
+        0.53955078125,
+        0.25927734375,
+        0.70947265625,
+        0.49072265625
+      ],
+      "collection": "https://www.loc.gov/free-to-use/travel-posters/",
+      "record": "https://www.loc.gov/resource/ppmsca.13397/",
+      "image": "https://www.loc.gov/static/portals/free-to-use/public-domain/travel-posters/13397u.jpg",
+      "rights": "Library of Congress Free to Use and Reuse, public-domain gallery",
+      "source_sha256": "2e4922823d9f6e4cd2316b59873b85d9a5e14367d95078531e2b180757d39a1b",
+      "editing": "resized, modest fading, paper wear and peeling"
+    },
+    {
+      "index": 7,
+      "title": "Zion National Park",
+      "kind": "archive",
+      "width": 175,
+      "height": 238,
+      "uv": [
+        0.78955078125,
+        0.25927734375,
+        0.95947265625,
+        0.49072265625
+      ],
+      "collection": "https://www.loc.gov/free-to-use/travel-posters/",
+      "record": "https://www.loc.gov/resource/ppmsca.13400/",
+      "image": "https://www.loc.gov/static/portals/free-to-use/public-domain/travel-posters/13400u.jpg",
+      "rights": "Library of Congress Free to Use and Reuse, public-domain gallery",
+      "source_sha256": "e312330337dd52c76404753d40733f000617013cc0ba622eb4f69f4389256e0e",
+      "editing": "resized, modest fading, paper wear and peeling"
+    },
+    {
+      "index": 8,
+      "title": "SV CREW",
+      "kind": "graffiti",
+      "width": 238,
+      "height": 120,
+      "uv": [
+        0.00927734375,
+        0.56689453125,
+        0.24072265625,
+        0.68310546875
+      ],
+      "rights": "Original fictional artwork created for this game"
+    },
+    {
+      "index": 9,
+      "title": "KEIN PLAN",
+      "kind": "graffiti",
+      "width": 238,
+      "height": 120,
+      "uv": [
+        0.25927734375,
+        0.56689453125,
+        0.49072265625,
+        0.68310546875
+      ],
+      "rights": "Original fictional artwork created for this game"
+    },
+    {
+      "index": 10,
+      "title": "MIST!",
+      "kind": "graffiti",
+      "width": 238,
+      "height": 120,
+      "uv": [
+        0.50927734375,
+        0.56689453125,
+        0.74072265625,
+        0.68310546875
+      ],
+      "rights": "Original fictional artwork created for this game"
+    },
+    {
+      "index": 11,
+      "title": "SCHEISS TAG",
+      "kind": "graffiti",
+      "width": 238,
+      "height": 120,
+      "uv": [
+        0.75927734375,
+        0.56689453125,
+        0.99072265625,
+        0.68310546875
+      ],
+      "rights": "Original fictional artwork created for this game"
+    },
+    {
+      "index": 12,
+      "title": "SAN VELORA",
+      "kind": "sticker",
+      "width": 164,
+      "height": 116,
+      "uv": [
+        0.04541015625,
+        0.81884765625,
+        0.20458984375,
+        0.93115234375
+      ],
+      "rights": "Original fictional artwork created for this game"
+    },
+    {
+      "index": 13,
+      "title": "RAD TREFF",
+      "kind": "sticker",
+      "width": 164,
+      "height": 116,
+      "uv": [
+        0.29541015625,
+        0.81884765625,
+        0.45458984375,
+        0.93115234375
+      ],
+      "rights": "Original fictional artwork created for this game"
+    },
+    {
+      "index": 14,
+      "title": "LUNA LIVE",
+      "kind": "sticker",
+      "width": 164,
+      "height": 116,
+      "uv": [
+        0.54541015625,
+        0.81884765625,
+        0.70458984375,
+        0.93115234375
+      ],
+      "rights": "Original fictional artwork created for this game"
+    },
+    {
+      "index": 15,
+      "title": "KEEP IT CLEAN",
+      "kind": "sticker",
+      "width": 164,
+      "height": 116,
+      "uv": [
+        0.79541015625,
+        0.81884765625,
+        0.95458984375,
+        0.93115234375
+      ],
+      "rights": "Original fictional artwork created for this game"
+    }
+  ]
+}

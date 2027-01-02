@@ -6162,6 +6162,8 @@ HTML=_wcVisibleWorldContacts(HTML)
 PEACEFUL_HTML=_wcVisibleWorldContacts(PEACEFUL_HTML)
 from wc_newcity_online import apply as _wcNewcityOnline, Lobby as _WCNewcityLobby, online_meta as _wcNewcityOnlineMeta
 HTML=_wcNewcityOnline(HTML)
+from wc_city_posters import apply as _wcCityPosters, route as _wcCityPosterRoute
+HTML=_wcCityPosters(HTML)
 from wc_real_street_surface import apply as _wcRealStreetSurface
 HTML=_wcRealStreetSurface(HTML)
 PEACEFUL_HTML=_wcRealStreetSurface(PEACEFUL_HTML)
@@ -6878,6 +6880,11 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_header('Content-Length','0')
                 self.end_headers()
                 return
+        if path.startswith('/assets/wc-city-posters-'):
+            if not getattr(self,'_ccsv_full_route',False):return self.respond(404,{'error':'Poster asset not found'})
+            data=_wcCityPosterRoute(path)
+            if data is None:return self.respond(404,{'error':'Poster asset not found'})
+            return self.respond(200,data,'image/webp')
         if path.startswith('/api/wc-new-city/'):
             from wc_new_city_tiles import route
             status,body,mime=route(path)
