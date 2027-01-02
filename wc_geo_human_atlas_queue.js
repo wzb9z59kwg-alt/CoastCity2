@@ -12,7 +12,7 @@
  }
  function wcHumanImageDirect(t,el){
   let texture=null;
-  try{texture=gpu.gl.createTexture();if(!texture)throw Error('Human texture allocation');wcHumanImageState(texture,gl=>{gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,el);wcHumanImageParams(gl,el,true);});t.texture=texture;t.ready=true;}
+  try{texture=gpu.gl.createTexture();if(!texture)throw Error('Human texture allocation');wcHumanImageState(texture,gl=>{gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,el);wcHumanImageParams(gl,el,true);});t.texture=texture;t.width=el.width;t.height=el.height;t.ready=true;}
   catch(e){if(texture)gpu.gl.deleteTexture(texture);t.error=e;}
  }
  async function wcHumanImageStep(){
@@ -27,7 +27,7 @@
    const h=Math.min(Math.max(1,Math.floor(262144/el.width)),el.height-job.y);
    bitmap=await createImageBitmap(el,0,job.y,el.width,h,{imageOrientation:'none',premultiplyAlpha:'none',colorSpaceConversion:'default'});
    wcHumanImageState(job.texture,gl=>gl.texSubImage2D(gl.TEXTURE_2D,0,0,job.y,gl.RGBA,gl.UNSIGNED_BYTE,bitmap));job.y+=h;
-   if(job.y===el.height){if(wcHumanMipApproved)wcHumanImageState(job.texture,gl=>wcHumanImageParams(gl,el,true));t.texture=job.texture;t.ready=true;coldImages.shift();}
+   if(job.y===el.height){if(wcHumanMipApproved)wcHumanImageState(job.texture,gl=>wcHumanImageParams(gl,el,true));t.texture=job.texture;t.width=el.width;t.height=el.height;t.ready=true;coldImages.shift();}
   }catch(e){if(job.texture)gpu.gl.deleteTexture(job.texture);wcHumanImageDirect(t,el);coldImages.shift();}
   finally{bitmap?.close?.();coldImageBusy=false;}
  }

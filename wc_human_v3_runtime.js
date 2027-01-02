@@ -62,7 +62,7 @@ const WCHumanV3=(()=>{
  const get=path=>fetch(BASE+path+(path==='ref-lod.whv'?'?rev=20270101-native-rig2':path==='motion.whv'?'?rev=20270101-rocketbox-hero1':''),{cache:'force-cache'}).then(r=>{if(!r.ok)throw Error('Human V3 HTTP '+r.status);return r.arrayBuffer()});
  function init(gl,prog,A,U){
   if(gpu)return gpu;const loc=k=>gl.getUniformLocation(prog,k),attr=k=>gl.getAttribLocation(prog,k);
-  gpu={gl,prog,A,U,uv:attr('wcHumanUV'),joint:attr('wcHumanJoint'),weight:attr('wcHumanWeight'),on:loc('wcHumanOn'),bones:loc('wcHumanBone[0]'),texOn:loc('wcHumanTexOn'),alpha:loc('wcHumanAlpha'),skin:loc('wcHumanSkin'),grip:loc('wcHumanGrip'),expression:loc('wcHumanExpression'),tex:loc('wcHumanTex')};
+  gpu={gl,prog,A,U,uv:attr('wcHumanUV'),joint:attr('wcHumanJoint'),weight:attr('wcHumanWeight'),on:loc('wcHumanOn'),bones:loc('wcHumanBone[0]'),texOn:loc('wcHumanTexOn'),alpha:loc('wcHumanAlpha'),skin:loc('wcHumanSkin'),grip:loc('wcHumanGrip'),expression:loc('wcHumanExpression'),tex:loc('wcHumanTex'),detail:loc('wcHumanFaceDetail')};
   if(gpu.uv<0||gpu.joint<0||gpu.weight<0||!gpu.on||!gpu.bones||!gpu.tex)throw Error('Human V3 unavailable in renderer');
   return gpu;
  }
@@ -76,7 +76,7 @@ const WCHumanV3=(()=>{
  function image(path){
   if(!path)return null;let t=textures.get(path);if(t)return t;
   t={ready:false,texture:null};textures.set(path,t);
-  const el=new Image();el.onload=()=>{try{const {gl}=gpu;t.texture=gl.createTexture();gl.activeTexture(gl.TEXTURE0+6);gl.bindTexture(gl.TEXTURE_2D,t.texture);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,el);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);gl.activeTexture(gl.TEXTURE0);t.ready=true;}catch(e){t.error=e;}};el.onerror=()=>{t.error=Error('texture not loaded');};el.src=BASE+path;
+  const el=new Image();el.onload=()=>{try{const {gl}=gpu;t.texture=gl.createTexture();gl.activeTexture(gl.TEXTURE0+6);gl.bindTexture(gl.TEXTURE_2D,t.texture);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,el);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);gl.activeTexture(gl.TEXTURE0);t.ready=true;t.width=el.width;t.height=el.height;}catch(e){t.error=e;}};el.onerror=()=>{t.error=Error('texture not loaded');};el.src=BASE+path;
   return t;
  }
  // The original female eye atlas has its irises displaced from the forward-facing
@@ -97,9 +97,9 @@ const WCHumanV3=(()=>{
  }
  // Approximate the true skinned shoe support using the lowest source vertex per small
  // X/Z cell and bone-weight groups. No per-frame mesh scan or visual-only ground plane.
- function collectSupport(vertices,points){
+ function collectSupport(vertices,points,portrait){
   const d=new DataView(vertices.buffer,vertices.byteOffset,vertices.byteLength);
-  for(let i=0;i<vertices.byteLength;i+=32){const y=d.getFloat32(i+4,true);if(y>.28)continue;
+  for(let i=0;i<vertices.byteLength;i+=32){const y=d.getFloat32(i+4,true);if(portrait){portrait.min=Math.min(portrait.min,y);portrait.max=Math.max(portrait.max,y);}if(y>.28)continue;
    const x=d.getFloat32(i,true),z=d.getFloat32(i+8,true),j0=d.getUint8(i+22),j1=d.getUint8(i+23),w0=d.getUint8(i+26);
    const k=Math.floor(x/.018)+','+Math.floor(z/.018)+','+j0+','+j1+','+(w0>>5),old=points.get(k);
    if(old&&old[1]<=y)continue;
@@ -157,18 +157,18 @@ const WCHumanV3=(()=>{
  function upload(o){
   const {gl}=gpu;
   if(!Array.isArray(o.meta.parts)||o.meta.parts.length>60||!o.meta.parts.length)throw Error('Human V3 parts');
-  const native=nativeMotion(o),parts=[],supportPoints=new Map(),handRest={8:[0,0,0,0],14:[0,0,0,0]},female=!o.meta.lod&&(o.meta.id==='lina'||/^npc-0(?:[0-4][0-9]|50)$/.test(o.meta.id)||/^police-0(?:[01][0-9]|2[0-4])$/.test(o.meta.id));
+  const native=nativeMotion(o),parts=[],supportPoints=new Map(),headTop={max:-Infinity},handRest={8:[0,0,0,0],14:[0,0,0,0]},female=!o.meta.lod&&(o.meta.id==='lina'||/^npc-0(?:[0-4][0-9]|50)$/.test(o.meta.id)||/^police-0(?:[01][0-9]|2[0-4])$/.test(o.meta.id));
   try{for(const p of o.meta.parts){
    if(!Number.isInteger(p.vertices)||p.vertices<1||p.vertices>=65536||!Number.isInteger(p.indices)||p.indices%3||p.indices<3||p.offset<0||p.indexOffset<0||o.base+p.offset+p.vertices*32>o.buffer.byteLength||o.base+p.indexOffset+p.indices*2>o.buffer.byteLength)throw Error('Human V3 mesh bounds');
    const rawVertices=new Uint8Array(o.buffer,o.base+p.offset,p.vertices*32),vertices=female&&p.vertices===552&&parts.length===o.meta.parts.length-1?femaleEyes(rawVertices,o.meta.id):rawVertices,indices=new Uint16Array(o.buffer,o.base+p.indexOffset,p.indices);
    if(indices.some(v=>v>=p.vertices))throw Error('Human V3 index');
-   collectSupport(vertices,supportPoints);
+   const portrait=o.meta.lod?null:{min:Infinity,max:-Infinity};collectSupport(vertices,supportPoints,portrait);if(portrait)headTop.max=Math.max(headTop.max,portrait.max);
    if(native){const d=new DataView(vertices.buffer,vertices.byteOffset,vertices.byteLength);for(let z=0;z<vertices.byteLength;z+=32){const j=d.getUint8(z+22),w=d.getUint8(z+26);if((j===8||j===14)&&w>180){const a=handRest[j];for(let k=0;k<3;k++)a[k]+=d.getFloat32(z+k*4,true);a[3]++;}}}
    const b=gl.createBuffer(),i=gl.createBuffer();if(!b||!i)throw Error('Human V3 GPU');
    gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,vertices,gl.STATIC_DRAW);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,i);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices,gl.STATIC_DRAW);
-   parts.push({...p,b,i,skin:/^ref-[fmp]\d{2}$/.test(o.meta.id)?2:female&&parts.length===0?1:0,expression:o.meta.id==='milo'&&p.texture==='862a26e335e958b7.jpg'?[1,1.5686]:o.meta.id==='claude'&&parts.length===0?[-1,1.5601]:[0,0],tex:image(p.texture)});
+   parts.push({...p,b,i,portrait:!!portrait&&portrait.max-portrait.min>.09,skin:/^ref-[fmp]\d{2}$/.test(o.meta.id)?2:female&&parts.length===0?1:0,expression:o.meta.id==='milo'&&p.texture==='862a26e335e958b7.jpg'?[1,1.5686]:o.meta.id==='claude'&&parts.length===0?[-1,1.5601]:[0,0],tex:image(p.texture)});
   }}catch(e){for(const p of parts){gl.deleteBuffer(p.b);gl.deleteBuffer(p.i);}throw e;}
-  return {wcHumanV3:true,lod:!!o.meta.lod,name:o.meta.id,scale:o.meta.scale,clips:Object.fromEntries(clipNames.map(k=>[k,true])),gpu:{parts},support:new Float32Array([...supportPoints.values()].flat()),nativeMotion:native,handRest,hand:[.25,.95,.15],last:performance.now()};
+  return {wcHumanV3:true,lod:!!o.meta.lod,name:o.meta.id,scale:o.meta.scale,clips:Object.fromEntries(clipNames.map(k=>[k,true])),gpu:{parts},support:new Float32Array([...supportPoints.values()].flat()),nativeMotion:native,headTop:headTop.max,handRest,hand:[.25,.95,.15],last:performance.now()};
  }
  function evict(){
   const {gl}=gpu;
@@ -628,9 +628,12 @@ const WCHumanV3=(()=>{
    gl.vertexAttribPointer(A.p,3,gl.FLOAT,false,32,0);gl.vertexAttribPointer(A.n,3,gl.SHORT,true,32,12);
    gl.vertexAttribPointer(g.uv,2,gl.UNSIGNED_SHORT,true,32,18);gl.vertexAttribPointer(g.joint,4,gl.UNSIGNED_BYTE,false,32,22);gl.vertexAttribPointer(g.weight,4,gl.UNSIGNED_BYTE,true,32,26);
    gl.vertexAttrib3fv(A.c,v.color);gl.uniform1f(g.texOn,v.tex?.ready?1:0);gl.uniform1f(g.alpha,v.alpha?1:0);gl.uniform1f(g.skin,v.skin||0);gl.uniform2fv(g.expression,v.expression||[0,0]);
+   // Only original high-resolution head/body/hair source parts use portrait detail.
+   // Dedicated eye/eyelash surfaces, remote LODs, cutouts and the shadow geometry stay authoritative.
+   if(g.detail&&!m.lod){const t=v.tex,detail=v.portrait&&t?.ready&&t.width>=128&&t.height>=128&&Number.isFinite(m.headTop);gl.uniform4f(g.detail,detail?m.headTop:0,detail?1/t.width:0,detail?1/t.height:0,detail?1:0);}
    if(v.tex?.ready){if(typeof wcBindSourceTexture==='function')wcBindSourceTexture(gl,6,v.tex.texture,gl.TEXTURE0);else{gl.activeTexture(gl.TEXTURE0+6);gl.bindTexture(gl.TEXTURE_2D,v.tex.texture);gl.activeTexture(gl.TEXTURE0);}}
    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,v.i);gl.drawElements(gl.TRIANGLES,v.indices,gl.UNSIGNED_SHORT,0);
-  }}finally{gl.uniform1f(g.on,0);gl.uniform1f(g.texOn,0);gl.uniform1f(g.alpha,0);gl.uniform1f(g.skin,0);gl.uniform1f(g.grip,0);gl.uniform2f(g.expression,0,0);for(const k of attr)gl.disableVertexAttribArray(k);gl.enableVertexAttribArray(A.c);gl.enableVertexAttribArray(A.m);}
+  }}finally{gl.uniform1f(g.on,0);gl.uniform1f(g.texOn,0);gl.uniform1f(g.alpha,0);gl.uniform1f(g.skin,0);gl.uniform1f(g.grip,0);gl.uniform2f(g.expression,0,0);if(g.detail&&!m.lod)gl.uniform4f(g.detail,0,0,0,0);for(const k of attr)gl.disableVertexAttribArray(k);gl.enableVertexAttribArray(A.c);gl.enableVertexAttribArray(A.m);}
  }
  return {choose,decode,modelMotion,model,lodModel,npcId,referenceModelId,render,beginFrame,coldRemaining,nativeMotion,applyNativeBasis,applyNativeRetarget,collectSupport,shoeLift,worldY,carryAngles,carryRotate,femaleEyes,FEMALE_EYE_CENTERS,weightLegs,footPath,relaxedHands,locomotionPhase,pivot,strideFor,modelPivots,captureStride,capturedLocomotionClip,contactAt,contactWeight,nativeMocap,capturedLegs,transitionPlan,blendRigPose};
 })();

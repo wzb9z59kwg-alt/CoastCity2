@@ -6170,6 +6170,10 @@ HTML=_wcCityPosters(HTML)
 from wc_real_street_surface import apply as _wcRealStreetSurface
 HTML=_wcRealStreetSurface(HTML)
 PEACEFUL_HTML=_wcRealStreetSurface(PEACEFUL_HTML)
+from wc_human_face_detail import apply as _wcHumanFaceDetail
+HTML=_wcHumanFaceDetail(HTML)
+PEACEFUL_HTML=_wcHumanFaceDetail(PEACEFUL_HTML)
+
 from wc_engine_bundle import remove_dead_radio as _wcRemoveDeadRadio
 HTML=_wcRemoveDeadRadio(HTML)
 PEACEFUL_HTML=_wcRemoveDeadRadio(PEACEFUL_HTML)
