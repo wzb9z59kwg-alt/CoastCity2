@@ -14,7 +14,13 @@ class NewCityNavigation(unittest.TestCase):
             for z in range(bounds[2]//size,bounds[3]//size+1):
                 roads=[{'points':[a[:2],b[:2]],'heights':[a[2],b[2]],'w':w,'bridge':k==1,'airport':k==2,'water':False} for a,b,w,k in world.tile(11,x,z)['roads']]
                 tiles.append({'roads':roads})
-        fixture={'tiles':tiles,'spawn':world.spawn,'missions':world.layout['missions'],'airportApproach':world.expansion_meta['airportApproach'][-1],'harborApproach':world.expansion_meta['harborApproach'][-1]}
+        n=world.layout['nodes']
+        district_points=[]
+        for _,x,z in world.layout['districtLabels']:
+            q=min(n,key=lambda v:(v['x']-x)**2+(v['z']-z)**2)
+            district_points.append([q['x'],q['z']])
+        points=[m['access'] for m in world.layout['missions']]+district_points
+        fixture={'tiles':tiles,'spawn':world.spawn,'destinationAccesses':points}
         for html in [server.HTML,server.PEACEFUL_HTML]:
             s=html.decode()
             lines=s.splitlines()

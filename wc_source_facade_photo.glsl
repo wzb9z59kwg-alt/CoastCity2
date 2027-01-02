@@ -60,12 +60,15 @@ if(wcBakedFacade){
  vec3 faceTex=tex;
  if(wcStyledFace){
   float masonry=smoothstep(.57,.82,rough)*(1.-pane);
-  float grey=dot(tex,vec3(.2126,.7152,.0722));
-  vec3 painted=wcArchTint*(.30+.88*grey);
-  faceTex=bi<1.5?mix(tex,painted,masonry*.80):tex*mix(vec3(1.),wcArchTint,masonry*.52);
+  vec3 painted=tex*mix(vec3(1.),wcArchTint,.42);
+  faceTex=bi<1.5?mix(tex,painted,masonry*.74):tex*mix(vec3(1.),wcArchTint,masonry*.44);
   if(wcFamily>4.5&&wcFamily<5.5)faceTex=mix(faceTex,painted,masonry*.62);
  }else faceTex*=mix(vec3(1.),clamp(wcSurfaceTint,vec3(.30),vec3(1.)),bi<1.5?.24:.12);
- wcFaceAlbedo=faceTex*shade;
+ // Source wall-foot contact and recessed glazing border (the aperture
+ // mask derives from the source bake, not an invented procedural window).
+ float footing=mix(.76,1.,smoothstep(.0,.68,P.y));
+ float reveal=1.-.14*clamp(4.*pane*(1.-pane),0.,1.);
+ wcFaceAlbedo=faceTex*shade*footing*reveal;
  float filmWet=clamp(wet,0.,1.)*.22;rough=mix(rough,.32,filmWet);
  vec3 opaque=wcUrbanBRDF(wcFaceAlbedo,n,normalize(eye-P),normalize(sunDirection),rough,filmWet,.96,sunVisibility(P,normalize(N)));
  // The genuine baked source-glass coverage is the only luminous mask.
@@ -101,11 +104,12 @@ if(wcBakedFacade){
  if(wcStyledFace){
   if(ivMaterialsOn>1.5&&tintAmount>.1&&((wcFamily>4.5&&wcFamily<5.5)||(wcFamily>6.5&&wcFamily<7.5)))wcFaceAlbedo=mix(wcFaceAlbedo,wcPhotoColor(C.xy,1.)*.88,.80);
   if(tintAmount>.1){
-   float grey=dot(wcFaceAlbedo,vec3(.2126,.7152,.0722));
-   vec3 painted=wcArchTint*(.30+.88*grey);
-   wcFaceAlbedo=sourceIndex<.5||(wcFamily>4.5&&wcFamily<5.5)?mix(wcFaceAlbedo,painted,.80):wcFaceAlbedo*mix(vec3(1.),wcArchTint,.52);
+   vec3 painted=wcFaceAlbedo*mix(vec3(1.),wcArchTint,.42);
+   wcFaceAlbedo=sourceIndex<.5||(wcFamily>4.5&&wcFamily<5.5)?mix(wcFaceAlbedo,painted,.74):wcFaceAlbedo*mix(vec3(1.),wcArchTint,.44);
   }
  }else wcFaceAlbedo*=mix(vec3(1.),clamp(wcSurfaceTint,vec3(.30),vec3(1.)),tintAmount);
+ // Match contact shading of the flat source-baked LOD at the wall foot.
+ wcFaceAlbedo*=mix(.76,1.,smoothstep(.0,.68,P.y));
  float filmWet=clamp(wet,0.,1.)*.22;
  rough=mix(rough,.32,filmWet);
  col=wcUrbanBRDF(wcFaceAlbedo,n,normalize(eye-P),normalize(sunDirection),rough,filmWet,.96,sunVisibility(P,normalize(N)));

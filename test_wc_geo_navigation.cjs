@@ -32,13 +32,13 @@ if(process.argv[2]){
   const f=Math.max(0,Math.min(1,((p[0]-s.a[0])*s.dx+(p[1]-s.a[1])*s.dz)/(s.length*s.length)));
   return Math.hypot(p[0]-s.a[0]-s.dx*f,p[1]-s.a[1]-s.dz*f)<.016;
  }
- const points=[...d.missions.map(m=>m.access),d.airportApproach,d.harborApproach];let count=0;
+ const points=d.destinationAccesses;let count=0;
  for(const p of points){
   const r=N.find(graph,{x,z},{x:p[0],z:p[1]});assert.equal(r.status,'route',JSON.stringify(p));
   for(let i=1;i<r.points.length;i++){const a=r.points[i-1],b=r.points[i];assert.ok(graph.segments.some(s=>onSegment(a,s)&&onSegment(b,s)),JSON.stringify([a,b]));}
   count++;
  }
- assert.equal(count,15);
+ assert.equal(count,18);
  console.log('Actual New City overview graph:',graph.nodes.length,'nodes,',graph.segments.length,'real roads,',count,'connected destination routes, all path pieces lie on source segments.');
 }
 

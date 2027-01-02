@@ -113,7 +113,7 @@ const WC_AIRPORT_EXTERIOR_WALKS=[[1127.75,1327,1497],[1127.75,1508,1705],[1127.7
 function wcAirportExteriorPeople(t,people){
  // Actual source geometry must be present: the same readiness flag that gates
  // real source grass. Cached empty tiles are checked again after mesh upload.
- if(!wcLocalWorld||!wcLocalNewCityActive()||!t.wcFacilityGrassReady||t.z!==14||t.wcAirportWalksReady)return;
+ if(!wcLocalWorld||!wcLocalNewCityActive()||!wcLocalMetadata?.airport||!t.wcFacilityGrassReady||t.z!==14||t.wcAirportWalksReady)return;
  t.wcAirportWalksReady=true;
  for(const [x,z0,z1] of WC_AIRPORT_EXTERIOR_WALKS){
   if(x<t.bounds[0]+.5||x>t.bounds[2]-.5)continue;
@@ -145,7 +145,7 @@ function wcHarborWalkPose(path,S,dir){
  return [a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u,Math.atan2(b[0]-a[0],b[1]-a[1])+(dir<0?Math.PI:0)];
 }
 function wcHarborExteriorPeople(t,people){
- if(!wcLocalWorld||!wcLocalNewCityActive()||!t.wcFacilityHarborReady||t.z!==14||t.wcHarborWalksReady)return;
+ if(!wcLocalWorld||!wcLocalNewCityActive()||!wcLocalMetadata?.landmarks?.harbor||!t.wcFacilityHarborReady||t.z!==14||t.wcHarborWalksReady)return;
  t.wcHarborWalksReady=true;
  for(let id=0;id<WC_HARBOR_EXTERIOR_WALKS.length&&people.length<140;id++){
   const [tx,tz,p]=WC_HARBOR_EXTERIOR_WALKS[id];if(tx!==t.tx||tz!==t.ty)continue;
@@ -179,7 +179,7 @@ function wcLandmarkExteriorPeople(t,people){
 // the unverified second roundabout, aircraft apron, or terminal interior.
 const WC_AIRPORT_TERMINAL_WALKS=[[2,3,0.3,[[1068.8,1996.0],[1068.8,2019.0]]],[2,3,0.3,[[1068.8,2026.0],[1068.8,2035.0]]],[2,3,0.3,[[1079.2,1959.0],[1079.2,2001.5]]],[2,3,0.3,[[1079.2,2003.5],[1079.2,2046.0]]],[2,4,0.3,[[1068.8,2295.0],[1068.8,2306.0]]],[2,4,0.3,[[1068.8,2311.0],[1068.8,2323.0]]],[2,4,0.3,[[1068.8,2343.0],[1068.8,2351.0]]],[2,4,0.3,[[1068.8,2359.0],[1068.8,2371.0]]],[2,4,0.3,[[1068.8,2391.0],[1068.8,2403.0]]],[2,4,0.3,[[1068.8,2423.0],[1068.8,2435.0]]],[2,4,0.3,[[1068.8,2439.0],[1068.8,2448.0]]],[2,4,0.3,[[1068.8,2455.0],[1068.8,2467.0]]],[2,4,0.3,[[1068.8,2471.0],[1068.8,2479.0]]],[2,4,0.3,[[1068.8,2522.0],[1068.8,2531.0]]],[2,4,0.3,[[1079.2,2050.0],[1079.2,2100.33333]]],[2,4,0.3,[[1079.2,2102.33333],[1079.2,2152.66667]]],[2,4,0.3,[[1079.2,2154.66667],[1079.2,2205.0]]],[2,4,0.3,[[1079.2,2215.0],[1079.2,2262.0]]],[2,4,0.3,[[1079.2,2264.0],[1079.2,2311.0]]],[2,4,0.3,[[1079.2,2313.0],[1079.2,2360.0]]],[2,4,0.3,[[1079.2,2362.0],[1079.2,2409.0]]],[2,4,0.3,[[1079.2,2411.0],[1079.2,2458.0]]],[2,4,0.3,[[1079.2,2460.0],[1079.2,2507.0]]],[2,4,0.3,[[1079.2,2509.0],[1079.2,2556.0]]],[2,5,0.3,[[1079.2,2562.0],[1079.2,2615.0]]],[2,5,0.3,[[1079.2,2625.0],[1079.2,2703.0]]]];
 function wcAirportTerminalPeople(t,people){
- if(!wcLocalWorld||!wcLocalNewCityActive()||t.z!==14||t.tx!==2||t.ty<3||t.ty>5||t.wcAirportTerminalWalksReady)return;
+ if(!wcLocalWorld||!wcLocalNewCityActive()||!wcLocalMetadata?.airport||t.z!==14||t.tx!==2||t.ty<3||t.ty>5||t.wcAirportTerminalWalksReady)return;
  // Facility queue records this exact source URL only after successful,
  // still-current GPU upload. Cached lifeFor tiles retry until it is present;
  // no grass-mask dependency and no pedestrians on still-missing geometry.
@@ -213,7 +213,7 @@ function wcTransferPlazaPeople(t,people){
   if(!clear)continue;
   const seed=wcAssetHash(p[0][0],p[0][1],934),dir=seed<.45?-1:1,S=L*(.2+.6*seed),q=wcHarborWalkPose(path,S,dir);
   if(people.some(p=>Math.hypot(p.x-q[0],p.z-q[1])<2.1))continue;
-  people.push({a0:p[0],b0:p[1],x:q[0],z:q[1],a:q[2],L,offset:0,phase:0,kind:Math.floor(seed*1009)%5,civilian:true,hp:100,wcV2Seed:934000+id,wcSourceGround:.025,wcHarborWalk:path,wcHarborDir:dir,wcHarborS:S,wcTransferPlazaSite:site,wcTransferPlazaId:id});
+  people.push({a0:p[0],b0:p[1],x:q[0],z:q[1],a:q[2],L,offset:0,phase:0,kind:Math.floor(seed*1009)%5,civilian:true,hp:100,wcV2Seed:934000+id,wcSourceGround:.025,wcHarborWalk:path,wcHarborDir:dir,wcHarborS:S,wcTransferPlazaSite:site==='airport'&&!wcLocalMetadata?.airport?'south':site==='harbor'&&!wcLocalMetadata?.landmarks?.harbor?'east':site,wcTransferPlazaId:id});
  }
 }
 function wcHarborExteriorStep(q,dt,pace){
@@ -258,7 +258,7 @@ const WC_HARBOR_TRAFFIC_ROUTES=WC_HARBOR_TRAFFIC_POINTS.slice(1).map((b,i)=>{
  return {a,b,L,dir:Math.atan2(dx,dz),w:5.2,airport:true,bridge:false,sourceTraffic:true,sourceKind:'harbor',sourceId:1000+i};
 });
 function wcHarborSourceTraffic(t,v){
- if(!wcLocalWorld||!wcLocalNewCityActive()||!t.wcFacilityHarborReady||t.z!==14||t.wcHarborTrafficReady||!v.routeSegments)return;
+ if(!wcLocalWorld||!wcLocalNewCityActive()||!wcLocalMetadata?.landmarks?.harbor||!t.wcFacilityHarborReady||t.z!==14||t.wcHarborTrafficReady||!v.routeSegments)return;
  t.wcHarborTrafficReady=true;
  const rows=WC_HARBOR_TRAFFIC_ROUTES.filter(q=>{const x=(q.a[0]+q.b[0])*.5,z=(q.a[1]+q.b[1])*.5;return x>=t.bounds[0]&&x<t.bounds[2]&&z>=t.bounds[1]&&z<t.bounds[3];});
  v.routeSegments=v.routeSegments.concat(rows);
@@ -290,7 +290,7 @@ function wcAirportSourceTrafficGround(c){
  return .13+.15*Math.max(0,Math.min(1,(c.z-523)/3))+.01*Math.max(0,Math.min(1,(c.z-1261)/3));
 }
 function wcAirportSourceTraffic(t,v){
- if(!wcLocalWorld||!wcLocalNewCityActive()||!t.wcFacilityGrassReady||t.z!==14||t.wcAirportTrafficReady||!v.routeSegments)return;
+ if(!wcLocalWorld||!wcLocalNewCityActive()||!wcLocalMetadata?.airport||!t.wcFacilityGrassReady||t.z!==14||t.wcAirportTrafficReady||!v.routeSegments)return;
  t.wcAirportTrafficReady=true;
  const rows=WC_AIRPORT_TRAFFIC_ROUTES.filter(q=>{const x=(q.a[0]+q.b[0])*.5,z=(q.a[1]+q.b[1])*.5;return x>=t.bounds[0]&&x<t.bounds[2]&&z>=t.bounds[1]&&z<t.bounds[3];});
  // Replace array identity, not mutate it: natural graph caches group identities.
@@ -316,14 +316,14 @@ function wcSourcePedestrians(t,people){
 }
 function wcPendingSourcePedSlots(t){
  if(t.z!==14)return 0;let n=0;
- if(!t.wcAirportWalksReady)for(const [x,z0,z1] of WC_AIRPORT_EXTERIOR_WALKS){
+ if(wcLocalMetadata?.airport&&!t.wcAirportWalksReady)for(const [x,z0,z1] of WC_AIRPORT_EXTERIOR_WALKS){
   if(x<t.bounds[0]+.5||x>t.bounds[2]-.5)continue;
   const length=Math.min(z1,t.bounds[3]-.5)-Math.max(z0,t.bounds[1]+.5);
   if(length>=12)n+=Math.max(1,Math.floor(length/36));
  }
- if(!t.wcHarborWalksReady)for(const [tx,tz] of WC_HARBOR_EXTERIOR_WALKS)if(tx===t.tx&&tz===t.ty)n++;
+ if(wcLocalMetadata?.landmarks?.harbor&&!t.wcHarborWalksReady)for(const [tx,tz] of WC_HARBOR_EXTERIOR_WALKS)if(tx===t.tx&&tz===t.ty)n++;
  for(const [kind,tx,tz] of WC_LANDMARK_EXTERIOR_WALKS)if(tx===t.tx&&tz===t.ty&&!t.wcLandmarkWalksReady?.has(kind))n++;
- if(!t.wcAirportTerminalWalksReady)for(const [tx,tz] of WC_AIRPORT_TERMINAL_WALKS)if(tx===t.tx&&tz===t.ty)n++;
+ if(wcLocalMetadata?.airport&&!t.wcAirportTerminalWalksReady)for(const [tx,tz] of WC_AIRPORT_TERMINAL_WALKS)if(tx===t.tx&&tz===t.ty)n++;
  if(t.tx===0&&t.ty===0&&!t.wcTransferPlazaWalksReady)n+=WC_TRANSFER_PLAZA_WALKS.length;
  return Math.min(140,n);
 }

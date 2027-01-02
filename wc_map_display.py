@@ -14,7 +14,7 @@ def geo(source):
   nonlocal source
   if source.count(a)!=1:raise RuntimeError(('geographic map anchor',a[:100],source.count(a)))
   source=source.replace(a,b,1)
- one(b'const mapCache=new WeakMap();let mapRaf=0;',Path(__file__).with_name('wc_map_display.js').read_bytes()+b'\nconst mapCache=new WeakMap();let mapRaf=0,wcMapSeen=false;\nfunction wcMapCity(c){const d=wcLocalMetadata?.overviewMap;if(!d)return mapReset(c);Object.assign(mapView,wcMapDisplay.view(c.width,c.height,wcMapDisplay.bounds([d.land[0]]),.18));}\n')
+ one(b'const mapCache=new WeakMap();let mapRaf=0;',Path(__file__).with_name('wc_map_display.js').read_bytes()+b'\nconst mapCache=new WeakMap();let mapRaf=0,wcMapSeen=false;\nfunction wcMapCity(c){const d=wcLocalMetadata?.overviewMap;if(!d)return mapReset(c);Object.assign(mapView,wcMapDisplay.view(c.width,c.height,wcMapDisplay.bounds([d.land[0]]),d.airportBounds?.18:.03));}\n')
  one(b'function mapFit(c){return Math.min(',b'function mapFit(c){const d=wcNewCity&&wcLocalMetadata?.overviewMap;if(d)return wcMapDisplay.fit(c.width,c.height,wcMapDisplay.bounds(d.land));return Math.min(')
  one(b'function mapReset(c){mapView.x=',b'function mapReset(c){const d=wcNewCity&&wcLocalMetadata?.overviewMap;if(d){Object.assign(mapView,wcMapDisplay.view(c.width,c.height,wcMapDisplay.bounds(d.land)));return;}mapView.x=')
  one(b"const g=c.getContext('2d'),W=c.width,H=c.height,p=roomAt?roomAt.door:car||player;",b"const g=c.getContext('2d'),p=roomAt?roomAt.door:car||player;let W=c.width,H=c.height;")
