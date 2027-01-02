@@ -35,6 +35,15 @@ def apply(source):
  if(mask>.003){vec3 albedo=wcTexCarSample.rgb*tint*wear;vec3 painted=mix(albedo,wcP4Paint(albedo,n,normalize(eye-P),localP,wet),.70);col=mix(col,painted,mask);}
  }else if(M>2.5&&M<3.5){col=wcP4Paint(C*wcSurfaceTint,n,normalize(eye-P),localP,wet);}''')
     one(b'col+=C*vec3(.09,.065,.038)*pool;',b'col+=(wcTexCar?wcTexCarSample.rgb:C)*vec3(.09,.065,.038)*pool;')
+    one(b'if(M>35.44&&M<35.50){float wheelZ=localP.z<0.?-1.34:1.34;float angle=atan(localP.y-.355,localP.z-wheelZ);float tread=1.-smoothstep(.06,.17,abs(fract(angle*12.+abs(localP.x)*21.)-.5));float df=1.-smoothstep(4.,15.,dist);col*=1.-.34*tread*df*(1.-abs(n.x));col+=vec3(.012)*df*noise2(localP.yz*140.);}',b'''if(M>35.44&&M<35.50){
+ // The authored UV has its real tread and sidewall lettering. Never stamp a
+ // guessed 1.34m axle / .355m radius pattern onto any source tire.
+ if(wcTexCar){vec3 rubberV=normalize(eye-P),rubberH=normalize(rubberV+normalize(sunDirection)+vec3(.00001));
+  float rubberNH=max(0.,dot(n,rubberH)),rubberNL=max(0.,dot(n,sunDirection));
+  float rubberSpec=rubberNH*rubberNH;rubberSpec*=rubberSpec;rubberSpec*=rubberSpec;
+  col=col*(1.-wet*.10)+vec3(.028,.027,.025)*rubberSpec*rubberNL*light*(1.+wet*.55);
+ }else{float wheelZ=localP.z<0.?-1.34:1.34;float angle=atan(localP.y-.355,localP.z-wheelZ);float tread=1.-smoothstep(.06,.17,abs(fract(angle*12.+abs(localP.x)*21.)-.5));float df=1.-smoothstep(4.,15.,dist);col*=1.-.34*tread*df*(1.-abs(n.x));col+=vec3(.012)*df*noise2(localP.yz*140.);}
+}''')
     # Candidate pane triangles are drawn in two mutually exclusive pixel mask passes.
     # Preserve raw/interactions mesh once; duplicate GPU submission only for source pane-frame triangles.
     one(b'for(let i=0;i<b.v.length;i+=30){const m=b.v[i+9];(m>4.006&&m<4.045?glass:opaque).v.push(...b.v.slice(i,i+30));}',b'''for(let i=0;i<b.v.length;i+=30){

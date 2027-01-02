@@ -1062,6 +1062,77 @@ function* wcLocalHydrantsSteps(t,props,near){
   }
  }return seen;
 }
+// Everyday street seating, not just park furniture. Reuse the audited CC0
+// bench/bin meshes and their existing distance/LOD/batch budgets. Candidate
+// envelopes lie wholly on a real, unskipped 2m pavement slab, at the outer
+// edge, with a continuous 1.10m route on the carriageway side. Keep all
+// installations out of junctions, entrances, existing furniture and plazas.
+function* wcLocalStreetRestPockets(t,props,near){
+ if(!wcLocalNewCityActive())return [];
+ const B=t.bounds,placed=[],candidates=[],owns=(x,z)=>x>B[0]+3&&x<B[2]-3&&z>B[1]+3&&z<B[3]-3;
+ const box=(points)=>[Math.min(...points.map(p=>p[0])),Math.min(...points.map(p=>p[1])),Math.max(...points.map(p=>p[0])),Math.max(...points.map(p=>p[1]))];
+ const obstructed=(bb)=>{
+  const [x,z,X,Z]=bb;for(let i=Math.floor((x-.10)/32);i<=Math.floor((X+.10)/32);i++)for(let j=Math.floor((z-.10)/32);j<=Math.floor((Z+.10)/32);j++){
+   if((t.grid.get(i+','+j)||[]).some(f=>f.b&&f.b[0]<X+.10&&f.b[2]>x-.10&&f.b[1]<Z+.10&&f.b[3]>z-.10))return true;
+  }return false;
+ };
+ // Sort all candidates by a stable world-coordinate hash rather than tile
+ // iteration order, to distribute seats across different blocks.
+ for(const r of t.roads){yield;if(r.bridge||r.airport||r.water||r.w<5||r.w>24)continue;
+  const [A,Q]=r.points,dx=Q[0]-A[0],dz=Q[1]-A[1],L=Math.hypot(dx,dz);if(L<10)continue;
+  const ux=dx/L,uz=dz/L,count=Math.max(1,Math.floor(L/36));
+  for(let i=0;i<count;i++)for(const side of [-1,1]){
+   const k=(i+.35+wcAssetHash(A[0]+i*13,A[1],side+452)*.30)/count,at=L*k,X=A[0]+ux*at,Z=A[1]+uz*at,nx=-uz*side,nz=ux*side;
+   const x=X+nx*(r.w/2+1.62),z=Z+nz*(r.w/2+1.62);
+   if(!owns(x,z)||!near(x,z,24).some(f=>f.owned)||wcLocalReserved(x,z,1.3)||wcAssetHash(X,Z,455)>.70)continue;
+   candidates.push({r,A,L,ux,uz,nx,nz,side,at,x,z,rank:wcAssetHash(x,z,456)});
+  }
+ }
+ candidates.sort((a,b)=>a.rank-b.rank||a.x-b.x||a.z-b.z);
+ // Reuse the exact slab skip condition in wcLocalRoadMesh, independent of
+ // invisible frontage fills or guessed terrain. Sample the full object and
+ // through-zone; a bend or a second intersecting road rejects this location.
+ const valid=(c,at,rx,rz)=>{
+  const {r,A,L,ux,uz,nx,nz}=c,X=A[0]+ux*at,Z=A[1]+uz*at,half=r.w/2,outer=1.62;
+  const x=X+nx*(half+outer),z=Z+nz*(half+outer),a=Math.atan2(ux,uz)-Math.PI/2;
+  if(!owns(x,z)||at-rx<1.6||at+rx>L-1.6||t.wcJunctionAt?.(x,z,r.w*.65+2)||wcLocalReserved(x,z,1.35))return null;
+  const slabCount=Math.max(1,Math.ceil(L/2.2));
+  for(let i=Math.floor((at-rx-.10)/L*slabCount);i<=Math.floor((at+rx+.10)/L*slabCount);i++){
+   const q=(i+.5)/slabCount;if(i<0||i>=slabCount||[.48,1.48].some(v=>wcLocalRoadClearance(t,A[0]+ux*(q*L)+nx*(half+v),A[1]+uz*(q*L)+nz*(half+v))<.17))return null;
+  }
+  const atPoint=(u,v)=>[X+ux*u+nx*(half+v),Z+uz*u+nz*(half+v)];
+  const pts=[],walk=[];let minY=Infinity,maxY=-Infinity;
+  for(const u of [-rx,0,rx])for(const v of [outer-rz,outer,outer+rz]){
+   const [px,pz]=atPoint(u,v),d=wcLocalRoadClearance(t,px,pz),y=wcLocalHeight(t,px,pz);
+   if(d<1.23||d>1.99||!wcLocalOnLand(t,px,pz)||wcLocalReserved(px,pz,.1)||!Number.isFinite(y))return null;
+   pts.push([px,pz]);minY=Math.min(minY,y);maxY=Math.max(maxY,y);
+  }
+  if(maxY-minY>.025)return null;
+  for(const u of [-rx-.32,0,rx+.32])for(const v of [.12,.66,1.22]){
+   const [px,pz]=atPoint(u,v);if(!wcLocalOnLand(t,px,pz)||wcLocalRoadClearance(t,px,pz)<.10||wcLocalReserved(px,pz,.08))return null;
+   walk.push([px,pz]);
+  }
+  if(obstructed(box(pts))||obstructed(box(walk))||near(x,z,4).some(f=>f.wcEntry&&[f.wcEntry.p,f.wcEntry].some(q=>Math.hypot(q.x-x,q.z-z)<2.60)))return null;
+  const y=wcLocalHeight(t,x,z)+.0005+wcAssetHash(A[0],A[1],141)*.0025+.003;
+  return {x,z,y,a,walk:box(walk),foot:box(pts)};
+ };
+ let benches=0,bins=0;const originals=props.wcOriginal||[];
+ for(const c of candidates){yield;if(benches>=18)break;
+  if(placed.some(p=>p.kind==='bench'&&Math.hypot(p.x-c.x,p.z-c.z)<33))continue;
+  const s=valid(c,c.at,.94,.33);if(!s)continue;
+  wcRegisterStreetFurniture(props,'bench',s.x,s.y,s.z,s.a,.95,.76,.96);wcParkCollider(t,s.x,s.z,.94,.33,s.a,'bench');
+  placed.push({...s,kind:'bench'});benches++;
+  // Some seats have a public litter bin nearby. Do not duplicate the
+  // existing lamp-side waste bins or exceed the per-tile visual budget.
+  if(bins>=8||wcAssetHash(s.x,s.z,457)>.62||originals.some(p=>p.kind==='bin'&&Math.hypot(p.x-s.x,p.z-s.z)<13))continue;
+  const sign=wcAssetHash(s.x,s.z,458)>.5?1:-1;
+  for(const shift of [2.4*sign,-2.4*sign]){
+   const q=valid(c,c.at+shift,.41,.26);if(!q)continue;
+   wcRegisterStreetFurniture(props,'bin',q.x,q.y,q.z,q.a,.90,.90,.90);wcParkCollider(t,q.x,q.z,.41,.26,q.a,'street-bin');
+   placed.push({...q,kind:'bin'});bins++;break;
+  }
+ }return placed;
+}
 function wcLocalStreetNight(day,hour){
  if(Number.isFinite(hour)){const h=((hour%24)+24)%24;return h<12?1.-smoothstepReal(5.5,7.3,h):smoothstepReal(17.5,19.5,h);}
  return 1.-smoothstepReal(.30,.62,day);
@@ -1427,7 +1498,7 @@ function* wcLocalBuildSteps(t,uploaded=[]){
  wcGeoEntryGrid(t);t.grid=new Map();for(const f of t.buildings)wcLocalGridInsert(t,f);if(wcLocalNewCityActive())wcFacilityColliderGrid(t);
  yield;const micro=yield* wcLocalStreetDetailsSteps(t.roads.filter(r=>!r.airport),{uploaded,surface:(x,z,on)=>wcLocalHeight(t,x,z),available:(x,z,on)=>x>b[0]+1&&x<b[2]-1&&z>b[1]+1&&z<b[3]-1&&wcLocalOnLand(t,x,z)&&!wcLocalReserved(x,z)&&!near(x,z,.1).some(f=>wcPointRing(x,z,f.rings[0]))&&(on?t.wcRoadAt(x,z).some(r=>wcRoadDistance(x,z,r)<r.w/2):t.wcRoadAt(x,z).some(r=>{const d=wcRoadDistance(x,z,r)-r.w/2;return d>.18&&d<1.8;}))});
  t.wcTrees=yield* wcLocalStreetTreesSteps(t,props,near);t.wcTrees.push(...(yield* wcLocalLandscapeTreesSteps(t,props,near)));t.wcLamps=yield* wcLocalStreetLampsSteps(t,props,near);t.wcHydrants=yield* wcLocalHydrantsSteps(t,props,near);
- if(wcLocalNewCityActive()){yield;wcNewCityCentralPark(t,props);yield;wcNewLunaAddTile(t,props);yield;wcNewCityTransferPlazas(t,props);yield* wcExpandedParkBuild(t,props);yield* wcExpandedCourtyardBuild(t,props);yield;wcLocalRealizeStreetTreeTrunks(t);}
+ if(wcLocalNewCityActive()){yield;wcNewCityCentralPark(t,props);yield;wcNewLunaAddTile(t,props);yield;wcNewCityTransferPlazas(t,props);yield* wcExpandedParkBuild(t,props);yield* wcExpandedCourtyardBuild(t,props);yield;wcLocalRealizeStreetTreeTrunks(t);t.wcStreetRestPockets=yield* wcLocalStreetRestPockets(t,props,near);}
  // Source-only tree/furniture data; no duplicate ellipsoid far-tree mesh.
  t.wcTreeOriginal=props.wcOriginal||[];props.wcOriginal=[];
  for(const m of [ground,sea,roads,props]){yield;if(m.v.length||m.wcOriginal?.length){const mesh=m.upload();uploaded.push(mesh);t.meshes.push(mesh);}}t.meshes.push(...micro.chunks.map(q=>q.m));

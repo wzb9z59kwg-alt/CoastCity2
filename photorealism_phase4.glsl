@@ -21,7 +21,16 @@ vec3 wcP4Paint(vec3 base,vec3 n,vec3 v,vec3 local,float wetness){
  vec3 albedo=wcP4Linear(base)*(1.+(flake-.5)*fade*.045);
  vec3 env=wcP4Linear(atmosphere(normalize(mix(r,n,rough*.17))));
  env=mix(vec3(.035,.043,.052),env,smoothstep(-.30,.16,r.y));
- float direct=min(2.4,distribution*G*F/max(.08,4.*nv*max(nl,.01)))*nl*light;
+ // The pigmented base and glossy transparent finish have different roughness.
+ // A second narrow dielectric lobe retains a clean bright sun reflection instead
+ // of smearing it across the door. Share the existing half vector, Fresnel and
+ // geometric visibility term; no additional texture fetch or reflection pass.
+ float coatRough=mix(.19,.13,wetness),coatA2=coatRough*coatRough*coatRough*coatRough;
+ float coatDen=nh*nh*(coatA2-1.)+1.;
+ float coatDistribution=coatA2/max(.00010,3.14159265*coatDen*coatDen);
+ float coatMask=.23*(1.-.20*(flake-.5)*fade);
+ float combinedDistribution=mix(distribution,coatDistribution,coatMask);
+ float direct=min(2.4,combinedDistribution*G*F/max(.08,4.*nv*max(nl,.01)))*nl*light;
  vec3 diffuse=albedo*(.46+.39*nl+.15*max(n.y,0.))*(1.-fres*.68);
  vec3 color=diffuse+env*(.10+.78*fres)+vec3(1.,.96,.89)*direct;
  float dirt=(1.-smoothstep(.26,.65,local.y))*noise2(local.xz*6.7)*fade;

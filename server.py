@@ -6162,6 +6162,9 @@ HTML=_wcVisibleWorldContacts(HTML)
 PEACEFUL_HTML=_wcVisibleWorldContacts(PEACEFUL_HTML)
 from wc_newcity_online import apply as _wcNewcityOnline, Lobby as _WCNewcityLobby, online_meta as _wcNewcityOnlineMeta
 HTML=_wcNewcityOnline(HTML)
+from wc_real_street_surface import apply as _wcRealStreetSurface
+HTML=_wcRealStreetSurface(HTML)
+PEACEFUL_HTML=_wcRealStreetSurface(PEACEFUL_HTML)
 from wc_engine_bundle import remove_dead_radio as _wcRemoveDeadRadio
 HTML=_wcRemoveDeadRadio(HTML)
 PEACEFUL_HTML=_wcRemoveDeadRadio(PEACEFUL_HTML)
