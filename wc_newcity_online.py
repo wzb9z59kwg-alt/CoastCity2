@@ -8,7 +8,8 @@ from pathlib import Path
 import functools, hashlib, math, os, re, secrets, threading, time
 
 MAX_PLAYERS=30
-TTL=18
+TTL=45
+JOIN_TTL=180  # cold source world/model startup may take two minutes before its first state
 ROOT=Path(__file__).parent
 
 @functools.lru_cache(maxsize=1)
@@ -33,8 +34,8 @@ def finite_number(value,lo,hi):
     return float(value)
 
 class Lobby:
-    def __init__(self,identify,models,settings=map_settings,revision=map_revision):
-        self.identify=identify;self.models=models;self.settings=settings;self.revision=revision
+    def __init__(self,identify,models,settings=map_settings,revision=map_revision,clock=time.monotonic):
+        self.identify=identify;self.models=models;self.settings=settings;self.revision=revision;self.clock=clock
         self.lock=threading.Lock();self.players={}
 
     def driver(self,vid):
@@ -61,10 +62,10 @@ class Lobby:
     def process(self,action,d):
         if os.environ.get('WC_OFFLINE')=='1':return 503,{'error':'Online ist ohne Internet nicht verfügbar.'}
         if not isinstance(d,dict):return 400,{'error':'Ungültige Anfrage.'}
-        now=time.monotonic()
+        now=self.clock()
         with self.lock:
             for k,r in list(self.players.items()):
-                if now-r['seen']>TTL:del self.players[k]
+                if now-r['seen']>(TTL if r['sync'] else JOIN_TTL):del self.players[k]
             self.riders()
             if action=='join':
                 if d.get('revision')!=self.revision():return 409,{'error':'Neue Kartenrevision verfügbar. Seite bitte neu laden.'}

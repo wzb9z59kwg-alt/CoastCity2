@@ -4,6 +4,19 @@ with tempfile.TemporaryDirectory() as d:
     os.environ['COAST_ACCOUNT_DB']=os.path.join(d,'accounts.sqlite3')
     import server
     import wc_newcity_online as online
+    # Reproduce the actual native browser's >18-second first-frame delay without sleeping.
+    clock=[100.0]
+    local=online.Lobby(lambda token:token,{},lambda:((-100,100,-100,100),(0,0)),lambda:'rev',lambda:clock[0])
+    joininfo={'account_token':'cold','joinNonce':'a'*32,'revision':'rev'}
+    code,cold=local.process('join',joininfo);assert code==200
+    clock[0]+=120
+    pose={'token':cold['token'],'revision':'rev','x':0,'z':0,'heading':0,'v':0,'alt':0,'drive':False}
+    assert local.process('state',pose)[0]==200,'cold initial render within 120s retains valid session'
+    clock[0]+=44;assert local.process('state',pose)[0]==200,'active player survives transient frame delay'
+    clock[0]+=46;assert local.process('state',pose)[0]==403,'eventually stale connected player removed'
+    code,cold2=local.process('join',joininfo);assert code==200
+    clock[0]+=181;assert local.process('state',dict(pose,token=cold2['token']))[0]==403,'pending join bounded at 180s'
+    print('PASS startup grace: 120s first state, 44s transient active delay, bounded expiry')
     host=server.LobbyServer(('127.0.0.1',0),server.Handler)
     thread=threading.Thread(target=host.serve_forever,daemon=True);thread.start()
     root='http://127.0.0.1:'+str(host.server_port)
