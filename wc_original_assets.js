@@ -230,12 +230,14 @@ function wcCanopyDrawTile(t,eye,tier,farRing){
  cc45Range();return claimed;
 }
 
-function wcFurnitureDrawTile(t,eye,shadow=false){
+function wcFurnitureDrawTile(t,eye,shadow=false,newCity=false){
  wcOriginalLoad();if(!wcTreeLeafBind()||!wcOriginalPack)return;
  const tier=wcFurnitureTier(),radius=shadow?62:tier===3?142:tier===2?123:94;
  const threshold=shadow?20:tier===3?34:tier===2?25:16;
  const farRing=shadow?36:tier===3?73:tier===2?58:32;
- const canopy=!shadow&&typeof wcLocalNewCityActive==='function'&&wcLocalNewCityActive()?wcCanopyDrawTile(t,eye,tier,farRing):null;
+ // The geographic world mode is IIFE-private. It is passed explicitly by
+ // wcLocalDrawTile; a global typeof test silently disables real browser trees.
+ const canopy=!shadow&&newCity?wcCanopyDrawTile(t,eye,tier,farRing):null;
  const cells=wcFurnitureCells(t).map(c=>[c,wcFurnitureCellDistance(c,eye)]).filter(x=>x[1]<=radius+5).sort((a,b)=>a[1]-b[1]);
  const budget={tree:tier===3?2:tier===2?1:0,lamp:tier===3?3:tier===2?1:0,bin:tier===3?2:tier===2?1:0,hydrant:tier===3?2:0,bench:tier===3?2:0};
  let builds=shadow?5:tier===3?9:7;

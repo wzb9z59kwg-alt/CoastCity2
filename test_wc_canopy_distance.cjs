@@ -18,7 +18,7 @@ function load(name,stack=[]){if(stack.includes(name))throw Error('cycle '+name);
 
 const zlib=require('node:zlib');c.packBytes=zlib.gunzipSync(fs.readFileSync('wc_original_assets.pack.gz'));c.rawTiles=JSON.parse(fs.readFileSync(process.argv[3],'utf8'));
 const first=src.indexOf('// Asset geometry derived from Theo'),end=src.indexOf('// Measured exterior wall planes',first);assert(first>=0&&end>first);
-const asset=src.slice(first,end);assert(asset.includes('function wcCanopyDrawTile')&&asset.includes('a.wcContactVisible=true'));assert(src.includes('if(wcNewCity)wcCanopyPrepare(wcOrderedTiles,c.e,wcFurnitureTier(),p);for(const t of wcOrderedTiles)'));
+const asset=src.slice(first,end);assert(asset.includes('function wcCanopyDrawTile')&&asset.includes('a.wcContactVisible=true'));assert(src.includes('wcFurnitureDrawTile(t,eye,shadow,newCity);'));assert(asset.includes('function wcFurnitureDrawTile(t,eye,shadow=false,newCity=false)'));assert(src.includes('if(wcNewCity)wcCanopyPrepare(wcOrderedTiles,c.e,wcFurnitureTier(),p);for(const t of wcOrderedTiles)'));
 vm.runInContext(asset+`
 var quality=3,fps=30,allTiles=[],capture=false,active=null,counts=null,frameEye=null,bufferRows=new Map(),range=[0,0];
 wcOriginalLoad=()=>Promise.resolve(!!wcOriginalPack);wcTreeLeafBind=()=>true;
@@ -46,12 +46,15 @@ function runFrame(q,pos,useCanopy){
  quality=q;frameEye=pos.slice();wcOriginalEye=frameEye;capture=true;counts={draws:0,tris:0,uploads:0,uploadBytes:0,farDraws:0,farTris:0,trees:new Map()};
  wcCanopyDrawTile=useCanopy?actualCanopy:()=>new Set();const before=wcCanopyFrame.eye;
  const dist=t=>Math.hypot(Math.max(t.bounds[0]-frameEye[0],0,frameEye[0]-t.bounds[2]),Math.max(t.bounds[1]-frameEye[2],0,frameEye[2]-t.bounds[3]));
- const tiles=allTiles.slice().sort((a,b)=>dist(a)-dist(b));if(useCanopy)wcCanopyPrepare(tiles,frameEye,wcFurnitureTier(),{x:frameEye[0],z:frameEye[2]});for(const t of tiles)wcFurnitureDrawTile(t,frameEye,false);
+ const tiles=allTiles.slice().sort((a,b)=>dist(a)-dist(b));if(useCanopy)wcCanopyPrepare(tiles,frameEye,wcFurnitureTier(),{x:frameEye[0],z:frameEye[2]});for(const t of tiles)wcFurnitureDrawTile(t,frameEye,false,true);
  capture=false;return counts;
 }
 `,c);
 for(const raw of c.rawTiles){c.raw=raw;for(let i=0;i<100;i++)try{vm.runInContext('allTiles.push((()=>{const t=wcLocalTileDecode(raw);wcLocalBuild(t);return t;})())',c,{timeout:60000});break;}
 catch(e){let m=e.message.match(/^([\w$]+) is not defined$/);if(!m)throw e;load(m[1]);}}
+// Real deployed global asset renderer cannot see the geographic IIFE's mode.
+// Remove the fixture's accidental global so this regression recreates that boundary.
+vm.runInContext('wcLocalNewCityActive=undefined; if(typeof wcLocalNewCityActive!=="undefined")throw Error("mode leaked across scope")',c);
 const count=vm.runInContext('allTiles.reduce((n,t)=>n+t.wcTreeOriginal.filter(a=>a.kind==="tree").length,0)',c);assert(count>150);console.log('actual generated source trees',count,'tiles',c.rawTiles.length);
 for(const q of [1,2,3]){
  c.q=q;c.pos=[-1100,2,950];

@@ -15,7 +15,7 @@ def apply(source):
  one(b'function* wcLocalBuildSteps(t,uploaded=[]){',JS+b'\nfunction* wcLocalBuildSteps(t,uploaded=[]){')
  one(b'// Grass always uses the same road, sidewalk, building and water mask as this tile.',b'if(wcLocalNewCityActive())yield* wcPosterBuildSteps(t,near,uploaded);\n // Grass always uses the same road, sidewalk, building and water mask as this tile.')
  one(b'for(const m of t.meshes){if(m.wcFacility&&shadow',b'for(const m of t.meshes){if(m.wcCityPoster)continue;if(m.wcFacility&&shadow')
- one(b'wcFurnitureDrawTile(t,eye,shadow);',b'wcFurnitureDrawTile(t,eye,shadow);wcPosterDrawTile(t,eye,shadow);')
+ one(b'wcFurnitureDrawTile(t,eye,shadow,newCity);',b'wcFurnitureDrawTile(t,eye,shadow,newCity);wcPosterDrawTile(t,eye,shadow);')
  one(b'vec3 wcLeafBase=wcTreeCard||wcGrassCard?wcTreeSample.rgb:C;',b'''bool wcCityPoster=M>-60.5&&M<-59.5;vec4 wcPosterPixel=vec4(1.);
  if(wcCityPoster){wcPosterPixel=texture2D(wcHumanTex,C.xy);if(wcPosterPixel.a<.42)discard;}
  vec3 wcLeafBase=wcCityPoster?wcPosterPixel.rgb:(wcTreeCard||wcGrassCard?wcTreeSample.rgb:C);''')

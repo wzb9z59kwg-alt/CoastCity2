@@ -1847,7 +1847,7 @@ function wcLocalDrawTile(t,eye,shadow=false){
  // previous 113m transition. The entire building/roof then uses that LOD.
  const detailedLots=wholeLots?new Set(rows.filter(row=>row.facadeDistance<113).map(row=>row.f)):null;
  for(const m of t.meshes){if(m.wcFacility&&shadow&&(eye[0]<t.bounds[0]-100||eye[0]>t.bounds[2]+100||eye[2]<t.bounds[1]-100||eye[2]>t.bounds[3]+100))continue;if(m.wcLocalTreeFar){continue;}else if(m.wcLocalFar){if(wholeLots&&m.wcFarLots){cc45Range();wcLocalFarDraw(m,detailedLots);}else{cc45Range(-94,132);draw(m);cc45Range();}}else draw(m);}
- wcFurnitureDrawTile(t,eye,shadow);
+ wcFurnitureDrawTile(t,eye,shadow,newCity);
  if(shadow){cc45Range(94,132);for(const f of t.buildings){if(!f.owned||Math.hypot(f.x-eye[0],f.z-eye[2])>145)continue;if(newCity){wcLocalMassingDraw(f,eye,true);continue;}const a=wcLocalMetadata.assets[f.id],near=Math.hypot(f.x-eye[0],f.z-eye[2])<(quality===1?42:80),m=near?wcLocalAssetCache.get('detail/'+f.id)?.mesh:wcLocalAssetCache.get('model/'+f.id)?.mesh;if(m)draw(m,f.x,0,f.z,f.a,white,[f.w/a[2],f.h/a[3],f.d/a[4]]);else draw(wcLocalClosedShell(f.id),f.x,0,f.z,f.a,white,[f.w,f.h,f.d]);}cc45Range();return;}
  if(wholeLots)cc45Range();else cc45Range(94,132);
  for(const row of rows){const {f,dist}=row;if(wholeLots&&!detailedLots.has(f))continue;
