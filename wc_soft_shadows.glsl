@@ -3,27 +3,27 @@
 uniform sampler2D wcNearShadowTex;
 uniform mat4 wcNearShadowVP;
 uniform float wcNearShadowTexel,wcNearShadowOn,wcFarShadowSpan;
-float wcShadowDiskTap(sampler2D tex,vec3 uv,vec2 grad,float bias,vec2 off){
- float d=shadowDepth(texture2D(tex,uv.xy+off));
- return step(uv.z+dot(grad,off)-bias,d);
+// Filter binary depth *comparisons*, never interpolate packed depth values.
+// A 2x2 subtexel PCF footprint follows the receiver continuously across the map grid.
+float wcShadowCompare(sampler2D tex,vec3 uv,vec2 grad,float bias,vec2 sampleUV){
+ float d=shadowDepth(texture2D(tex,sampleUV));
+ return step(uv.z+dot(grad,sampleUV-uv.xy)-bias,d);
 }
-vec2 wcShadowPoisson(int i){
- if(i==0)return vec2(-.326,-.406);
- if(i==1)return vec2(-.840,-.074);
- if(i==2)return vec2(-.696,.457);
- if(i==3)return vec2(-.203,.621);
- if(i==4)return vec2(.962,-.195);
- if(i==5)return vec2(.473,-.480);
- if(i==6)return vec2(.519,.767);
- if(i==7)return vec2(.185,-.893);
- if(i==8)return vec2(.507,.064);
- if(i==9)return vec2(.896,.412);
- if(i==10)return vec2(-.322,-.933);
- if(i==11)return vec2(-.792,-.598);
- if(i==12)return vec2(.074,.224);
- if(i==13)return vec2(-.052,-.212);
- if(i==14)return vec2(-.524,.093);
- return vec2(.072,.935);
+float wcShadowBilinear(sampler2D tex,vec3 uv,vec2 grad,float bias,vec2 off,float texel){
+ vec2 st=(uv.xy+off)/texel-.5;
+ vec2 f=fract(st),a=(floor(st)+.5)*texel;
+ float p00=wcShadowCompare(tex,uv,grad,bias,a);
+ float p10=wcShadowCompare(tex,uv,grad,bias,a+vec2(texel,0.));
+ float p01=wcShadowCompare(tex,uv,grad,bias,a+vec2(0.,texel));
+ float p11=wcShadowCompare(tex,uv,grad,bias,a+vec2(texel));
+ return mix(mix(p00,p10,f.x),mix(p01,p11,f.x),f.y);
+}
+vec2 wcShadowAxis(int i){
+ // Regular, symmetric disc, rotated 22.5 degrees to avoid world/grid alignment.
+ if(i==0)return vec2(.92388,.38268);
+ if(i==1)return vec2(-.38268,.92388);
+ if(i==2)return vec2(-.92388,-.38268);
+ return vec2(.38268,-.92388);
 }
 float wcCascadeVisibility(sampler2D tex,mat4 mat,float texel,float span,vec3 p,vec3 n,out float edge){
  vec4 q=mat*vec4(p+n*mix(.012,.036,1.-clamp(dot(n,sunDirection),0.,1.)),1.);
@@ -36,14 +36,25 @@ float wcCascadeVisibility(sampler2D tex,mat4 mat,float texel,float span,vec3 p,v
  vec3 plane=vec3(dot(rowX,n)/max(dot(rowX,rowX),1.e-8),dot(rowY,n)/max(dot(rowY,rowY),1.e-8),dot(rowZ,n)/max(dot(rowZ,rowZ),1.e-8));
  vec2 grad=abs(plane.z)>.001?clamp(-plane.xy/plane.z,vec2(-2.),vec2(2.)):vec2(0.);
  float block=0.,cnt=0.;
- // Search a small physical disc around the receiver. Thin details retain sharper contact.
- float search=clamp(.17/(max(1.,span)*texel),1.5,8.)*texel;
- for(int k=0;k<8;k++){vec2 off=wcShadowPoisson(k)*search;float d=shadowDepth(texture2D(tex,uv.xy+off))-dot(grad,off);float b=1.-step(uv.z-bias,d);block+=d*b;cnt+=b;}
- float separation=max(0.,uv.z-block/max(1.,cnt))*step(.5,cnt)*234.;
- float radius=clamp((.032+separation*.038)/(max(1.,span)*texel),1.15,12.)*texel;
- float sum=wcShadowDiskTap(tex,uv,grad,bias,vec2(0.))*2.;
- for(int i=0;i<16;i++)sum+=wcShadowDiskTap(tex,uv,grad,bias,wcShadowPoisson(i)*radius);
- return sum/18.;
+ // Four bilinearly weighted blockers + five 2x2 PCF footprints = 24 lookups.
+ // Weighting the blocker estimate makes the penumbra radius continuous across texels.
+ vec2 st=uv.xy/texel-.5,f=fract(st),a=(floor(st)+.5)*texel;
+ for(int k=0;k<4;k++){
+  vec2 corner=vec2(k==1||k==3?1.:0.,k>=2?1.:0.);
+  vec2 at=a+corner*texel;
+  vec2 w=mix(1.-f,f,corner);
+  float d=shadowDepth(texture2D(tex,at))-dot(grad,at-uv.xy);
+  float b=(1.-step(uv.z-bias,d))*w.x*w.y;block+=d*b;cnt+=b;
+ }
+ float separation=max(0.,uv.z-block/max(.0001,cnt))*234.*cnt;
+ // Fixed world-sized disc avoids moving tap footprints as blocker coverage changes.
+ // Blocker separation changes the weight instead: close contact stays defined,
+ // while elevated occluders blend smoothly into the surrounding penumbra.
+ float radius=clamp(.15/(max(1.,span)*texel),1.35,6.)*texel;
+ float ring=mix(.32,1.,smoothstep(.08,2.5,separation));
+ float sum=wcShadowBilinear(tex,uv,grad,bias,vec2(0.),texel)*2.;
+ for(int i=0;i<4;i++)sum+=ring*wcShadowBilinear(tex,uv,grad,bias,wcShadowAxis(i)*radius,texel);
+ return sum/(2.+4.*ring);
 }
 float sunVisibility(vec3 p,vec3 n){
  if(shadowOn<.5)return 1.;
