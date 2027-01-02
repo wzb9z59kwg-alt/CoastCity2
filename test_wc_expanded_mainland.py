@@ -27,6 +27,9 @@ for a,b in zip(base['lots'],d['lots'][:oldL]):
  a=dict(a)
  if a['zone'] in ('airport','port'):a['zone']='coastal'
  if a.get('mission','')=='HARBOR OFFICE':a['mission']='OSTPLATZ BÜRO'
+ # Skyline changes effective height/source architecture only; all original
+ # parcel coordinates, footprints, entries and mission/zone identity remain.
+ a['height'],a['asset_profile']=data.skyline_lot(a)
  assert a==b
 assert w.spawn==next(x['access'] for x in base['missions'] if x['type']=='home')
 shore=Polygon(d['land']);assert shore.is_valid and shore.covers(Polygon(base['land']));assert shore.area>15*Polygon(base['land']).area

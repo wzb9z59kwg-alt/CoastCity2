@@ -38,7 +38,7 @@ if(process.argv[2]){
   for(let i=1;i<r.points.length;i++){const a=r.points[i-1],b=r.points[i];assert.ok(graph.segments.some(s=>onSegment(a,s)&&onSegment(b,s)),JSON.stringify([a,b]));}
   count++;
  }
- assert.equal(count,18);
+ assert.equal(count,19); // includes the actual new southwest skyline label
  console.log('Actual New City overview graph:',graph.nodes.length,'nodes,',graph.segments.length,'real roads,',count,'connected destination routes, all path pieces lie on source segments.');
 }
 

@@ -36,6 +36,38 @@ def reduce_points(pts):
             j=k
         out.append(pts[j]);i=j
     return out
+# North-up cartography maps X east and Z south. Grade the *real existing lots*
+# toward a mixed southwest skyline, never move footprints, roads or entrances.
+def skyline_smooth(a,b,x):
+    t=max(0.,min(1.,(x-a)/(b-a)))
+    return t*t*(3.-2.*t)
+def skyline_seed(i):
+    return ((i*2654435761+2246822519)&0xffffffff)/2**32
+def skyline_lot(l):
+    """Return effective real height and source facade profile, deterministically."""
+    if l['type']=='mission':return l['height'],l['asset_profile']
+    x,z=l['x'],l['z'];south=skyline_smooth(-700,1350,z);west=1.-skyline_smooth(-1050,250,x)
+    rise=south*(.10+.90*west);seed=skyline_seed(l['id']+17)
+    style=((l['id']*1597334677+3812015801)&0xffffffff)/2**32
+    # Broad gradual variation, not a row of identical towers. Retain the east
+    # industrial zone and low inner-block courtyard homes. Tall structures
+    # require a compatible actual footprint; small parcels never become needles.
+    base=min(l['height'],12+12*skyline_smooth(-700,500,z))
+    target=base+rise**1.25*(25+105*seed**1.7)
+    if l['zone']=='industrial' and x>-650:target=min(target,max(l['height'],15+18*rise))
+    if l.get('courtyard'):target=min(target,7+27*rise)
+    cap=min(160,7.2*min(l['w'],l['d']));target=min(target,max(12,cap))
+    if rise<.02:target=min(target,13.2)
+    h=round(max(4.5,target),1);p=l['asset_profile']
+    # Use existing source-based architectural families, not new procedural
+    # fake mesh types. Keep original mission and land-use/traffic zone identity.
+    if h>=26 and p not in ('apartment','office','hotel'):
+        p='apartment' if style<.48 else 'office' if style<.88 else 'hotel'
+    elif h>15 and p in ('house','brick-house','stucco-house','townhouse'):
+        p='apartment' if style<.72 else 'mixed-use'
+    elif h<=13.2 and p in ('office','hotel') and z<-500:
+        p='townhouse' if style<.55 else 'apartment'
+    return h,p
 class NewCityWorld:
     def __init__(self):
         d=json.loads((HERE/'wc_new_city_layout.json').read_text())
@@ -60,6 +92,16 @@ class NewCityWorld:
         for l in d['lots']:
             if l['zone'] in ('airport','port'):l['zone']='coastal'
             if l.get('mission','')=='HARBOR OFFICE':l['mission']='OSTPLATZ BÜRO'
+        # Update effective streamed massing only; original source files and
+        # all cadastral geometry remain byte-for-byte unchanged on disk.
+        for l in d['lots']:
+            l['height'],l['asset_profile']=skyline_lot(l)
+        d['districtLabels']=[*d['districtLabels'],['SKYLINE · SÜDWEST',-1080,1100]]
+        self.skyline={'axis':'north-up: west X negative, south Z positive',
+            'center':[-1080,1100],
+            'maxHeight':max(l['height'] for l in d['lots']),
+            'towers80m':sum(l['height']>=80 for l in d['lots']),
+            'northMaxHeight':max(l['height'] for l in d['lots'] if l['z']<-500)}
         self.layout=d
         with gzip.open(HERE/'wc_world_v14.json.gz','rt') as f:original=json.load(f)
         self.assets=original['meta']
@@ -125,7 +167,7 @@ class NewCityWorld:
             'labels':[['ALTSTADT',-94,0]]+d['districtLabels']}
         return {'overviewMap':overview,'assets':self.assets,'airport':self.airport,'airportTiles':self.airport_tiles,'spawn':self.spawn,'landmarks':{},'expansion':self.expansion_meta,'range':[-2048,1024,-1536,2048],'detailModels':self.details,
             'report':{'prototype':True,'buildings':len(self.layout['lots']),'roads':len(self.layout['roads']),
-            'tileRoadSegments':len(self.segments),'landArea':round(abs(area(self.layout['land'])),2)},
+            'tileRoadSegments':len(self.segments),'landArea':round(abs(area(self.layout['land'])),2),'skyline':self.skyline},
             'reservedAreas':self.layout['reserves'],'missionLocationsPreviewOnly':self.layout['missions']}
     @functools.lru_cache(maxsize=24)
     def tile(self,z,x,y):
