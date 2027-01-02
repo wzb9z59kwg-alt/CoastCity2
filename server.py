@@ -5680,7 +5680,7 @@ PEACEFUL_HTML=_wcMoreVehicles(PEACEFUL_HTML)
 # Near tile ordering prevents farther buildings consuming the source facade budget first.
 def _wc_reference_streets(source):
     a=b'if(wcLocalWorld)wcLocalBindStreetLights(p,light.level);geoY=0;for(const t of tiles.values())'
-    b=b'if(wcLocalWorld)wcLocalBindStreetLights(p,light.level);geoY=0;const wcOrderedTiles=wcNewCity?[...tiles.values()].sort((a,b)=>{return wcLocalTileDetailScore(a,c.e)-wcLocalTileDetailScore(b,c.e)}):tiles.values();for(const t of wcOrderedTiles)'
+    b=b'if(wcLocalWorld)wcLocalBindStreetLights(p,light.level);geoY=0;const wcOrderedTiles=wcNewCity?[...tiles.values()].sort((a,b)=>{return wcLocalTileDetailScore(a,c.e)-wcLocalTileDetailScore(b,c.e)}):tiles.values();if(wcNewCity)wcCanopyPrepare(wcOrderedTiles,c.e,wcFurnitureTier(),p);for(const t of wcOrderedTiles)'
     if source.count(a)!=1:raise RuntimeError('reference streets ordering anchor')
     return source.replace(a,b,1)
 HTML=_wc_reference_streets(HTML)

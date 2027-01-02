@@ -111,13 +111,11 @@ function wcFurnitureDropRecord(r){
  r.cell.gpu.delete(r.key);wcFurnitureBatchCache.delete(r);wcFurnitureBatchBytes-=r.bytes;
 }
 function wcFurnitureDisposeTile(t){
+ wcCanopyDisposeTile(t);
  for(const cell of t.wcFurnitureCells||[])for(const r of [...cell.gpu.values()])wcFurnitureDropRecord(r);
  t.wcFurnitureCells=null;
 }
-function wcFurnitureBatch(cell,key,items){
- let r=cell.gpu.get(key);
- if(r){wcFurnitureBatchCache.delete(r);wcFurnitureBatchCache.set(r,r);return r.mesh;}
- if(!items.length)return null;
+function wcFurnitureBake(items){
  const n=items.reduce((s,t)=>s+t[1].count,0),v=new Float32Array(n*10);let at=0;
  for(const [a,meta] of items){
   const src=wcOriginalVertices(meta),sx=a.kind==='tree'?a.h/meta.span[1]:a.sx||1,sy=a.kind==='tree'?sx:a.sy||1,sz=a.kind==='tree'?sx:a.sz||1,c=Math.cos(a.a||0),s=Math.sin(a.a||0);
@@ -130,6 +128,13 @@ function wcFurnitureBatch(cell,key,items){
    v[at+6]=src[i+6];v[at+7]=src[i+7];v[at+8]=src[i+8];v[at+9]=src[i+9];
   }
  }
+ return v;
+}
+function wcFurnitureBatch(cell,key,items){
+ let r=cell.gpu.get(key);
+ if(r){wcFurnitureBatchCache.delete(r);wcFurnitureBatchCache.set(r,r);return r.mesh;}
+ if(!items.length)return null;
+ const v=wcFurnitureBake(items),n=v.length/10;
  const b=gl.createBuffer();if(!b)return null;gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,v,gl.STATIC_DRAW);bound=null;
  const mesh={b,n,wcOriginalBatch:true},bytes=v.byteLength;
  r={cell,key,mesh,bytes};cell.gpu.set(key,r);wcFurnitureBatchCache.set(r,r);wcFurnitureBatchBytes+=bytes;
@@ -140,11 +145,97 @@ function wcFurnitureBatch(cell,key,items){
  }
  return mesh;
 }
+// Near source furniture stays unchanged. New City's distant greenery uses the
+// exact existing tree_tiny mesh, baked into 128m groups with 32m ownership
+// ranges. No fabricated tree placements, textures, impostors, or extra passes.
+const wcCanopyCache=new Map();let wcCanopyBytes=0;
+const wcCanopyFrame={eye:null,tier:0,uploads:0,tris:0,draws:0,selection:null};
+function wcCanopyBegin(eye,tier){
+ // The geographic renderer passes one camera.e array to every tile each frame.
+ // Shadow draws do not consume the visible canopy budget.
+ if(wcCanopyFrame.eye!==eye||wcCanopyFrame.tier!==tier){wcCanopyFrame.eye=eye;wcCanopyFrame.tier=tier;wcCanopyFrame.selection=null;wcCanopyFrame.uploads=2;wcCanopyFrame.tris=[0,64000,112000,180000][tier];wcCanopyFrame.draws=[0,48,72,96][tier];}
+}
+function wcCanopyGroups(t){
+ if(t.wcCanopyGroups)return t.wcCanopyGroups;
+ const by=new Map();
+ for(const c of wcFurnitureCells(t)){
+  const trees=c.list.filter(a=>a.kind==='tree');if(!trees.length)continue;
+  const x=Math.floor(c.x/128)*128,z=Math.floor(c.z/128)*128,k=x+','+z;
+  if(!by.has(k))by.set(k,{x,z,rows:[]});by.get(k).rows.push({cell:c,trees});
+ }
+ const groups=[];
+ for(const q of by.values()){
+  q.rows.sort((a,b)=>a.cell.z-b.cell.z||a.cell.x-b.cell.x);
+  let group=null,n=0;
+  for(const row of q.rows){
+   // Bound individual upload size without splitting normal source cells.
+   if(!group||n+row.trees.length>64){group={x:q.x,z:q.z,rows:[],record:null};groups.push(group);n=0;}
+   group.rows.push(row);n+=row.trees.length;
+  }
+ }
+ return t.wcCanopyGroups=groups;
+}
+function wcCanopyDrop(group){
+ const r=group.record;if(!r)return;if(bound===r.mesh)bound=null;
+ gl.deleteBuffer(r.mesh.b);group.record=null;wcCanopyCache.delete(group);wcCanopyBytes-=r.bytes;
+}
+function wcCanopyDisposeTile(t){for(const g of t.wcCanopyGroups||[])wcCanopyDrop(g);t.wcCanopyGroups=null;}
+function wcCanopyMesh(group,meta){
+ if(group.record){const r=group.record;wcCanopyCache.delete(group);wcCanopyCache.set(group,r);return r;}
+ if(wcCanopyFrame.uploads<=0)return null;
+ const items=[];let first=0;for(const row of group.rows){row.first=first;row.count=row.trees.length*meta.count;first+=row.count;for(const a of row.trees)items.push([a,meta]);}
+ const bytes=first*40;if(!first||bytes>2*1024*1024)return null;
+ const v=wcFurnitureBake(items),b=gl.createBuffer();if(!b)return null;
+ gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,v,gl.STATIC_DRAW);bound=null;wcCanopyFrame.uploads--;
+ const r={mesh:{b,n:first,wcOriginalBatch:true},bytes};group.record=r;wcCanopyCache.set(group,r);wcCanopyBytes+=bytes;
+ while(wcCanopyBytes>32*1024*1024||wcCanopyCache.size>100){const old=wcCanopyCache.keys().next().value;if(old===group)break;wcCanopyDrop(old);}
+ return r;
+}
+// Reserve nearest source cells across *all* currently drawn tiles before any
+// tile spends the frame's draw/geometry budget (not one quota per tile).
+function wcCanopyPrepare(tiles,eye,tier,p){
+ wcCanopyBegin(eye,tier);if(!wcOriginalPack||!wcTreeLeafBind())return;
+ const meta=wcOriginalMeta('tree_tiny');if(!meta)return;
+ const radius=tier===3?520:tier===2?400:280,farRing=tier===3?73:tier===2?58:32,rows=[];
+ for(const t of tiles){const b=t.bounds;if(p&&(p.x<b[0]-1050||p.x>b[2]+1050||p.z<b[1]-1050||p.z>b[3]+1050))continue;
+  for(const g of wcCanopyGroups(t))for(const row of g.rows){const d=wcFurnitureCellDistance(row.cell,eye);if(d>=farRing&&d<radius)rows.push({row,g,d});}}
+ rows.sort((a,b)=>a.d-b.d);const chosen=new Set(),groups=new Set();let reserve=wcCanopyFrame.tris;
+ for(const {row,g} of rows){const tris=row.trees.length*meta.count/3;if(tris>reserve)continue;reserve-=tris;chosen.add(row);groups.add(g);}
+ wcCanopyFrame.selection=chosen;
+ // Cold geometry uploads follow the same nearest-first order. No hidden or
+ // unselected cell is made solid merely because its shared VBO is resident.
+ for(const g of groups){if(wcCanopyFrame.uploads<=0)break;if(!g.record)wcCanopyMesh(g,meta);}
+}
+function wcCanopyDrawTile(t,eye,tier,farRing){
+ const claimed=new Set(),meta=wcOriginalMeta('tree_tiny');if(!meta)return claimed;
+ wcCanopyBegin(eye,tier);
+ const radius=tier===3?520:tier===2?400:280;
+ const groups=wcCanopyGroups(t).map(g=>({g,d:Math.hypot(Math.max(g.x-eye[0],0,eye[0]-g.x-128),Math.max(g.z-eye[2],0,eye[2]-g.z-128))})).filter(q=>q.d<radius).sort((a,b)=>a.d-b.d);
+ cc45Range(radius-65,radius);
+ for(const {g} of groups){
+  if(wcCanopyFrame.tris<meta.count/3||wcCanopyFrame.draws<=0)break;
+  const selected=new Set();let reserve=wcCanopyFrame.tris;
+  // Ownership is whole source cell: coarse coverage never overlays the
+  // normal near tree geometry. If a batch is pending, retain old near trees.
+  for(const row of g.rows){const d=wcFurnitureCellDistance(row.cell,eye),tris=row.trees.length*meta.count/3;
+   if(d<farRing||d>=radius||tris>reserve||(wcCanopyFrame.selection&&!wcCanopyFrame.selection.has(row)))continue;reserve-=tris;selected.add(row);}
+  if(!selected.size)continue;const r=wcCanopyMesh(g,meta);if(!r)continue;
+  let first=-1,count=0,rows=[];
+  function flush(){if(!count)return;if(wcCanopyFrame.draws>0){draw({b:r.mesh.b,n:count,wcFirst:first,wcCanopyBatch:true});wcCanopyFrame.draws--;wcCanopyFrame.tris-=count/3;
+   // Source collision remains disabled for rows that have not actually drawn.
+   for(const row of rows){claimed.add(row.cell);for(const a of row.trees)a.wcContactVisible=true;}}
+   first=-1;count=0;rows=[];}
+  for(const row of g.rows){if(!selected.has(row)){flush();continue;}if(first<0)first=row.first;count+=row.count;rows.push(row);}flush();
+ }
+ cc45Range();return claimed;
+}
+
 function wcFurnitureDrawTile(t,eye,shadow=false){
  wcOriginalLoad();if(!wcTreeLeafBind()||!wcOriginalPack)return;
  const tier=wcFurnitureTier(),radius=shadow?62:tier===3?142:tier===2?123:94;
  const threshold=shadow?20:tier===3?34:tier===2?25:16;
  const farRing=shadow?36:tier===3?73:tier===2?58:32;
+ const canopy=!shadow&&typeof wcLocalNewCityActive==='function'&&wcLocalNewCityActive()?wcCanopyDrawTile(t,eye,tier,farRing):null;
  const cells=wcFurnitureCells(t).map(c=>[c,wcFurnitureCellDistance(c,eye)]).filter(x=>x[1]<=radius+5).sort((a,b)=>a[1]-b[1]);
  const budget={tree:tier===3?2:tier===2?1:0,lamp:tier===3?3:tier===2?1:0,bin:tier===3?2:tier===2?1:0,hydrant:tier===3?2:0,bench:tier===3?2:0};
  let builds=shadow?5:tier===3?9:7;
@@ -165,7 +256,7 @@ function wcFurnitureDrawTile(t,eye,shadow=false){
   }
   // Cells outside detailed radius are merged into one static GPU draw.
   // Source minimum distance selects one complete tier, no double-render.
-  const tiny=d>=farRing,suffix=d>78?'-no-small':d>55?'-no-bins':'-bins',key=(tiny?'tiny':'ultra')+suffix;
+  const tiny=d>=farRing,treeClaimed=canopy?.has(cell),suffix=(d>78?'-no-small':d>55?'-no-bins':'-bins')+(treeClaimed?'-no-tree':''),key=(tiny?'tiny':'ultra')+suffix;
   // A populated GPU batch already owns the exact visible source parts. Reuse
   // its mesh and touch the same LRU before allocating any per-placement list.
   if(cell.gpu.has(key)){draw(wcFurnitureBatch(cell,key,[]));continue;}
@@ -173,7 +264,7 @@ function wcFurnitureDrawTile(t,eye,shadow=false){
   if(!tiny&&builds<=0&&cell.gpu.has(fallbackKey)){draw(wcFurnitureBatch(cell,fallbackKey,[]));continue;}
   const items=[];
   for(const a of cell.list){
-   if((a.kind==='bin'||a.kind==='hydrant')&&d>55||a.kind==='bench'&&d>78)continue;
+   if(treeClaimed&&a.kind==='tree'||(a.kind==='bin'||a.kind==='hydrant')&&d>55||a.kind==='bench'&&d>78)continue;
    const m=tiny||a.kind==='hydrant'||a.kind==='bench'?wcFurnitureTiny(a):a.kind==='tree'?wcOriginalMeta('tree_ultra'):a.kind==='lamp'?wcOriginalMeta('street_lamp_01_ultra'):wcOriginalMeta('metal_trash_can_ultra');
    if(m)items.push([a,m]);
   }
