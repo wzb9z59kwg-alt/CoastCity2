@@ -6160,6 +6160,8 @@ PEACEFUL_HTML=_wcTrafficSpawnAdmission(PEACEFUL_HTML)
 from wc_visible_world_contacts import apply as _wcVisibleWorldContacts
 HTML=_wcVisibleWorldContacts(HTML)
 PEACEFUL_HTML=_wcVisibleWorldContacts(PEACEFUL_HTML)
+from wc_newcity_online import apply as _wcNewcityOnline, Lobby as _WCNewcityLobby, online_meta as _wcNewcityOnlineMeta
+HTML=_wcNewcityOnline(HTML)
 from wc_engine_bundle import remove_dead_radio as _wcRemoveDeadRadio
 HTML=_wcRemoveDeadRadio(HTML)
 PEACEFUL_HTML=_wcRemoveDeadRadio(PEACEFUL_HTML)
@@ -6646,6 +6648,7 @@ MIAMI_LOCK=threading.Lock()
 MIAMI_PLAYERS={}
 MIAMI_MAX=30
 MIAMI_TTL=18
+_NEWCITY_LOBBY=_WCNewcityLobby(coast_accounts.identity,_wcAuthorCarFits)
 def miami_number(v,lo,hi,default=0):
     try:
         n=float(v)
@@ -6875,6 +6878,7 @@ class Handler(BaseHTTPRequestHandler):
         if path.startswith('/api/wc-new-city/'):
             from wc_new_city_tiles import route
             status,body,mime=route(path)
+            if path=='/api/wc-new-city/meta' and status==200:body=dict(body,online=_wcNewcityOnlineMeta())
             return self.respond(status,body,mime)
         if path.startswith('/api/wc-world/'):
             from wc_world_data import route
@@ -7066,6 +7070,22 @@ class Handler(BaseHTTPRequestHandler):
                 if not isinstance(d,dict):raise ValueError()
             except (ValueError,OSError):return self.respond(400,{'error':'Ungültige Anfrage.'})
             status,body=coast_accounts.process(self.path.rsplit('/',1)[1],d,self.client_address[0])
+            return self.respond(status,body)
+        if self.path in tuple('/api/wc-new-city/online/'+a for a in ('join','state','seat','leave')):
+            if os.environ.get('WC_OFFLINE')=='1':return self.respond(503,{'error':'Online ist offline nicht verfuegbar.'})
+            try:
+                if self.headers.get('Sec-Fetch-Site') in ('cross-site','same-site') or self.headers.get('Transfer-Encoding'):raise ValueError()
+                if self.headers.get('Content-Type','').split(';')[0].strip().lower()!='application/json':raise ValueError()
+                n=int(self.headers.get('Content-Length','0'));self.connection.settimeout(8)
+                if not 0<n<=4096:raise ValueError()
+                raw=self.rfile.read(n)
+                if len(raw)!=n:raise ValueError()
+                d=json.loads(raw)
+                if not isinstance(d,dict):raise ValueError()
+            except (ValueError,OSError,UnicodeError):
+                self.close_connection=True
+                return self.respond(400,{'error':'Ungültige Anfrage.'})
+            status,body=_NEWCITY_LOBBY.process(self.path.rsplit('/',1)[1],d)
             return self.respond(status,body)
         if self.path in ('/api/miami/join','/api/miami/state','/api/miami/seat','/api/miami/leave'):
             try:
