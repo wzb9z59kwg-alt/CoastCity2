@@ -10,7 +10,7 @@ for(const f of layout.lots){
  // actual tile records use h, not layout.height
  const q=c.parts({...f,h:f.height});
  assert(Math.abs(q.at(-1).y+q.at(-1).h-f.height)<1e-6);
- if(q.length===2){podiums++;assert(q[0].h>=9&&q[0].h<=15);assert(q[1].w<q[0].w&&q[1].d<q[0].d);assert(q[1].w>3.5&&q[1].d>3.5);assert.equal(q[1].y,q[0].h);}
+ if(f.height>=26&&q.length>=2&&!q[1].roofType){podiums++;assert(q[0].h>=9&&q[0].h<=15);assert(q[1].w<q[0].w&&q[1].d<q[0].d);assert(q[1].w>3.5&&q[1].d>3.5);assert.equal(q[1].y,q[0].h);}
  if(f.height>30)towers++;
 }
 assert.equal(layout.lots.length,1260);assert(towers>=90&&podiums>70);

@@ -19,7 +19,7 @@ const zones=new Map(),types=new Map(),signatures=new Set(),duplicates=[],allTags
 for(const lot of lotData){
  const f={id:lot.id,lotId:lot.id,zone:lot.zone,assetProfile:lot.asset_profile,x:lot.x,z:lot.z,a:lot.a,w:lot.w,d:lot.d,h:lot.height};
  const arch=wcArchitecturalStyle(f),parts=wcLocalMassing(f);assert.deepEqual(arch,wcArchitecturalStyle({...f}),'deterministic parcel style');
- assert(parts[0].w===f.w&&parts[0].d===f.d&&parts.at(-1).h+parts.at(-1).y===f.h);
+ assert(parts[0].w===f.w&&parts[0].d===f.d&&Math.abs(parts.at(-1).h+parts.at(-1).y-f.h)<1e-8);
  const z=zones.get(lot.zone)||new Set();z.add(arch.family);zones.set(lot.zone,z);types.set(arch.family,(types.get(arch.family)||0)+1);
  let sig=[arch.code,arch.source,arch.pattern,f.w,f.d,f.h];
  for(const p of parts){
@@ -32,6 +32,7 @@ for(const lot of lotData){
    assert(Math.abs(x)<=p.w/2+.001&&Math.abs(z)<=p.d/2+.001&&y>=-.001&&y<=p.h+.001);
    if(M< -99.5){const code=Math.floor((-M-100)/16)+1,base=41+((-M-100)%16);assert.equal(code,arch.code);assert(base>=48&&base<=51);allTags.add(M);}
   }
+  if(p.roofType){count++;continue;}
   const dec=wcArchDecorGeometry(p);
   assert(dec.v.length%30===0&&dec.v.every(Number.isFinite),'actual decor geometry');
   maxDecor=Math.max(maxDecor,dec.v.length/30);

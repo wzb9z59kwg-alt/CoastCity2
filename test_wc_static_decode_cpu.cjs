@@ -9,14 +9,11 @@ const py=(code,args=[])=>cp.execFileSync(process.env.PYTHON||'python',['-B','-c'
 const engine=process.argv[2]?fs.readFileSync(process.argv[2],'utf8'):py("import contextlib,io,re,sys;exec('with contextlib.redirect_stdout(io.StringIO()):\\n import server');raw=server.HTML;s=[x for x in re.findall(rb'<script(?: [^>]*)?>(.*?)</script>',raw,re.S) if b'class Mesh{' in x];sys.stdout.buffer.write(s[0] if s else server._IV_MAIN_MODULE)").toString();
 const ast=acorn.parse(engine,{ecmaVersion:'latest'}),functions=new Map();function walk(n){if(!n||typeof n!=='object')return;if(n.type==='FunctionDeclaration')functions.set(n.id.name,engine.slice(n.start,n.end));for(const v of Object.values(n)){if(Array.isArray(v))v.forEach(walk);else if(v&&typeof v==='object')walk(v);}}walk(ast);
 const pick=(s,name)=>{const a=s.indexOf('function '+name+'(');assert(a>=0,name);let b=s.indexOf('{',a),depth=1;for(b++;b<s.length&&depth;b++){if(s[b]==='{')depth++;else if(s[b]==='}')depth--;}assert(!depth,name);return s.slice(a,b);};
-const legacyMassing=`function wcLocalMassing(f){
- const arch=wcArchitecturalStyle(f),part={...f,arch,y:0,podium:true};
- if(f.h<26||Math.min(f.w,f.d)<6.2)return [part];
- const base=Math.min(15,Math.max(9,Math.round(f.h*.29/3)*3));
- const setback=Math.min(1.25,Math.max(.45,Math.min(f.w,f.d)*.13));
- return [{...part,h:base},{...f,arch,y:base,h:f.h-base,w:f.w-2*setback,d:f.d-2*setback,podium:false}];
-}`;
+// Compare memoized geometry with precisely the current uncached geometry,
+// including the new source-backed tier/roof design; no old appearance lock.
 const actualMassing=functions.get('wcLocalMassing');assert.equal(actualMassing,pick(world,'wcLocalMassing'),'generated massing source changed');
+const legacyMassing=actualMassing.replace(/ const cache=wcLocalMassing.cache[^\n]*\n if\(p&&Object.is\(old.height[^\n]*\n/,'').replace(/ if\(Object.prototype.hasOwnProperty.call\(f,'wcEntry'\)\)cache.set\(f,\{height:f.h,parts\}\);/,'');
+assert(!legacyMassing.includes('cache.set')&&!legacyMassing.includes('return old.parts'));
 const names=['wcArchitecturalStyle','wcLocalMassing','wcTowerShape','wcTowerSource','wcTowerSeed','wcLocalFacadeDistance','wcLocalFacadeVisible','wcLocalFacadeScore','wcLocalOrderedBuildings','wcLocalMassingDraw','wcLocalDrawTile'];
 const families=world.slice(world.indexOf('const WC_ARCH_FAMILIES='),world.indexOf('function wcArchitecturalStyle('));
 function wrapper(old){return Function(families+functions.get('wcArchShape')+'\n'+names.map(x=>old&&x==='wcLocalMassing'?legacyMassing:functions.get(x)).join('\n')+`
@@ -27,6 +24,7 @@ function wrapper(old){return Function(families+functions.get('wcArchShape')+'\n'
   class Mesh{constructor(){this.v=[];}upload(){return 'door';}}function wcFacadeDoor(){return {v:[1,2,3]};}
   function cc45Range(...a){log.push(['range',...a]);}function draw(...a){log.push(['draw',...a]);}
   function wcFurnitureDrawTile(t,eye,shadow){log.push(['furniture',t.id,eye,shadow]);}
+  function wcPosterDrawTile(t,eye,shadow){log.push(["posters",t.id,eye,shadow]);}
   function wcDrawFacade(...a){log.push(['facade',...a]);return vBudget-->0;}
   function wcTowerLODDraw(...a){log.push(['lod',...a]);wcMidFacadeLastDoorInset=lBudget%3===0;return lBudget-->0;}
   function wcArchDecorDraw(...a){log.push(['decor',...a]);}
