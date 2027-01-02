@@ -74,4 +74,5 @@ def apply(source):
         if source.count(a)!=1:raise RuntimeError('source street material anchor '+repr(a[:100])+': '+str(source.count(a)))
         source=source.replace(a,b,1)
     if source.count(FACADE_ATLAS_OLD)!=1:raise RuntimeError('source facade atlas sampling anchor')
-    return source.replace(FACADE_ATLAS_OLD,FACADE_ATLAS_NEW,1)
+    from wc_far_street_detail import apply as far_street_detail
+    return far_street_detail(source.replace(FACADE_ATLAS_OLD,FACADE_ATLAS_NEW,1))
